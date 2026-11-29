@@ -1,0 +1,309 @@
+# Architecture Overview
+
+Status: Draft, owner decisions incorporated, pending final approval. Product name: **Game Over**. Code name for namespaces, paths, and identifiers: `GameOver`. Repository: `game-over`.
+
+This document is the architecture source of truth. Decisions are recorded as ADRs in [decisions/](decisions/). Security and privacy are in [security-and-privacy.md](security-and-privacy.md), hosting costs in [cost-model.md](cost-model.md), hosting and scaling in [deployment.md](deployment.md).
+
+## 1. Intent
+
+A free parental-control product that joins parents' and children's devices (desktop and mobile) into one family group. Parents control how long a child uses a device, when, and later which apps. The product is free, so hosting cost is a first-class constraint.
+
+The MVP proves the core value on one platform: **screen time control on Windows 11 PCs, per Windows user account, managed remotely by parents through a cloud service.** The MVP release target is a **closed beta for about 10 families in the EU**.
+
+## 2. Goals, non-goals, anti-goals
+
+Goals (MVP):
+
+- Parents create an account with email and password or with a common external provider (Google, Microsoft), recover access if they lose it, and create a family group. A second parent can join as an administrator.
+- Parents pair Windows 11 PCs with the family and map each Windows user account on a PC to a child profile. Several children can share one PC, each with their own Windows account.
+- Parents set daily time limits and allowed hours per child, choose whether the limit is shared across all the child's PCs or applies per PC, see remaining time and usage, grant extra time remotely.
+- The Windows client updates itself automatically from the first release.
+- The Windows client enforces the rules reliably, including offline, and resists common bypass attempts by a child with a standard (non-admin) Windows account.
+- The UI design is easy to change and the theme can be switched at runtime without restart.
+- The backend is containerized, portable between clouds, and costs at most **$15/month in total** for up to ~10 families.
+
+Non-goals (MVP):
+
+- App blocking, web filtering, screenshots, location tracking.
+- Mobile apps (parent or child). The parent web panel must work in a mobile browser.
+- Family chat (planned post-MVP, the data model must not block it).
+- Custom or AI-generated images on the "time is up" screen (planned post-MVP).
+- Public launch requirements beyond what a closed beta needs (full legal review, public code signing, MFA enforcement).
+- Protection against a child who has Windows administrator rights, boots another OS, or has physical access to firmware settings. These are documented as out of scope and mitigated by onboarding guidance.
+
+Anti-goals (a failure even if it works):
+
+- Collecting more data about children than needed for time control. No window titles, URLs, keystrokes, or screenshots in the MVP.
+- Monthly hosting cost above $15, or any design that requires a paid managed service to function.
+- Lock-in to a cloud-proprietary runtime service (Cosmos DB, Azure SignalR, Azure Functions) without an explicit ADR.
+- A client that blocks a child from the PC because the server is down or the network is gone, when the child still has time left.
+
+## 3. Constraints
+
+| Constraint | Source |
+|---|---|
+| Total hosting cost <= $15/month at <= 10 families | Owner |
+| All server-side services run in Docker containers, portable to any cloud | Owner |
+| Start on Azure (existing subscription) | Owner |
+| One developer plus AI agents, one Git repository | Owner |
+| Public GitHub repository under AGPL-3.0-or-later; dependencies only from the compatible allowlist ([ADR-0011](decisions/0011-license-agpl.md)) | Owner |
+| Complex domain logic lives in backend code, not in the database | Owner |
+| Easy future scaling as users grow | Owner |
+| Strong security, authentication, and privacy of customer data | Owner |
+| Target market is the EU: GDPR applies, personal data is hosted in the EU. Russia is out of scope | Owner, [security-and-privacy.md](security-and-privacy.md) |
+| MVP release is a closed beta for about 10 families | Owner |
+| Code signing must be free: self-signed certificate pinned by the client | Owner, [cost-model.md](cost-model.md) |
+
+## 4. Approaches considered
+
+| Approach | Monthly cost | Portability | Verdict |
+|---|---|---|---|
+| A. Azure Container Apps + Azure Database for PostgreSQL | ~$22-32 | High | Rejected: over budget, managed DB is not a container |
+| B. Azure Container Apps + Cosmos DB free tier | ~$4-14 | Low | Rejected: Cosmos DB is Azure-only, not containerizable |
+| **C. One small VM + Docker Compose (API, PostgreSQL, Caddy)** | **~$13-14** | **Maximum** | **Chosen** ([ADR-0003](decisions/0003-single-vm-docker-compose.md)) |
+
+Approach C needs more operational work (OS patching, backups, monitoring), which is automated as part of the platform epic. The code is written so that moving to approach A or to Kubernetes is a deployment change, not a rewrite ([deployment.md](deployment.md)).
+
+## 5. System context
+
+```mermaid
+flowchart LR
+    Parent[Parent<br/>browser on PC or phone] -->|HTTPS| Edge
+    subgraph VM[Azure VM, Docker Compose]
+        Edge[Caddy<br/>TLS, static files]
+        Api[API container<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
+        Db[(PostgreSQL container)]
+        Edge --> Api
+        Api --> Db
+    end
+    Api -->|nightly encrypted dump| Blob[(Azure Blob Storage)]
+    Api -->|SMTP| Mail[Transactional email provider]
+    subgraph PC[Child's Windows 11 PC]
+        Svc[Windows Service<br/>LocalSystem]
+        Agent1[Session agent<br/>child A]
+        Agent2[Session agent<br/>child B]
+        Svc <-->|named pipe| Agent1
+        Svc <-->|named pipe| Agent2
+    end
+    Svc -->|HTTPS REST + WebSocket| Edge
+```
+
+## 6. Components
+
+### 6.1 Backend: modular monolith ([ADR-0001](decisions/0001-modular-monolith.md))
+
+One ASP.NET Core process (.NET 10 LTS) in one container. Modules have explicit boundaries: each owns its tables and exposes an internal interface; no module reads another module's tables.
+
+| Module | Responsibility |
+|---|---|
+| Identity | Parent accounts, email verification, password reset, external login (Google, Microsoft), MFA, OAuth 2.0 / OIDC server (OpenIddict), device credentials ([ADR-0008](decisions/0008-identity-openiddict.md)) |
+| Families | Family groups, membership, roles (Owner, Admin), invitations, child profiles |
+| Devices | Device pairing, device registry, Windows account to child mapping, device status, unpairing |
+| Policies | Screen time rules per child, versioning, extra time grants, time requests |
+| Usage | Ingestion of usage intervals from devices, daily aggregates, reports, retention |
+| Security | Tamper events, audit log |
+| Notifications | Email and in-app notifications to parents |
+| Realtime | SignalR hub, connection groups per family and per device ([ADR-0004](decisions/0004-self-hosted-signalr.md)) |
+
+Cross-module communication is in-process (interfaces and in-memory domain events). The Realtime module subscribes to domain events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
+
+API style: REST with JSON, versioned under `/api/v1`. Contracts (DTOs) live in a shared project used by the server, the web panel, and the Windows client.
+
+### 6.2 Database: PostgreSQL ([ADR-0002](decisions/0002-postgresql.md))
+
+PostgreSQL in a container, accessed through EF Core (Npgsql). One database, one schema per module. Flexible data (policy rules, theme preferences) is stored as JSONB. Business rules live in code; the database provides transactions and basic integrity (keys, uniqueness).
+
+### 6.3 Edge: Caddy
+
+Terminates TLS with automatic certificates, serves the parent web panel as static files, reverse-proxies `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) to the API, serves Windows client update artifacts.
+
+### 6.4 Parent web panel ([ADR-0007](decisions/0007-blazor-wasm-web-panel.md))
+
+Blazor WebAssembly SPA, responsive so it works on phones. Uses OAuth 2.0 authorization code flow with PKCE against the Identity module. Receives live updates (device status, remaining time, time requests) via SignalR. The component library is designed so a future mobile parent app can reuse it through .NET MAUI Blazor Hybrid.
+
+### 6.5 Windows client ([ADR-0005](decisions/0005-windows-client-service-agent.md), [ADR-0006](decisions/0006-avalonia-agent-ui.md))
+
+Two processes, both .NET 10:
+
+- **Service** (Windows Service, LocalSystem). The authority on the PC. Tracks sessions, accounts time per Windows account (by SID), evaluates policy, enforces, stores state, syncs with the server, launches and supervises agents, detects tampering. Has no UI.
+- **Agent** (Avalonia, one instance per interactive user session, launched by the service into the session). Shows remaining time in the tray, warnings, the "time is up" overlay, the "request more time" button, the local parent PIN prompt, theme selection. Detects user idle time, which can only be measured inside the session. Holds no authority: if it is killed, the service still enforces.
+
+Shared libraries:
+
+- **Policy engine** (`GameOver.Policy`). Pure, deterministic evaluation of "how much time is left and is use allowed now" from rules, usage, grants, and time. Used by both the service (enforcement) and the server (display), so the parent sees exactly what the PC enforces.
+- **Contracts** shared with the server.
+- **Theming** shared with the web panel ([ADR-0009](decisions/0009-design-tokens-theming.md)).
+
+Local storage: SQLite file in a ProgramData folder with an ACL that grants access only to SYSTEM and Administrators. Device credential protected with DPAPI (machine scope). State integrity protected with an HMAC.
+
+IPC: named pipe with an ACL. The service verifies the connecting process (executable path and Authenticode signature, see open question on code signing in [cost-model.md](cost-model.md)).
+
+### 6.6 Theming ([ADR-0009](decisions/0009-design-tokens-theming.md))
+
+Themes are defined once as design tokens (colors, typography, radii, spacing, illustrations) in JSON. A build step generates CSS custom properties for the web panel and Avalonia resource dictionaries for the agent. Switching a theme swaps the active token set at runtime in both clients, no restart. The MVP ships with at least three themes (light, dark, one playful theme for children). The theme format allows themes to be delivered from the server later without a client release.
+
+## 7. Domain model (MVP)
+
+```mermaid
+erDiagram
+    ParentAccount ||--o{ FamilyMember : "is"
+    Family ||--o{ FamilyMember : has
+    Family ||--o{ Invitation : has
+    Family ||--o{ ChildProfile : has
+    Family ||--o{ Device : owns
+    Device ||--o{ DeviceAccount : "has Windows accounts"
+    ChildProfile ||--o{ DeviceAccount : "mapped to"
+    ChildProfile ||--|| Policy : has
+    ChildProfile ||--o{ TimeGrant : receives
+    ChildProfile ||--o{ TimeRequest : sends
+    DeviceAccount ||--o{ UsageInterval : records
+    Device ||--o{ TamperEvent : reports
+```
+
+| Entity | Key fields | Notes |
+|---|---|---|
+| ParentAccount | email, password hash (optional), external logins, display name, locale, theme | Children have no accounts and no email |
+| Family | name, time zone | Time zone defines the day boundary for limits |
+| FamilyMember | family, parent, role (Owner, Admin) | Several admins allowed. Owner can delete the family |
+| Invitation | family, email, token hash, expiry, status | Single use |
+| ChildProfile | family, display name, avatar | No birth date, no surname (data minimization) |
+| Device | family, name, platform, OS and client version, last seen, credential id | |
+| DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable) | Unmapped accounts (parents) are not controlled |
+| Policy | child, version, limit mode, rules (JSONB) | Limit mode: `SharedAcrossDevices` (default) or `PerDevice`. Rules: daily limit per weekday, allowed time windows per weekday |
+| TimeGrant | child, date, minutes, granted by | Extra time for one day |
+| TimeRequest | child, device, minutes, status, decided by | Child asks, parent approves or declines |
+| UsageInterval | device account, start, end | Idempotent upload, retained 90 days, then only daily aggregates |
+| TamperEvent | device, type, details, time | |
+| ParentPin | family, label, slow hash, created by, created at | Several PINs per family (for example one per parent, one for a grandparent), managed by any Admin, synced to devices. Up to 10 per family |
+| AuditLog | actor, action, target, time | All parent actions that change rules or membership |
+
+The parent chooses the limit mode per child:
+
+- `SharedAcrossDevices` (default): the daily limit applies to the child as a whole, across all PCs mapped to the child. Usage is the **sum of per-device time**: if a child uses two PCs at the same time, both count. Each PC enforces using its local usage plus per-device daily totals of the child's other devices received from the server in the sync payload (totals, not intervals). Small overruns caused by sync delay are accepted (eventual consistency).
+- `PerDevice`: the same daily limit applies on each PC separately. No cross-device data is needed.
+
+Allowed time windows and extra time grants apply on every device in both modes.
+
+## 8. Key flows
+
+### 8.1 Device pairing (OAuth 2.0 device authorization grant)
+
+1. Parent installs the client on the PC (requires admin rights, the parent's account).
+2. The service requests a device code from `/connect/device` and the installer or agent shows a short code and URL.
+3. Parent opens the URL in the web panel (already logged in), enters the code, names the device, confirms the family.
+4. The service receives a device credential (refresh token bound to the device), protects it with DPAPI.
+5. The service uploads the list of local Windows accounts (SID, name, is-admin). The parent maps accounts to child profiles. The web panel warns if a mapped child account is an administrator.
+
+### 8.2 Policy change (push as nudge, [ADR-0010](decisions/0010-offline-first-sync.md))
+
+1. Parent edits rules; the API stores a new policy version and an audit entry.
+2. Realtime sends a `SyncRequired` nudge to every device of the family over SignalR.
+3. Each device calls `GET /api/v1/devices/me/sync`, receives current policies, grants, family time zone, server time, and usage of the child from other devices.
+4. Devices also sync on a timer (every 5 minutes) and at startup, so a lost nudge only delays changes.
+
+### 8.3 Time accounting and enforcement
+
+- The service counts time only for the active console session of a mapped account that is unlocked and not idle (idle reported by the agent, default threshold 5 minutes, configurable per family later).
+- Time is measured with a monotonic clock that is not affected by wall clock changes or sleep (`QueryUnbiasedInterruptTime`). The day boundary uses the family time zone from the server and server time from the last sync, not the device clock or the device time zone.
+- Warnings at 15, 5, and 1 minutes remaining.
+- At zero, or outside allowed hours: the agent shows a full-screen overlay with "request more time" and "parent PIN" options. If the agent is not responding while use is not allowed, the service logs the session off after a short grace period (`WTSLogoffSession`).
+- A child logging on without time left gets the overlay immediately, then logoff after the grace period.
+
+### 8.4 Extra time and time requests
+
+- Parent grants extra time from the web panel: stored as a TimeGrant, pushed via nudge.
+- Child presses "request more time" in the overlay or the tray: agent → service → API → parents see it live in the web panel and get an email. Approval creates a TimeGrant.
+- Offline fallback: parent enters one of the family's PINs on the PC to unlock for a chosen duration. PIN hashes (slow password hash) are synced to devices and stored in the service's protected state, unreadable for standard users. Attempts are rate limited and reported as tamper events after repeated failures. A PIN unlock creates a local TimeGrant with source `Pin` and the ID of the PIN used, uploaded on the next sync and written to the audit log. It counts like any other grant.
+
+### 8.4a Overlay strength
+
+The overlay is a topmost, full-screen, borderless window that re-asserts focus and covers all monitors. It is not a secure desktop. If the child gets around it (task switching, killing the agent), the service backstop applies: when use is not allowed and the agent does not confirm the overlay is shown, the session is logged off after the grace period.
+
+### 8.5 Offline behavior
+
+The service enforces the last known policy indefinitely. Usage intervals and events are queued locally and uploaded when the connection returns. Server outage never blocks a child with time left.
+
+### 8.6 Client updates
+
+- The service updates itself and the agent. A separate updater executable, started by the service as SYSTEM, stops the service, runs the MSI silently, and starts the service again.
+- The service polls an update manifest every 6 hours and on nudge. The manifest is a JSON file signed with an Ed25519 release key; the public key is compiled into the service. The manifest lists version, MSI URL, SHA-256 hash, and minimum supported version.
+- Before installing, the updater verifies the manifest signature, the MSI hash, and the MSI Authenticode signature against the pinned publisher certificate. The publisher certificate is self-signed (owner decision: no paid signing). Verification checks the signature cryptographically and compares the signer with a list of trusted signer identities shipped in the client; it does not rely on the Windows trust chain alone. The list changes only through a signed update, which allows a later move to a trusted certificate (for example SignPath Foundation, see [cost-model.md](cost-model.md) section 5) and certificate renewals. Windows SmartScreen shows a warning at first install; the onboarding guide explains it.
+- The MSI installs to Program Files (writable only by administrators). The service's IPC check validates the agent path and signer, not a hash, so updates do not break it.
+- The release key is kept offline or in CI secrets, never on the server. A compromised server can only serve old signed manifests, not new code. Rollback protection: the service refuses manifests with a version lower than the installed one.
+
+### 8.7 Account recovery
+
+- Account recovery is mandatory (owner decision).
+- Password reset by email link (single use, short expiry). Parents who sign in with Google or Microsoft recover through that provider.
+- External logins link to an existing account only when the provider reports a verified email that matches; otherwise linking requires signing in to the existing account first.
+- A parent who lost access to their email is recovered through the other Admin of the family, who can remove and re-invite them. A family with a single Owner who lost email access is recovered only through a manual support process (documented runbook, identity verification). The product recommends adding a second parent as Admin.
+
+## 9. Scaling path (summary)
+
+Full detail in [deployment.md](deployment.md).
+
+| Stage | Trigger (indicative) | Change |
+|---|---|---|
+| 0 | MVP, <= tens of families | One VM, Docker Compose |
+| 1 | Memory or CPU pressure | Larger VM, same compose file |
+| 2 | Need for availability or more than one API instance | Database on its own VM or managed PostgreSQL (needs owner approval, it is not a container), API on Container Apps or Kubernetes, Redis backplane for SignalR |
+| 3 | Realtime load dominates | Split Realtime module into its own container, message broker between modules |
+
+Rules that keep this path open: stateless API (no local files, no in-memory session state except SignalR connections), configuration only through environment variables, all background jobs safe to run on several instances (database-based locking), no direct module-to-module table access.
+
+## 10. Repository layout
+
+```
+/AGENTS.md                  AI agent entry point
+/.agents/                   AI agent documentation and rules
+/docs/                      Project documentation (this folder)
+/src/Server/                API host and modules
+/src/Web/                   Blazor WebAssembly parent panel
+/src/Windows/               Windows service, agent, installer
+/src/Shared/                Contracts, policy engine, theming tokens
+/tests/                     Tests mirroring /src
+/deploy/                    Docker Compose, Caddy config, cloud-init, Bicep
+/build/                     CI and build scripts
+```
+
+## 11. Decided by the owner
+
+- Cloud-backed product from the MVP, not local-only.
+- Containers everywhere on the server side, start on Azure, keep portability.
+- Hosting budget $15/month in total, sized for <= 10 families at launch.
+- PostgreSQL; domain logic in backend code.
+- SignalR inside the API process, modular monolith in one container.
+- Target market EU (GDPR, EU hosting). Russia out of scope.
+- MVP release target: closed beta for about 10 families.
+- Code signing: free only (self-signed, pinned).
+- Daily limit mode is a per-child parent setting: shared across PCs or per PC.
+- Several PINs per family.
+- Client auto-update from the first release.
+- MFA not required for the closed beta, required for public launch.
+- Account recovery is mandatory. External login with common providers (Google first).
+- "Time is up" screen with custom or AI-generated images: post-MVP.
+- First platform story: memory footprint spike.
+
+## 12. Decided by the architect (owner may override)
+
+- Single VM with Docker Compose (only option that meets budget and the container constraint).
+- ASP.NET Core Identity plus OpenIddict, device authorization grant for PC pairing.
+- Blazor WebAssembly for the parent panel; Avalonia for the Windows agent.
+- Design tokens as the single theme source.
+- In `SharedAcrossDevices` mode usage is the sum of per-device time, with eventual consistency. `SharedAcrossDevices` is the default.
+- Family time zone as day boundary.
+- English and Russian UI from the start (resource files), more languages later.
+- PINs are labeled, up to 10 per family; PIN unlocks are audited grants that record the PIN used.
+- Overlay as a topmost window, backed by service logoff.
+- Update security: signed manifest (Ed25519) plus pinned self-signed publisher certificate.
+- External providers in the MVP: Google and Microsoft. Apple and others later.
+- Recovery through password reset, the external provider, or the second Admin; manual support runbook as last resort.
+- Hosting region: Azure West Europe.
+
+## 13. Left to the builder
+
+- Exact project and namespace names inside `/src`.
+- Logging library and format (structured JSON to stdout is required).
+- Choice of free uptime monitor and transactional email provider within the budget.
+- Native AOT versus self-contained single-file publishing for the Windows client, decided by a spike.
+- Exact grace periods, warning thresholds, and sync intervals (defaults above).

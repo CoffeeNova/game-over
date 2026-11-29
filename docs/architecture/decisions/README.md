@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-short-title.md`. A superseded ADR stays in place with status `Superseded by NNNN`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Modular monolith in one container | Accepted |
+| [0002](0002-postgresql.md) | PostgreSQL as the only database | Accepted |
+| [0003](0003-single-vm-docker-compose.md) | Single VM with Docker Compose on Azure | Accepted |
+| [0004](0004-self-hosted-signalr.md) | SignalR hosted inside the API process | Accepted |
+| [0005](0005-windows-client-service-agent.md) | Windows client as service plus per-session agent | Proposed |
+| [0006](0006-avalonia-agent-ui.md) | Avalonia for the Windows agent UI | Proposed |
+| [0007](0007-blazor-wasm-web-panel.md) | Blazor WebAssembly for the parent web panel | Proposed |
+| [0008](0008-identity-openiddict.md) | ASP.NET Core Identity and OpenIddict | Proposed |
+| [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Proposed |
+| [0010](0010-offline-first-sync.md) | Offline-first client with push-as-nudge sync | Proposed |
+| [0011](0011-license-agpl.md) | License AGPL-3.0 | Accepted |
+
+Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

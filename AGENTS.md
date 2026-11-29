@@ -1,0 +1,50 @@
+# AGENTS.md
+
+Entry point for AI agents in this repository. Read this file first, then follow the links.
+
+## Project
+
+Game Over (code name `GameOver`): a free parental-control product that joins parents' and children's devices into a family group. MVP: screen time control on Windows 11 per Windows user account, managed by parents through a cloud backend and a web panel.
+
+## Read before working
+
+1. `.agents/project-context.md`: system summary, key decisions, glossary.
+2. `.agents/workflow.md`: how to pick up work, definition of done, documentation duties.
+3. `.agents/rules/*.md`: scoped coding rules. Load every rule file whose `paths` matches files you touch.
+4. `docs/architecture/overview.md`: architecture source of truth. ADRs in `docs/architecture/decisions/`.
+5. `docs/backlog/`: epics, features, stories. Work only on items that exist there.
+
+## Hard rules
+
+- All code, comments, and documentation in English.
+- Never use em-dashes. Never hard-wrap Markdown paragraphs.
+- Follow `.editorconfig` for formatting. It wins over surrounding code.
+- Hosting budget is $15/month in total. Never add a paid resource or cloud-proprietary runtime service without owner approval, an ADR, and an update to `docs/architecture/cost-model.md`.
+- Every server-side component runs in a container and must stay portable between clouds.
+- Domain logic lives in backend code, not in the database.
+- Modules never access another module's tables or internals.
+- Security-sensitive code (auth, tokens, authorization scope, IPC, anti-tamper, crypto, PIN handling) requires tests, including negative and cross-family tests.
+- The repository is public, licensed AGPL-3.0-or-later ([ADR-0011](docs/architecture/decisions/0011-license-agpl.md)). Use only dependencies (NuGet, npm, container base images, anything shipped in an artifact) under licenses on the ADR-0011 allowlist. Never GPL-2.0-only, MS-RL, SSPL, BSL, non-commercial, source-available, or commercial components (for example Avalonia XPF, Plus, Pro). Check the license before adding a dependency; CI enforces `build/license-allowlist.json`.
+- Never commit secrets, keys, connection strings, or personal data. Never log personal data. Assume everything in the repository is read by the public, including children looking for bypasses: security must never depend on secrecy of the code.
+- Do not collect new kinds of data about children without updating `docs/architecture/security-and-privacy.md` and getting owner approval.
+- Architecture changes require a new or updated ADR.
+- Do not commit unless the owner asks or you work in a dedicated worktree.
+
+## Repository layout
+
+```
+AGENTS.md          this file
+.agents/           AI agent docs and scoped rules
+docs/              project documentation (architecture, product, backlog, operations)
+src/Server/        API host and modules
+src/Web/           Blazor WebAssembly parent panel
+src/Windows/       Windows service, agent, installer
+src/Shared/        contracts, policy engine, theme tokens
+tests/             tests mirroring src/
+deploy/            Docker Compose, Caddy, cloud-init, Bicep
+build/             CI and build scripts
+```
+
+## Commands
+
+Not defined yet. The platform epic (E01) adds build, test, and run commands here.

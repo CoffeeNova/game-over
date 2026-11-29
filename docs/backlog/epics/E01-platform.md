@@ -1,0 +1,144 @@
+# E01 Platform foundation
+
+Goal: a repository, build, and hosting platform that one developer and AI agents can work in safely, within $15/month.
+
+Architecture: [overview](../../architecture/overview.md), [deployment](../../architecture/deployment.md), [cost model](../../architecture/cost-model.md).
+
+| ID | Feature | Description | Release | Priority | Depends on |
+|---|---|---|---|---|---|
+| E01-F01 | Solution skeleton | `.editorconfig`, solution and project structure per the repository layout, module skeletons, shared projects, architecture tests that enforce module boundaries, AGENTS.md commands | MVP | Must | |
+| E01-F02 | Memory footprint spike | Run the full stack (Caddy, API with Identity, OpenIddict, SignalR, PostgreSQL) on a 1 GiB ARM64 VM under simulated load of 10 families; record results in the cost model; escalate to owner if it does not fit | MVP | Must | E01-F01 |
+| E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
+| E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, vulnerability scan, multi-arch images to GitHub Container Registry | MVP | Must | E01-F01 |
+| E01-F05 | Azure infrastructure | Bicep for VM, disk, IP, NSG, storage account in West Europe; cloud-init with Docker, swap, firewall, unattended upgrades, SSH hardening | MVP | Must | E01-F02 |
+| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag | MVP | Must | E01-F04, E01-F05 |
+| E01-F07 | Backups and restore | Nightly encrypted `pg_dump` to Blob Storage, 14-day retention, documented and tested restore | MVP | Must | E01-F05 |
+| E01-F08 | Observability | Structured logs without personal data, health endpoints, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
+| E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
+
+## Stories
+
+### E01-F01-S01 Repository basics
+Milestone: M0 | Status: Todo | Depends on: none
+
+Repository files every later story relies on.
+
+Acceptance criteria:
+- `LICENSE` with the full AGPL-3.0 text ([ADR-0011](../../architecture/decisions/0011-license-agpl.md)); `README.md` with project summary, license, and links to `docs/` and `AGENTS.md`.
+- `CONTRIBUTING.md`: contributions under AGPL-3.0-or-later with DCO sign-off (`Signed-off-by`), link to the dependency license rules.
+- `.editorconfig` (C#, XAML/AXAML, Razor, JSON, YAML, Markdown, Bicep), `.gitignore`, `.gitattributes` (LF for scripts and YAML, CRLF not forced).
+- `global.json` pins the .NET 10 SDK feature band; `Directory.Build.props` enables nullable, implicit usings, analyzers, `TreatWarningsAsErrors`; `Directory.Packages.props` enables central package management.
+- `dotnet build` of the empty solution succeeds on Windows and Linux.
+
+### E01-F01-S02 Server solution structure
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
+
+Acceptance criteria:
+- Projects: API host, one project per module (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime), `Shared/Contracts`, test projects mirroring them under `tests/`.
+- Each module exposes a registration entry point (services, endpoints, its own `DbContext` with its own PostgreSQL schema) called by the host.
+- API serves `/health/live` (process up) and `/health/ready` (database reachable); integration test covers both.
+- Configuration bound from environment variables only; startup fails fast with a clear message when a required setting is missing (tested).
+
+### E01-F01-S03 Shared and Windows project structure
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
+
+Acceptance criteria:
+- Projects: `Shared/Policy`, `Shared/Theming`, `Windows/Service`, `Windows/Agent` (Avalonia), `Windows/Core` (shared client logic), `Web/Panel` (Blazor WASM), each with a test project.
+- Windows projects target `net10.0-windows`; server and shared projects build on Linux without Windows projects (separate solution filters).
+
+### E01-F01-S04 Architecture tests
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
+
+Acceptance criteria:
+- Tests fail when a module references another module's internal types, when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
+- A deliberately broken reference in a test fixture proves each rule fails.
+
+Notes: use an OSI-licensed architecture testing library.
+
+### E01-F01-S05 Agent commands
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
+
+Acceptance criteria:
+- `AGENTS.md` "Commands" lists build, test, format, run API locally, run Windows service in console mode, start dev environment.
+- Each listed command was executed successfully on a clean clone.
+
+### E01-F02-S01 Memory footprint spike
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S05, E02-F05-S01
+
+Prove that the full stack fits a 1 GiB ARM64 VM, or escalate early.
+
+Acceptance criteria:
+- Temporary Standard_B2pts_v2 VM in West Europe runs Caddy, the API (Identity, OpenIddict, SignalR enabled), and PostgreSQL with tuned settings and container memory limits.
+- A load script simulates 70 SignalR connections, a device sync every 5 minutes per device, and parent panel requests, for at least 1 hour.
+- Peak and steady memory per container, swap usage, and p95 API latency recorded in `docs/architecture/cost-model.md` section 3.
+- Outcome recorded: fits, or does not fit with options for the owner. The VM is deleted after the spike.
+
+Notes: spike code lives in `spikes/memory/` and is not production code.
+
+### E01-F03-S01 Development compose stack
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S02
+
+Acceptance criteria:
+- `deploy/compose/docker-compose.dev.yml` starts PostgreSQL, a local mail catcher (OSI-licensed, for example Mailpit), and optionally the API and Caddy.
+- One documented command starts the stack; the API connects to the database; emails sent in dev appear in the mail catcher UI.
+
+### E01-F03-S02 Migration runner
+Milestone: M0 | Status: Todo | Depends on: E01-F03-S01
+
+Acceptance criteria:
+- The API binary supports a `migrate` command that applies migrations of all modules and exits; running it twice is a no-op.
+- The API never applies migrations at startup (test).
+- Dev compose runs `migrate` as a one-shot service before the API.
+
+### E01-F03-S03 Dev seed data
+Milestone: M1 | Status: Todo | Depends on: E03-F02-S01
+
+Acceptance criteria:
+- A `seed-dev` command creates a verified parent, a family, and two children; idempotent; refuses to run when the environment is not Development.
+
+### E01-F03-S04 Windows client against local API
+Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+
+Acceptance criteria:
+- The service runs in console mode with `--console` and a dev config pointing to the local API; documented in `AGENTS.md` commands.
+
+### E01-F03-S05 M1 end-to-end scenario
+Milestone: M1 | Status: Todo | Depends on: all other M1 stories
+
+Acceptance criteria:
+- The M1 acceptance scenario in [backlog README](../README.md) is written as a step-by-step manual test in `docs/operations/test-scenarios/m1-walking-skeleton.md` and passes on a Windows 11 VM against the dev environment.
+
+### E01-F04-S01 Pull request build
+Milestone: M0 | Status: Todo | Depends on: E01-F01-S03
+
+Acceptance criteria:
+- GitHub Actions workflow on pull requests: server and shared projects build and run unit tests on Ubuntu; Windows projects build and test on a Windows runner.
+- The workflow fails on any compiler warning or failing test.
+
+### E01-F04-S02 Integration tests in CI
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S02
+
+Acceptance criteria:
+- Integration tests run with PostgreSQL via Testcontainers on the Ubuntu runner; health endpoint tests run in CI.
+
+### E01-F04-S03 Formatting and analyzers
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+
+Acceptance criteria:
+- CI runs `dotnet format --verify-no-changes`; a misformatted file fails the build.
+
+### E01-F04-S04 Dependency license check
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+
+Acceptance criteria:
+- CI lists licenses of all NuGet (and later npm) dependencies, including transitive ones, and fails when a license is not on the allowlist in `build/license-allowlist.json`, which mirrors ADR-0011.
+- Build-only tools that are never shipped (for example WiX) are listed separately with a reason.
+- A DCO check fails pull requests with commits lacking `Signed-off-by`.
+- Exceptions require an entry with a reason in the allowlist file.
+
+### E01-F04-S05 Container images
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+
+Acceptance criteria:
+- On main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, uses a pinned base image digest, and is pushed to GitHub Container Registry with commit SHA and `main` tags.
+- An image vulnerability scan (OSI-licensed scanner) runs; critical findings fail the workflow.

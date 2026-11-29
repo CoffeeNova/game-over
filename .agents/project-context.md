@@ -1,0 +1,42 @@
+# Project Context
+
+Terse summary for agents. Details: `docs/architecture/overview.md`.
+
+## System
+
+- Backend: ASP.NET Core (.NET 10) modular monolith in one container. REST `/api/v1`, SignalR `/hubs/family`, OAuth server (OpenIddict) `/connect`.
+- Database: PostgreSQL in a container, EF Core + Npgsql, one schema per module, JSONB for flexible data.
+- Edge: Caddy (TLS, static web panel, reverse proxy, client downloads).
+- Hosting: one Azure ARM64 VM with Docker Compose. Images must be multi-arch (`linux/amd64`, `linux/arm64`).
+- Web panel: Blazor WebAssembly, responsive, OAuth code + PKCE.
+- Windows client: LocalSystem service (authority) + Avalonia agent per user session (UI, idle detection). Named pipe IPC with ACL.
+- Shared: contracts, policy engine (same evaluation on server and client), theme tokens (generate CSS and Avalonia resources).
+
+## Modules
+
+Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime.
+
+## Key principles
+
+- Public open-source repository. OSI-licensed dependencies only. No security through obscurity.
+- Client is offline-first. Server sends nudges; client pulls state via one sync endpoint.
+- Time accounting uses a monotonic clock, server time, and the family time zone. Never trust device clock or device time zone.
+- Agent has no authority. Service enforces even if the agent is killed.
+- Everything family-scoped is filtered by family membership centrally.
+- Data minimization: no app names, URLs, window titles, screenshots, keystrokes, location in the MVP.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Family | Group of parents, children, devices |
+| Owner / Admin | Parent roles. Both manage everything; only Owner deletes the family or removes an admin |
+| Child profile | A child in a family. No account, no email, no credentials |
+| Device | A paired PC |
+| Device account | A Windows user account (by SID) on a device, optionally mapped to a child profile |
+| Policy | Versioned screen time rules of a child (daily limit per weekday, allowed time windows) |
+| Time grant | Extra minutes for a child for one day |
+| Time request | Child's request for extra time, approved or declined by a parent |
+| Usage interval | A period of counted active use of a device account |
+| Tamper event | Detected bypass attempt or suspicious state on a device |
+| Nudge | SignalR message telling a client to sync; carries no state |

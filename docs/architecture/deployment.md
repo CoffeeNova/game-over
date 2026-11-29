@@ -1,0 +1,55 @@
+# Deployment and Scaling
+
+## 1. MVP topology
+
+One Azure VM (Standard_B2pts_v2, ARM64, Ubuntu Server LTS) running Docker Compose:
+
+| Container | Image | Exposed |
+|---|---|---|
+| `caddy` | Official Caddy image | 80, 443 (public) |
+| `api` | Built in CI, `linux/arm64` | Internal network only |
+| `postgres` | Official PostgreSQL image | Internal network only |
+| `backup` | Small job image: `pg_dump`, encrypt, upload to Blob | None |
+
+The VM uses an ARM64 CPU, so every image must be built or available for `linux/arm64`. CI builds multi-arch images (`linux/amd64` and `linux/arm64`) so the same images run on any cloud.
+
+Persistent data: PostgreSQL data and Caddy certificates in named Docker volumes on the OS disk.
+
+## 2. Provisioning
+
+- Azure resources (resource group, VM, disk, public IP, network security group, storage account) are defined in Bicep under `/deploy/azure`.
+- The VM is configured with cloud-init under `/deploy/cloud-init` (Docker, swap, unattended upgrades, firewall, non-root deploy user). Cloud-init is portable to other clouds.
+- Application stack: `/deploy/compose/docker-compose.yml` and `/deploy/compose/Caddyfile`. Secrets come from an environment file on the VM, never from the repository.
+
+## 3. CI/CD (GitHub Actions, assumed)
+
+- On pull request: build, unit and integration tests (PostgreSQL via Testcontainers), lint, image vulnerability scan.
+- On merge to main: build and push multi-arch images to GitHub Container Registry, deploy to the VM over SSH (`docker compose pull && docker compose up -d`), run database migrations as a one-shot container before the API starts, smoke test `/health`.
+- Windows client: build, sign (see [cost-model.md](cost-model.md)), produce MSI, publish MSI and an update manifest that Caddy serves from `/downloads`.
+
+## 4. Operations
+
+- Health: `/health/live` and `/health/ready` endpoints; external free uptime monitor (to be selected).
+- Logs: structured JSON to stdout, Docker log rotation, no personal data in logs.
+- Backups: nightly encrypted `pg_dump` to Blob Storage, 14-day retention, monthly restore test documented in a runbook.
+- Updates: OS security updates unattended; container base images refreshed weekly by CI.
+- Runbooks in `/docs/operations/` (created in the platform epic): deploy, rollback, restore, rotate secrets, move to another cloud.
+
+## 5. Moving to another cloud
+
+1. Provision a Linux VM with cloud-init from `/deploy/cloud-init`.
+2. Copy the environment file, restore the latest backup into the new PostgreSQL container.
+3. Start the compose stack, switch DNS.
+
+Blob Storage for backups is the only Azure-specific dependency; it is accessed through an S3-compatible or pluggable storage abstraction in the backup job.
+
+## 6. Scaling stages
+
+| Stage | Indicative trigger | Change | Code changes |
+|---|---|---|---|
+| 0 | MVP | One VM | None |
+| 1 | Memory or CPU pressure on the VM | Larger VM (owner approval for budget) | None |
+| 2 | Need for more than one API instance or higher availability | PostgreSQL on its own VM (container) or managed PostgreSQL (needs owner approval, not a container); API on Azure Container Apps or Kubernetes with 2+ replicas; Redis backplane for SignalR | Configuration only |
+| 3 | Realtime traffic dominates | Realtime module as a separate container; message broker (for example RabbitMQ or Redis Streams) replaces in-memory domain events | New adapter for events; module code unchanged |
+
+Invariants that keep these stages cheap: stateless API, environment-based configuration, idempotent background jobs with database-based locking, modules that never read each other's tables, migrations decoupled from API startup.

@@ -1,0 +1,109 @@
+# E06 Windows service
+
+Goal: a LocalSystem service that reliably counts and enforces screen time per Windows account, online and offline.
+
+Architecture: [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md), [ADR-0010](../../architecture/decisions/0010-offline-first-sync.md), [overview](../../architecture/overview.md) sections 6.5, 8.3, 8.5.
+
+| ID | Feature | Description | Release | Priority | Depends on |
+|---|---|---|---|---|---|
+| E06-F01 | Service host | .NET Windows service, LocalSystem, recovery options, configuration, logging, publishing spike (Native AOT or single-file) | MVP | Must | E01-F01 |
+| E06-F02 | Session tracking | Session change notifications, SID resolution, active console session, lock and unlock, fast user switching, RDP | MVP | Must | E06-F01 |
+| E06-F03 | Time accounting | Monotonic accounting per SID, idle from agent, sleep and hibernate, day boundary from server time and family time zone | MVP | Must | E06-F02, E05-F01 |
+| E06-F04 | Enforcement | Warnings at 15, 5, 1 minutes; overlay at zero or outside allowed hours; logoff backstop after grace period; enforcement at logon | MVP | Must | E06-F03, E06-F08 |
+| E06-F05 | Protected local storage | SQLite with SYSTEM-only ACL, DPAPI for credentials, HMAC over state | MVP | Must | E06-F01 |
+| E06-F06 | Sync client | Sync endpoint client, periodic and nudge-triggered sync, offline queue with idempotent uploads of usage and events | MVP | Must | E06-F05, E02-F05 |
+| E06-F07 | Realtime client | SignalR connection with device token, reconnect with backoff, nudge handling | MVP | Must | E06-F06, E11-F01 |
+| E06-F08 | Agent launch and supervision | Start the agent in each interactive session with the user's token, restart on exit, heartbeat | MVP | Must | E06-F02 |
+| E06-F09 | Local PIN unlock | Verify PIN against synced hashes, shared backoff, create local grant with PIN ID | MVP | Must | E06-F05, E03-F05 |
+
+## Stories
+
+Every story that touches sessions or enforcement adds its cases to the manual checklist `docs/operations/test-scenarios/windows-sessions.md` (created by E06-F02-S01).
+
+### E06-F01-S01 Service host
+Milestone: M1 | Status: Todo | Depends on: E01-F01-S03
+
+Acceptance criteria:
+- .NET generic host running as a Windows service (LocalSystem) and in console mode with `--console`.
+- Rolling file logs in the service's ProgramData folder, no personal data; configuration from `appsettings.json` plus machine-level overrides.
+- Graceful stop within 10 seconds; unit-testable composition (no static singletons).
+
+### E06-F01-S02 Developer install scripts
+Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+
+Acceptance criteria:
+- `build/windows/dev-install.ps1` publishes service and agent to Program Files, registers the service with automatic start and restart-on-failure recovery, and `dev-uninstall.ps1` removes everything. Both require elevation and say so.
+
+Notes: replaced by the MSI in E12; kept for development.
+
+### E06-F05-S01 Protected local storage
+Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+
+Acceptance criteria:
+- SQLite database in `%ProgramData%\GameOver\` whose folder ACL grants full control only to SYSTEM and Administrators, inheritance disabled; created at first start and repaired if loosened (test on a temp folder).
+- Device credential stored encrypted with DPAPI machine scope plus additional entropy.
+- Schema migrations for the local database run at service start.
+
+Notes: HMAC over state is M2 (E08).
+
+### E06-F02-S01 Session tracking
+Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+
+Acceptance criteria:
+- The service handles `SERVICE_CONTROL_SESSIONCHANGE` (logon, logoff, lock, unlock, console connect and disconnect, remote connect and disconnect) and enumerates existing sessions at startup.
+- A session model exposes for each session: SID, active console or not, locked or not.
+- Logic is behind an interface with a fake implementation; unit tests cover fast user switching between two children and lock and unlock sequences.
+- Manual checklist created and run on a Windows 11 VM with two standard accounts.
+
+### E06-F08-S01 Agent launch and supervision
+Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
+
+Acceptance criteria:
+- For every interactive session the service starts the agent with the session user's token (`WTSQueryUserToken`, `CreateProcessAsUser`) from the install folder.
+- If the agent exits, it is restarted with backoff (1, 2, 5, 10 seconds, then every 10 seconds).
+- The service tracks agent heartbeat per session (from E07-F01-S01).
+
+### E06-F03-S01 Time accounting
+Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01
+
+Acceptance criteria:
+- For each mapped SID, time accrues only while its session is the active console session and unlocked.
+- Accounting uses `QueryUnbiasedInterruptTime` deltas, so sleep, hibernate, and wall clock changes do not add or remove time (tests with a fake clock).
+- Usage is persisted at least every 30 seconds and as closed intervals with client-generated IDs; a crash loses at most 30 seconds.
+
+Notes: idle detection is M2.
+
+### E06-F03-S02 Day boundary from server time
+Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01
+
+Acceptance criteria:
+- The service keeps an offset between server time (from the last sync) and the monotonic clock, and computes "now" and the local date from it and the family time zone.
+- Before the first successful sync the device clock is used and the state is flagged as unverified.
+- Usage is attributed to the correct local date across midnight (test).
+
+### E06-F06-S01 Sync endpoint (server)
+Milestone: M1 | Status: Todo | Depends on: E04-F02-S01, E05-F02-S01
+
+Acceptance criteria:
+- `POST /api/v1/devices/me/sync` accepts usage intervals (idempotent by interval ID) and returns: server time, family time zone, account mapping, policies of mapped children, today's grants, and a sync cursor.
+- Duplicate uploads do not double-count (test); intervals for unmapped or foreign SIDs are rejected.
+- The Usage module stores intervals and maintains daily totals per device account.
+
+### E06-F06-S02 Sync client and offline queue
+Milestone: M1 | Status: Todo | Depends on: E06-F06-S01, E04-F01-S03, E06-F03-S01
+
+Acceptance criteria:
+- The service syncs at startup, every 5 minutes, and after pairing; refreshes the access token when needed.
+- Unsent intervals stay in the local database and are retried with exponential backoff; nothing is lost during a 24-hour offline period (test with a fake server).
+- The last successful sync payload is stored and used for enforcement while offline.
+
+### E06-F04-S01 Basic enforcement
+Milestone: M1 | Status: Todo | Depends on: E06-F03-S02, E06-F06-S02, E06-F08-S01, E07-F04-S01
+
+Acceptance criteria:
+- The policy engine is evaluated for the active mapped SID every 5 seconds and on every session or sync change.
+- When time is up the service tells the agent to show the overlay; when the agent does not confirm the overlay within 30 seconds, the session is logged off (`WTSLogoffSession`).
+- A child who signs in without time left gets the overlay immediately, then the same backstop.
+- Unmapped accounts are never affected (test).
+
+Notes: warnings, allowed windows, and grants on the PC are M2.

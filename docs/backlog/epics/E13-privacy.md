@@ -1,0 +1,14 @@
+# E13 Privacy and compliance
+
+Goal: the closed beta meets GDPR basics for EU families.
+
+Architecture: [security](../../architecture/security-and-privacy.md) section 7.
+
+| ID | Feature | Description | Release | Priority | Depends on |
+|---|---|---|---|---|---|
+| E13-F01 | Privacy notice and beta terms | Short notice listing data, purposes, sub-processors, retention; acceptance at sign-up; guardian confirmation when adding children | MVP | Must | E02-F01 |
+| E13-F02 | Data export | Parent exports all family data as JSON | MVP | Must | E03-F01 |
+| E13-F03 | Account and family deletion | Hard delete with backup expiry; covers external-login accounts | MVP | Must | E03-F07 |
+| E13-F04 | Retention jobs | Usage intervals 90 days then aggregates, aggregates and audit 1 year, idempotent scheduled jobs | MVP | Must | E05-F02 |
+| E13-F05 | Records of processing | Owner-maintained record in `docs/operations/` | MVP | Should | |
+| E13-F06 | Legal review | Professional review of notice, terms, and processing before public launch | Public | Must | E13-F01 |

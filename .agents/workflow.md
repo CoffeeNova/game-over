@@ -1,0 +1,32 @@
+# Workflow
+
+## Work items
+
+- Hierarchy: Epic (`E01`) > Feature (`E01-F01`) > Story (`E01-F01-S01`). Files live in `docs/backlog/`.
+- Release tags on features: `MVP`, `Post-MVP`. Priority inside MVP: `Must`, `Should`, `Could`.
+- Pick a story whose dependencies are done. If a story is unclear or conflicts with the architecture, stop and ask the owner instead of guessing.
+
+## Before coding
+
+1. Read the story, its feature, and the linked architecture sections.
+2. Load matching `.agents/rules/*.md`.
+3. Write down verifiable acceptance checks (tests) before implementation.
+
+## Definition of done
+
+- Acceptance criteria of the story are met and covered by automated tests.
+- Build, tests, and formatters pass locally.
+- No new warnings in touched projects.
+- Docs updated when behavior, configuration, API, data, or architecture changed (overview, ADR, security, cost model, runbooks).
+- Story status updated in the backlog file.
+
+## Documentation duties
+
+- `docs/` is for humans: architecture, product, backlog, operations.
+- `.agents/` is for agents: context and rules. Keep it terse; no duplication of `docs/`, link instead.
+- New architecture decision: add an ADR and update the index in `docs/architecture/decisions/README.md`.
+
+## Commits
+
+- Do not commit unless the owner asks or you work in a dedicated worktree.
+- Message format: Conventional Commits subject in imperative mood, optional body of past-tense bullets. No test counts or "tests pass" statements.
