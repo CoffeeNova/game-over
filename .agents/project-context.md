@@ -4,7 +4,7 @@ Terse summary for agents. Details: `docs/architecture/overview.md`.
 
 ## System
 
-- Backend: ASP.NET Core (.NET 10) modular monolith in one container. REST `/api/v1`, SignalR `/hubs/family`, OAuth server (OpenIddict) `/connect`.
+- Backend: ASP.NET Core (.NET 11, C# 15) modular monolith in one container. REST `/api/v1`, SignalR `/hubs/family`, OAuth server (OpenIddict) `/connect`.
 - Database: PostgreSQL in a container, EF Core + Npgsql, one schema per module, JSONB for flexible data.
 - Edge: Caddy (TLS, static web panel, reverse proxy, client downloads).
 - Hosting: one Azure ARM64 VM with Docker Compose. Images must be multi-arch (`linux/amd64`, `linux/arm64`).

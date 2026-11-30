@@ -27,7 +27,8 @@ Acceptance criteria:
 - `LICENSE` with the full AGPL-3.0 text ([ADR-0011](../../architecture/decisions/0011-license-agpl.md)); `README.md` with project summary, license, and links to `docs/` and `AGENTS.md`.
 - `CONTRIBUTING.md`: contributions under AGPL-3.0-or-later with DCO sign-off (`Signed-off-by`), link to the dependency license rules.
 - `.editorconfig` (C#, XAML/AXAML, Razor, JSON, YAML, Markdown, Bicep), `.gitignore`, `.gitattributes` (LF for scripts and YAML, CRLF not forced).
-- `global.json` pins the .NET 10 SDK feature band; `Directory.Build.props` enables nullable, implicit usings, analyzers, `TreatWarningsAsErrors`; `Directory.Packages.props` enables central package management.
+- `global.json` pins the .NET 11 SDK feature band ([ADR-0012](../../architecture/decisions/0012-dotnet-11-csharp-15.md)); `Directory.Build.props` enables nullable, implicit usings, analyzers, `TreatWarningsAsErrors`; `Directory.Packages.props` enables central package management.
+- `.config/dotnet-tools.json` pins CSharpier; `.csharpierrc` sets `printWidth: 120`; `dotnet tool restore` followed by `dotnet csharpier check .` passes and runs in CI ([csharp-style.md](../../../.agents/rules/csharp-style.md)).
 - `dotnet build` of the empty solution succeeds on Windows and Linux.
 
 ### E01-F01-S02 Server solution structure
@@ -44,7 +45,7 @@ Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
 
 Acceptance criteria:
 - Projects: `Shared/Policy`, `Shared/Theming`, `Windows/Service`, `Windows/Agent` (Avalonia), `Windows/Core` (shared client logic), `Web/Panel` (Blazor WASM), each with a test project.
-- Windows projects target `net10.0-windows`; server and shared projects build on Linux without Windows projects (separate solution filters).
+- Windows projects target `net11.0-windows`; server and shared projects build on Linux without Windows projects (separate solution filters).
 
 ### E01-F01-S04 Architecture tests
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
@@ -125,7 +126,7 @@ Acceptance criteria:
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
 
 Acceptance criteria:
-- CI runs `dotnet format --verify-no-changes`; a misformatted file fails the build.
+- CI runs `dotnet csharpier check .` (whitespace and wrapping, [csharp-style.md](../../../.agents/rules/csharp-style.md)) and `dotnet format style --verify-no-changes` plus `dotnet format analyzers --verify-no-changes` (code style and analyzer rules, no whitespace); a misformatted file fails the build.
 
 ### E01-F04-S04 Dependency license check
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01

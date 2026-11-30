@@ -10,7 +10,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 
 1. `.agents/project-context.md`: system summary, key decisions, glossary.
 2. `.agents/workflow.md`: how to pick up work, definition of done, documentation duties.
-3. `.agents/rules/*.md`: scoped coding rules. Load every rule file whose `paths` matches files you touch.
+3. `.agents/rules/*.md`: scoped coding rules. Load every rule file whose `paths` matches files you touch. Before writing or editing any `.cs` or `.razor` file, read `.agents/rules/csharp.md` and `.agents/rules/csharp-style.md`. OpenCode loads all rule files automatically through `opencode.json`; other agents (GitHub Copilot) must read them as described here.
 4. `docs/architecture/overview.md`: architecture source of truth. ADRs in `docs/architecture/decisions/`.
 5. `docs/backlog/`: epics, features, stories. Work only on items that exist there.
 
@@ -34,6 +34,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 
 ```
 AGENTS.md          this file
+opencode.json      OpenCode config: loads .agents/rules/*.md
 .agents/           AI agent docs and scoped rules
 docs/              project documentation (architecture, product, backlog, operations)
 src/Server/        API host and modules

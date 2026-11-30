@@ -1,0 +1,75 @@
+---
+paths: "src/**/*.cs, src/**/*.razor, tests/**/*.cs"
+---
+
+# C# style rules
+
+The owner's house style. Applies together with `csharp.md` (language features); when both cover a topic, the newer language feature wins unless this file says otherwise.
+
+## Expected errors are values ([ADR-0013](../../docs/architecture/decisions/0013-expected-errors-as-unions.md))
+
+- Model an expected failure (not found, invalid input, conflict, forbidden, expired) as a return value. Never throw and catch exceptions for it. Do not use `OneOf` or other result libraries: use `union`.
+- Shared error records live in `src/Shared/Contracts/Errors`: `NotFoundError`, `ValidationError(IReadOnlyList<string> Errors)`, `ConflictError`, `ForbiddenError`. Add operation-specific errors as `sealed record` next to the operation. Every error type ends with `Error`, which also avoids clashes with `Microsoft.AspNetCore.Http.HttpResults.NotFound` and `Conflict`.
+- One `union` per operation, listing exactly the success type and the errors it can return. The union has the same accessibility as the interface that returns it:
+  ```csharp
+  public union PairDeviceResult(DeviceModel, NotFoundError, CodeExpiredError, FamilyFullError);
+
+  public async Task<PairDeviceResult> PairDevice(PairDeviceRequest request, CancellationToken cancellationToken)
+  {
+      var code = await _pairingCodes.Find(request.Code, cancellationToken);
+      if (code is null)
+          return new NotFoundError();
+      ...
+  }
+  ```
+- Propagate with an early return, not with nested `switch`: `if (familyResult is NotFoundError notFound) return notFound;`.
+- Translate errors to HTTP only in the endpoint, with an exhaustive `switch` expression. Add a `null` arm for the default (empty) union value, never `_`:
+  ```csharp
+  return result switch
+  {
+      DeviceModel device => TypedResults.Ok(DeviceMapper.ToResponse(device)),
+      NotFoundError => TypedResults.NotFound(),
+      CodeExpiredError or FamilyFullError => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict),
+      null => throw new UnreachableException(),
+  };
+  ```
+- Exceptions are for programmer errors (`ArgumentNullException.ThrowIfNull`), broken invariants, and infrastructure failures. Services do not `catch (Exception)`; the global exception handler logs and returns 500. Catch a specific exception only to turn it into an expected error (for example a unique-key violation into `ConflictError`).
+
+## Structure
+
+- Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`).
+- Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
+- Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
+
+## Types and members
+
+- Data (DTOs, models, errors, events): `record`, positional when short.
+- Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
+- Member order: fields, constants, constructor, public members, private members.
+
+## Naming
+
+- Private fields `_camelCase`; constants PascalCase.
+- DTO suffixes: `Model` (service layer), `Request` and `Response` (API).
+- No `Async` suffix on methods returning `Task` or `ValueTask` (`GetCustomers`, not `GetCustomersAsync`). Keep the suffix only when overriding or implementing a framework member that has it (`ExecuteAsync`).
+- `CancellationToken cancellationToken` is the last parameter of every asynchronous method and is passed to every call that accepts it.
+
+## Logging
+
+- Structured templates with named placeholders: `_logger.LogError(ex, "{OperationName} operation failed.", nameof(PairDevice));`. Never interpolate values into the message. Never log personal data.
+
+## Mapping
+
+- Mapperly source-generated mappers (`[Mapper] internal static partial class DeviceMapper`). No AutoMapper or Mapster. Hand-written mapping only where Mapperly cannot express it.
+
+## Tests
+
+- NUnit, Shouldly for assertions, NSubstitute for test doubles, AutoFixture with `AutoNSubstituteCustomization` for test data. Testcontainers for integration tests against PostgreSQL.
+- Test name: `Method_Outcome_WhenCondition`, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`.
+- Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
+- Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
+
+## Formatting
+
+- CSharpier with `printWidth: 120` formats all C# files; never hand-format against it.
+- Before finishing, format the files you changed. If `csharpier --version` works, use the global install: `csharpier format <paths>`. Otherwise run `dotnet tool restore` (installs the version pinned in `.config/dotnet-tools.json`) and use `dotnet csharpier format <paths>`.

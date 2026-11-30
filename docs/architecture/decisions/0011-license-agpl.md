@@ -25,7 +25,9 @@ Allowed licenses (compatible with AGPL-3.0 when combined): MIT, BSD-2-Clause, BS
 
 Forbidden in shipped artifacts: GPL-2.0-only, MS-RL, EPL-1.0, SSPL, BSL, Commons Clause, any non-commercial or source-available license. The FSF lists MS-RL as GPL-incompatible.
 
-Core stack (verified 2026-11-29): .NET runtime, ASP.NET Core, EF Core, Avalonia, Mailpit, Testcontainers (MIT); OpenIddict, Caddy, xUnit v3 (Apache-2.0); Npgsql, Npgsql EF Core provider, PostgreSQL (PostgreSQL license). Avalonia's commercial products (XPF, Plus, Pro, Enterprise) must not be used; the framework itself is MIT ([pricing](https://avaloniaui.net/pricing)).
+Core stack (verified 2026-11-29): .NET runtime, ASP.NET Core, EF Core, Avalonia, Mailpit, Testcontainers (MIT); OpenIddict, Caddy (Apache-2.0); Npgsql, Npgsql EF Core provider, PostgreSQL (PostgreSQL license). Avalonia's commercial products (XPF, Plus, Pro, Enterprise) must not be used; the framework itself is MIT ([pricing](https://avaloniaui.net/pricing)).
+
+Code style and test stack (verified 2026-11-30 from NuGet license metadata): NUnit, NUnit3TestAdapter, AutoFixture, AutoFixture.AutoNSubstitute, CSharpier (MIT); Shouldly, NSubstitute (BSD-3-Clause); Riok.Mapperly (Apache-2.0).
 
 ## WiX Toolset
 

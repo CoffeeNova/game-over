@@ -92,7 +92,7 @@ flowchart LR
 
 ### 6.1 Backend: modular monolith ([ADR-0001](decisions/0001-modular-monolith.md))
 
-One ASP.NET Core process (.NET 10 LTS) in one container. Modules have explicit boundaries: each owns its tables and exposes an internal interface; no module reads another module's tables.
+One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15.md)) in one container. Modules have explicit boundaries: each owns its tables and exposes an internal interface; no module reads another module's tables.
 
 | Module | Responsibility |
 |---|---|
@@ -123,7 +123,7 @@ Blazor WebAssembly SPA, responsive so it works on phones. Uses OAuth 2.0 authori
 
 ### 6.5 Windows client ([ADR-0005](decisions/0005-windows-client-service-agent.md), [ADR-0006](decisions/0006-avalonia-agent-ui.md))
 
-Two processes, both .NET 10:
+Two processes, both .NET 11:
 
 - **Service** (Windows Service, LocalSystem). The authority on the PC. Tracks sessions, accounts time per Windows account (by SID), evaluates policy, enforces, stores state, syncs with the server, launches and supervises agents, detects tampering. Has no UI.
 - **Agent** (Avalonia, one instance per interactive user session, launched by the service into the session). Shows remaining time in the tray, warnings, the "time is up" overlay, the "request more time" button, the local parent PIN prompt, theme selection. Detects user idle time, which can only be measured inside the session. Holds no authority: if it is killed, the service still enforces.

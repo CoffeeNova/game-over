@@ -15,5 +15,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Proposed |
 | [0010](0010-offline-first-sync.md) | Offline-first client with push-as-nudge sync | Proposed |
 | [0011](0011-license-agpl.md) | License AGPL-3.0 | Accepted |
+| [0012](0012-dotnet-11-csharp-15.md) | .NET 11 and C# 15 | Accepted |
+| [0013](0013-expected-errors-as-unions.md) | Expected errors as union return values | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.
