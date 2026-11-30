@@ -14,7 +14,7 @@ Terse summary for agents. Details: `docs/architecture/overview.md`.
 
 ## Modules
 
-Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime.
+Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime. Each is split into Clean Architecture projects (Domain, Application, Infrastructure, Api, Contracts) with vertical slices and Mediator ([ADR-0014](../docs/architecture/decisions/0014-clean-architecture-modules.md)).
 
 ## Key principles
 

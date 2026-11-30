@@ -105,7 +105,9 @@ One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15
 | Notifications | Email and in-app notifications to parents |
 | Realtime | SignalR hub, connection groups per family and per device ([ADR-0004](decisions/0004-self-hosted-signalr.md)) |
 
-Cross-module communication is in-process (interfaces and in-memory domain events). The Realtime module subscribes to domain events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
+Cross-module communication is in-process: synchronous calls through interfaces in each module's `Contracts` project, and in-memory integration events. Domain events stay inside their module. The Realtime module subscribes to integration events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
+
+Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
 
 API style: REST with JSON, versioned under `/api/v1`. Contracts (DTOs) live in a shared project used by the server, the web panel, and the Windows client.
 
@@ -302,7 +304,7 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 
 ## 13. Left to the builder
 
-- Exact project and namespace names inside `/src`.
+- Exact project and namespace names inside `/src` beyond the module structure in [ADR-0014](decisions/0014-clean-architecture-modules.md).
 - Logging library and format (structured JSON to stdout is required).
 - Choice of free uptime monitor and transactional email provider within the budget.
 - Native AOT versus self-contained single-file publishing for the Windows client, decided by a spike.

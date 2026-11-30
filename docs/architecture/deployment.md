@@ -50,6 +50,6 @@ Blob Storage for backups is the only Azure-specific dependency; it is accessed t
 | 0 | MVP | One VM | None |
 | 1 | Memory or CPU pressure on the VM | Larger VM (owner approval for budget) | None |
 | 2 | Need for more than one API instance or higher availability | PostgreSQL on its own VM (container) or managed PostgreSQL (needs owner approval, not a container); API on Azure Container Apps or Kubernetes with 2+ replicas; Redis backplane for SignalR | Configuration only |
-| 3 | Realtime traffic dominates | Realtime module as a separate container; message broker (for example RabbitMQ or Redis Streams) replaces in-memory domain events | New adapter for events; module code unchanged |
+| 3 | Realtime traffic dominates | Realtime module as a separate container; message broker (for example RabbitMQ or Redis Streams) replaces in-memory integration events | New adapter for events; module code unchanged |
 
 Invariants that keep these stages cheap: stateless API, environment-based configuration, idempotent background jobs with database-based locking, modules that never read each other's tables, migrations decoupled from API startup.

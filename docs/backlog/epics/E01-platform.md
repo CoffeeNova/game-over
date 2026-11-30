@@ -35,8 +35,11 @@ Acceptance criteria:
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
 
 Acceptance criteria:
-- Projects: API host, one project per module (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime), `Shared/Contracts`, test projects mirroring them under `tests/`.
+- Projects per [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md): API host; building blocks `Domain` (including `IError` and shared error records), `Contracts`, `Application`, `Infrastructure`, `Api`; for each module (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime) only the layers it needs among `Domain`, `Application`, `Infrastructure`, `Api`, `Contracts`; `Shared/Contracts`. Solution folders mirror directories; `server.slnf` builds on Linux.
+- Tests under `tests/` mirror modules: one unit test project and one integration test project per module.
 - Each module exposes a registration entry point (services, endpoints, its own `DbContext` with its own PostgreSQL schema) called by the host.
+- Mediator source generator wired in the host; a sample command in one module passes through the logging and transaction behaviors (test). The two open points of ADR-0014 (internal handlers across assemblies, error detection in the transaction behavior) are resolved and the outcome recorded in the ADR.
+- Generic `IRepository<T>`, `IReadRepository<T>`, and `IUnitOfWork` implemented in `BuildingBlocks` with Ardalis.Specification and an evaluator without `IgnoreQueryFilters`; integration test against PostgreSQL.
 - API serves `/health/live` (process up) and `/health/ready` (database reachable); integration test covers both.
 - Configuration bound from environment variables only; startup fails fast with a clear message when a required setting is missing (tested).
 
@@ -44,14 +47,14 @@ Acceptance criteria:
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
 
 Acceptance criteria:
-- Projects: `Shared/Policy`, `Shared/Theming`, `Windows/Service`, `Windows/Agent` (Avalonia), `Windows/Core` (shared client logic), `Web/Panel` (Blazor WASM), each with a test project.
-- Windows projects target `net11.0-windows`; server and shared projects build on Linux without Windows projects (separate solution filters).
+- Projects: `Shared/Policy`, `Shared/Theming`, `Windows/Service`, `Windows/Agent` (Avalonia), `Windows/Core` (shared client logic and ports for operating system functions, [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md)), `Web/Panel` (Blazor WASM), each with a test project.
+- `Windows/Service` and `Windows/Agent` target `net11.0-windows`; `Windows/Core` targets `net11.0` so its tests run on Linux. Server and shared projects build on Linux without Windows projects (separate solution filters).
 
 ### E01-F01-S04 Architecture tests
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
-- Tests fail when a module references another module's internal types, when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
+- Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
 - A deliberately broken reference in a test fixture proves each rule fails.
 
 Notes: use an OSI-licensed architecture testing library.

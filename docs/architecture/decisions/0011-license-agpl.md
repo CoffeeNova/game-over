@@ -29,6 +29,8 @@ Core stack (verified 2026-11-29): .NET runtime, ASP.NET Core, EF Core, Avalonia,
 
 Code style and test stack (verified 2026-11-30 from NuGet license metadata): NUnit, NUnit3TestAdapter, AutoFixture, AutoFixture.AutoNSubstitute, CSharpier (MIT); Shouldly, NSubstitute (BSD-3-Clause); Riok.Mapperly (Apache-2.0).
 
+Module architecture ([ADR-0014](0014-clean-architecture-modules.md), verified 2026-11-30 from NuGet metadata): Ardalis.Specification, Ardalis.Specification.EntityFrameworkCore, Mediator.Abstractions, Mediator.SourceGenerator (MIT). MediatR 13 and later is not allowed (RPL-1.5 or commercial, [Lucky Penny FAQ](https://luckypennysoftware.com/faq)).
+
 ## WiX Toolset
 
 WiX is licensed under MS-RL ([license](https://github.com/wixtoolset/wix/blob/main/LICENSE.TXT)), which is GPL-incompatible. It is used only as a build tool. The MSI must contain only our files and standard MSI tables (`ServiceInstall`, `ServiceControl`, registry, files), with no WiX extension custom action DLLs or other WiX runtime binaries. Whether the output of WiX carries any MS-RL obligation was not verified; avoiding WiX binaries in the MSI makes the question irrelevant.

@@ -8,7 +8,7 @@ One developer with AI agents, a 1 GiB VM, a $15/month budget, and a requirement 
 
 ## Decision
 
-One ASP.NET Core process in one container, internally split into modules (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime). Modules own their tables (one PostgreSQL schema each), expose interfaces, and communicate in-process through interfaces and in-memory domain events.
+One ASP.NET Core process in one container, internally split into modules (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime). Modules own their tables (one PostgreSQL schema each), expose interfaces, and communicate in-process through interfaces and in-memory integration events. The internal structure of a module (Clean Architecture layers, vertical slices, Mediator) is defined in [ADR-0014](0014-clean-architecture-modules.md).
 
 ## Alternatives
 

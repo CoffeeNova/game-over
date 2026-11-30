@@ -1,0 +1,198 @@
+# ADR-0014: Clean Architecture layers and vertical slices inside modules
+
+Status: Accepted
+
+## Context
+
+[ADR-0001](0001-modular-monolith.md) splits the backend into eight modules but does not define how code is organized inside a module. [backend.md](../../../.agents/rules/backend.md) currently says "one project per module". The owner wants Clean Architecture principles (dependencies point inward, domain free of frameworks) combined with vertical slices, wants each module to be extractable into a separately scaled service later, and wants EF Core hidden behind a unit of work and a generic repository instead of a growing set of per-query repository methods.
+
+Most code is written by AI agents. Agents tend to leak framework types (EF attributes, `HttpContext`) into domain code and to reach across module boundaries. Boundaries enforced by the compiler are cheaper to keep than boundaries enforced only by review.
+
+The [Ardalis Clean Architecture template](https://github.com/ardalis/CleanArchitecture) was reviewed as prior art. Its principles are adopted; the template itself is not used because it conflicts with existing decisions (`Ardalis.Result` versus unions from [ADR-0013](0013-expected-errors-as-unions.md), xUnit versus NUnit, SQL Server, a single application instead of eight modules).
+
+## Decision
+
+### Projects per module
+
+Each module has five projects. Example for Devices:
+
+| Project | Contents | May reference |
+|---|---|---|
+| `GameOver.Devices.Domain` | Aggregates, entities, value objects, domain events, domain errors | `GameOver.BuildingBlocks.Domain` |
+| `GameOver.Devices.Application` | Vertical slices: commands, queries, handlers, specifications, models; implementations of the module's `Contracts` interfaces | Own `Domain`, `GameOver.BuildingBlocks.Application`, `GameOver.Shared.Contracts`, other modules' `Contracts` |
+| `GameOver.Devices.Infrastructure` | `DbContext`, entity configurations, migrations, repository and unit of work wiring, interceptors | Own `Application` and `Domain`, `GameOver.BuildingBlocks.Infrastructure` |
+| `GameOver.Devices.Api` | Minimal API endpoints, module-specific endpoint filters, module registration entry point | Own `Application`, `GameOver.BuildingBlocks.Api`, `GameOver.Shared.Contracts`; own `Infrastructure` only from the `Bootstrap` namespace |
+| `GameOver.Devices.Contracts` | The module's public surface for other modules: interfaces for synchronous calls and integration event records | `GameOver.BuildingBlocks.Contracts`, `GameOver.Shared.Contracts` |
+
+### Building blocks
+
+Code shared by several modules lives in building-block projects, one per layer, so that each can become a NuGet package when modules are extracted into services:
+
+| Project | Contents | May reference |
+|---|---|---|
+| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity`, `AggregateRoot` (collects domain events), `IDomainEvent`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing |
+| `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
+| `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
+| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch | `BuildingBlocks.Application` |
+| `GameOver.BuildingBlocks.Api` | Validation endpoint filter, shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
+
+Rules:
+
+- Technical code only. No domain concepts (family, device, policy, usage). A type that two modules need because of its business meaning belongs to one module's `Contracts`, not to a building block.
+- A module layer references only the building block of the same layer or of a more inner layer (for example `Devices.Domain` sees only `BuildingBlocks.Domain`). Building blocks never reference modules.
+- Building blocks are treated as a public API: changes must not break modules silently, because after extraction each change becomes a package version. Code moves into a building block when a second module needs it, not in advance.
+
+`GameOver.Shared.Contracts` (`src/Shared/Contracts`) holds API DTOs used by the server, the web panel, and the Windows client. A module's `Contracts` project is server-internal and is not referenced by clients.
+
+Shared errors move from `src/Shared/Contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
+
+Not every module needs all five projects. A module creates only the layers it has: for example, Realtime has no tables, so it has no `DbContext` and may have no `Domain` project. Architecture tests apply to whichever layers exist.
+
+### Type visibility
+
+- Types used by another layer of the same module (domain entities used by `Infrastructure`, commands used by `Api`) are `public`. Other modules cannot reach them because they may reference only `Contracts`; architecture tests confirm this.
+- Everything else stays `internal`: repository and unit of work implementations, entity configurations, interceptors, endpoint helpers, and handlers (see the open point on Mediator below).
+- This refines the "internals are `internal`" rule in [backend.md](../../../.agents/rules/backend.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md) for a multi-project module.
+
+### Layout and solution
+
+```
+src/Server/
+  Host/GameOver.Host/                         composition root, calls AddDevicesModule() etc.
+  BuildingBlocks/GameOver.BuildingBlocks.Domain/
+  BuildingBlocks/GameOver.BuildingBlocks.Contracts/
+  BuildingBlocks/GameOver.BuildingBlocks.Application/
+  BuildingBlocks/GameOver.BuildingBlocks.Infrastructure/
+  BuildingBlocks/GameOver.BuildingBlocks.Api/
+  Modules/Devices/GameOver.Devices.Domain/
+  Modules/Devices/GameOver.Devices.Application/
+  Modules/Devices/GameOver.Devices.Infrastructure/
+  Modules/Devices/GameOver.Devices.Api/
+  Modules/Devices/GameOver.Devices.Contracts/
+tests/Server/
+  Modules/Devices/GameOver.Devices.UnitTests/          Domain and Application
+  Modules/Devices/GameOver.Devices.IntegrationTests/   Infrastructure and Api, PostgreSQL via Testcontainers
+  GameOver.ArchitectureTests/
+```
+
+- One `.slnx` whose solution folders mirror the directories, so each module collapses into one folder in the IDE.
+- Solution filters: at least `server.slnf` (builds on Linux) and `windows.slnf`. Per-module filters are optional.
+- Two test projects per module, not one per layer.
+
+### Vertical slices
+
+Inside `Application`, folders follow use cases, not technical layers: `Pairing/PairDevice/` contains the command, its handler, its union result, its specifications, and its models. Endpoints in `Api` mirror the same folders.
+
+### Mediator
+
+- Library: [martinothamar/Mediator](https://github.com/martinothamar/Mediator) (`Mediator.Abstractions`, `Mediator.SourceGenerator`, MIT, source generated, no reflection). MediatR 13+ is excluded: its license (RPL-1.5 or commercial, [Lucky Penny FAQ](https://luckypennysoftware.com/faq)) is not on the [ADR-0011](0011-license-agpl.md) allowlist.
+- Used for: commands and queries inside a module (endpoint to handler), and domain and integration events.
+- Not used for synchronous calls between modules. A module calls another module only through an interface in that module's `Contracts` project, so dependencies stay visible to the compiler and to architecture tests.
+- Command and query results are unions per [ADR-0013](0013-expected-errors-as-unions.md).
+- Pipeline behaviors: logging for all requests; a transaction behavior for commands that calls `IUnitOfWork.SaveChanges` when the handler returns a success case and skips it when it returns an error. Errors are recognized through a marker interface `IError` implemented by every error record.
+- Input validation runs in an endpoint filter before the command is sent, not in a pipeline behavior, so validation failures stay union values.
+
+### Persistence
+
+- Each module has its own `DbContext`, PostgreSQL schema, and `IUnitOfWork`. No transaction spans modules.
+- The transaction behavior commits only commands. Code that writes outside a command (integration event handlers, implementations of `Contracts` interfaces) calls its own module's `IUnitOfWork.SaveChanges` explicitly.
+
+### Consistency across modules
+
+Modules are treated as if they were already separate services. A `Contracts` call that writes into another module commits independently of the caller's command, so a flow that writes into several modules is not atomic and needs a rollback strategy, as in a microservice architecture.
+
+- Prefer flows that write into one module and inform others through integration events (eventual consistency).
+- When a flow must write into several modules, its story designs it explicitly: call order chosen so that a failure leaves a retryable state, idempotent operations so that a retry is safe, and a compensating action for each step that cannot be retried.
+- Sagas (process managers with persisted state) and a transactional outbox are introduced with the first flow whose compensation must survive a process restart, or when a module is extracted. That change gets its own ADR.
+- Repositories are generic and work only on aggregate roots:
+  - `IRepository<T> where T : AggregateRoot`: `GetById`, `FirstOrDefault(spec)`, `List(spec)`, `Any(spec)`, `Count(spec)`, `Add`, `Remove`. Repositories never save; the unit of work does.
+  - `IReadRepository<T>`: the same queries plus projections (`List<TResult>(ISpecification<T, TResult>)`), executed without change tracking. Used by query handlers to read straight into DTOs.
+  - New queries are new specification classes, never new repository methods.
+- Specifications use [Ardalis.Specification](https://github.com/ardalis/Specification) (MIT). `Application` references only the `Ardalis.Specification` package, which has no EF dependency. `Infrastructure` references `Ardalis.Specification.EntityFrameworkCore` for evaluation. The library's `RepositoryBase` is not used; our repository interfaces are defined in `BuildingBlocks.Application` so that saving stays in the unit of work.
+- Specifications live in `Application`, next to the slice that uses them. Specifications reused by several slices live in a shared folder of the module.
+- Children of an aggregate are loaded with the aggregate through `AutoInclude` in the entity configuration. Read projections use `Select` and do not need includes.
+- Bulk `ExecuteUpdate` and `ExecuteDelete` bypass interceptors and domain events. They are allowed only in infrastructure jobs such as retention cleanup, never in command handlers.
+
+### Family isolation
+
+- Every family-owned entity has `FamilyId`; each module `DbContext` applies a global query filter from the current family context (see [backend.md](../../../.agents/rules/backend.md)).
+- `Application` cannot disable the filter: it has no EF reference, and the specification evaluator in `BuildingBlocks.Infrastructure` is built without Ardalis's `IgnoreQueryFiltersEvaluator`. An architecture test also fails when any specification calls `IgnoreQueryFilters`.
+- Jobs that legitimately work across families (for example retention) use a dedicated infrastructure service, designed in the story that introduces the first such job.
+
+### Events
+
+- Aggregates record domain events. The unit of work collects them from tracked aggregates, commits, then publishes them through Mediator in-process.
+- Domain events stay inside the module. A module that needs to inform others maps a domain event to an integration event from its `Contracts` project and publishes it. Other modules handle only integration events.
+- Publishing happens after the commit. A crash between commit and publish loses the event. Accepted for the MVP because events trigger nudges (clients also poll) and notification emails. An outbox is the upgrade path, together with a message broker when a module is extracted.
+- A failing event handler is logged and does not fail the already committed request.
+
+### Identity module
+
+ASP.NET Core Identity and OpenIddict bring their own EF entities and stores ([ADR-0008](0008-identity-openiddict.md)). They stay in `GameOver.Identity.Infrastructure`, together with the user entity derived from `IdentityUser`. `Identity.Domain` holds only domain concepts the product owns (for example the parent account's link to a family), and `Identity.Application` reaches framework services (`UserManager`, token issuing) through interfaces it defines and `Infrastructure` implements. Details are designed in E02.
+
+### Technical cross-cutting concerns
+
+- EF Core `SaveChangesInterceptor` sets audit timestamps (`CreatedAt`, `UpdatedAt`) from `TimeProvider`. Business reactions to changes are domain events, never interceptors.
+
+### Extracting a module later
+
+The structure makes extraction possible without rewriting module code:
+
+- `Contracts` interfaces get an HTTP or gRPC client implementation in the caller and an endpoint in the extracted service.
+- In-process integration events are replaced by a broker adapter.
+- The module's schema moves to its own database; no cross-schema queries or foreign keys exist ([backend.md](../../../.agents/rules/backend.md)).
+- Token validation uses OpenIddict validation in each service, not shared host state.
+
+### Windows client
+
+Clean Architecture is applied as ports and adapters, without five projects per area:
+
+- `Windows/Core` holds time accounting, enforcement decisions, sync logic, and the ports (interfaces) for operating system functions: sessions, logoff, named pipes, credential storage, local storage. It targets `net11.0`, not `net11.0-windows`, so its tests run on Linux in CI; this changes E01-F01-S03.
+- `Windows/Service` implements the ports with Windows APIs and hosts the service.
+- `Windows/Agent` uses plain MVVM with Avalonia; it holds no authority ([ADR-0005](0005-windows-client-service-agent.md)).
+
+The web panel is not affected by this ADR.
+
+### Enforcement
+
+Architecture tests (E01-F01-S04) fail when:
+
+- `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, or any other module.
+- `Application` references EF Core, Npgsql, ASP.NET Core, or another module's `Domain`, `Application`, `Infrastructure`, or `Api`.
+- `Api` uses `Infrastructure` types outside its `Bootstrap` namespace.
+- A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`.
+- A module layer references a building block of a more outer layer, or a building block references a module.
+- A specification calls `IgnoreQueryFilters`.
+
+Project references make most violations compile errors; the tests cover what references cannot express.
+
+## Alternatives
+
+- **One project per module, layers as folders.** 8 server projects instead of 40. Rejected: layer boundaries would rely only on tests, and the owner wants module extraction to follow project boundaries.
+- **One project per module plus a separate `Domain` project.** Compiler protects only the domain. Rejected for the same reason.
+- **Ardalis template as is.** Rejected: conflicts with existing ADRs (see Context).
+- **Exposing `IQueryable` from repositories** (the owner's earlier N-layer projects). Application would need EF Core for async execution and could call `IgnoreQueryFilters`, breaking family isolation. Unit tests over in-memory lists run LINQ to Objects and hide queries that PostgreSQL cannot translate.
+- **Repository methods that take a query lambda** (`List(q => q.Where(...))`). Avoids EF in Application but leaves queries anonymous, hard to reuse, and awkward in signatures.
+- **Own specification implementation.** No dependency and no `IgnoreQueryFilters` by construction, but more code to maintain. The owner chose the library; the restricted evaluator and the architecture test close the gap.
+- **Separate query services per read model (CQRS-lite).** Superseded by `IReadRepository<T>` with projection specifications.
+- **MediatR.** Excluded by license.
+- **No mediator.** Direct handler calls are simpler, but domain events need a dispatcher anyway, and a pipeline keeps logging and commit logic in one place.
+
+## Consequences
+
+- About 40 server projects plus 5 building blocks, a host, about 17 test projects. Solution folders and filters keep them navigable.
+- Each new use case touches up to three projects of one module (Domain, Application, Api), plus Infrastructure when the data model changes.
+- Unit tests cover domain logic and handler branching. Specifications and handlers that query data are verified by integration tests against PostgreSQL, never by mocks backed by lists.
+- Changes to existing documents:
+  - [ADR-0001](0001-modular-monolith.md) and [overview.md](../overview.md) section 6.1: modules communicate through `Contracts` interfaces and integration events (not domain events, which stay inside a module); link here.
+  - [ADR-0013](0013-expected-errors-as-unions.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md): shared errors move to `BuildingBlocks.Domain` and implement `IError`; visibility rule refined.
+  - [backend.md](../../../.agents/rules/backend.md): replace "one project per module" with the five-layer structure.
+  - E01-F01-S02 (projects, building blocks, two test projects per module), S03 (`Windows/Core` targets `net11.0`), S04 (rules from the Enforcement section).
+  - [deployment.md](../deployment.md) scaling path and E11-F01: integration events instead of domain events.
+  - [project-context.md](../../../.agents/project-context.md): one line on module structure.
+- Third-party .NET 11 support (verified 2026-11-30 from NuGet metadata): Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 ship `net11.0` builds (MIT). Mediator.Abstractions 3.0.2 (MIT, license file) ships up to `net10.0`, usable from `net11.0`; confirmed by the first build in E01-F01-S02.
+
+## Open points to verify in E01-F01-S02
+
+- The Mediator source generator runs in the host and must see handlers in module assemblies. If it cannot use `internal` handlers from other assemblies, handlers become `public sealed`, and an architecture test forbids referencing them outside their module.
+- The transaction behavior detects an error result through the union's `Value` (C# 15 unions implement `System.Runtime.CompilerServices.IUnion`, [union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)). If this does not work generically, handlers call `IUnitOfWork.SaveChanges` explicitly and the behavior is dropped.
