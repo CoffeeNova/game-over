@@ -1,0 +1,25 @@
+# Normalize line endings in the repository; working-tree endings are not forced.
+* text=auto
+
+# Scripts and YAML must keep LF so they run in Linux containers and CI.
+*.sh text eol=lf
+*.bash text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+Caddyfile text eol=lf
+
+# Windows batch files break with LF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.gif binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pfx binary
+*.snk binary

@@ -27,8 +27,13 @@ Target `net11.0` with the default C# 15 language version ([ADR-0012](../../docs/
 - Leaving or continuing an outer loop: labeled `break` / `continue`. Never a Boolean flag or `goto` for this (IDE0410).
   ```csharp
   outer: foreach (var day in days)
+  {
       foreach (var window in day.Windows)
-          if (window.Contains(now)) break outer;
+      {
+          if (window.Contains(now))
+              break outer;
+      }
+  }
   ```
 - Index-like access on a type you do not own: extension indexer in an `extension` block, not a `GetAt` / `ElementAt` helper method.
 

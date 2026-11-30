@@ -19,9 +19,11 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 ## Stories
 
 ### E01-F01-S01 Repository basics
-Milestone: M0 | Status: Todo | Depends on: none
+Milestone: M0 | Status: Done | Depends on: none
 
 Repository files every later story relies on.
+
+Notes: the CSharpier check in CI is wired by E01-F04-S03. A repository `nuget.config` limits package sources to nuget.org, so machine-level feeds never affect the build.
 
 Acceptance criteria:
 - `LICENSE` with the full AGPL-3.0 text ([ADR-0011](../../architecture/decisions/0011-license-agpl.md)); `README.md` with project summary, license, and links to `docs/` and `AGENTS.md`.
