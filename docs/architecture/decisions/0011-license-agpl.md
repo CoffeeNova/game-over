@@ -31,6 +31,8 @@ Code style and test stack (verified 2026-11-30 from NuGet license metadata): NUn
 
 Module architecture ([ADR-0014](0014-clean-architecture-modules.md), verified 2026-11-30 from NuGet metadata): Ardalis.Specification, Ardalis.Specification.EntityFrameworkCore, Mediator.Abstractions, Mediator.SourceGenerator (MIT). MediatR 13 and later is not allowed (RPL-1.5 or commercial, [Lucky Penny FAQ](https://luckypennysoftware.com/faq)).
 
+Server skeleton (E01-F01-S02, verified 2026-11-30 from NuGet license metadata): Microsoft.EntityFrameworkCore, Microsoft.Extensions.DependencyInjection, Microsoft.Extensions.Diagnostics.Testing, Microsoft.Extensions.TimeProvider.Testing, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Testing.Platform (via NUnit3TestAdapter), NUnit.Analyzers, Testcontainers.PostgreSql (MIT); Npgsql.EntityFrameworkCore.PostgreSQL (PostgreSQL license). NSubstitute is pinned to 5.3.0 because AutoFixture.AutoNSubstitute 4.18.1 requires a version below 6.
+
 ## WiX Toolset
 
 WiX is licensed under MS-RL ([license](https://github.com/wixtoolset/wix/blob/main/LICENSE.TXT)), which is GPL-incompatible. It is used only as a build tool. The MSI must contain only our files and standard MSI tables (`ServiceInstall`, `ServiceControl`, registry, files), with no WiX extension custom action DLLs or other WiX runtime binaries. Whether the output of WiX carries any MS-RL obligation was not verified; avoiding WiX binaries in the MSI makes the question irrelevant.

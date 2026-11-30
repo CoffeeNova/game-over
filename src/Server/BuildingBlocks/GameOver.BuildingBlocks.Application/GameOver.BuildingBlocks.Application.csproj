@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\GameOver.BuildingBlocks.Domain\GameOver.BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\GameOver.BuildingBlocks.Contracts\GameOver.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Ardalis.Specification" />
+  </ItemGroup>
+</Project>

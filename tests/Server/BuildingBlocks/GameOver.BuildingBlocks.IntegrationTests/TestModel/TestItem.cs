@@ -1,0 +1,39 @@
+using GameOver.BuildingBlocks.Domain;
+
+namespace GameOver.BuildingBlocks.IntegrationTests.TestModel;
+
+public sealed class TestItem : AggregateRoot, IAuditable
+{
+    private TestItem(string name, Guid familyId)
+    {
+        Name = name;
+        FamilyId = familyId;
+    }
+
+    public string Name { get; private set; }
+
+    public Guid FamilyId { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static TestItem Create(string name, Guid familyId)
+    {
+        var item = new TestItem(name, familyId);
+        item.RaiseDomainEvent(new TestItemCreated(item.Id));
+        return item;
+    }
+
+    public void Rename(string name)
+    {
+        Name = name;
+        RaiseDomainEvent(new TestItemRenamed(Id));
+    }
+}
+
+public sealed record TestItemCreated(Guid Id) : IDomainEvent;
+
+public sealed record TestItemRenamed(Guid Id) : IDomainEvent;
+
+public sealed record TestItemModel(Guid Id, string Name);

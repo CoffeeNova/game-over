@@ -34,7 +34,7 @@ Acceptance criteria:
 - `dotnet build` of the empty solution succeeds on Windows and Linux.
 
 ### E01-F01-S02 Server solution structure
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
+Milestone: M0 | Status: Done | Depends on: E01-F01-S01
 
 Acceptance criteria:
 - Projects per [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md): API host; building blocks `Domain` (including `IError` and shared error records), `Contracts`, `Application`, `Infrastructure`, `Api`; for each module (Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime) only the layers it needs among `Domain`, `Application`, `Infrastructure`, `Api`, `Contracts`; `Shared/Contracts`. Solution folders mirror directories; `server.slnf` builds on Linux.
@@ -44,6 +44,12 @@ Acceptance criteria:
 - Generic `IRepository<T>`, `IReadRepository<T>`, and `IUnitOfWork` implemented in `BuildingBlocks` with Ardalis.Specification and an evaluator without `IgnoreQueryFilters`; integration test against PostgreSQL.
 - API serves `/health/live` (process up) and `/health/ready` (database reachable); integration test covers both.
 - Configuration bound from environment variables only; startup fails fast with a clear message when a required setting is missing (tested).
+
+Notes:
+- Realtime has only `Application` and `Api` (no tables, no callers). Module test projects start empty; `tests/Directory.Build.props` ignores the zero-tests exit code.
+- `Devices/Diagnostics/Ping` is a sample command for the pipeline tests; remove it with the first real Devices slice and move its tests to that slice.
+- Domain events use an own dispatcher (`IDomainEventHandler<TEvent>`), not Mediator; see the resolved open points in ADR-0014.
+- Linux verification needs Docker access for Testcontainers: `docker run --rm -v "${PWD}:/src" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -w /src mcr.microsoft.com/dotnet/sdk:11.0 sh -c "dotnet tool restore && dotnet csharpier check . && dotnet build server.slnf && dotnet test server.slnf"`.
 
 ### E01-F01-S03 Shared and Windows project structure
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
@@ -56,7 +62,7 @@ Acceptance criteria:
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
-- Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
+- Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
 - A deliberately broken reference in a test fixture proves each rule fails.
 
 Notes: use an OSI-licensed architecture testing library.

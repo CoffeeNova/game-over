@@ -107,7 +107,7 @@ One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15
 
 Cross-module communication is in-process: synchronous calls through interfaces in each module's `Contracts` project, and in-memory integration events. Domain events stay inside their module. The Realtime module subscribes to integration events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
 
-Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
+Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and integration events, an own dispatcher for domain events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
 
 API style: REST with JSON, versioned under `/api/v1`. Contracts (DTOs) live in a shared project used by the server, the web panel, and the Windows client.
 

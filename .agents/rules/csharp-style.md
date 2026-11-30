@@ -37,9 +37,10 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 ## Structure
 
-- Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014).
+- Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014). Exception: Mediator handlers are `public sealed` (ADR-0014).
 - Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
 - Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
+- No reflection (`MakeGenericType`, `MakeGenericMethod`, `Activator.CreateInstance`, `GetMethod`/`GetProperty` plus `Invoke`, `dynamic`, runtime type scanning) when a typed alternative exists: generics, a typed registration helper (for example `services.AddDomainEventHandler<TEvent, THandler>()`), keyed services, or a source generator. Framework internals (DI, EF Core, ASP.NET Core) are exempt. If reflection is unavoidable, keep it in one place and state the reason in a comment.
 
 ## Types and members
 

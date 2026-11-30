@@ -30,9 +30,9 @@ Code shared by several modules lives in building-block projects, one per layer, 
 
 | Project | Contents | May reference |
 |---|---|---|
-| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity`, `AggregateRoot` (collects domain events), `IDomainEvent`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing |
+| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing, including no packages |
 | `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
-| `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
+| `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
 | `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch | `BuildingBlocks.Application` |
 | `GameOver.BuildingBlocks.Api` | Validation endpoint filter, shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
 
@@ -51,7 +51,8 @@ Not every module needs all five projects. A module creates only the layers it ha
 ### Type visibility
 
 - Types used by another layer of the same module (domain entities used by `Infrastructure`, commands used by `Api`) are `public`. Other modules cannot reach them because they may reference only `Contracts`; architecture tests confirm this.
-- Everything else stays `internal`: repository and unit of work implementations, entity configurations, interceptors, endpoint helpers, and handlers (see the open point on Mediator below).
+- Mediator handlers are `public sealed`: the generated mediator lives in the host assembly and cannot reach `internal` handlers (resolved in E01-F01-S02, see below). An architecture test forbids referencing handlers outside their module.
+- Everything else stays `internal`: module repository registrations, `DbContext`s, entity configurations, endpoint helpers. Building-block implementations (`EfRepository`, `UnitOfWork`, interceptors) are `public` because module assemblies derive from or register them.
 - This refines the "internals are `internal`" rule in [backend.md](../../../.agents/rules/backend.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md) for a multi-project module.
 
 ### Layout and solution
@@ -86,10 +87,12 @@ Inside `Application`, folders follow use cases, not technical layers: `Pairing/P
 ### Mediator
 
 - Library: [martinothamar/Mediator](https://github.com/martinothamar/Mediator) (`Mediator.Abstractions`, `Mediator.SourceGenerator`, MIT, source generated, no reflection). MediatR 13+ is excluded: its license (RPL-1.5 or commercial, [Lucky Penny FAQ](https://luckypennysoftware.com/faq)) is not on the [ADR-0011](0011-license-agpl.md) allowlist.
-- Used for: commands and queries inside a module (endpoint to handler), and domain and integration events.
+- Used for: commands and queries inside a module (endpoint to handler), and integration events. Not for domain events: Mediator does not support generic notifications, and `Domain` must not reference Mediator (see Events).
+- `Mediator.SourceGenerator` is referenced only by the host and scans all referenced assemblies. Building blocks must not declare open generic message types, because the generator emits code that does not compile for them.
 - Not used for synchronous calls between modules. A module calls another module only through an interface in that module's `Contracts` project, so dependencies stay visible to the compiler and to architecture tests.
 - Command and query results are unions per [ADR-0013](0013-expected-errors-as-unions.md).
-- Pipeline behaviors: logging for all requests; a transaction behavior for commands that calls `IUnitOfWork.SaveChanges` when the handler returns a success case and skips it when it returns an error. Errors are recognized through a marker interface `IError` implemented by every error record.
+- Pipeline behaviors: logging for all requests; a transaction behavior for commands that calls `IUnitOfWork.SaveChanges` when the handler returns a success case and skips it when it returns an error. Errors are recognized through a marker interface `IError` implemented by every error record (`response is IUnion { Value: IError }`).
+- Each module's `IUnitOfWork` is a keyed service. The key is the module's Application assembly name, exposed as `<Module>Module.Key`; the transaction behavior resolves it from the command's assembly. A command from an assembly without a registered unit of work throws `InvalidOperationException` (programmer error).
 - Input validation runs in an endpoint filter before the command is sent, not in a pipeline behavior, so validation failures stay union values.
 
 ### Persistence
@@ -121,10 +124,10 @@ Modules are treated as if they were already separate services. A `Contracts` cal
 
 ### Events
 
-- Aggregates record domain events. The unit of work collects them from tracked aggregates, commits, then publishes them through Mediator in-process.
+- Aggregates record domain events. The unit of work collects them from tracked aggregates, commits, then passes them to `DomainEventDispatcher` (`BuildingBlocks.Infrastructure`), which looks up the `IDomainEventInvoker` registered for the event's runtime type and calls every `IDomainEventHandler<TEvent>`. Modules register handlers explicitly in Bootstrap with `services.AddDomainEventHandler<TEvent, THandler>()` (`BuildingBlocks.Application`), which also registers the typed invoker, so dispatch uses no reflection. An event without a registered handler is skipped.
 - Domain events stay inside the module. A module that needs to inform others maps a domain event to an integration event from its `Contracts` project and publishes it. Other modules handle only integration events.
 - Publishing happens after the commit. A crash between commit and publish loses the event. Accepted for the MVP because events trigger nudges (clients also poll) and notification emails. An outbox is the upgrade path, together with a message broker when a module is extracted.
-- A failing event handler is logged and does not fail the already committed request.
+- A failing event handler is logged and does not fail the already committed request or stop the other handlers. A handler that cannot be created is logged and skips that event's handlers. Dispatch after the commit ignores request cancellation, so a client abort does not skip side effects.
 
 ### Identity module
 
@@ -163,6 +166,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`.
 - A module layer references a building block of a more outer layer, or a building block references a module.
 - A specification calls `IgnoreQueryFilters`.
+- A Mediator handler is referenced outside its own module.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
 
@@ -190,9 +194,11 @@ Project references make most violations compile errors; the tests cover what ref
   - E01-F01-S02 (projects, building blocks, two test projects per module), S03 (`Windows/Core` targets `net11.0`), S04 (rules from the Enforcement section).
   - [deployment.md](../deployment.md) scaling path and E11-F01: integration events instead of domain events.
   - [project-context.md](../../../.agents/project-context.md): one line on module structure.
-- Third-party .NET 11 support (verified 2026-11-30 from NuGet metadata): Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 ship `net11.0` builds (MIT). Mediator.Abstractions 3.0.2 (MIT, license file) ships up to `net10.0`, usable from `net11.0`; confirmed by the first build in E01-F01-S02.
+- Third-party .NET 11 support (verified 2026-11-30 from NuGet metadata): Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 ship `net11.0` builds (MIT). Mediator.Abstractions 3.0.2 (MIT, license file) ships up to `net10.0` and works from `net11.0` (confirmed in E01-F01-S02).
 
-## Open points to verify in E01-F01-S02
+## Open points resolved in E01-F01-S02
 
-- The Mediator source generator runs in the host and must see handlers in module assemblies. If it cannot use `internal` handlers from other assemblies, handlers become `public sealed`, and an architecture test forbids referencing them outside their module.
-- The transaction behavior detects an error result through the union's `Value` (C# 15 unions implement `System.Runtime.CompilerServices.IUnion`, [union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)). If this does not work generically, handlers call `IUnitOfWork.SaveChanges` explicitly and the behavior is dropped.
+- **Internal handlers across assemblies: not possible.** With `internal sealed class PingHandler` in `GameOver.Devices.Application`, the host's generated `Mediator.g.cs` fails with CS0122 (`'PingHandler' is inaccessible due to its protection level`). Handlers are `public sealed`; `InternalsVisibleTo` is reserved for unit test projects. E01-F01-S04 adds the rule that handlers are not referenced outside their module.
+- **Error detection in the transaction behavior: works.** `response is IUnion { Value: IError }` detects the error case of any C# 15 union generically ([union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)); covered by `TransactionBehaviorTests` and `MediatorPipelineTests`.
+- **Mediator.Abstractions 3.0.2 on `net11.0`: works.** Build and the `PingCommand` pipeline test pass on Windows and Linux.
+- **Domain events through a Mediator wrapper: not possible.** The owner chose a generic `DomainEventNotification<TEvent> : INotification` to keep `Domain` free of Mediator. Mediator does not support generic notifications ([README, section 6](https://github.com/martinothamar/Mediator#6-differences-from-mediatr)): handlers for the closed wrapper are not registered, and scanning the open wrapper produces uncompilable generated code. The owner chose an own dispatcher instead (`IDomainEventHandler<TEvent>`, `DomainEventDispatcher`), covered by `UnitOfWorkTests`.

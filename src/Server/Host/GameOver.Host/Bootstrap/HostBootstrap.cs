@@ -1,0 +1,91 @@
+using GameOver.BuildingBlocks.Application.Behaviors;
+using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
+using GameOver.Devices.Api.Bootstrap;
+using GameOver.Families.Api.Bootstrap;
+using GameOver.Host.Configuration;
+using GameOver.Host.Health;
+using GameOver.Identity.Api.Bootstrap;
+using GameOver.Notifications.Api.Bootstrap;
+using GameOver.Policies.Api.Bootstrap;
+using GameOver.Realtime.Api.Bootstrap;
+using GameOver.Security.Api.Bootstrap;
+using GameOver.Usage.Api.Bootstrap;
+using Microsoft.Extensions.Options;
+using Npgsql;
+
+namespace GameOver.Host.Bootstrap;
+
+internal static class HostBootstrap
+{
+    private const string ReadyTag = "ready";
+
+    extension(WebApplicationBuilder builder)
+    {
+        /// <summary>
+        /// Configuration comes only from environment variables (backend.md); no files, no command line.
+        /// </summary>
+        public WebApplicationBuilder UseEnvironmentConfigurationOnly()
+        {
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddEnvironmentVariables("ASPNETCORE_");
+            builder.Configuration.AddEnvironmentVariables("DOTNET_");
+            builder.Configuration.AddEnvironmentVariables();
+            return builder;
+        }
+    }
+
+    extension(IServiceCollection services)
+    {
+        public IServiceCollection AddGameOverHost(IConfiguration configuration)
+        {
+            services
+                .AddOptions<DatabaseOptions>()
+                .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+            services.AddSingleton(serviceProvider =>
+                NpgsqlDataSource.Create(
+                    serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString
+                )
+            );
+
+            services.AddMediator(options =>
+            {
+                options.ServiceLifetime = ServiceLifetime.Scoped;
+                options.PipelineBehaviors = [typeof(LoggingBehavior<,>), typeof(TransactionBehavior<,>)];
+            });
+
+            services.AddBuildingBlocksInfrastructure();
+            services
+                .AddIdentityModule()
+                .AddFamiliesModule()
+                .AddDevicesModule()
+                .AddPoliciesModule()
+                .AddUsageModule()
+                .AddSecurityModule()
+                .AddNotificationsModule()
+                .AddRealtimeModule();
+
+            services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
+            return services;
+        }
+    }
+
+    extension(WebApplication app)
+    {
+        public WebApplication MapGameOverEndpoints()
+        {
+            app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+            app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains(ReadyTag) });
+            app.MapIdentityEndpoints();
+            app.MapFamiliesEndpoints();
+            app.MapDevicesEndpoints();
+            app.MapPoliciesEndpoints();
+            app.MapUsageEndpoints();
+            app.MapSecurityEndpoints();
+            app.MapNotificationsEndpoints();
+            app.MapRealtimeEndpoints();
+            return app;
+        }
+    }
+}

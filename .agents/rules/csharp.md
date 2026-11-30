@@ -71,6 +71,11 @@ Target `net11.0` with the default C# 15 language version ([ADR-0012](../../docs/
 
 - File-scoped namespaces; `required` and `init` for DTOs; `record` for immutable data. Services use explicit constructors, not primary constructors (see `csharp-style.md`).
 - Collection expressions (`[]`, `[.. a, .. b]`) instead of `new List<T>()`, `Array.Empty<T>()`, or `ToList()` for literals.
+- Materializing a sequence: use `[.. source]` when the target type is already stated (return value, argument, field, property, explicitly typed variable) or when combining several sources (`[.. a, .. b, extra]`). Keep `.ToList()` / `.ToArray()` at the end of a LINQ chain assigned to `var`; do not write out a type just to use `[..]`. Both compile to the same call for a single spread.
+  ```csharp
+  var active = devices.Where(device => device.IsActive).ToList();
+  return [.. active.Select(DeviceMapper.ToModel)];
+  ```
 - Raw string literals (`"""`) for JSON, SQL, and multiline text.
 - Pattern matching (`is`, `switch` expressions, list patterns) instead of chains of `if` with casts.
 
