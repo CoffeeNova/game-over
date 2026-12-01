@@ -261,7 +261,7 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 /docs/                      Project documentation (this folder)
 /src/Server/                API host and modules
 /src/Web/                   Blazor WebAssembly parent panel
-/src/Windows/               Windows service, agent, installer
+/src/Windows/               Windows client: layers per ADR-0014, service, agent, installer
 /src/Shared/                Contracts, policy engine, theming tokens
 /tests/                     Tests mirroring /src
 /deploy/                    Docker Compose, Caddy config, cloud-init, Bicep

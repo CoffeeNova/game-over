@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Policy\GameOver.Shared.Policy\GameOver.Shared.Policy.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

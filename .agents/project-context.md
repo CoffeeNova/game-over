@@ -9,7 +9,7 @@ Terse summary for agents. Details: `docs/architecture/overview.md`.
 - Edge: Caddy (TLS, static web panel, reverse proxy, client downloads).
 - Hosting: one Azure ARM64 VM with Docker Compose. Images must be multi-arch (`linux/amd64`, `linux/arm64`).
 - Web panel: Blazor WebAssembly, responsive, OAuth code + PKCE.
-- Windows client: LocalSystem service (authority) + Avalonia agent per user session (UI, idle detection). Named pipe IPC with ACL.
+- Windows client: LocalSystem service (authority) + Avalonia agent per user session (UI, idle detection). Named pipe IPC with ACL. Projects mirror server module layers (Domain, Application, Infrastructure, Contracts, Service host, Agent).
 - Shared: contracts, policy engine (same evaluation on server and client), theme tokens (generate CSS and Avalonia resources).
 
 ## Modules

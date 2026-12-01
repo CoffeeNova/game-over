@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Shared\Theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj" />
+  </ItemGroup>
+</Project>

@@ -28,6 +28,8 @@ Acceptance criteria:
 - Rolling file logs in the service's ProgramData folder, no personal data; configuration from `appsettings.json` plus machine-level overrides.
 - Graceful stop within 10 seconds; unit-testable composition (no static singletons).
 
+Notes: decide whether the client uses Mediator ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Windows client: default is the same as the server) and record the outcome in ADR-0014. The host skeleton is `GameOver.Windows.Service` from E01-F01-S03.
+
 ### E06-F01-S02 Developer install scripts
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
 
@@ -44,7 +46,7 @@ Acceptance criteria:
 - Device credential stored encrypted with DPAPI machine scope plus additional entropy.
 - Schema migrations for the local database run at service start.
 
-Notes: HMAC over state is M2 (E08).
+Notes: HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Design local schema upgrades for client updates, including what happens when an older client version starts against a newer schema (rollback of an update).
 
 ### E06-F02-S01 Session tracking
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01

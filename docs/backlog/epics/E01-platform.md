@@ -52,17 +52,25 @@ Notes:
 - Linux verification needs Docker access for Testcontainers: `docker run --rm -v "${PWD}:/src" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -w /src mcr.microsoft.com/dotnet/sdk:11.0 sh -c "dotnet tool restore && dotnet csharpier check . && dotnet build server.slnf && dotnet test server.slnf"`.
 
 ### E01-F01-S03 Shared and Windows project structure
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S01
+Milestone: M0 | Status: Done | Depends on: E01-F01-S01
 
 Acceptance criteria:
-- Projects: `Shared/Policy`, `Shared/Theming`, `Windows/Service`, `Windows/Agent` (Avalonia), `Windows/Core` (shared client logic and ports for operating system functions, [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md)), `Web/Panel` (Blazor WASM), each with a test project.
-- `Windows/Service` and `Windows/Agent` target `net11.0-windows`; `Windows/Core` targets `net11.0` so its tests run on Linux. Server and shared projects build on Linux without Windows projects (separate solution filters).
+- Projects: `Shared/Policy`, `Shared/Theming`, the Windows client layers per [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (`GameOver.Windows.Domain`, `.Application`, `.Infrastructure`, `.Contracts`, `.Service` as host, `.Agent` with Avalonia), `Web/Panel` (Blazor WASM). Shared libraries and the panel have one test project each; the Windows client has `GameOver.Windows.UnitTests`, `GameOver.Windows.IntegrationTests`, and `GameOver.Windows.Agent.UnitTests`.
+- `Windows.Infrastructure`, `Windows.Service`, and `Windows.Agent` target `net11.0-windows`; `Windows.Domain`, `Windows.Application`, and `Windows.Contracts` target `net11.0` so their tests run on Linux. The Agent references only `Windows.Contracts` and `Shared.Theming`.
+- Solution filters: `server.slnf` (server and shared), `linux.slnf` (everything that builds on Linux), `windows.slnf` (shared and Windows client). `linux.slnf` and `server.slnf` build on Linux without Windows projects.
+- The service host and the agent start; the panel publishes.
+
+Notes:
+- The structure mirrors server modules so that server and client code read the same way (owner decision, recorded in ADR-0014).
+- The .NET 11 `blazorwasm` template uses `Microsoft.AspNetCore.Components.Gateway` (MIT) instead of the dev server package. The panel skeleton has no CSS, sample pages, or `HttpClient` registration; E09 and E10 add them.
+- Agent and panel test projects use plain NUnit. bUnit or Avalonia headless testing is added with the first component (see ADR-0012 on `Avalonia.Headless.NUnit` and NUnit 5).
+- Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
 ### E01-F01-S04 Architecture tests
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
-- Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references the Service's internals.
+- Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module, Windows client layer rules), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references anything except `Windows.Contracts` and `Shared.Theming`.
 - A deliberately broken reference in a test fixture proves each rule fails.
 
 Notes: use an OSI-licensed architecture testing library.
@@ -124,7 +132,7 @@ Acceptance criteria:
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S03
 
 Acceptance criteria:
-- GitHub Actions workflow on pull requests: server and shared projects build and run unit tests on Ubuntu; Windows projects build and test on a Windows runner.
+- GitHub Actions workflow on pull requests: `linux.slnf` builds and runs tests on Ubuntu; `windows.slnf` builds and runs tests on a Windows runner ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) solution filters).
 - The workflow fails on any compiler warning or failing test.
 
 ### E01-F04-S02 Integration tests in CI

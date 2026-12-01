@@ -69,6 +69,24 @@
   <Folder Name="/src/Shared/Contracts/">
     <Project Path="src/Shared/Contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj" />
   </Folder>
+  <Folder Name="/src/Shared/Policy/">
+    <Project Path="src/Shared/Policy/GameOver.Shared.Policy/GameOver.Shared.Policy.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/Theming/">
+    <Project Path="src/Shared/Theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj" />
+  </Folder>
+  <Folder Name="/src/Windows/">
+    <Project Path="src/Windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj" />
+    <Project Path="src/Windows/GameOver.Windows.Application/GameOver.Windows.Application.csproj" />
+    <Project Path="src/Windows/GameOver.Windows.Contracts/GameOver.Windows.Contracts.csproj" />
+    <Project Path="src/Windows/GameOver.Windows.Domain/GameOver.Windows.Domain.csproj" />
+    <Project Path="src/Windows/GameOver.Windows.Infrastructure/GameOver.Windows.Infrastructure.csproj" />
+    <Project Path="src/Windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj" />
+  </Folder>
+  <Folder Name="/src/Web/" />
+  <Folder Name="/src/Web/Panel/">
+    <Project Path="src/Web/Panel/GameOver.Web.Panel/GameOver.Web.Panel.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Server/" />
   <Folder Name="/tests/Server/BuildingBlocks/">
@@ -110,5 +128,21 @@
   <Folder Name="/tests/Server/Modules/Usage/">
     <Project Path="tests/Server/Modules/Usage/GameOver.Usage.IntegrationTests/GameOver.Usage.IntegrationTests.csproj" />
     <Project Path="tests/Server/Modules/Usage/GameOver.Usage.UnitTests/GameOver.Usage.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Shared/" />
+  <Folder Name="/tests/Shared/Policy/">
+    <Project Path="tests/Shared/Policy/GameOver.Shared.Policy.UnitTests/GameOver.Shared.Policy.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Shared/Theming/">
+    <Project Path="tests/Shared/Theming/GameOver.Shared.Theming.UnitTests/GameOver.Shared.Theming.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Web/" />
+  <Folder Name="/tests/Web/Panel/">
+    <Project Path="tests/Web/Panel/GameOver.Web.Panel.UnitTests/GameOver.Web.Panel.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Windows/">
+    <Project Path="tests/Windows/GameOver.Windows.Agent.UnitTests/GameOver.Windows.Agent.UnitTests.csproj" />
+    <Project Path="tests/Windows/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj" />
+    <Project Path="tests/Windows/GameOver.Windows.UnitTests/GameOver.Windows.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -74,10 +74,14 @@ tests/Server/
   Modules/Devices/GameOver.Devices.UnitTests/          Domain and Application
   Modules/Devices/GameOver.Devices.IntegrationTests/   Infrastructure and Api, PostgreSQL via Testcontainers
   GameOver.ArchitectureTests/
+src/Windows/                                  Windows client, see Windows client below
+  GameOver.Windows.Domain/  .Application/  .Infrastructure/  .Contracts/  .Service/  .Agent/
+tests/Windows/
+  GameOver.Windows.UnitTests/  GameOver.Windows.IntegrationTests/  GameOver.Windows.Agent.UnitTests/
 ```
 
 - One `.slnx` whose solution folders mirror the directories, so each module collapses into one folder in the IDE.
-- Solution filters: at least `server.slnf` (builds on Linux) and `windows.slnf`. Per-module filters are optional.
+- Solution filters: `server.slnf` (server and shared projects, the fast backend loop), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; used by the Windows CI job). Per-module filters are optional.
 - Two test projects per module, not one per layer.
 
 ### Vertical slices
@@ -148,11 +152,23 @@ The structure makes extraction possible without rewriting module code:
 
 ### Windows client
 
-Clean Architecture is applied as ports and adapters, without five projects per area:
+The Windows client mirrors the layers of a server module, so that humans and agents read server and client code the same way (decided in E01-F01-S03). The client is one area, not several modules:
 
-- `Windows/Core` holds time accounting, enforcement decisions, sync logic, and the ports (interfaces) for operating system functions: sessions, logoff, named pipes, credential storage, local storage. It targets `net11.0`, not `net11.0-windows`, so its tests run on Linux in CI; this changes E01-F01-S03.
-- `Windows/Service` implements the ports with Windows APIs and hosts the service.
-- `Windows/Agent` uses plain MVVM with Avalonia; it holds no authority ([ADR-0005](0005-windows-client-service-agent.md)).
+| Project | Target | Contents | Server counterpart | May reference |
+|---|---|---|---|---|
+| `GameOver.Windows.Domain` | `net11.0` | Accounting state, usage intervals, account mapping | `<Module>.Domain` | nothing |
+| `GameOver.Windows.Application` | `net11.0` | Vertical slices (`Accounting/`, `Enforcement/`, `Sync/`, `Pairing/`, ...) and the ports for operating system functions: sessions, logoff, named pipes, credential storage, local storage | `<Module>.Application` | Own `Domain` and `Contracts`, `GameOver.Shared.Policy`, `GameOver.Shared.Contracts` |
+| `GameOver.Windows.Infrastructure` | `net11.0-windows` | Adapters implementing the ports with Windows APIs and SQLite | `<Module>.Infrastructure` | Own `Application` and `Domain` |
+| `GameOver.Windows.Contracts` | `net11.0` | Versioned IPC messages between service and agent | `GameOver.Shared.Contracts` (for the web panel) | nothing |
+| `GameOver.Windows.Service` | `net11.0-windows` | Windows service host and composition root | `GameOver.Host` | Own `Application` and `Infrastructure` |
+| `GameOver.Windows.Agent` | `net11.0-windows` | Avalonia UI, plain MVVM, no authority ([ADR-0005](0005-windows-client-service-agent.md)) | web panel | Only `GameOver.Windows.Contracts` and `GameOver.Shared.Theming` |
+
+- `Domain` and `Application` target `net11.0`, so Windows APIs cannot leak into them and their tests run on Linux in CI.
+- The Agent cannot compile against accounting or enforcement code: it sees only IPC messages and theme resources.
+- Same conventions as the server: `Bootstrap/<Project>Bootstrap.cs` entry points (`AddWindowsApplication()`, `AddWindowsInfrastructure()`), slices in `Application`, unions for expected errors, `Models` folders, test naming.
+- Tests: `GameOver.Windows.UnitTests` (Domain and Application, Linux), `GameOver.Windows.IntegrationTests` (Infrastructure, Windows), `GameOver.Windows.Agent.UnitTests`.
+- Mediator on the client: default is the same as on the server; E06-F01-S01 decides and justifies any deviation (the service is driven by timers and session events rather than requests).
+- The client does not reference server building blocks. If it needs `IError` or the shared errors, they move to a dependency-free shared project (see Building blocks).
 
 The web panel is not affected by this ADR.
 
@@ -167,6 +183,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A module layer references a building block of a more outer layer, or a building block references a module.
 - A specification calls `IgnoreQueryFilters`.
 - A Mediator handler is referenced outside its own module.
+- `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
 
@@ -191,7 +208,7 @@ Project references make most violations compile errors; the tests cover what ref
   - [ADR-0001](0001-modular-monolith.md) and [overview.md](../overview.md) section 6.1: modules communicate through `Contracts` interfaces and integration events (not domain events, which stay inside a module); link here.
   - [ADR-0013](0013-expected-errors-as-unions.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md): shared errors move to `BuildingBlocks.Domain` and implement `IError`; visibility rule refined.
   - [backend.md](../../../.agents/rules/backend.md): replace "one project per module" with the five-layer structure.
-  - E01-F01-S02 (projects, building blocks, two test projects per module), S03 (`Windows/Core` targets `net11.0`), S04 (rules from the Enforcement section).
+  - E01-F01-S02 (projects, building blocks, two test projects per module), S03 (Windows client layers, see Windows client), S04 (rules from the Enforcement section).
   - [deployment.md](../deployment.md) scaling path and E11-F01: integration events instead of domain events.
   - [project-context.md](../../../.agents/project-context.md): one line on module structure.
 - Third-party .NET 11 support (verified 2026-11-30 from NuGet metadata): Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 ship `net11.0` builds (MIT). Mediator.Abstractions 3.0.2 (MIT, license file) ships up to `net10.0` and works from `net11.0` (confirmed in E01-F01-S02).

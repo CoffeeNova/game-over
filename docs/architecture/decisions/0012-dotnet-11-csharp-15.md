@@ -25,6 +25,7 @@ Support dates from the [.NET support policy](https://dotnet.microsoft.com/en-us/
 ## Consequences
 
 - Third-party support for .NET 11 (Npgsql EF Core provider, OpenIddict, Avalonia, test libraries) is not yet verified. E01 checks it when adding packages; a blocker reopens this ADR.
+  - Avalonia 12.2.0 (MIT) ships `net8.0` and `net10.0` builds and works from `net11.0` (verified 2026-12-01 in E01-F01-S03 from NuGet metadata and a running agent skeleton). `Avalonia.Headless.NUnit` 12.2.0 depends on NUnit 4.5.1 while the repository uses NUnit 5; check compatibility before using it.
 - Container base images move to the .NET 11 tags.
 - Analyzer and `.editorconfig` enforcement of the C# rules (for example IDE0410 for labeled jumps) is added with the `.editorconfig` and `Directory.Build.props` in E01-F01-S01. Until then the rules are guidance for agents and reviewers.
 - .NET 12 cannot be skipped: .NET 11 support ends one year after .NET 12 ships.

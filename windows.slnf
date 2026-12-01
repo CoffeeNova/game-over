@@ -1,0 +1,21 @@
+{
+  "solution": {
+    "path": "GameOver.slnx",
+    "projects": [
+      "src/Shared/Contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj",
+      "src/Shared/Policy/GameOver.Shared.Policy/GameOver.Shared.Policy.csproj",
+      "src/Shared/Theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj",
+      "src/Windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj",
+      "src/Windows/GameOver.Windows.Application/GameOver.Windows.Application.csproj",
+      "src/Windows/GameOver.Windows.Contracts/GameOver.Windows.Contracts.csproj",
+      "src/Windows/GameOver.Windows.Domain/GameOver.Windows.Domain.csproj",
+      "src/Windows/GameOver.Windows.Infrastructure/GameOver.Windows.Infrastructure.csproj",
+      "src/Windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj",
+      "tests/Shared/Policy/GameOver.Shared.Policy.UnitTests/GameOver.Shared.Policy.UnitTests.csproj",
+      "tests/Shared/Theming/GameOver.Shared.Theming.UnitTests/GameOver.Shared.Theming.UnitTests.csproj",
+      "tests/Windows/GameOver.Windows.Agent.UnitTests/GameOver.Windows.Agent.UnitTests.csproj",
+      "tests/Windows/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj",
+      "tests/Windows/GameOver.Windows.UnitTests/GameOver.Windows.UnitTests.csproj"
+    ]
+  }
+}

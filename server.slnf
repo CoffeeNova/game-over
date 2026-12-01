@@ -46,6 +46,8 @@
       "src/Server/Modules/Usage/GameOver.Usage.Domain/GameOver.Usage.Domain.csproj",
       "src/Server/Modules/Usage/GameOver.Usage.Infrastructure/GameOver.Usage.Infrastructure.csproj",
       "src/Shared/Contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj",
+      "src/Shared/Policy/GameOver.Shared.Policy/GameOver.Shared.Policy.csproj",
+      "src/Shared/Theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.IntegrationTests/GameOver.BuildingBlocks.IntegrationTests.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.UnitTests/GameOver.BuildingBlocks.UnitTests.csproj",
       "tests/Server/Host/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj",
@@ -64,7 +66,9 @@
       "tests/Server/Modules/Security/GameOver.Security.IntegrationTests/GameOver.Security.IntegrationTests.csproj",
       "tests/Server/Modules/Security/GameOver.Security.UnitTests/GameOver.Security.UnitTests.csproj",
       "tests/Server/Modules/Usage/GameOver.Usage.IntegrationTests/GameOver.Usage.IntegrationTests.csproj",
-      "tests/Server/Modules/Usage/GameOver.Usage.UnitTests/GameOver.Usage.UnitTests.csproj"
+      "tests/Server/Modules/Usage/GameOver.Usage.UnitTests/GameOver.Usage.UnitTests.csproj",
+      "tests/Shared/Policy/GameOver.Shared.Policy.UnitTests/GameOver.Shared.Policy.UnitTests.csproj",
+      "tests/Shared/Theming/GameOver.Shared.Theming.UnitTests/GameOver.Shared.Theming.UnitTests.csproj"
     ]
   }
 }

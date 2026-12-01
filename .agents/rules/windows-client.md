@@ -5,6 +5,7 @@ paths: "src/Windows/**, tests/Windows/**"
 # Windows client rules
 
 - The service is the only authority. The agent may display, report idle time, and forward requests. It must never be able to grant time, change policy, or disable enforcement.
+- Projects mirror server module layers ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md) Windows client): logic and ports in `GameOver.Windows.Application` (`net11.0`, no Windows APIs), adapters in `.Infrastructure`, host in `.Service`. The agent references only `.Contracts` and `GameOver.Shared.Theming`.
 - Use the shared policy engine for all "time left / allowed now" decisions. No duplicate logic in the service or agent.
 - Time accounting uses `QueryUnbiasedInterruptTime` (monotonic, excludes sleep) plus server time from the last sync. Never use the device wall clock or time zone for limits.
 - Identify users by SID, never by user name.

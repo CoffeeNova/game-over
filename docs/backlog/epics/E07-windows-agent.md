@@ -22,12 +22,12 @@ Milestone: M1 | Status: Todo | Depends on: E06-F08-S01, E10-F01-S01
 
 Acceptance criteria:
 - Avalonia app without a main window, with a tray icon, using generated theme resources.
-- Connects to the service's named pipe, exchanges versioned JSON messages (contract in `Windows/Core`), sends a heartbeat every 5 seconds, reconnects after service restart.
+- Connects to the service's named pipe, exchanges versioned JSON messages (contract in `GameOver.Windows.Contracts`, the only client project besides `Shared.Theming` that the agent references), sends a heartbeat every 5 seconds, reconnects after service restart.
 - Only one agent instance per session (second start exits).
 - Tray tooltip shows time left for the current user when the account is mapped.
 - Tray menu has "About" with version, license, and a link to the source at the installed commit.
 
-Notes: pipe ACL and client validation are M2 (E08-F01). The protocol must already treat agent messages as requests only.
+Notes: pipe ACL and client validation are M2 (E08-F01). The protocol must already treat agent messages as requests only. Define how pipe messages reach the UI thread (Avalonia dispatcher), how pending operations are cancelled on disconnect or shutdown, and the lifetime of view models for windows that open and close repeatedly (tray popup, overlay).
 
 ### E07-F07-S01 Pairing UI
 Milestone: M1 | Status: Todo | Depends on: E07-F01-S01
