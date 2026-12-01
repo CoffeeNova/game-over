@@ -16,9 +16,7 @@ public static partial class CodeRules
     {
         var subjects = architecture.Types.ToList();
         if (subjects.Count == 0)
-        {
             throw new InvalidOperationException("The architecture contains no types.");
-        }
 
         return
         [

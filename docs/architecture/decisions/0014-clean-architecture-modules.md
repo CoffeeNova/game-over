@@ -74,6 +74,7 @@ tests/Server/
   Modules/Devices/GameOver.Devices.UnitTests/          Domain and Application
   Modules/Devices/GameOver.Devices.IntegrationTests/   Infrastructure and Api, PostgreSQL via Testcontainers
 tests/GameOver.ArchitectureTests/              architecture tests for Server, Shared, Web, and Windows
+tests/GameOver.QualityTests/                   code inspection gate, see ADR-0015
 src/Windows/                                  Windows client, see Windows client below
   GameOver.Windows.Domain/  .Application/  .Infrastructure/  .Contracts/  .Service/  .Agent/
 tests/Windows/

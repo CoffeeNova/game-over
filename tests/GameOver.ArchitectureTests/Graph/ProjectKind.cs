@@ -1,7 +1,7 @@
 namespace GameOver.ArchitectureTests.Graph;
 
 /// <summary>What a project under <c>src/</c> is, derived from its path and name.</summary>
-public closed record class ProjectKind;
+public closed record ProjectKind;
 
 public sealed record HostKind : ProjectKind;
 

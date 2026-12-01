@@ -51,17 +51,13 @@ public static partial class CodeRules
         {
             var module = ModuleLayers.ModuleOf(handler.Namespace.FullName, namespaceRoot);
             if (module is null)
-            {
                 continue;
-            }
 
             var ownModule = $"{namespaceRoot}.{module}.";
             foreach (var origin in handler.BackwardsDependencies.Select(dependency => dependency.Origin).Distinct())
             {
                 if (origin.FullName.StartsWith(ownModule, StringComparison.Ordinal))
-                {
                     continue;
-                }
 
                 var outermost = origin.FullName.Split('+')[0];
                 references.Add(new HandlerReference(origin.FullName, handler.FullName, generated.Contains(outermost)));

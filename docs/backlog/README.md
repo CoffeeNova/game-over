@@ -61,10 +61,10 @@ Notes: constraints, hints, out of scope.
 
 Statuses: `Todo`, `In progress`, `Blocked`, `Done`. A story is sized to 1-3 days of work for one developer with AI agents; split it if larger.
 
-### M0 story order (14 stories)
+### M0 story order (15 stories)
 
 1. E01-F01-S01..S05 (skeleton).
-2. In parallel: E01-F03-S01..S02 (dev environment), E01-F04-S01..S05 (CI and images).
+2. In parallel: E01-F03-S01..S02 (dev environment), E01-F04-S01..S06 (CI, code inspection, and images).
 3. E02-F05-S01 (OpenIddict spike), then E01-F02-S01 (memory spike).
 
 ### M1 story order (38 stories, walking skeleton)

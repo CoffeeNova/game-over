@@ -22,9 +22,7 @@ public static partial class CodeRules
             .Where(name => layerAssembly.IsMatch(name))
             .ToHashSet();
         if (checkedAssemblies.Count == 0)
-        {
             throw new InvalidOperationException($"No layer assemblies found under namespace root '{namespaceRoot}'.");
-        }
 
         return
         [

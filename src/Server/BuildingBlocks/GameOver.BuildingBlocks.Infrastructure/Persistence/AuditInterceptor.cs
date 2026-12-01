@@ -40,14 +40,10 @@ public sealed class AuditInterceptor : SaveChangesInterceptor
         foreach (var entry in context.ChangeTracker.Entries<IAuditable>())
         {
             if (entry.State == EntityState.Added)
-            {
                 entry.Property(nameof(IAuditable.CreatedAt)).CurrentValue = now;
+
+            if (entry.State is EntityState.Added or EntityState.Modified)
                 entry.Property(nameof(IAuditable.UpdatedAt)).CurrentValue = now;
-            }
-            else if (entry.State == EntityState.Modified)
-            {
-                entry.Property(nameof(IAuditable.UpdatedAt)).CurrentValue = now;
-            }
         }
     }
 }

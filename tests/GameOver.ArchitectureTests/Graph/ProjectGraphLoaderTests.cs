@@ -29,7 +29,7 @@ public sealed class ProjectGraphLoaderTests
         var graph = ProjectGraph.Load(root);
 
         // Assert
-        graph.Projects.Keys.Order().ShouldBe(expected!);
+        graph.Projects.Keys.Order().ShouldBe(expected);
     }
 
     [Test]

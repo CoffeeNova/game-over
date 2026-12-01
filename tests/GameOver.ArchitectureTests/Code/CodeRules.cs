@@ -31,9 +31,7 @@ public static partial class CodeRules
                 _ => null,
             };
             if (forbidden is null)
-            {
                 continue;
-            }
 
             var rule = Types()
                 .That()

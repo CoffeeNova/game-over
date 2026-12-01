@@ -29,6 +29,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 - Do not collect new kinds of data about children without updating `docs/architecture/security-and-privacy.md` and getting owner approval.
 - Architecture changes require a new or updated ADR.
 - Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR. When one fails, fix the code.
+- Before finishing any story that touches code, run the inspection gate `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` ([ADR-0015](docs/architecture/decisions/0015-code-inspection.md)). It must report no warnings or errors. Do not weaken it or its rule severities without an ADR.
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 
 ## Repository layout

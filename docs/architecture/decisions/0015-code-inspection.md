@@ -1,0 +1,33 @@
+# ADR-0015: Code inspection with JetBrains InspectCode
+
+Status: Accepted
+
+## Context
+
+Roslyn analyzers run in `dotnet build` and already fail the build on warnings ([Directory.Build.props](../../../Directory.Build.props), [.editorconfig](../../../.editorconfig)). They do not cover everything the owner works with in Rider: namespace and folder mismatch (`CheckNamespace`), redundant `record class`, unused accessors, redundant braces, and similar ReSharper inspections. Most code is written by AI agents, so the rules must be checked by a command that fails, not only described in rule files. The repository must stay checkable on a machine without Rider and in CI.
+
+## Decision
+
+- Use the JetBrains ReSharper command line tool `inspectcode`, installed as the .NET local tool `JetBrains.ReSharper.GlobalTools` and pinned in [`.config/dotnet-tools.json`](../../../.config/dotnet-tools.json) (`dotnet tool restore`, command `dotnet jb inspectcode`). Rider is not required.
+- The gate is the test `Solution_HasNoWarningsOrErrors` in `tests/GameOver.QualityTests`. It restores tools, builds `GameOver.slnx`, runs `inspectcode --severity=WARNING`, reads the SARIF report, and fails on any finding at warning level or above, listing rule, file, and line. Run it with `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj`.
+- The test takes one to two minutes, so `GameOver.QualityTests` is in `GameOver.slnx` but not in `linux.slnf`, `server.slnf`, or `windows.slnf`. It is part of the definition of done ([workflow](../../../.agents/workflow.md)) and runs in CI (E01-F04-S06).
+- Rule severities are configured in `.editorconfig` (`resharper_<rule>_highlighting`, `dotnet_diagnostic.<id>.severity`). Turning a rule off needs a comment with the reason next to it. A single occurrence is suppressed in code with `// ReSharper disable once <Rule> : <reason>`.
+- When a ReSharper and a Roslyn rule contradict each other (seen: IDE0011 requires braces on an `else if` chain that RemoveRedundantBraces calls redundant), restructure the code so that neither fires.
+- Pin the tool version. Findings and supported language features change between versions: 2025.3.1 does not parse the C# 15 keywords `union` and `closed` and reported 41 false errors, 2026.3.0.2 reports none (observed 2026-12-01 on this repository). A version bump is a deliberate change that fixes the new findings in the same pull request.
+
+## Licensing
+
+The tool is free but proprietary ([License Agreement for ReSharper Command Line Tools](https://jetbrains.com/resharper/buy/command_line_license.html), version 1.3): no redistribution, no reverse engineering. Consequences: it is fetched from NuGet only, never committed, never shipped in an artifact, and listed as a build-only tool in the license check of E01-F04-S04. It does not affect the license of the project ([ADR-0011](0011-license-agpl.md)).
+
+## Alternatives
+
+- Roslyn analyzers only: already in place and fast, but they lack the ReSharper-only rules. They stay as the first layer.
+- Rider or ReSharper in the IDE: needs a licensed IDE, cannot run headless in CI.
+- Other static analysis services (for example SonarQube): not evaluated.
+
+## Consequences
+
+- The definition of done gets a two-minute check; agents get a concrete list of findings to fix instead of a style description.
+- `inspectcode` logs a Razor source generator error (`TypeLoadException`) on this solution. Whether `.razor` files are inspected completely is not verified; check it when the first components exist (E09).
+- Verified on Windows only. CI on Linux is verified by E01-F04-S06.
+- The tool is a third-party dependency of the development process: if JetBrains changes its terms, the gate must be replaced.

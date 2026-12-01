@@ -17,6 +17,7 @@
 - Acceptance criteria of the story are met and covered by automated tests.
 - Build, tests, and formatters pass locally.
 - No new warnings in touched projects.
+- The code inspection gate passes: `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` (one to two minutes, [ADR-0015](../docs/architecture/decisions/0015-code-inspection.md)). Fix findings; do not suppress them except with `// ReSharper disable once <Rule> : <reason>`, and never weaken the test or `.editorconfig` severities to get green.
 - Docs updated when behavior, configuration, API, data, or architecture changed (overview, ADR, security, cost model, runbooks).
 - Story status updated in the backlog file.
 

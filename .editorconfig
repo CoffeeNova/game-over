@@ -44,6 +44,10 @@ dotnet_diagnostic.IDE0410.severity = warning
 # Naming rules below; command-line builds report them only with an explicit severity
 dotnet_diagnostic.IDE1006.severity = warning
 
+# ReSharper inspections (jb inspectcode, ADR-0015). GameOver.QualityTests fails on warning and above.
+# Positional records are the standard for DTOs, errors, and events; their members are read by later slices, serializers, or tests.
+resharper_not_accessed_positional_property_global_highlighting = none
+
 # Naming: interfaces start with I
 dotnet_naming_rule.interfaces_start_with_i.symbols = interfaces
 dotnet_naming_rule.interfaces_start_with_i.style = prefix_i
@@ -69,6 +73,14 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel_case.required_prefix = _
 dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
+[*.axaml.cs]
+# Avalonia code-behind is partial by convention for the XAML source generator.
+resharper_partial_type_with_single_part_highlighting = none
+
 [tests/**.cs]
 # Test names use Method_Outcome_WhenCondition (csharp-style.md)
 dotnet_diagnostic.CA1707.severity = none
+
+[tests/GameOver.ArchitectureTests/Code/Fixtures/**.cs]
+# Fixture namespaces mimic module namespaces on purpose.
+resharper_check_namespace_highlighting = none
