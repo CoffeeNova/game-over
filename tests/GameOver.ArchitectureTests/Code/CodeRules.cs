@@ -1,0 +1,97 @@
+using System.Text.RegularExpressions;
+using ArchUnitNET.Domain;
+using ArchUnitNET.Fluent;
+using GameOver.ArchitectureTests.Graph;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+
+namespace GameOver.ArchitectureTests.Code;
+
+public static partial class CodeRules
+{
+    private const string AnyLayerOfOtherModule = "(Domain|Application|Infrastructure|Api|Contracts)";
+
+    public static IReadOnlyList<Violation> LayerDependencyViolations(Architecture architecture, string namespaceRoot)
+    {
+        List<Violation> violations = [];
+        foreach (var (module, layer) in ModuleLayers.Discover(architecture, namespaceRoot))
+        {
+            var forbidden = layer switch
+            {
+                "Domain" => Alternatives(
+                    "Microsoft.EntityFrameworkCore",
+                    "Microsoft.AspNetCore",
+                    "Ardalis.Specification",
+                    "Mediator"
+                )
+                    + "|"
+                    + OtherModules(namespaceRoot, module, AnyLayerOfOtherModule),
+                "Application" => Alternatives("Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "Npgsql")
+                    + "|"
+                    + OtherModules(namespaceRoot, module, "(Domain|Application|Infrastructure|Api)"),
+                _ => null,
+            };
+            if (forbidden is null)
+            {
+                continue;
+            }
+
+            var rule = Types()
+                .That()
+                .ResideInNamespaceMatching(LayerNamespace(namespaceRoot, module, layer))
+                .Should()
+                .NotDependOnAnyTypesThat()
+                .ResideInNamespaceMatching(forbidden);
+            violations.AddRange(Evaluate(rule, architecture));
+        }
+
+        return violations;
+    }
+
+    public static IReadOnlyList<Violation> ApiInfrastructureViolations(Architecture architecture, string namespaceRoot)
+    {
+        List<Violation> violations = [];
+        foreach (
+            var (module, _) in ModuleLayers.Discover(architecture, namespaceRoot).Where(pair => pair.Layer == "Api")
+        )
+        {
+            // Real Api projects may hold only Bootstrap types, so an empty subject set is legitimate here.
+            var rule = Types()
+                .That()
+                .ResideInNamespaceMatching(LayerNamespace(namespaceRoot, module, "Api"))
+                .And()
+                .DoNotResideInNamespaceMatching(LayerNamespace(namespaceRoot, module, @"Api\.Bootstrap"))
+                .Should()
+                .NotDependOnAnyTypesThat()
+                .ResideInNamespaceMatching(InfrastructureNamespaces(namespaceRoot, module))
+                .WithoutRequiringPositiveResults();
+            violations.AddRange(Evaluate(rule, architecture));
+        }
+
+        return violations;
+    }
+
+    private static string Alternatives(params string[] namespaces) =>
+        $@"^({string.Join('|', namespaces.Select(Regex.Escape))})(\..*)?$";
+
+    private static string OtherModules(string namespaceRoot, string module, string layers) =>
+        $@"^{Regex.Escape(namespaceRoot)}\.(?!{Regex.Escape(module)}\.)(?!BuildingBlocks\.)(?!Shared\.)[^.]+\.{layers}(\..*)?$";
+
+    // Api may not use the module's own Infrastructure nor the shared one (building block) outside Bootstrap.
+    private static string InfrastructureNamespaces(string namespaceRoot, string module) =>
+        $@"^{Regex.Escape(namespaceRoot)}\.({Regex.Escape(module)}|BuildingBlocks)\.Infrastructure(\..*)?$";
+
+    private static string LayerNamespace(string namespaceRoot, string module, string layer) =>
+        $@"^{Regex.Escape(namespaceRoot)}\.{Regex.Escape(module)}\.{layer}(\..*)?$";
+
+    private static IEnumerable<Violation> Evaluate(IArchRule rule, Architecture architecture) =>
+        rule.Evaluate(architecture)
+            .Where(result => !result.Passed)
+            .Select(result => new Violation(Describe(result.EvaluatedObject), result.Description));
+
+    private static string Describe(object evaluated) =>
+        evaluated switch
+        {
+            IType type => type.FullName,
+            _ => evaluated.ToString() ?? string.Empty,
+        };
+}

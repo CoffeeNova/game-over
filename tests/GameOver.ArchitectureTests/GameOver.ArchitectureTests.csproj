@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Server\Host\GameOver.Host\GameOver.Host.csproj" />
+    <ProjectReference Include="..\..\src\Shared\Contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+</Project>

@@ -52,6 +52,7 @@
       "src/Windows/GameOver.Windows.Application/GameOver.Windows.Application.csproj",
       "src/Windows/GameOver.Windows.Contracts/GameOver.Windows.Contracts.csproj",
       "src/Windows/GameOver.Windows.Domain/GameOver.Windows.Domain.csproj",
+      "tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.IntegrationTests/GameOver.BuildingBlocks.IntegrationTests.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.UnitTests/GameOver.BuildingBlocks.UnitTests.csproj",
       "tests/Server/Host/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj",

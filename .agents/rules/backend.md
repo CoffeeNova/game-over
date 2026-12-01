@@ -24,3 +24,4 @@ paths: "src/Server/**, tests/Server/**, src/Shared/**"
 - Migrations: EF Core, one per change, reviewed; run by the migration job, not at API startup.
 - Logging: structured, no personal data (emails, names). Use IDs.
 - Tests: NUnit, Shouldly, NSubstitute, AutoFixture (details in `csharp-style.md`); Testcontainers for PostgreSQL in integration tests.
+- Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md) Enforcement). When one fails, fix the code.

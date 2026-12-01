@@ -1,0 +1,64 @@
+namespace GameOver.ArchitectureTests.Graph;
+
+public static class PackageRules
+{
+    private static readonly string[] _aspNetCorePackages = ["Microsoft.AspNetCore"];
+    private static readonly string[] _dataAccessPackages = ["Microsoft.EntityFrameworkCore", "Npgsql"];
+    private const string AspNetCoreFramework = "Microsoft.AspNetCore.App";
+
+    public static IReadOnlyList<Violation> ForbiddenPackages(ProjectGraph graph)
+    {
+        List<Violation> violations = [];
+        foreach (var project in graph.Projects.Values)
+        {
+            switch (project.Kind)
+            {
+                case BuildingBlockKind { Layer: "Domain" }:
+                    violations.AddRange([
+                        .. project.PackageReferences.Select(package => new Violation(
+                            project.Name,
+                            $"references package {package}; building block Domain has no dependencies."
+                        )),
+                        .. project.FrameworkReferences.Select(framework => new Violation(
+                            project.Name,
+                            $"references framework {framework}; building block Domain has no dependencies."
+                        )),
+                    ]);
+                    break;
+                case ModuleLayerKind { Layer: "Domain" }:
+                    violations.AddRange(
+                        Check(
+                            project,
+                            [.. _dataAccessPackages, .. _aspNetCorePackages, "Ardalis.Specification", "Mediator"]
+                        )
+                    );
+                    break;
+                case ModuleLayerKind { Layer: "Application" }:
+                    violations.AddRange(Check(project, [.. _dataAccessPackages, .. _aspNetCorePackages]));
+                    break;
+            }
+        }
+
+        return violations;
+    }
+
+    private static IEnumerable<Violation> Check(ProjectInfo project, string[] forbiddenPrefixes)
+    {
+        foreach (var package in project.PackageReferences)
+        {
+            var prefix = forbiddenPrefixes.FirstOrDefault(prefix =>
+                package.StartsWith(prefix, StringComparison.Ordinal)
+            );
+            if (prefix is not null)
+            {
+                yield return new Violation(
+                    project.Name,
+                    $"references package {package}, which matches forbidden prefix {prefix}."
+                );
+            }
+        }
+
+        if (project.FrameworkReferences.Contains(AspNetCoreFramework))
+            yield return new Violation(project.Name, $"references framework {AspNetCoreFramework}.");
+    }
+}

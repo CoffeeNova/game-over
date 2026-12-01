@@ -1,0 +1,197 @@
+namespace GameOver.ArchitectureTests.Graph;
+
+public sealed class ProjectGraphLoaderTests
+{
+    private string _tempRoot = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _tempRoot = Path.Combine(Path.GetTempPath(), "go-arch-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_tempRoot);
+    }
+
+    [TearDown]
+    public void TearDown() => Directory.Delete(_tempRoot, recursive: true);
+
+    [Test]
+    public void Load_FindsEveryProjectUnderSrc_WhenRepositoryIsScanned()
+    {
+        // Arrange
+        var root = ProjectGraph.FindRepositoryRoot();
+        var expected = Directory
+            .EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .Select(Path.GetFileNameWithoutExtension)
+            .Order()
+            .ToList();
+
+        // Act
+        var graph = ProjectGraph.Load(root);
+
+        // Assert
+        graph.Projects.Keys.Order().ShouldBe(expected!);
+    }
+
+    [Test]
+    public void EveryProject_IsClassified()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+
+        // Act
+        var unclassified = graph.Unclassified();
+
+        // Assert
+        unclassified.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Load_ReadsNet11WindowsTarget_ForWindowsAgent()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+
+        // Act
+        var agent = graph["GameOver.Windows.Agent"];
+        var domain = graph["GameOver.Windows.Domain"];
+
+        // Assert
+        agent.TargetFrameworks.ShouldBe(["net11.0-windows"]);
+        domain.TargetFrameworks.ShouldBe(["net11.0"]);
+    }
+
+    [Test]
+    public void Load_ReadsReferencesPackagesAndFrameworks_ForDevicesApi()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+
+        // Act
+        var api = graph["GameOver.Devices.Api"];
+        var buildingBlock = graph["GameOver.BuildingBlocks.Application"];
+
+        // Assert
+        api.ProjectReferences.ShouldContain("GameOver.Devices.Infrastructure");
+        api.FrameworkReferences.ShouldContain("Microsoft.AspNetCore.App");
+        buildingBlock.PackageReferences.ShouldContain("Ardalis.Specification");
+        api.Kind.ShouldBe(new ModuleLayerKind("Devices", "Api"));
+    }
+
+    [Test]
+    public void Load_ParsesTargetFrameworksList_WhenProjectUsesPluralProperty()
+    {
+        // Arrange
+        WriteProject("src/Multi/Multi.csproj", "<TargetFrameworks>net11.0;net11.0-windows</TargetFrameworks>");
+
+        // Act
+        var graph = ProjectGraph.Load(_tempRoot);
+
+        // Assert
+        graph["Multi"].TargetFrameworks.ShouldBe(["net11.0", "net11.0-windows"], ignoreOrder: true);
+    }
+
+    [Test]
+    public void Load_InheritsTargetFramework_WhenProjectDeclaresNone()
+    {
+        // Arrange
+        File.WriteAllText(
+            Path.Combine(_tempRoot, "Directory.Build.props"),
+            "<Project><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>"
+        );
+        WriteProject("src/Plain/Plain.csproj");
+
+        // Act
+        var graph = ProjectGraph.Load(_tempRoot);
+
+        // Assert
+        graph["Plain"].TargetFrameworks.ShouldBe(["net11.0"]);
+    }
+
+    [Test]
+    public void Load_AcceptsBackslashSeparators_WhenRunOnAnyOs()
+    {
+        // Arrange
+        WriteProject("src/A/A.csproj", items: """<ProjectReference Include="..\B\B.csproj" />""");
+        WriteProject("src/B/B.csproj");
+
+        // Act
+        var graph = ProjectGraph.Load(_tempRoot);
+
+        // Assert
+        graph["A"].ProjectReferences.ShouldBe(["B"]);
+    }
+
+    [Test]
+    public void Load_SkipsBinAndObjDirectories_WhenScanning()
+    {
+        // Arrange
+        WriteProject("src/A/A.csproj");
+        WriteProject("src/A/obj/Stray/Stray.csproj");
+
+        // Act
+        var graph = ProjectGraph.Load(_tempRoot);
+
+        // Assert
+        graph.Projects.Keys.ShouldBe(["A"]);
+    }
+
+    [Test]
+    public void ReferenceClosure_ReturnsTransitiveProjects_ForDevicesApi()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+
+        // Act
+        var closure = graph.ReferenceClosure("GameOver.Devices.Api");
+
+        // Assert
+        closure.ShouldContain("GameOver.BuildingBlocks.Domain");
+        closure.ShouldNotContain("GameOver.Devices.Api");
+    }
+
+    [Test]
+    public void WithReference_ReturnsNewGraph_WithoutChangingOriginal()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+
+        // Act
+        var changed = graph.WithReference("GameOver.Devices.Domain", "GameOver.Devices.Infrastructure");
+
+        // Assert
+        changed["GameOver.Devices.Domain"].ProjectReferences.ShouldContain("GameOver.Devices.Infrastructure");
+        graph["GameOver.Devices.Domain"].ProjectReferences.ShouldNotContain("GameOver.Devices.Infrastructure");
+    }
+
+    [Test]
+    public void Unclassified_ReportsProject_WhenUnknownKindIsAdded()
+    {
+        // Arrange
+        var graph = ProjectGraph.Load(ProjectGraph.FindRepositoryRoot());
+        var stray = new ProjectInfo(
+            "GameOver.Stray",
+            "src/Tools/GameOver.Stray",
+            new UnknownKind("planted"),
+            new HashSet<string>(),
+            [],
+            [],
+            []
+        );
+
+        // Act
+        var unclassified = graph.WithProject(stray).Unclassified();
+
+        // Assert
+        unclassified.ShouldHaveSingleItem().Project.ShouldBe("GameOver.Stray");
+    }
+
+    private void WriteProject(string relativePath, string properties = "", string items = "")
+    {
+        var path = Path.Combine(_tempRoot, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(
+            path,
+            $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup>{properties}</PropertyGroup><ItemGroup>{items}</ItemGroup></Project>"
+        );
+    }
+}

@@ -67,13 +67,18 @@ Notes:
 - Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
 ### E01-F01-S04 Architecture tests
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
+Milestone: M0 | Status: Done | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
 - Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module, Windows client layer rules), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references anything except `Windows.Contracts` and `Shared.Theming`.
 - A deliberately broken reference in a test fixture proves each rule fails.
 
-Notes: use an OSI-licensed architecture testing library.
+Notes:
+- `tests/GameOver.ArchitectureTests/` (`net11.0`) is in `linux.slnf` and `server.slnf`, not in `windows.slnf`. Reference rules read every `src/**/*.csproj` (so Windows projects are covered on Linux); code rules use ArchUnitNET 0.13.5 (Apache-2.0) on the server assemblies. Projects and modules are discovered, never listed, and an unclassified project under `src/` fails a test.
+- Reference rules are tested against the real project graph plus one planted change; code rules against fixture types under their own namespace roots (`GameOver.ArchitectureTests.Fixtures`, `.QueryFilterFixtures`, `.HandlerFixtures`).
+- `IgnoreQueryFilters` is banned in all server code without exemption. The story of the first cross-family job updates ADR-0014 and adds a narrow exemption.
+- Agents must not change or weaken these tests without a new or updated ADR; see [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement.
+- Beyond the listed rules: types must live in the namespace of their layer assembly (namespace-based rules cannot be dodged), and `Api` may not use `BuildingBlocks.Infrastructure` either.
 
 ### E01-F01-S05 Agent commands
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03

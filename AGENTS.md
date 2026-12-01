@@ -28,6 +28,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 - Never commit secrets, keys, connection strings, or personal data. Never log personal data. Assume everything in the repository is read by the public, including children looking for bypasses: security must never depend on secrecy of the code.
 - Do not collect new kinds of data about children without updating `docs/architecture/security-and-privacy.md` and getting owner approval.
 - Architecture changes require a new or updated ADR.
+- Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR. When one fails, fix the code.
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 
 ## Repository layout
