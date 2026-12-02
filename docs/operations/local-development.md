@@ -2,16 +2,24 @@
 
 How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands).
 
-Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and Docker. Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
+Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and a Linux Docker engine with Docker Compose (on Windows see [Windows: reaching the Docker engine](#windows-reaching-the-docker-engine)). Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
 
 ## Dev environment
 
-Interim: PostgreSQL only, until E01-F03-S01 adds the compose stack. Trust authentication without a password, reachable only from this machine:
+[`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml) starts the services the API needs; the API itself runs on the host (see below). All ports are published on `127.0.0.1` only.
+
+| Service | Address | Purpose |
+|---|---|---|
+| PostgreSQL 18 | `localhost:5432`, database `gameover`, user `postgres`, no password (trust authentication) | Application database |
+| Mailpit | SMTP `localhost:1025`, web UI [http://localhost:8025](http://localhost:8025) | Mail catcher: accepts every email and shows it in the UI; nothing is delivered |
 
 ```
-docker run -d --name gameover-dev-db -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=gameover postgres:18-alpine
-docker rm -f gameover-dev-db    # stop and delete
+docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait    # start
+docker compose -f deploy/compose/docker-compose.dev.yml down            # stop, keep data
+docker compose -f deploy/compose/docker-compose.dev.yml down -v         # stop and delete data
 ```
+
+If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
 ## Run the API
 
@@ -36,3 +44,32 @@ Console mode, Windows only. E01-F03-S04 adds `--console` and a dev config pointi
 ```
 dotnet run --project src/Windows/GameOver.Windows.Service
 ```
+
+## Windows: reaching the Docker engine
+
+The dev stack and the integration tests (Testcontainers) need a Linux Docker engine. Two options on Windows; Docker Engine in WSL2 is the default.
+
+### Docker Engine in WSL2 (default, verified)
+
+1. Install Docker Engine and the Compose plugin inside a WSL2 distribution (for example Ubuntu) following the [Docker Engine install guide](https://docs.docker.com/engine/install/ubuntu/).
+2. Let dockerd also listen on TCP on the loopback address. Create `/etc/systemd/system/docker.service.d/override.conf` in WSL:
+   ```
+   [Service]
+   ExecStart=
+   ExecStart=/usr/bin/dockerd -H fd:// -H tcp://127.0.0.1:2375 --tls=false --containerd=/run/containerd/containerd.sock
+   ```
+   Then run `sudo systemctl daemon-reload && sudo systemctl restart docker`. WSL2 forwards `localhost` ports to Windows.
+3. Install a Windows `docker` CLI with the Compose plugin (static binaries from [download.docker.com](https://download.docker.com/win/static/stable/x86_64/) or a package manager).
+4. Point Windows tools at the engine with a user environment variable, then open a new terminal:
+   ```powershell
+   [Environment]::SetEnvironmentVariable("DOCKER_HOST", "tcp://localhost:2375", "User")
+   ```
+   `DOCKER_HOST` is required. A docker context (`docker context create wsl --docker host=tcp://localhost:2375`) is enough for the `docker` CLI, but Testcontainers ignores it, tries `npipe://./pipe/docker_engine`, and every integration test fails with `Failed to connect to Docker endpoint`.
+
+Warning: this TCP endpoint has no TLS and no authentication. Every process on this machine can control Docker, which is equivalent to root in the WSL distribution. Bind it to `127.0.0.1` only, never to `0.0.0.0` or a network address.
+
+Troubleshooting: `error getting credentials - err: exec: "docker-credential-wincred": executable file not found` on `docker compose up` or `docker pull` means `%USERPROFILE%\.docker\config.json` sets `"credsStore": "wincred"` (often left by an uninstalled Docker Desktop or Rancher Desktop) but the helper is not installed. Remove that line, or install `docker-credential-wincred`.
+
+### Docker Desktop (not verified)
+
+Install Docker Desktop with the WSL2 backend. The `docker` CLI and Testcontainers use its default named pipe; do not set `DOCKER_HOST`. Check its [license terms](https://docs.docker.com/subscription/desktop-license/) for your use.
