@@ -180,10 +180,10 @@ Architecture tests (E01-F01-S04) fail when:
 - `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, Mediator, or any other module.
 - `Application` references EF Core, Npgsql, ASP.NET Core, or another module's `Domain`, `Application`, `Infrastructure`, or `Api`.
 - `Api` uses `Infrastructure` types (its module's or `GameOver.BuildingBlocks.Infrastructure`) outside its `Bootstrap` namespace.
-- A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`.
+- A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
 - A module layer references a building block of a more outer layer, or a building block references a module.
 - Any server code, in any namespace, calls `IgnoreQueryFilters`.
-- A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`.
+- A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
 - A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules.

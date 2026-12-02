@@ -41,7 +41,13 @@ public sealed class ProjectClassifierTests
             "src/Server/BuildingBlocks/GameOver.BuildingBlocks.Foo",
             "GameOver.BuildingBlocks.Foo"
         );
-        yield return new TestCaseData("src/Server/Modules/Devices/GameOver.Devices.Api", "GameOver.Devices.Other");
+        yield return new TestCaseData("src/Server/Modules/Devices/GameOver.Devices.Api", "GameOver.Devices.Domain");
+        yield return new TestCaseData("src/Server/Host/GameOver.Other", "GameOver.Other");
+        yield return new TestCaseData("src/Shared/Policy/GameOver.Shared.Other", "GameOver.Shared.Other");
+        yield return new TestCaseData("src/Web/Panel/GameOver.Web.Other", "GameOver.Web.Other");
+        yield return new TestCaseData("tools/Server/Host/GameOver.Host", "GameOver.Host");
+        yield return new TestCaseData("src/Windows/Extra/GameOver.Windows.Agent", "GameOver.Windows.Agent");
+        yield return new TestCaseData("src/Server/Modules/Devices/GameOver.devices.Api", "GameOver.devices.Api");
     }
 
     [TestCaseSource(nameof(KnownProjects))]

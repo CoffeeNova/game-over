@@ -2,11 +2,41 @@ namespace GameOver.ArchitectureTests.Graph;
 
 public sealed class ReferenceRulesTests
 {
+    private const string NothingToCheck = "The real graph lacks project kinds this rule checks.";
+
+    // Every project kind whose outgoing references the allowlist in ReferenceRules.IsAllowed constrains.
+    private static readonly string[] _allowlistKinds =
+    [
+        "Host",
+        "BuildingBlock.Domain",
+        "BuildingBlock.Application",
+        "BuildingBlock.Infrastructure",
+        "BuildingBlock.Api",
+        "Module.Domain",
+        "Module.Contracts",
+        "Module.Application",
+        "Module.Infrastructure",
+        "Module.Api",
+        "Shared.Contracts",
+        "Windows.Domain",
+        "Windows.Contracts",
+        "Windows.Application",
+        "Windows.Infrastructure",
+        "Windows.Service",
+        "Windows.Agent",
+    ];
+
+    private static readonly string[] _portableWindowsKinds = ["Windows.Domain", "Windows.Application"];
+
     [Test]
     public void DisallowedReferences_ReturnsNone_WhenRealGraphIsLoaded()
     {
+        // Arrange
+        var graph = RealGraph.Value;
+        _allowlistKinds.ShouldBeSubsetOf(graph.KindShapes, NothingToCheck);
+
         // Act
-        var violations = ReferenceRules.DisallowedReferences(RealGraph.Value);
+        var violations = ReferenceRules.DisallowedReferences(graph);
 
         // Assert
         violations.ShouldBeEmpty();
@@ -15,8 +45,12 @@ public sealed class ReferenceRulesTests
     [Test]
     public void SharedReachingOutward_ReturnsNone_WhenRealGraphIsLoaded()
     {
+        // Arrange
+        var graph = RealGraph.Value;
+        graph.KindShapes.ShouldContain(shape => shape.StartsWith("Shared.", StringComparison.Ordinal), NothingToCheck);
+
         // Act
-        var violations = ReferenceRules.SharedReachingOutward(RealGraph.Value);
+        var violations = ReferenceRules.SharedReachingOutward(graph);
 
         // Assert
         violations.ShouldBeEmpty();
@@ -25,8 +59,12 @@ public sealed class ReferenceRulesTests
     [Test]
     public void PlatformLayersReachingWindowsTargets_ReturnsNone_WhenRealGraphIsLoaded()
     {
+        // Arrange
+        var graph = RealGraph.Value;
+        _portableWindowsKinds.ShouldBeSubsetOf(graph.KindShapes, NothingToCheck);
+
         // Act
-        var violations = ReferenceRules.PlatformLayersReachingWindowsTargets(RealGraph.Value);
+        var violations = ReferenceRules.PlatformLayersReachingWindowsTargets(graph);
 
         // Assert
         violations.ShouldBeEmpty();
@@ -47,6 +85,16 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Windows.Agent", "GameOver.Windows.Domain")]
     [TestCase("GameOver.Windows.Agent", "GameOver.Shared.Policy")]
     [TestCase("GameOver.Windows.Domain", "GameOver.Windows.Infrastructure")]
+    [TestCase("GameOver.Devices.Application", "GameOver.BuildingBlocks.Infrastructure")]
+    [TestCase("GameOver.Devices.Application", "GameOver.BuildingBlocks.Api")]
+    [TestCase("GameOver.Windows.Contracts", "GameOver.Windows.Domain")]
+    [TestCase("GameOver.Windows.Service", "GameOver.Windows.Domain")]
+    [TestCase("GameOver.Windows.Service", "GameOver.Windows.Contracts")]
+    [TestCase("GameOver.Windows.Application", "GameOver.Windows.Infrastructure")]
+    [TestCase("GameOver.Windows.Application", "GameOver.BuildingBlocks.Domain")]
+    [TestCase("GameOver.Windows.Infrastructure", "GameOver.Windows.Contracts")]
+    [TestCase("GameOver.Host", "GameOver.Web.Panel")]
+    [TestCase("GameOver.Host", "GameOver.Windows.Contracts")]
     public void DisallowedReferences_ReportsViolation_WhenReferenceIsPlanted(string from, string to)
     {
         // Arrange
@@ -72,6 +120,38 @@ public sealed class ReferenceRulesTests
 
         // Assert
         violations.ShouldBeEmpty();
+    }
+
+    [TestCase("GameOver.Windows.Service", "GameOver.Windows.Infrastructure")]
+    [TestCase("GameOver.Windows.Infrastructure", "GameOver.Windows.Domain")]
+    [TestCase("GameOver.Windows.Application", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Host", "GameOver.Devices.Api")]
+    public void DisallowedReferences_ReturnsNone_WhenAllowedReferenceIsPlanted(string from, string to)
+    {
+        // Arrange
+        var graph = RealGraph.Value.WithReference(from, to);
+
+        // Act
+        var violations = ReferenceRules.DisallowedReferences(graph);
+
+        // Assert
+        violations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void DisallowedReferences_ReportsViolation_WhenReferencedProjectIsNotUnderSrc()
+    {
+        // Arrange
+        var graph = RealGraph.Value.WithReference("GameOver.Devices.Domain", "GameOver.Nope");
+
+        // Act
+        var violations = ReferenceRules.DisallowedReferences(graph);
+
+        // Assert
+        var violation = violations.ShouldHaveSingleItem();
+        violation.Project.ShouldBe("GameOver.Devices.Domain");
+        violation.Detail.ShouldContain("GameOver.Nope");
+        violation.Detail.ShouldContain("not a project under src/");
     }
 
     [TestCase("GameOver.Shared.Policy", "GameOver.Windows.Contracts")]
@@ -118,6 +198,20 @@ public sealed class ReferenceRulesTests
         // Assert
         var violation = violations.Single(violation => violation.Project == "GameOver.Windows.Application");
         violation.Detail.ShouldContain("GameOver.Windows.Contracts");
+    }
+
+    [Test]
+    public void PlatformLayersReachingWindowsTargets_ReportsApplication_WhenWindowsTargetIsReachedTransitively()
+    {
+        // Arrange
+        var graph = RealGraph.Value.WithReference("GameOver.Windows.Contracts", "GameOver.Windows.Infrastructure");
+
+        // Act
+        var violations = ReferenceRules.PlatformLayersReachingWindowsTargets(graph);
+
+        // Assert
+        var violation = violations.Single(violation => violation.Project == "GameOver.Windows.Application");
+        violation.Detail.ShouldContain("GameOver.Windows.Infrastructure");
     }
 
     [Test]

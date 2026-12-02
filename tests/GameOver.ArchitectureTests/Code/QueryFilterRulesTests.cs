@@ -1,3 +1,5 @@
+using ArchUnitNET.Loader;
+
 namespace GameOver.ArchitectureTests.Code;
 
 public sealed class QueryFilterRulesTests
@@ -9,6 +11,9 @@ public sealed class QueryFilterRulesTests
         $"{Root}.Specs.IgnoringSpecification",
         $"{Root}.Specs.IgnoringQueryService",
         $"{Root}.Specs.NamedIgnoringQueryService",
+        $"{Root}.Specs.AsyncIgnoringQueryService",
+        $"{Root}.Specs.LambdaIgnoringQueryService",
+        $"{Root}.Specs.NestedIgnoringHolder",
         "GameOver.ArchitectureTests.OutsideRootFixtures.OutsideRootIgnoringService",
         "GlobalNamespaceIgnoringService",
     ];
@@ -31,6 +36,19 @@ public sealed class QueryFilterRulesTests
 
         // Assert
         violations.Select(violation => violation.Project).ShouldContain(fixtureType);
+    }
+
+    [Test]
+    public void IgnoreQueryFiltersViolations_Throws_WhenArchitectureHasNoTypes()
+    {
+        // Arrange
+        var empty = new ArchLoader().Build();
+
+        // Act
+        var act = () => CodeRules.IgnoreQueryFiltersViolations(empty);
+
+        // Assert
+        act.ShouldThrow<InvalidOperationException>();
     }
 
     [Test]

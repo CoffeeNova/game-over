@@ -17,12 +17,21 @@ public static partial class CodeRules
             RegexOptions.None,
             TimeSpan.FromSeconds(5)
         );
+        return AssemblyNamespaceViolations(architecture, layerAssembly.IsMatch);
+    }
+
+    /// <summary>The same rule for the assemblies whose simple name satisfies <paramref name="isLayerAssembly"/>.</summary>
+    public static IReadOnlyList<Violation> AssemblyNamespaceViolations(
+        Architecture architecture,
+        Func<string, bool> isLayerAssembly
+    )
+    {
         var checkedAssemblies = architecture
             .Assemblies.Select(assembly => assembly.Name.Split(',')[0])
-            .Where(name => layerAssembly.IsMatch(name))
+            .Where(isLayerAssembly)
             .ToHashSet();
         if (checkedAssemblies.Count == 0)
-            throw new InvalidOperationException($"No layer assemblies found under namespace root '{namespaceRoot}'.");
+            throw new InvalidOperationException("No layer assemblies found.");
 
         return
         [

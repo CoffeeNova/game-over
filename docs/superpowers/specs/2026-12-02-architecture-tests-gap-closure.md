@@ -1,6 +1,6 @@
 # Architecture tests: gap closure (follow-up to E01-F01-S04)
 
-Status: Proposed. Nothing in this document is implemented yet. Rules: [ADR-0014 Enforcement](../../architecture/decisions/0014-clean-architecture-modules.md). Original design: [2026-12-01-architecture-tests-design.md](2026-12-01-architecture-tests-design.md).
+Status: Implemented in E01-F01-S04. Owner decisions: D1 yes (module `Contracts` projects have no package or framework references), D2 no (handlers outside a module are not checked, ADR sentence plus a documenting test), D3 keep the exemption (compliant fixture). Rules: [ADR-0014 Enforcement](../../architecture/decisions/0014-clean-architecture-modules.md). Original design: [2026-12-01-architecture-tests-design.md](2026-12-01-architecture-tests-design.md).
 
 ## Why this exists
 

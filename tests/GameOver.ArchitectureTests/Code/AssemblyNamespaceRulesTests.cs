@@ -1,7 +1,56 @@
+using GameOver.ArchitectureTests.Graph;
+
 namespace GameOver.ArchitectureTests.Code;
 
 public sealed class AssemblyNamespaceRulesTests
 {
+    private static readonly string[] _outsideFixtures =
+    [
+        "GameOver.ArchitectureFixtures.SiblingNamespace",
+        "GameOver.ArchitectureTestsExtras.SharedPrefixNamespace",
+        "Contoso.Fixtures.ForeignRootNamespace",
+        "GlobalNamespaceIgnoringService",
+    ];
+
+    // The test assembly also holds generated types in other namespaces, so the tests check single fixtures, not the
+    // whole violation list.
+    private static IReadOnlyList<Violation> FixtureViolations() =>
+        CodeRules.AssemblyNamespaceViolations(FixtureArchitecture.Instance, name =>
+            name == FixtureArchitecture.AssemblyName
+        );
+
+    [TestCaseSource(nameof(_outsideFixtures))]
+    public void AssemblyNamespaceViolations_ReportsType_WhenFixtureIsOutsideAssemblyNamespace(string fixtureType)
+    {
+        // Act
+        var violations = FixtureViolations();
+
+        // Assert
+        violations.Select(violation => violation.Project).ShouldContain(fixtureType);
+    }
+
+    [Test]
+    public void AssemblyNamespaceViolations_DoesNotReportType_WhenFixtureIsInsideAssemblyNamespace()
+    {
+        // Act
+        var violations = FixtureViolations();
+
+        // Assert
+        violations
+            .Select(violation => violation.Project)
+            .ShouldNotContain("GameOver.ArchitectureTests.AssemblyNamespaceFixtures.InsideAssemblyNamespace");
+    }
+
+    [Test]
+    public void AssemblyNamespaceViolations_Throws_WhenNoAssemblyMatchesThePredicate()
+    {
+        // Act
+        var act = () => CodeRules.AssemblyNamespaceViolations(FixtureArchitecture.Instance, _ => false);
+
+        // Assert
+        act.ShouldThrow<InvalidOperationException>();
+    }
+
     [Test]
     public void AssemblyNamespaceViolations_ReturnsNone_WhenRealCodeIsScanned()
     {

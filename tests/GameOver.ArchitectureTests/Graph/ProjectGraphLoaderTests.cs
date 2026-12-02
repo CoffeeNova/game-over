@@ -107,6 +107,8 @@ public sealed class ProjectGraphLoaderTests
         graph["Plain"].TargetFrameworks.ShouldBe(["net11.0"]);
     }
 
+    // On Windows, Path.GetFileNameWithoutExtension already splits on '\', so only the Linux run (linux.slnf) can
+    // detect a missing separator normalization in ProjectGraph.ReadProject.
     [Test]
     public void Load_AcceptsBackslashSeparators_WhenRunOnAnyOs()
     {
@@ -147,6 +149,23 @@ public sealed class ProjectGraphLoaderTests
         // Assert
         closure.ShouldContain("GameOver.BuildingBlocks.Domain");
         closure.ShouldNotContain("GameOver.Devices.Api");
+    }
+
+    [Test]
+    public void ReferenceClosure_ExcludesStart_WhenGraphHasCycle()
+    {
+        // Arrange
+        var graph = ProjectGraph
+            .Load(ProjectGraph.FindRepositoryRoot())
+            .WithReference("GameOver.Shared.Policy", "GameOver.Shared.Theming")
+            .WithReference("GameOver.Shared.Theming", "GameOver.Shared.Policy");
+
+        // Act
+        var closure = graph.ReferenceClosure("GameOver.Shared.Policy");
+
+        // Assert
+        closure.ShouldContain("GameOver.Shared.Theming");
+        closure.ShouldNotContain("GameOver.Shared.Policy");
     }
 
     [Test]

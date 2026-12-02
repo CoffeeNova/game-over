@@ -14,16 +14,15 @@ public static class PackageRules
             switch (project.Kind)
             {
                 case BuildingBlockKind { Layer: "Domain" }:
-                    violations.AddRange([
-                        .. project.PackageReferences.Select(package => new Violation(
-                            project.Name,
-                            $"references package {package}; building block Domain has no dependencies."
-                        )),
-                        .. project.FrameworkReferences.Select(framework => new Violation(
-                            project.Name,
-                            $"references framework {framework}; building block Domain has no dependencies."
-                        )),
-                    ]);
+                    violations.AddRange(AnyDependency(project, "building block Domain has no dependencies"));
+                    break;
+                case ModuleLayerKind { Layer: "Contracts" }:
+                    violations.AddRange(
+                        AnyDependency(
+                            project,
+                            "a module Contracts project references only GameOver.BuildingBlocks.Contracts and GameOver.Shared.Contracts"
+                        )
+                    );
                     break;
                 case ModuleLayerKind { Layer: "Domain" }:
                     violations.AddRange(
@@ -41,6 +40,18 @@ public static class PackageRules
 
         return violations;
     }
+
+    private static IEnumerable<Violation> AnyDependency(ProjectInfo project, string reason) =>
+        [
+            .. project.PackageReferences.Select(package => new Violation(
+                project.Name,
+                $"references package {package}; {reason}."
+            )),
+            .. project.FrameworkReferences.Select(framework => new Violation(
+                project.Name,
+                $"references framework {framework}; {reason}."
+            )),
+        ];
 
     private static IEnumerable<Violation> Check(ProjectInfo project, string[] forbiddenPrefixes)
     {

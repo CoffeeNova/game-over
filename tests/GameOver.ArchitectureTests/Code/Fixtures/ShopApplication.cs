@@ -3,6 +3,8 @@ using GameOver.ArchitectureTests.Fixtures.Billing.Application;
 using GameOver.ArchitectureTests.Fixtures.Billing.Contracts;
 using GameOver.ArchitectureTests.Fixtures.Billing.Domain;
 using GameOver.ArchitectureTests.Fixtures.Billing.Infrastructure;
+using GameOver.ArchitectureTests.Fixtures.BuildingBlocks.Application;
+using GameOver.ArchitectureTests.Fixtures.Shop.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -10,6 +12,13 @@ using Npgsql;
 namespace GameOver.ArchitectureTests.Fixtures.Shop.Application;
 
 public sealed class ShopService;
+
+public sealed class OwnModuleApplication
+{
+    public CleanDomain? Own { get; set; }
+
+    public BuildingBlockService? BuildingBlock { get; set; }
+}
 
 public sealed class ContractsApplication
 {
