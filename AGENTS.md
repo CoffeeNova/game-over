@@ -50,4 +50,37 @@ build/             CI and build scripts
 
 ## Commands
 
-Not defined yet. The platform epic (E01) adds build, test, and run commands here.
+Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and Docker (integration tests).
+
+Restore local tools (CSharpier, InspectCode) once per clone:
+
+```
+dotnet tool restore
+```
+
+Build:
+
+```
+dotnet build server.slnf      # server and shared: the fast backend loop
+dotnet build linux.slnf       # everything that builds on Linux
+dotnet build GameOver.slnx    # everything, Windows only
+```
+
+Test (integration tests need Docker):
+
+```
+dotnet test --solution server.slnf
+dotnet test --solution linux.slnf
+dotnet test --solution windows.slnf    # Windows only
+dotnet test --project tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj
+dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj    # inspection gate, one to two minutes
+```
+
+Format:
+
+```
+dotnet csharpier format .    # format
+dotnet csharpier check .     # verify, as CI does
+```
+
+Dev environment, running the API locally, and running the Windows service: read [docs/operations/local-development.md](docs/operations/local-development.md) when the task needs them.
