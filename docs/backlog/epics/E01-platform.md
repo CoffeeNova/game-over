@@ -115,13 +115,20 @@ Acceptance criteria:
 Notes: spike code lives in `spikes/memory/` and is not production code.
 
 ### E01-F03-S01 Development compose stack
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S02
+Milestone: M0 | Status: Done | Depends on: E01-F01-S02
 
 Acceptance criteria:
 - `deploy/compose/docker-compose.dev.yml` starts PostgreSQL, a local mail catcher (OSI-licensed, for example Mailpit), and optionally the API and Caddy.
 - One documented command starts the stack; the API connects to the database; emails sent in dev appear in the mail catcher UI.
 - The compose command replaces the interim dev database `docker run` command in [Local development](../../operations/local-development.md) (E01-F01-S05).
 - Windows machine setup is documented for both Linux engine options: Docker Desktop, and Docker Engine in WSL2 with `DOCKER_HOST` set so that Testcontainers and the `docker` CLI on Windows reach the engine in WSL2. Integration tests run from Windows (`dotnet test` in PowerShell) pass with each option.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-02-dev-compose-stack-design.md). The stack is PostgreSQL 18 (`postgres:18-alpine`, the integration test image) and Mailpit v1.34.1 (MIT), both pinned by multi-arch index digest, published on `127.0.0.1` only, with memory limits. PostgreSQL keeps trust authentication, so no secret is in the repository.
+- API and Caddy are not in the compose file (owner decision): the API runs with `dotnet run` for debugging and hot reload. The API image comes with E01-F04-S05, Caddy with the deploy stories.
+- The API has no email sending yet (E02-F01-S02), so email was verified with a `curl` SMTP message to `localhost:1025` that the Mailpit API then listed.
+- Verified on Windows with Docker Engine in WSL2 only: stack start, API `/health/ready` 200 against it, Mailpit message, data kept by `down` and deleted by `down -v`, integration tests from PowerShell. Docker Desktop is documented but not verified (owner decision, to be checked on another machine).
+- Testcontainers ignores the docker context and uses `npipe://./pipe/docker_engine` unless `DOCKER_HOST` is set (all host integration tests failed without it and passed with it), so the docs require `DOCKER_HOST` for the WSL2 option.
 
 ### E01-F03-S02 Migration runner
 Milestone: M0 | Status: Todo | Depends on: E01-F03-S01
