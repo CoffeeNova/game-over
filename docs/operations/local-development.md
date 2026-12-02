@@ -21,6 +21,22 @@ docker compose -f deploy/compose/docker-compose.dev.yml down -v         # stop a
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
+## Apply migrations
+
+The API never migrates on its own. Apply migrations of all modules after starting the stack for the first time and after pulling changes that add migrations; running it again when nothing is pending changes nothing:
+
+```bash
+export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
+dotnet run --project src/Server/Host/GameOver.Host -- migrate
+```
+
+```powershell
+$env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+dotnet run --project src/Server/Host/GameOver.Host -- migrate
+```
+
+The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
+
 ## Run the API
 
 Run the API against the dev database, then check `http://localhost:5080/health/ready`:
@@ -36,6 +52,16 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://loca
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
 dotnet run --project src/Server/Host/GameOver.Host
 ```
+
+## Add a migration
+
+Each module keeps its migrations in `src/Server/Modules/<Module>/GameOver.<Module>.Infrastructure/Persistence/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):
+
+```
+dotnet ef migrations add <Name> --project src/Server/Modules/<Module>/GameOver.<Module>.Infrastructure --startup-project src/Server/Host/GameOver.Host --context <Module>DbContext --output-dir Persistence/Migrations
+```
+
+Migrations must keep the previous release working (expand/contract): see the migration rules in [backend.md](../../.agents/rules/backend.md).
 
 ## Run the Windows service
 

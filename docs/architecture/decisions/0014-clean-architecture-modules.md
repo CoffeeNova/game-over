@@ -33,7 +33,7 @@ Code shared by several modules lives in building-block projects, one per layer, 
 | `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing, including no packages |
 | `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
 | `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
-| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch | `BuildingBlocks.Application` |
+| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`) | `BuildingBlocks.Application` |
 | `GameOver.BuildingBlocks.Api` | Validation endpoint filter, shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
 
 Rules:
@@ -103,6 +103,7 @@ Inside `Application`, folders follow use cases, not technical layers: `Pairing/P
 ### Persistence
 
 - Each module has its own `DbContext`, PostgreSQL schema, and `IUnitOfWork`. No transaction spans modules.
+- `AddModuleDbContext` also registers the module's `IModuleMigrator`. The host's `migrate` command runs all of them; the API never migrates at startup (E01-F03-S02). Migrations are EF Core tool output in `<Module>.Infrastructure/Persistence/Migrations`, marked `generated_code` in `.editorconfig`.
 - The transaction behavior commits only commands. Code that writes outside a command (integration event handlers, implementations of `Contracts` interfaces) calls its own module's `IUnitOfWork.SaveChanges` explicitly.
 
 ### Consistency across modules

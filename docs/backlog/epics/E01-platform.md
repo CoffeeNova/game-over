@@ -11,7 +11,7 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
 | E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for VM, disk, IP, NSG, storage account in West Europe; cloud-init with Docker, swap, firewall, unattended upgrades, SSH hardening | MVP | Must | E01-F02 |
-| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag | MVP | Must | E01-F04, E01-F05 |
+| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag without down migrations (backward-compatible migrations, ADR-0002) | MVP | Must | E01-F04, E01-F05 |
 | E01-F07 | Backups and restore | Nightly encrypted `pg_dump` to Blob Storage, 14-day retention, documented and tested restore | MVP | Must | E01-F05 |
 | E01-F08 | Observability | Structured logs without personal data, health endpoints, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
 | E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
@@ -131,12 +131,20 @@ Notes:
 - Testcontainers ignores the docker context and uses `npipe://./pipe/docker_engine` unless `DOCKER_HOST` is set (all host integration tests failed without it and passed with it), so the docs require `DOCKER_HOST` for the WSL2 option.
 
 ### E01-F03-S02 Migration runner
-Milestone: M0 | Status: Todo | Depends on: E01-F03-S01
+Milestone: M0 | Status: Done | Depends on: E01-F03-S01
 
 Acceptance criteria:
 - The API binary supports a `migrate` command that applies migrations of all modules and exits; running it twice is a no-op.
 - The API never applies migrations at startup (test).
-- Dev compose runs `migrate` as a one-shot service before the API.
+- Developers apply migrations with the documented `migrate` command ([Local development](../../operations/local-development.md)). The compose one-shot service moved to E01-F04-S05 (owner decision), because the API is not in dev compose and has no image yet.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-02-migration-runner-design.md). `AddModuleDbContext` registers an `IModuleMigrator` per module; `migrate` validates options (`IAsyncStartupValidator`, since the web host is not started), runs the migrators in registration order, and exits without starting the web server. Exit codes: 0 success, non-zero on any failure, 2 for an unknown first argument (arguments starting with `-` pass through for `WebApplicationFactory` and `dotnet ef`).
+- Each module with a database has an empty `Initial` migration (owner decision); `dotnet-ef` 11.0.0 is a local tool and `Microsoft.EntityFrameworkCore.Design` a private host reference (both MIT, transitive packages MIT). The Release publish output contains no design-time assemblies.
+- EF Core 11 names migration classes `_<timestamp>_<Name>`, which CA1707 rejects; `.editorconfig` marks `src/Server/Modules/**/Persistence/Migrations/*.cs` as `generated_code` (owner decision).
+- Migrations are backward compatible with the previous release (expand/contract), recorded in ADR-0002, `backend.md`, and `deployment.md` (owner decision).
+- Two `migrate` runs started at the same time against one fresh database both exited 0: EF Core 11 locks each history table (`LOCK TABLE ... IN ACCESS EXCLUSIVE MODE`), so one applied all seven migrations and the other found nothing pending. No pending-model-changes warning was logged.
+- Tests run the built host as a process (`dotnet exec GameOver.Host.dll migrate`), each against its own database in the shared Testcontainers PostgreSQL.
 
 ### E01-F03-S03 Dev seed data
 Milestone: M1 | Status: Todo | Depends on: E03-F02-S01
@@ -190,6 +198,7 @@ Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
 Acceptance criteria:
 - On main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, uses a pinned base image digest, and is pushed to GitHub Container Registry with commit SHA and `main` tags.
 - An image vulnerability scan (OSI-licensed scanner) runs; critical findings fail the workflow.
+- Dev compose runs the API image with `migrate` as a one-shot service before an API service would start (moved from E01-F03-S02).
 
 ### E01-F04-S06 Code inspection in CI
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S04
