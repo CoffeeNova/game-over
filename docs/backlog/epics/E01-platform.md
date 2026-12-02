@@ -67,7 +67,7 @@ Notes:
 - Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
 ### E01-F01-S04 Architecture tests and code inspection
-Milestone: M0 | Status: In progress | Depends on: E01-F01-S02, E01-F01-S03
+Milestone: M0 | Status: Done | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
 - Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module, Windows client layer rules), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references anything except `Windows.Contracts` and `Shared.Theming`.
@@ -87,11 +87,18 @@ Notes:
 - Cleanup done to reach zero findings: redundant braces and `record class` removed, `AuditInterceptor` rewritten without an `else if` chain (IDE0011 and RemoveRedundantBraces contradicted each other), `NotAccessedPositionalProperty.Global` switched off (positional records are the standard for DTOs, errors, and events), `CheckNamespace` off for architecture-test fixtures, `PartialTypeWithSinglePart` off for `*.axaml.cs`. Cosmetic edits in `tests/GameOver.ArchitectureTests/` do not change what the rules check.
 
 ### E01-F01-S05 Agent commands
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
+Milestone: M0 | Status: Done | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
 - `AGENTS.md` "Commands" lists build, test, format, run API locally, run Windows service in console mode, start dev environment.
 - Each listed command was executed successfully on a clean clone.
+
+Notes:
+- Commands are plain `dotnet` and `docker` CLI calls, no wrapper scripts. Lines that set environment variables are given for bash and PowerShell, because the API reads configuration only from environment variables.
+- The dev environment is an interim `docker run` of `postgres:18-alpine` (the integration test image) with trust authentication, published on `127.0.0.1` only, so no password or secret is in the repository. E01-F03-S01 replaces it with the compose stack.
+- Verified on Linux only (owner decision): a fresh `git clone` in `mcr.microsoft.com/dotnet/sdk:11.0` on Docker Engine in WSL2 ran tool restore, build and test of `server.slnf` and `linux.slnf` (integration tests against PostgreSQL included), the architecture tests, and `csharpier check` and `format` (no changes). The dev database started with the documented command and the API, run with the documented bash lines in a container sharing the database's network, answered 200 on `/health/live` and `/health/ready`.
+- Not verified on a clean clone (owner decision): the Windows-only commands (`GameOver.slnx` build, `windows.slnf` tests, the Windows service), the PowerShell variant of the API lines, and the inspection gate (unchanged since E01-F01-S04). The Windows service runs as a console process through `dotnet run` today; E01-F03-S04 adds `--console` and updates the command.
+- Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
 
 ### E01-F02-S01 Memory footprint spike
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S05, E02-F05-S01
@@ -112,6 +119,8 @@ Milestone: M0 | Status: Todo | Depends on: E01-F01-S02
 Acceptance criteria:
 - `deploy/compose/docker-compose.dev.yml` starts PostgreSQL, a local mail catcher (OSI-licensed, for example Mailpit), and optionally the API and Caddy.
 - One documented command starts the stack; the API connects to the database; emails sent in dev appear in the mail catcher UI.
+- The compose command replaces the interim dev database `docker run` command in `AGENTS.md` "Commands" (E01-F01-S05).
+- Windows machine setup is documented for both Linux engine options: Docker Desktop, and Docker Engine in WSL2 with `DOCKER_HOST` set so that Testcontainers and the `docker` CLI on Windows reach the engine in WSL2. Integration tests run from Windows (`dotnet test` in PowerShell) pass with each option.
 
 ### E01-F03-S02 Migration runner
 Milestone: M0 | Status: Todo | Depends on: E01-F03-S01
