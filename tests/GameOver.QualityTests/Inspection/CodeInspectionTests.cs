@@ -28,6 +28,11 @@ public class CodeInspectionTests
                 root,
                 cancellationToken
             );
+            var sdkVersion = await Succeed("dotnet", ["--version"], root, cancellationToken);
+            var msBuild = SdkToolset.MsBuildPath(
+                sdkVersion,
+                await Succeed("dotnet", ["--list-sdks"], root, cancellationToken)
+            );
 
             // Act
             await Succeed(
@@ -41,6 +46,8 @@ public class CodeInspectionTests
                     "--severity=WARNING",
                     "--no-build",
                     "--verbosity=ERROR",
+                    $"--toolset-path={msBuild}",
+                    $"--dotnetcoresdk={sdkVersion.Trim()}",
                 ],
                 root,
                 cancellationToken
@@ -56,7 +63,8 @@ public class CodeInspectionTests
         }
     }
 
-    private static async Task Succeed(
+    // Returns the last output lines; enough for the short outputs of dotnet --version and --list-sdks.
+    private static async Task<string> Succeed(
         string fileName,
         IReadOnlyList<string> arguments,
         string workingDirectory,
@@ -68,6 +76,7 @@ public class CodeInspectionTests
             0,
             $"'{fileName} {string.Join(' ', arguments)}' failed. Last output lines:{Environment.NewLine}{result.OutputTail}"
         );
+        return result.OutputTail;
     }
 
     private static string Describe(IReadOnlyList<InspectionFinding> findings) =>
