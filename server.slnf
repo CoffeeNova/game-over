@@ -48,6 +48,7 @@
       "src/Shared/Contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj",
       "src/Shared/Policy/GameOver.Shared.Policy/GameOver.Shared.Policy.csproj",
       "src/Shared/Theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj",
+      "tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.IntegrationTests/GameOver.BuildingBlocks.IntegrationTests.csproj",
       "tests/Server/BuildingBlocks/GameOver.BuildingBlocks.UnitTests/GameOver.BuildingBlocks.UnitTests.csproj",
       "tests/Server/Host/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj",

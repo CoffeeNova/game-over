@@ -87,7 +87,10 @@
   <Folder Name="/src/Web/Panel/">
     <Project Path="src/Web/Panel/GameOver.Web.Panel/GameOver.Web.Panel.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj" />
+    <Project Path="tests/GameOver.QualityTests/GameOver.QualityTests.csproj" />
+  </Folder>
   <Folder Name="/tests/Server/" />
   <Folder Name="/tests/Server/BuildingBlocks/">
     <Project Path="tests/Server/BuildingBlocks/GameOver.BuildingBlocks.IntegrationTests/GameOver.BuildingBlocks.IntegrationTests.csproj" />

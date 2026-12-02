@@ -14,8 +14,10 @@ public sealed class TestItem : AggregateRoot, IAuditable
 
     public Guid FamilyId { get; private set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Local : Set by AuditInterceptor through EF Core.
     public DateTimeOffset CreatedAt { get; private set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Local : Set by AuditInterceptor through EF Core.
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static TestItem Create(string name, Guid familyId)

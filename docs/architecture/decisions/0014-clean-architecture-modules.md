@@ -73,7 +73,8 @@ src/Server/
 tests/Server/
   Modules/Devices/GameOver.Devices.UnitTests/          Domain and Application
   Modules/Devices/GameOver.Devices.IntegrationTests/   Infrastructure and Api, PostgreSQL via Testcontainers
-  GameOver.ArchitectureTests/
+tests/GameOver.ArchitectureTests/              architecture tests for Server, Shared, Web, and Windows
+tests/GameOver.QualityTests/                   code inspection gate, see ADR-0015
 src/Windows/                                  Windows client, see Windows client below
   GameOver.Windows.Domain/  .Application/  .Infrastructure/  .Contracts/  .Service/  .Agent/
 tests/Windows/
@@ -123,8 +124,8 @@ Modules are treated as if they were already separate services. A `Contracts` cal
 ### Family isolation
 
 - Every family-owned entity has `FamilyId`; each module `DbContext` applies a global query filter from the current family context (see [backend.md](../../../.agents/rules/backend.md)).
-- `Application` cannot disable the filter: it has no EF reference, and the specification evaluator in `BuildingBlocks.Infrastructure` is built without Ardalis's `IgnoreQueryFiltersEvaluator`. An architecture test also fails when any specification calls `IgnoreQueryFilters`.
-- Jobs that legitimately work across families (for example retention) use a dedicated infrastructure service, designed in the story that introduces the first such job.
+- `Application` cannot disable the filter: it has no EF reference, and the specification evaluator in `BuildingBlocks.Infrastructure` is built without Ardalis's `IgnoreQueryFiltersEvaluator`. An architecture test also fails when any server code calls `IgnoreQueryFilters` (Ardalis or EF Core), with no exemption.
+- Jobs that legitimately work across families (for example retention) use a dedicated infrastructure service, designed in the story that introduces the first such job. That story updates this ADR and adds a narrow, named exemption to the architecture test, covered by its own fixture.
 
 ### Events
 
@@ -176,16 +177,27 @@ The web panel is not affected by this ADR.
 
 Architecture tests (E01-F01-S04) fail when:
 
-- `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, or any other module.
+- `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, Mediator, or any other module.
 - `Application` references EF Core, Npgsql, ASP.NET Core, or another module's `Domain`, `Application`, `Infrastructure`, or `Api`.
-- `Api` uses `Infrastructure` types outside its `Bootstrap` namespace.
-- A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`.
+- `Api` uses `Infrastructure` types (its module's or `GameOver.BuildingBlocks.Infrastructure`) outside its `Bootstrap` namespace.
+- A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
 - A module layer references a building block of a more outer layer, or a building block references a module.
-- A specification calls `IgnoreQueryFilters`.
-- A Mediator handler is referenced outside its own module.
+- Any server code, in any namespace, calls `IgnoreQueryFilters`.
+- A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
+- A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
+- A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules.
+- A project under `src/` fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
+
+How the tests work:
+
+- Reference rules read every `src/**/*.csproj` as XML into a project graph and check it against an allowlist of direct references per project kind, plus forbidden packages. They run on Linux and Windows and cover the `net11.0-windows` projects.
+- Code rules load the server assemblies with ArchUnitNET (Apache-2.0) and cover what references cannot show: layer dependencies on framework namespaces and other modules, `Api` to `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` calls, and handler references.
+- Modules, layers, and projects are discovered from the repository, so new ones are covered without editing the tests.
+- Each rule has fixtures that break it on purpose and tests that the rule reports exactly those fixtures. A rule that finds nothing to check fails instead of passing silently, except the `Api` to `Infrastructure` rule, because real `Api` projects hold only `Bootstrap` types today; its fixtures prove it works.
+- Architecture tests are not changed or weakened without a new or updated ADR. When one fails, the code is fixed.
 
 ## Alternatives
 
@@ -219,3 +231,9 @@ Project references make most violations compile errors; the tests cover what ref
 - **Error detection in the transaction behavior: works.** `response is IUnion { Value: IError }` detects the error case of any C# 15 union generically ([union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)); covered by `TransactionBehaviorTests` and `MediatorPipelineTests`.
 - **Mediator.Abstractions 3.0.2 on `net11.0`: works.** Build and the `PingCommand` pipeline test pass on Windows and Linux.
 - **Domain events through a Mediator wrapper: not possible.** The owner chose a generic `DomainEventNotification<TEvent> : INotification` to keep `Domain` free of Mediator. Mediator does not support generic notifications ([README, section 6](https://github.com/martinothamar/Mediator#6-differences-from-mediatr)): handlers for the closed wrapper are not registered, and scanning the open wrapper produces uncompilable generated code. The owner chose an own dispatcher instead (`IDomainEventHandler<TEvent>`, `DomainEventDispatcher`), covered by `UnitOfWorkTests`.
+
+## Open points resolved in E01-F01-S04
+
+- **ArchUnitNET 0.13.5 reads the .NET 11 server assemblies, including C# 15 unions: works.** Calls to methods of libraries that are not loaded (EF Core, Ardalis.Specification) are visible as method-call dependencies, so `IgnoreQueryFilters` calls are found by method name without loading those libraries.
+- **Generated Mediator code in the host: exempt by attribute.** The generator emits the handler registration into namespace `Microsoft.Extensions.DependencyInjection`, not only `Mediator`, so the handler rule exempts host-assembly types (and their nested types) marked `[GeneratedCode("Mediator.SourceGenerator", ...)]` instead of a namespace.
+- **Cross-family jobs: the `IgnoreQueryFilters` ban has no exemption yet.** The story of the first such job adds a narrow named exemption and a fixture (see Family isolation).

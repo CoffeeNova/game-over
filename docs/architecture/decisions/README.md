@@ -18,5 +18,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0012](0012-dotnet-11-csharp-15.md) | .NET 11 and C# 15 | Accepted |
 | [0013](0013-expected-errors-as-unions.md) | Expected errors as union return values | Accepted |
 | [0014](0014-clean-architecture-modules.md) | Clean Architecture layers and vertical slices inside modules | Accepted |
+| [0015](0015-code-inspection.md) | Code inspection with JetBrains InspectCode | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

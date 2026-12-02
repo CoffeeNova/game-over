@@ -9,7 +9,7 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F01 | Solution skeleton | `.editorconfig`, solution and project structure per the repository layout, module skeletons, shared projects, architecture tests that enforce module boundaries, AGENTS.md commands | MVP | Must | |
 | E01-F02 | Memory footprint spike | Run the full stack (Caddy, API with Identity, OpenIddict, SignalR, PostgreSQL) on a 1 GiB ARM64 VM under simulated load of 10 families; record results in the cost model; escalate to owner if it does not fit | MVP | Must | E01-F01 |
 | E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
-| E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, vulnerability scan, multi-arch images to GitHub Container Registry | MVP | Must | E01-F01 |
+| E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for VM, disk, IP, NSG, storage account in West Europe; cloud-init with Docker, swap, firewall, unattended upgrades, SSH hardening | MVP | Must | E01-F02 |
 | E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag | MVP | Must | E01-F04, E01-F05 |
 | E01-F07 | Backups and restore | Nightly encrypted `pg_dump` to Blob Storage, 14-day retention, documented and tested restore | MVP | Must | E01-F05 |
@@ -66,14 +66,25 @@ Notes:
 - Agent and panel test projects use plain NUnit. bUnit or Avalonia headless testing is added with the first component (see ADR-0012 on `Avalonia.Headless.NUnit` and NUnit 5).
 - Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
-### E01-F01-S04 Architecture tests
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
+### E01-F01-S04 Architecture tests and code inspection
+Milestone: M0 | Status: In progress | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
 - Tests fail on every rule in the Enforcement section of [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (layer dependencies inside a module, references to another module other than its `Contracts`, `Api` using `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` in specifications, Mediator handlers referenced outside their module, Windows client layer rules), when `Shared` references `Server`, `Web`, or `Windows`, or when the Agent references anything except `Windows.Contracts` and `Shared.Theming`.
 - A deliberately broken reference in a test fixture proves each rule fails.
+- Code inspection gate ([ADR-0015](../../architecture/decisions/0015-code-inspection.md)): `JetBrains.ReSharper.GlobalTools` is pinned in `.config/dotnet-tools.json`; `tests/GameOver.QualityTests` runs `inspectcode` on `GameOver.slnx` and fails on any warning or error, listing rule, file, and line; the SARIF reader is unit-tested (levels, location mapping, empty and broken reports); a deliberately planted violation makes the gate fail.
+- The solution passes the gate: no warnings or errors. ReSharper rule settings live in `.editorconfig`.
+- The definition of done in [workflow](../../../.agents/workflow.md) and the agent rules require the gate.
 
-Notes: use an OSI-licensed architecture testing library.
+Notes:
+- `tests/GameOver.ArchitectureTests/` (`net11.0`) is in `linux.slnf` and `server.slnf`, not in `windows.slnf`. Reference rules read every `src/**/*.csproj` (so Windows projects are covered on Linux); code rules use ArchUnitNET 0.13.5 (Apache-2.0) on the server assemblies. Projects and modules are discovered, never listed, and an unclassified project under `src/` fails a test.
+- Reference rules are tested against the real project graph plus one planted change; code rules against fixture types under their own namespace roots (`GameOver.ArchitectureTests.Fixtures`, `.QueryFilterFixtures`, `.HandlerFixtures`).
+- `IgnoreQueryFilters` is banned in all server code without exemption. The story of the first cross-family job updates ADR-0014 and adds a narrow exemption.
+- Agents must not change or weaken these tests without a new or updated ADR; see [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement.
+- Beyond the listed rules: types must live in the namespace of their layer assembly (namespace-based rules cannot be dodged), and `Api` may not use `BuildingBlocks.Infrastructure` either.
+- Gap closure after a mutation review ([spec](../../superpowers/specs/2026-12-02-architecture-tests-gap-closure.md)): real-graph tests fail when the graph lacks the project kinds a rule checks; module `Contracts` projects may not reference any package or framework; handlers outside a module are documented as unchecked. Each new test was verified by a mutation of the rule code in a scratch copy.
+- `tests/GameOver.QualityTests` is in `GameOver.slnx` only, not in any `.slnf`, because one run takes one to two minutes (it builds the solution, then inspects it). Run it with `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj`. CI wiring is E01-F04-S06.
+- Cleanup done to reach zero findings: redundant braces and `record class` removed, `AuditInterceptor` rewritten without an `else if` chain (IDE0011 and RemoveRedundantBraces contradicted each other), `NotAccessedPositionalProperty.Global` switched off (positional records are the standard for DTOs, errors, and events), `CheckNamespace` off for architecture-test fixtures, `PartialTypeWithSinglePart` off for `*.axaml.cs`. Cosmetic edits in `tests/GameOver.ArchitectureTests/` do not change what the rules check.
 
 ### E01-F01-S05 Agent commands
 Milestone: M0 | Status: Todo | Depends on: E01-F01-S02, E01-F01-S03
@@ -152,7 +163,7 @@ Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
 
 Acceptance criteria:
 - CI lists licenses of all NuGet (and later npm) dependencies, including transitive ones, and fails when a license is not on the allowlist in `build/license-allowlist.json`, which mirrors ADR-0011.
-- Build-only tools that are never shipped (for example WiX) are listed separately with a reason.
+- Build-only tools that are never shipped (for example WiX, `JetBrains.ReSharper.GlobalTools` under its proprietary command line tools license, see [ADR-0015](../../architecture/decisions/0015-code-inspection.md)) are listed separately with a reason.
 - A DCO check fails pull requests with commits lacking `Signed-off-by`.
 - Exceptions require an entry with a reason in the allowlist file.
 
@@ -162,3 +173,15 @@ Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
 Acceptance criteria:
 - On main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, uses a pinned base image digest, and is pushed to GitHub Container Registry with commit SHA and `main` tags.
 - An image vulnerability scan (OSI-licensed scanner) runs; critical findings fail the workflow.
+
+### E01-F04-S06 Code inspection in CI
+Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S04
+
+Acceptance criteria:
+- A GitHub Actions job runs `dotnet tool restore` and `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` ([ADR-0015](../../architecture/decisions/0015-code-inspection.md)); any warning or error fails the pull request and the report names rule, file, and line.
+- The job runs on a clean Ubuntu runner without Rider or any IDE. If `inspectcode` does not work on Linux with the full solution, the job inspects `linux.slnf` and the Windows-only projects are inspected on a Windows runner; the outcome is recorded in ADR-0015.
+- The `JetBrains.ReSharper.GlobalTools` NuGet cache is cached between runs; the job stays under 10 minutes.
+- A planted violation on a throwaway branch proves the job fails (not merged).
+- The `.razor` coverage question from ADR-0015 is checked once the panel has components (E09) and recorded in the ADR.
+
+Notes: the gate also works locally, so agents run it before finishing a story. This story only adds the CI wiring.

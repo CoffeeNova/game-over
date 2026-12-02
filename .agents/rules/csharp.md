@@ -10,9 +10,9 @@ Target `net11.0` with the default C# 15 language version ([ADR-0012](../../docs/
 
 - Closed set of cases you own, with shared members: `closed` base class. A `switch` expression over it needs no default arm. Mark intermediate classes `closed` too if they should stay exhaustive.
   ```csharp
-  public closed record class SyncResult;
-  public record class Applied(int Version) : SyncResult;
-  public record class Rejected(string Reason) : SyncResult;
+  public closed record SyncResult;
+  public record Applied(int Version) : SyncResult;
+  public record Rejected(string Reason) : SyncResult;
   ```
 - Value that is one of several independent or existing types (no common base): `union`. Replaces `object`, marker interfaces, and `OneOf`-style libraries. For expected errors see `csharp-style.md`.
   ```csharp

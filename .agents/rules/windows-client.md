@@ -15,3 +15,4 @@ paths: "src/Windows/**, tests/Windows/**"
 - P/Invoke: use source-generated `LibraryImport`, check every return value, cover with tests where possible.
 - Test session edge cases for every enforcement change: fast user switching, lock/unlock, sleep/hibernate, reboot, RDP, agent killed, network loss, clock change.
 - UI uses theme tokens only, no literal colors or sizes.
+- Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md) Enforcement). When one fails, fix the code.

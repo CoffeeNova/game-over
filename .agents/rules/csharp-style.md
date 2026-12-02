@@ -70,6 +70,11 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 
+## Inspections
+
+- ReSharper inspections run through `tests/GameOver.QualityTests` ([ADR-0015](../../docs/architecture/decisions/0015-code-inspection.md)); warning and above fail it. Write code that does not trigger them instead of suppressing: namespace matches the folder, no `record class` (use `record`), no braces around a single-line body (`csharp_prefer_braces = when_multiline`), no `else if` chain that needs braces on one branch only (split into separate `if` statements), no unused accessors, ordinal comparers for string ordering.
+- A justified exception is a single `// ReSharper disable once <Rule> : <reason>` comment. Do not add `resharper_*` or `dotnet_diagnostic` entries to `.editorconfig` to silence a finding without owner approval.
+
 ## Formatting
 
 - CSharpier with `printWidth: 120` formats all C# files; never hand-format against it.

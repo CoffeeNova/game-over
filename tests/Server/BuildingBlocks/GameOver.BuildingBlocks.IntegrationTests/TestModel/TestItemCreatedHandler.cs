@@ -46,6 +46,7 @@ public sealed class TestItemCreatedHandler : IDomainEventHandler<TestItemCreated
 
 public sealed class CreationFailingTestItemCreatedHandler : IDomainEventHandler<TestItemCreated>
 {
+    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local : Failing at creation is the purpose of this handler.
     public CreationFailingTestItemCreatedHandler(EventProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
