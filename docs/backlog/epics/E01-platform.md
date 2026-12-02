@@ -90,7 +90,7 @@ Notes:
 Milestone: M0 | Status: Done | Depends on: E01-F01-S02, E01-F01-S03
 
 Acceptance criteria:
-- `AGENTS.md` "Commands" lists build, test, format, run API locally, run Windows service in console mode, start dev environment.
+- `AGENTS.md` "Commands" lists tool restore, build, test, and format. [Local development](../../operations/local-development.md) lists start dev environment, run API locally, and run Windows service in console mode; `AGENTS.md` links to it.
 - Each listed command was executed successfully on a clean clone.
 
 Notes:
@@ -99,6 +99,7 @@ Notes:
 - Verified on Linux only (owner decision): a fresh `git clone` in `mcr.microsoft.com/dotnet/sdk:11.0` on Docker Engine in WSL2 ran tool restore, build and test of `server.slnf` and `linux.slnf` (integration tests against PostgreSQL included), the architecture tests, and `csharpier check` and `format` (no changes). The dev database started with the documented command and the API, run with the documented bash lines in a container sharing the database's network, answered 200 on `/health/live` and `/health/ready`.
 - Not verified on a clean clone (owner decision): the Windows-only commands (`GameOver.slnx` build, `windows.slnf` tests, the Windows service), the PowerShell variant of the API lines, and the inspection gate (unchanged since E01-F01-S04). The Windows service runs as a console process through `dotnet run` today; E01-F03-S04 adds `--console` and updates the command.
 - Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
+- After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
 ### E01-F02-S01 Memory footprint spike
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S05, E02-F05-S01
@@ -119,7 +120,7 @@ Milestone: M0 | Status: Todo | Depends on: E01-F01-S02
 Acceptance criteria:
 - `deploy/compose/docker-compose.dev.yml` starts PostgreSQL, a local mail catcher (OSI-licensed, for example Mailpit), and optionally the API and Caddy.
 - One documented command starts the stack; the API connects to the database; emails sent in dev appear in the mail catcher UI.
-- The compose command replaces the interim dev database `docker run` command in `AGENTS.md` "Commands" (E01-F01-S05).
+- The compose command replaces the interim dev database `docker run` command in [Local development](../../operations/local-development.md) (E01-F01-S05).
 - Windows machine setup is documented for both Linux engine options: Docker Desktop, and Docker Engine in WSL2 with `DOCKER_HOST` set so that Testcontainers and the `docker` CLI on Windows reach the engine in WSL2. Integration tests run from Windows (`dotnet test` in PowerShell) pass with each option.
 
 ### E01-F03-S02 Migration runner
