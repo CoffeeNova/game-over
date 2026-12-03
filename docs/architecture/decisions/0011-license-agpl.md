@@ -33,6 +33,27 @@ Module architecture ([ADR-0014](0014-clean-architecture-modules.md), verified 20
 
 Server skeleton (E01-F01-S02, verified 2026-11-30 from NuGet license metadata): Microsoft.EntityFrameworkCore, Microsoft.Extensions.DependencyInjection, Microsoft.Extensions.Diagnostics.Testing, Microsoft.Extensions.TimeProvider.Testing, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Testing.Platform (via NUnit3TestAdapter), NUnit.Analyzers, Testcontainers.PostgreSql (MIT); Npgsql.EntityFrameworkCore.PostgreSQL (PostgreSQL license). NSubstitute is pinned to 5.3.0 because AutoFixture.AutoNSubstitute 4.18.1 requires a version below 6.
 
+License check (E01-F04-S04, verified 2026-12-03 from NuGet license metadata): nuget-license 4.0.19 (Apache-2.0).
+
+## License check
+
+- The CI job `Licenses` (`.github/workflows/ci.yml`) runs the .NET local tool [nuget-license](https://github.com/sensslen/nuget-license) on every NuGet package of `GameOver.slnx`, including transitive packages, test-only packages, analyzers, and source generators (owner decision: every package, so nobody has to judge what ships). A license outside the allowlist fails the pull request. The job summary lists all packages with their licenses. Local command: [local development](../../operations/local-development.md#check-dependency-licenses).
+- [`build/license-allowlist.json`](../../../build/license-allowlist.json) holds the allowed licenses above as SPDX identifiers (LGPL-3.0, GPL-3.0, and AGPL-3.0 in their `-only` and `-or-later` forms).
+- [`build/license-overrides.json`](../../../build/license-overrides.json) holds exceptions: packages whose license the tool cannot read (no SPDX expression and no readable license file). Each entry pins the exact version, states the license verified by a person, and gives the reason. An upgrade fails the check until the license is verified again. Packages that ship a license file are classified from the file text and need no entry.
+- The tool reads only package references (direct and transitive), not the .NET local tools in `.config/dotnet-tools.json`. The license of a new tool is checked by hand when it is added; a tool outside the allowlist goes into Build-only tools below.
+- Runtime packs that the SDK fetches as `PackageDownload` are not checked either. Today this is `Microsoft.NETCore.App.Runtime.Mono.browser-wasm` of the web panel, part of the .NET runtime (MIT, see Core stack above). Self-contained publishing of the Windows client may add more .NET runtime packs. Any other `PackageDownload` is checked by hand when added.
+- npm packages are added to the check with the first `package.json`.
+
+## Build-only tools
+
+Tools under a license outside the allowlist, used only to build or check the code and never shipped in an artifact:
+
+| Tool | License | Reason |
+|---|---|---|
+| `JetBrains.ReSharper.GlobalTools` | Proprietary ([ReSharper Command Line Tools license](https://jetbrains.com/resharper/buy/command_line_license.html)) | Code inspection gate, run in tests and CI only; fetched from NuGet, never committed or shipped ([ADR-0015](0015-code-inspection.md)) |
+
+WiX (MS-RL, see below) joins this table with the installer story.
+
 ## WiX Toolset
 
 WiX is licensed under MS-RL ([license](https://github.com/wixtoolset/wix/blob/main/LICENSE.TXT)), which is GPL-incompatible. It is used only as a build tool. The MSI must contain only our files and standard MSI tables (`ServiceInstall`, `ServiceControl`, registry, files), with no WiX extension custom action DLLs or other WiX runtime binaries. Whether the output of WiX carries any MS-RL obligation was not verified; avoiding WiX binaries in the MSI makes the question irrelevant.
@@ -42,5 +63,5 @@ WiX binary releases are subject to the Open Source Maintenance Fee for users wit
 ## Consequences
 
 - Closed forks are legally excluded; open commercial forks remain possible.
-- Relicensing later requires consent of all contributors (no CLA). DCO versus CLA is revisited at the first external contribution, or earlier if a future monetization model needs it. Monetization is undecided; AGPL does not restrict the owner from monetizing.
+- Relicensing later requires consent of all contributors (no CLA). DCO versus CLA is revisited at the first external contribution, or earlier if a future monetization model needs it. Until then the sign-off is not checked by CI (owner decision in E01-F04-S04: only the owner commits, so an automated check adds nothing); external pull requests are checked for it in review. Monetization is undecided; AGPL does not restrict the owner from monetizing.
 - Hypothesis to check before the iOS epic: Apple App Store terms may conflict with GPL-family licenses. Confirm with current App Store terms before E21.

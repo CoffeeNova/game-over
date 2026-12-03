@@ -17,7 +17,7 @@ Roslyn analyzers run in `dotnet build` and already fail the build on warnings ([
 
 ## Licensing
 
-The tool is free but proprietary ([License Agreement for ReSharper Command Line Tools](https://jetbrains.com/resharper/buy/command_line_license.html), version 1.3): no redistribution, no reverse engineering. Consequences: it is fetched from NuGet only, never committed, never shipped in an artifact, and listed as a build-only tool in the license check of E01-F04-S04. It does not affect the license of the project ([ADR-0011](0011-license-agpl.md)).
+The tool is free but proprietary ([License Agreement for ReSharper Command Line Tools](https://jetbrains.com/resharper/buy/command_line_license.html), version 1.3): no redistribution, no reverse engineering. Consequences: it is fetched from NuGet only, never committed, never shipped in an artifact, and listed in the [build-only tools](0011-license-agpl.md#build-only-tools) of ADR-0011. It does not affect the license of the project ([ADR-0011](0011-license-agpl.md)).
 
 ## Alternatives
 
