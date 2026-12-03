@@ -200,7 +200,7 @@ Notes:
 - Verified on pull request #7: first run green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147043903)); a planted extra indentation in `Entity.cs` failed `Formatting` at `Check formatting` naming the file, while the build jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147461294)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147906605)).
 
 ### E01-F04-S04 Dependency license check
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01
 
 Acceptance criteria:
 - CI lists licenses of all NuGet (and later npm) dependencies, including transitive ones, and fails when a license is not on the allowlist in `build/license-allowlist.json`, which mirrors ADR-0011.
@@ -214,6 +214,8 @@ Notes:
 - The DCO check was dropped from this story (owner decision): only the owner commits, so it adds nothing today. `CONTRIBUTING.md` keeps the sign-off rule for external contributors, checked in review; ADR-0011 revisits DCO versus CLA at the first external contribution.
 - Spike (2026-12-03): the tool reads `GameOver.slnx` with transitive packages (137 packages). `dotnet restore GameOver.slnx` works on Linux without `EnableWindowsTargeting`, and the package set equals the one on Windows. Packages with a license file are classified from the file text (Mediator as MIT, `Avalonia.Angle.Windows.Natives` as BSD-3-Clause); only `Fare` 2.1.1 (transitive through AutoFixture, dead license URL) needs an override. An override applies only to its exact version. `-o Table` prints no error text, so the check uses `-o Markdown -err`. One run takes about 17 s.
 - Known gaps (ADR-0011): the tool does not read `.config/dotnet-tools.json`, and it does not see runtime packs fetched as `PackageDownload` (today the web panel's `Microsoft.NETCore.App.Runtime.Mono.browser-wasm`, .NET runtime, MIT; found in the branch review). Both are checked by hand when added. npm is added with the first `package.json`.
+- Verified on pull request #8: first run green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47185231516)); a planted `GPL-2.0-only` override for `Fare` failed `Licenses` at `Check licenses` naming `Fare`, `List licenses` still ran, and the other jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47186286281)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47186683133)). That Windows-only packages (`Avalonia.Win32`, `Avalonia.Angle.Windows.Natives`) are checked on Ubuntu rests on the spike (same package set on Linux) and the local listing; the job summary content was not inspected.
+- `Licenses` is the slowest job (about 2 minutes: tool restore 22 s, because it also fetches `JetBrains.ReSharper.GlobalTools`; package restore 19 s; check and list 11 s each). Speeding it up is left for a separate change.
 
 ### E01-F04-S05 Container images
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
