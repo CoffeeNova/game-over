@@ -26,8 +26,8 @@ Standard GitHub-hosted runners, Windows included, are free for public repositori
 
 File `.github/workflows/ci.yml`, `name: CI` (owner decision: later pull request checks from E01-F04-S03, S04, and S06 become jobs of this workflow; images and deployment get their own workflows):
 
-- Triggers: `pull_request` to `main`, `workflow_dispatch`.
-- `permissions: contents: read`; `concurrency` per pull request with `cancel-in-progress: true`.
+- Triggers: `pull_request` to `main`, `push` to `main` (added after review so the NuGet cache saved on `main` is readable by pull requests), `workflow_dispatch`.
+- `permissions: contents: read`; `concurrency` per pull request or ref, cancelling in-progress runs only for pull requests. `timeout-minutes: 15` per job.
 - Both jobs: checkout, `actions/setup-dotnet` with `global-json-file: global.json`, NuGet package cache (`actions/cache` on the NuGet packages folder, key from the hash of `global.json`, `Directory.Packages.props`, `**/*.csproj`, `**/Directory.Build.props`; builder's call if `setup-dotnet` caching works without lock files).
 - `linux` job on `ubuntu-latest`: `dotnet build linux.slnf`, then `dotnet test --solution linux.slnf --no-build`. Docker is preinstalled on the runner, so Testcontainers needs no setup.
 - `windows` job on `windows-latest`: `dotnet build windows.slnf`, then `dotnet test --project ... --no-build` for `GameOver.Windows.IntegrationTests` and `GameOver.Windows.Agent.UnitTests` only (the other tests in `windows.slnf` already run on Linux).
