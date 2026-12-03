@@ -176,8 +176,8 @@ Notes:
 - Design: [spec](../../superpowers/specs/2026-12-03-pull-request-build-design.md). Workflow `.github/workflows/ci.yml` (`name: CI`, owner decision: later pull request checks of E01-F04-S03, S04, and S06 become jobs of it; images and deployment get their own workflows). Triggers: pull requests to `main` and manual runs.
 - Lean Windows job (owner decision): it builds `windows.slnf` and runs only `GameOver.Windows.IntegrationTests` and `GameOver.Windows.Agent.UnitTests`; the other test projects of `windows.slnf` target `net11.0` and run in the Linux job. Standard GitHub-hosted runners are free for public repositories ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)), so the cost model is unchanged.
 - Actions are pinned by commit SHA with a version comment (owner decision, recorded in [deploy.md](../../../.agents/rules/deploy.md), whose scope now includes `.github/**`). Warnings fail the build through `TreatWarningsAsErrors` in `Directory.Build.props`, with no extra flags.
-- Verified on pull request #5: a planted failing test failed the Linux job at the test step, a planted CS0219 warning failed the Windows job at the build step; both were reverted and the final run was green.
-- Found while planting: the first `.cs` file in a `GameOver.Shared.*` test project fails the build with CA1716 (`Shared` is a Visual Basic keyword). Those projects have no code yet; the story that adds the first test there has to deal with it.
+- Verified on pull request #5: a planted failing test failed the Linux job at the test step ([run](https://github.com/CoffeeNova/game-over/actions/runs/47116540008)), a planted CS0219 warning failed the Windows job at the build step ([run](https://github.com/CoffeeNova/game-over/actions/runs/47116967091)); both were reverted and the final run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47117809881)).
+- Found while planting: the first `.cs` file in `GameOver.Shared.Policy.UnitTests` fails the build with CA1716 (`Shared` is a Visual Basic keyword in the namespace). The rule checks namespaces of externally visible types, so the `src/Shared` projects (no code yet either) very likely fail the same way; `tests/GameOver.ArchitectureTests/Code/Fixtures/SharedContracts.cs` already suppresses it for a fixture. The story that adds the first type to any `GameOver.Shared.*` project has to deal with it.
 
 ### E01-F04-S02 Integration tests in CI
 Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S02
@@ -185,7 +185,7 @@ Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S02
 Acceptance criteria:
 - Integration tests run with PostgreSQL via Testcontainers on the Ubuntu runner; health endpoint tests run in CI.
 
-Notes: done together with E01-F04-S01 (owner decision). The Linux job runs `dotnet test --solution linux.slnf`, which includes the integration test projects; Testcontainers uses the Docker engine preinstalled on `ubuntu-latest` without setup. The run on pull request #5 executed the same 218 tests as locally, including the `BuildingBlocks` integration tests and the `Host` integration tests with `/health/live` and `/health/ready`.
+Notes: done together with E01-F04-S01 (owner decision). The Linux job runs `dotnet test --solution linux.slnf`, which includes the integration test projects; Testcontainers uses the Docker engine preinstalled on `ubuntu-latest` without setup. The [run](https://github.com/CoffeeNova/game-over/actions/runs/47116023428) on pull request #5 executed the same 218 tests as locally, including the `BuildingBlocks` integration tests and the `Host` integration tests with `/health/live` and `/health/ready`.
 
 ### E01-F04-S03 Formatting and analyzers
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
