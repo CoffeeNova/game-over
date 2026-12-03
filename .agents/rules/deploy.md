@@ -6,6 +6,7 @@ paths: "deploy/**, build/**, .github/**, **/Dockerfile, **/docker-compose*.yml"
 
 - Images: multi-arch (`linux/amd64`, `linux/arm64`), non-root user, pinned base image digests, minimal runtime images.
 - GitHub Actions: pin every action by full commit SHA with a version comment (`uses: actions/checkout@<sha> # v7.0.1`); least-privilege `permissions`.
+- Pipelines: every job and every step has an explicit `name` that says what it does in plain words (`Check out repository`, `Unit tests`), so a reader of the run log knows what is running or ran without opening it. Never rely on default names (`Run actions/checkout@<sha>`, the job ID, the command line).
 - Only Caddy exposes ports publicly. PostgreSQL stays on the internal Docker network.
 - Secrets only from the environment file on the host or CI secrets. Never in images, compose files, or the repository.
 - Keep the stack portable: Azure-specific items only in `deploy/azure/`. Cloud-init and compose must run on any Linux VM.
