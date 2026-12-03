@@ -166,17 +166,26 @@ Acceptance criteria:
 - The M1 acceptance scenario in [backlog README](../README.md) is written as a step-by-step manual test in `docs/operations/test-scenarios/m1-walking-skeleton.md` and passes on a Windows 11 VM against the dev environment.
 
 ### E01-F04-S01 Pull request build
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S03
+Milestone: M0 | Status: Done | Depends on: E01-F01-S03
 
 Acceptance criteria:
-- GitHub Actions workflow on pull requests: `linux.slnf` builds and runs tests on Ubuntu; `windows.slnf` builds and runs tests on a Windows runner ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) solution filters).
+- GitHub Actions workflow on pull requests: `linux.slnf` builds and runs tests on Ubuntu; `windows.slnf` builds on a Windows runner, which runs the test projects that cannot run on Linux ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) solution filters).
 - The workflow fails on any compiler warning or failing test.
 
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-03-pull-request-build-design.md). Workflow `.github/workflows/ci.yml` (`name: CI`, owner decision: later pull request checks of E01-F04-S03, S04, and S06 become jobs of it; images and deployment get their own workflows). Triggers: pull requests to `main`, pushes to `main` (so pull requests can read the NuGet cache, which GitHub scopes to the branch that saved it; owner decision), and manual runs. A new push to a pull request cancels its older run; runs on `main` are never cancelled. Each job has `timeout-minutes: 15` (a normal run takes about 1.5 minutes).
+- Four parallel jobs, unit and integration tests separated (owner decision): `Linux unit` and `Linux integration` each build `linux.slnf`, then run the test assemblies matching `GameOver.*.UnitTests.dll` (plus `GameOver.ArchitectureTests`) or `GameOver.*.IntegrationTests.dll` through `dotnet test --test-modules`. A test project named otherwise would run in neither job. `--test-modules` does not read `tests/Directory.Build.props`, so the commands pass `--ignore-exit-code 8` themselves (without it, a set of only empty test projects fails). `Windows unit` and `Windows integration` each build `windows.slnf` (the service host is referenced by no test project, so the build is what checks it) and run only `GameOver.Windows.Agent.UnitTests` or `GameOver.Windows.IntegrationTests`; the other test projects of `windows.slnf` target `net11.0` and run in the Linux jobs (lean Windows jobs, owner decision). Standard GitHub-hosted runners are free for public repositories ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)), so the cost model is unchanged.
+- Actions are pinned by commit SHA with a version comment (owner decision, recorded in [deploy.md](../../../.agents/rules/deploy.md), whose scope now includes `.github/**`). Warnings fail the build through `TreatWarningsAsErrors` in `Directory.Build.props`, with no extra flags.
+- Verified on pull request #5: a planted failing test failed the Linux job at the test step ([run](https://github.com/CoffeeNova/game-over/actions/runs/47116540008)), a planted CS0219 warning failed the Windows job at the build step ([run](https://github.com/CoffeeNova/game-over/actions/runs/47116967091)); both were reverted and the final run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47117809881)).
+- Found while planting: the first `.cs` file in `GameOver.Shared.Policy.UnitTests` fails the build with CA1716 (`Shared` is a Visual Basic keyword in the namespace). The rule checks namespaces of externally visible types, so the `src/Shared` projects (no code yet either) very likely fail the same way; `tests/GameOver.ArchitectureTests/Code/Fixtures/SharedContracts.cs` already suppresses it for a fixture. The story that adds the first type to any `GameOver.Shared.*` project has to deal with it.
+
 ### E01-F04-S02 Integration tests in CI
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S02
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S02
 
 Acceptance criteria:
 - Integration tests run with PostgreSQL via Testcontainers on the Ubuntu runner; health endpoint tests run in CI.
+
+Notes: done together with E01-F04-S01 (owner decision). The `Linux integration` job runs every `GameOver.*.IntegrationTests` assembly of `linux.slnf`; Testcontainers uses the Docker engine preinstalled on `ubuntu-latest` without setup. The [run](https://github.com/CoffeeNova/game-over/actions/runs/47116023428) on pull request #5 executed the same 218 tests as locally, including the `BuildingBlocks` integration tests and the `Host` integration tests with `/health/live` and `/health/ready`.
 
 ### E01-F04-S03 Formatting and analyzers
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
