@@ -166,17 +166,26 @@ Acceptance criteria:
 - The M1 acceptance scenario in [backlog README](../README.md) is written as a step-by-step manual test in `docs/operations/test-scenarios/m1-walking-skeleton.md` and passes on a Windows 11 VM against the dev environment.
 
 ### E01-F04-S01 Pull request build
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S03
+Milestone: M0 | Status: Done | Depends on: E01-F01-S03
 
 Acceptance criteria:
-- GitHub Actions workflow on pull requests: `linux.slnf` builds and runs tests on Ubuntu; `windows.slnf` builds and runs tests on a Windows runner ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) solution filters).
+- GitHub Actions workflow on pull requests: `linux.slnf` builds and runs tests on Ubuntu; `windows.slnf` builds on a Windows runner, which runs the test projects that cannot run on Linux ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) solution filters).
 - The workflow fails on any compiler warning or failing test.
 
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-03-pull-request-build-design.md). Workflow `.github/workflows/ci.yml` (`name: CI`, owner decision: later pull request checks of E01-F04-S03, S04, and S06 become jobs of it; images and deployment get their own workflows). Triggers: pull requests to `main` and manual runs.
+- Lean Windows job (owner decision): it builds `windows.slnf` and runs only `GameOver.Windows.IntegrationTests` and `GameOver.Windows.Agent.UnitTests`; the other test projects of `windows.slnf` target `net11.0` and run in the Linux job. Standard GitHub-hosted runners are free for public repositories ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)), so the cost model is unchanged.
+- Actions are pinned by commit SHA with a version comment (owner decision, recorded in [deploy.md](../../../.agents/rules/deploy.md), whose scope now includes `.github/**`). Warnings fail the build through `TreatWarningsAsErrors` in `Directory.Build.props`, with no extra flags.
+- Verified on pull request #5: a planted failing test failed the Linux job at the test step, a planted CS0219 warning failed the Windows job at the build step; both were reverted and the final run was green.
+- Found while planting: the first `.cs` file in a `GameOver.Shared.*` test project fails the build with CA1716 (`Shared` is a Visual Basic keyword). Those projects have no code yet; the story that adds the first test there has to deal with it.
+
 ### E01-F04-S02 Integration tests in CI
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S02
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S02
 
 Acceptance criteria:
 - Integration tests run with PostgreSQL via Testcontainers on the Ubuntu runner; health endpoint tests run in CI.
+
+Notes: done together with E01-F04-S01 (owner decision). The Linux job runs `dotnet test --solution linux.slnf`, which includes the integration test projects; Testcontainers uses the Docker engine preinstalled on `ubuntu-latest` without setup. The run on pull request #5 executed the same 218 tests as locally, including the `BuildingBlocks` integration tests and the `Host` integration tests with `/health/live` and `/health/ready`.
 
 ### E01-F04-S03 Formatting and analyzers
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
