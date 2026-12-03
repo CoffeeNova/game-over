@@ -29,6 +29,7 @@ File `.github/workflows/ci.yml`, `name: CI` (owner decision: later pull request 
 - Triggers: `pull_request` to `main`, `push` to `main` (added after review so the NuGet cache saved on `main` is readable by pull requests), `workflow_dispatch`.
 - `permissions: contents: read`; `concurrency` per pull request or ref, cancelling in-progress runs only for pull requests. `timeout-minutes: 15` per job.
 - Both jobs: checkout, `actions/setup-dotnet` with `global-json-file: global.json`, NuGet package cache (`actions/cache` on the NuGet packages folder, key from the hash of `global.json`, `Directory.Packages.props`, `**/*.csproj`, `**/Directory.Build.props`; builder's call if `setup-dotnet` caching works without lock files).
+- Revised after PR review (owner decision): four parallel jobs, `Linux unit`, `Linux integration`, `Windows unit`, `Windows integration`; see the E01-F04-S01 notes in the backlog. The two bullets below describe the first version.
 - `linux` job on `ubuntu-latest`: `dotnet build linux.slnf`, then `dotnet test --solution linux.slnf --no-build`. Docker is preinstalled on the runner, so Testcontainers needs no setup.
 - `windows` job on `windows-latest`: `dotnet build windows.slnf`, then `dotnet test --project ... --no-build` for `GameOver.Windows.IntegrationTests` and `GameOver.Windows.Agent.UnitTests` only (the other tests in `windows.slnf` already run on Linux).
 - Warnings fail the build through `TreatWarningsAsErrors` in `Directory.Build.props`; no extra flags.

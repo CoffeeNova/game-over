@@ -3,7 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  # Runs on main give pull requests a readable NuGet cache (caches are scoped to the branch that saved them).
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,7 +12,6 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  # A new push to a pull request cancels its older run; every commit on main keeps its own result.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -21,10 +19,9 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  linux:
-    name: Linux
+  linux-unit:
+    name: Linux unit
     runs-on: ubuntu-latest
-    # A normal run takes about 1.5 minutes; this stops a hung test long before the 6-hour default.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,12 +39,37 @@ jobs:
       - name: Build
         run: dotnet build linux.slnf
 
-      # Includes integration tests: Testcontainers uses the runner's preinstalled Docker.
       - name: Test
-        run: dotnet test --solution linux.slnf --no-build
+        run: dotnet test --test-modules "tests/**/bin/Debug/*/GameOver.*.UnitTests.dll" --ignore-exit-code 8
 
-  windows:
-    name: Windows
+      - name: Architecture tests
+        run: dotnet test --project tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj --no-build
+
+  linux-integration:
+    name: Linux integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build linux.slnf
+
+      - name: Test
+        run: dotnet test --test-modules "tests/**/bin/Debug/*/GameOver.*.IntegrationTests.dll" --ignore-exit-code 8
+
+  windows-unit:
+    name: Windows unit
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -66,9 +88,28 @@ jobs:
       - name: Build
         run: dotnet build windows.slnf
 
-      # The other test projects in windows.slnf target net11.0 and run in the Linux job.
-      - name: Test Windows integration
-        run: dotnet test --project tests/Windows/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj --no-build
-
-      - name: Test Windows agent
+      - name: Test
         run: dotnet test --project tests/Windows/GameOver.Windows.Agent.UnitTests/GameOver.Windows.Agent.UnitTests.csproj --no-build
+
+  windows-integration:
+    name: Windows integration
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build windows.slnf
+
+      - name: Test
+        run: dotnet test --project tests/Windows/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj --no-build

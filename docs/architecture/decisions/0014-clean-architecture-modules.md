@@ -82,7 +82,7 @@ tests/Windows/
 ```
 
 - One `.slnx` whose solution folders mirror the directories, so each module collapses into one folder in the IDE.
-- Solution filters: `server.slnf` (server and shared projects, the fast backend loop), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; built by the Windows CI job, which runs only the test projects that cannot run on Linux). Per-module filters are optional.
+- Solution filters: `server.slnf` (server and shared projects, the fast backend loop), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; built by the Windows CI jobs, which run only the test projects that cannot run on Linux). Per-module filters are optional.
 - Two test projects per module, not one per layer.
 
 ### Vertical slices
