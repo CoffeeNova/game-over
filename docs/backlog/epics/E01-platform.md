@@ -218,7 +218,7 @@ Notes:
 - `Licenses` is the slowest job (about 2 minutes: tool restore 22 s, because it also fetches `JetBrains.ReSharper.GlobalTools`; package restore 19 s; check and list 11 s each). Speeding it up is left for a separate change.
 
 ### E01-F04-S05 Container images
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01
 
 Acceptance criteria:
 - On pull requests and on main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, and uses a pinned base image digest. On main only, after a passing scan, it is pushed to GitHub Container Registry with commit SHA and `main` tags.
@@ -234,6 +234,8 @@ Notes:
 - Local scan on 2026-12-03: both platforms 82 Medium findings (Ubuntu `openssl`, `libc6`, `icu`), no High or Critical.
 - Dev compose: `migrate` runs on every `up`; `api` under the `api` profile on `127.0.0.1:5081` (no clash with `dotnet run` on 5080). Compose v2.24.7 `up --wait` returns while `migrate` still runs (a running container without a health check counts as ready), so the docs add `docker compose wait migrate`, which returns the exit code of `migrate`. Verified on a separate compose project: fresh database (all seven migrations), second run (nothing pending), `/health/ready` and `/health/live` 200 from the `api` container, memory about 32 MiB for `api`. A `migrate` run against an unreachable host ends with exit code 139 (unhandled exception in the host, existing behavior; non-zero as required by E01-F03-S02).
 - A `healthcheck` command in the host (chiseled has no `curl`) and the weekly base image refresh are left to later stories.
+- Verified on pull request #9: first run green, both scans passed, push skipped ([run](https://github.com/CoffeeNova/game-over/actions/runs/47207906123)); a planted `log4net` 2.0.8 (GHSA-2cwj-8chv-9pp9, Critical) failed both scan steps naming it, the report still ran, and `Push API image` was skipped ([run](https://github.com/CoffeeNova/game-over/actions/runs/47209662193)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47210355337)). The spec's planned plant `System.Text.Encodings.Web` 4.7.1 does not work: .NET 11 prunes framework-provided packages (NU1510), so it never reaches `deps.json`. The `log4net` plant also failed `Licenses` (license URL only), as expected for a throwaway commit. The build and scan job takes about 3 minutes.
+- Open after merge: the first push on `main` (SHA and `main` tags, both platforms) and the GHCR package visibility (it may be created private; then the owner switches it to public once).
 
 ### E01-F04-S06 Code inspection in CI
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S04
