@@ -52,7 +52,7 @@ build/             CI and build scripts
 
 Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and Docker (integration tests).
 
-Restore local tools (CSharpier, InspectCode) once per clone:
+Restore local tools (CSharpier, InspectCode, dotnet-ef) once per clone:
 
 ```
 dotnet tool restore

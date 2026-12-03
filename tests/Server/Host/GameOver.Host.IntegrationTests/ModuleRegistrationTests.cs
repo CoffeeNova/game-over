@@ -1,4 +1,5 @@
 using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Devices.Application;
 using GameOver.Families.Application;
 using GameOver.Identity.Application;
@@ -36,5 +37,22 @@ public sealed class ModuleRegistrationTests
         // Assert
         unitOfWork.ShouldNotBeNull();
         module.Marker.Assembly.GetName().Name.ShouldBe(module.Key);
+    }
+
+    [Test]
+    public async Task ModuleMigrators_CoverEveryModuleWithPersistence_WhenHostIsBuilt()
+    {
+        // Arrange
+        await using var factory = new GameOverFactory(PostgresFixture.ConnectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        // Act
+        var schemas = scope.ServiceProvider.GetServices<IModuleMigrator>().Select(migrator => migrator.Schema).ToList();
+
+        // Assert
+        schemas.ShouldBe(
+            ["identity", "families", "devices", "policies", "usage", "security", "notifications"],
+            ignoreOrder: true
+        );
     }
 }

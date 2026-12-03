@@ -11,6 +11,7 @@
 1. Read the story, its feature, and the linked architecture sections.
 2. Load matching `.agents/rules/*.md`.
 3. Write down verifiable acceptance checks (tests) before implementation.
+4. Agree new conventions with the owner before using them. Conventions are only what `.agents/rules/`, ADRs, and `docs/architecture/` state; existing code is not a precedent. When the work needs a pattern, library, or coding style they do not cover (for example how to write log calls), propose it with alternatives, wait for the owner's decision, then record the decision in the matching rules file or ADR.
 
 ## Definition of done
 

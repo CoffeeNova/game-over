@@ -24,7 +24,7 @@ Persistent data: PostgreSQL data and Caddy certificates in named Docker volumes 
 ## 3. CI/CD (GitHub Actions, assumed)
 
 - On pull request: build, unit and integration tests (PostgreSQL via Testcontainers), lint, image vulnerability scan.
-- On merge to main: build and push multi-arch images to GitHub Container Registry, deploy to the VM over SSH (`docker compose pull && docker compose up -d`), run database migrations as a one-shot container before the API starts, smoke test `/health`.
+- On merge to main: build and push multi-arch images to GitHub Container Registry, deploy to the VM over SSH (`docker compose pull && docker compose up -d`), run database migrations as a one-shot container before the API starts, smoke test `/health`. The previous API keeps running while migrations apply; a failed migration stops the deploy. Rollback switches to the previous image tag without down migrations, which is safe because migrations are backward compatible ([ADR-0002](decisions/0002-postgresql.md)).
 - Windows client: build, sign (see [cost-model.md](cost-model.md)), produce MSI, publish MSI and an update manifest that Caddy serves from `/downloads`.
 
 ## 4. Operations

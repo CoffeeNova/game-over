@@ -77,6 +77,10 @@ dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 # Avalonia code-behind is partial by convention for the XAML source generator.
 resharper_partial_type_with_single_part_highlighting = none
 
+[src/Server/Modules/**/Persistence/Migrations/*.cs]
+# EF Core migrations are tool output (dotnet ef migrations add); EF Core 11 names classes _<timestamp>_<Name>.
+generated_code = true
+
 [tests/**.cs]
 # Test names use Method_Outcome_WhenCondition (csharp-style.md)
 dotnet_diagnostic.CA1707.severity = none

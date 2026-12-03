@@ -21,7 +21,8 @@ public static class BuildingBlocksInfrastructureBootstrap
 
         /// <summary>
         /// Registers a module's <see cref="DbContext"/> on the shared <see cref="NpgsqlDataSource"/> with its own schema,
-        /// and the module's <see cref="IUnitOfWork"/> keyed by <paramref name="moduleKey"/>.
+        /// the module's <see cref="IUnitOfWork"/> keyed by <paramref name="moduleKey"/>, and the module's
+        /// <see cref="IModuleMigrator"/> for the host's <c>migrate</c> command.
         /// </summary>
         public IServiceCollection AddModuleDbContext<TContext>(string schema, string moduleKey)
             where TContext : DbContext
@@ -35,6 +36,10 @@ public static class BuildingBlocksInfrastructureBootstrap
                         .AddInterceptors(serviceProvider.GetRequiredService<AuditInterceptor>())
             );
             services.AddKeyedScoped<IUnitOfWork, UnitOfWork<TContext>>(moduleKey);
+            services.AddScoped<IModuleMigrator>(serviceProvider => new ModuleMigrator<TContext>(
+                serviceProvider.GetRequiredService<TContext>(),
+                schema
+            ));
             return services;
         }
     }

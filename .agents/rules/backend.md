@@ -22,6 +22,7 @@ paths: "src/Server/**, tests/Server/**, src/Shared/**"
 - Configuration only through options bound from environment variables. No local file state.
 - Time: inject `TimeProvider`; never call `DateTime.Now`. Store UTC.
 - Migrations: EF Core, one per change, reviewed; run by the migration job, not at API startup.
+- Migrations keep the previous release working (expand/contract, [ADR-0002](../../docs/architecture/decisions/0002-postgresql.md)): the old API runs while they apply, and rollback only restores the previous image. New columns are nullable or have a default; rename or retype by adding the new shape first; drop a column or table only in a later release, once no deployed code reads it. No logic in migrations (no triggers or functions).
 - Logging: structured, no personal data (emails, names). Use IDs.
 - Tests: NUnit, Shouldly, NSubstitute, AutoFixture (details in `csharp-style.md`); Testcontainers for PostgreSQL in integration tests.
 - Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md) Enforcement). When one fails, fix the code.

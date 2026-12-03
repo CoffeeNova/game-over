@@ -58,6 +58,9 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Logging
 
 - Structured templates with named placeholders: `_logger.LogError(ex, "{OperationName} operation failed.", nameof(PairDevice));`. Never interpolate values into the message. Never log personal data.
+- Call the `ILogger` extension methods (`LogInformation`, `LogError`, ...) directly. Do not hand-write `[LoggerMessage]` partial methods, and do not make a class `partial` for logging (owner decision).
+- Every project that logs references `stbychkov.AutoLoggerMessage` with `PrivateAssets="all"`. At compile time it turns each call into a `LoggerMessage` method through interceptors (no allocation when the level is off) and fails the build when placeholders and arguments do not match (SYSLIB1014). A missing reference shows up as CA1848 / CA1873 errors; add the reference, never suppress those rules. More than six arguments or generic arguments fall back to the plain call. Generated event IDs and names contain the call's line number, so do not filter logs by `EventId`. The generated types sit in foreign namespaces; the architecture tests exempt exactly them (ADR-0014, Enforcement).
+- Exit if the generator breaks on a .NET upgrade or is abandoned: remove the package, then set CA1848 to `none` and CA1873 to `suggestion` in `.editorconfig` and drop the architecture test exemption (with an ADR-0014 update); call sites stay unchanged.
 
 ## Mapping
 

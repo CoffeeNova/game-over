@@ -33,7 +33,7 @@ Code shared by several modules lives in building-block projects, one per layer, 
 | `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing, including no packages |
 | `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
 | `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
-| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch | `BuildingBlocks.Application` |
+| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`) | `BuildingBlocks.Application` |
 | `GameOver.BuildingBlocks.Api` | Validation endpoint filter, shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
 
 Rules:
@@ -103,6 +103,7 @@ Inside `Application`, folders follow use cases, not technical layers: `Pairing/P
 ### Persistence
 
 - Each module has its own `DbContext`, PostgreSQL schema, and `IUnitOfWork`. No transaction spans modules.
+- `AddModuleDbContext` also registers the module's `IModuleMigrator`. The host's `migrate` command runs all of them; the API never migrates at startup (E01-F03-S02). Migrations are EF Core tool output in `<Module>.Infrastructure/Persistence/Migrations`, marked `generated_code` in `.editorconfig`.
 - The transaction behavior commits only commands. Code that writes outside a command (integration event handlers, implementations of `Contracts` interfaces) calls its own module's `IUnitOfWork.SaveChanges` explicitly.
 
 ### Consistency across modules
@@ -186,7 +187,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
-- A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules.
+- A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules. The only exemption is the logging code that `stbychkov.AutoLoggerMessage` emits ([csharp-style.md](../../../.agents/rules/csharp-style.md), Logging): exactly the types `Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage`, `Microsoft.Extensions.Logging.AutoLoggerMessage.LoggerInterceptors`, and `System.Runtime.CompilerServices.InterceptsLocationAttribute`, matched by full name. The generator's namespaces are not configurable, its types only forward log calls to `ILogger`, and ArchUnitNET does not see the `[Microsoft.CodeAnalysis.Embedded]` attribute the generator puts on them, so the names are the narrowest available match.
 - A project under `src/` fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
