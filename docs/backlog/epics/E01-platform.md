@@ -188,10 +188,16 @@ Acceptance criteria:
 Notes: done together with E01-F04-S01 (owner decision). The `Linux integration` job runs every `GameOver.*.IntegrationTests` assembly of `linux.slnf`; Testcontainers uses the Docker engine preinstalled on `ubuntu-latest` without setup. The [run](https://github.com/CoffeeNova/game-over/actions/runs/47116023428) on pull request #5 executed the same 218 tests as locally, including the `BuildingBlocks` integration tests and the `Host` integration tests with `/health/live` and `/health/ready`.
 
 ### E01-F04-S03 Formatting and analyzers
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01
 
 Acceptance criteria:
-- CI runs `dotnet csharpier check .` (whitespace and wrapping, [csharp-style.md](../../../.agents/rules/csharp-style.md)) and `dotnet format style --verify-no-changes` plus `dotnet format analyzers --verify-no-changes` (code style and analyzer rules, no whitespace); a misformatted file fails the build.
+- CI runs `dotnet csharpier check .` (whitespace and wrapping, [csharp-style.md](../../../.agents/rules/csharp-style.md)) in a `Formatting` job; a misformatted file fails the pull request. Code style and analyzer rules fail the build itself (`EnforceCodeStyleInBuild` and `TreatWarningsAsErrors` in `Directory.Build.props`).
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-03-formatting-check-design.md). The `Formatting` job in `.github/workflows/ci.yml` runs on Ubuntu in parallel with the test jobs, without a build: checkout, .NET SDK from `global.json`, `dotnet tool restore`, `dotnet csharpier check .`. CI only checks; authors fix formatting locally with `dotnet csharpier format .`.
+- `dotnet format style` and `dotnet format analyzers` were dropped from the acceptance criteria (owner decision). A probe on a throwaway worktree planted IDE0161 (block-scoped namespace), IDE0005 (unused using), and IDE1006 (field naming): each failed `dotnet build`, and `dotnet format` reported nothing the build had not. Only a whitespace plant passed the build, and only CSharpier caught it. Each `dotnet format` command took 80 to 90 seconds on `linux.slnf`.
+- `dotnet tool restore` also restores `JetBrains.ReSharper.GlobalTools` but took 12 seconds on the runner, so the job has no cache; the whole job takes about 20 seconds.
+- Verified on pull request #7: first run green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147043903)); a planted extra indentation in `Entity.cs` failed `Formatting` at `Check formatting` naming the file, while the build jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147461294)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47147906605)).
 
 ### E01-F04-S04 Dependency license check
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
