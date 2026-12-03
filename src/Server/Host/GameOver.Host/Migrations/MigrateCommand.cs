@@ -7,7 +7,7 @@ namespace GameOver.Host.Migrations;
 /// The <c>migrate</c> command: applies pending migrations of every module and exits. The API never migrates at
 /// startup (backend.md); deploys run this command as a one-shot job before the API starts.
 /// </summary>
-internal static partial class MigrateCommand
+internal static class MigrateCommand
 {
     public const string Name = "migrate";
 
@@ -24,16 +24,10 @@ internal static partial class MigrateCommand
             await using var scope = services.CreateAsyncScope();
             foreach (var migrator in scope.ServiceProvider.GetServices<IModuleMigrator>())
             {
-                LogApplying(logger, migrator.Schema);
+                logger.LogInformation("Applying migrations for {Schema}", migrator.Schema);
                 await migrator.Migrate(cancellationToken);
-                LogApplied(logger, migrator.Schema);
+                logger.LogInformation("Applied migrations for {Schema}", migrator.Schema);
             }
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Applying migrations for {Schema}")]
-    private static partial void LogApplying(ILogger logger, string schema);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Applied migrations for {Schema}")]
-    private static partial void LogApplied(ILogger logger, string schema);
 }

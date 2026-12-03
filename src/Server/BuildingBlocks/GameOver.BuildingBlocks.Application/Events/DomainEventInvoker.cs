@@ -8,7 +8,7 @@ namespace GameOver.BuildingBlocks.Application.Events;
 /// Runs every handler of <typeparamref name="TEvent"/>. Events are dispatched after commit, so a handler that cannot be
 /// created or fails is logged and never fails the request or stops the other handlers (ADR-0014).
 /// </summary>
-internal sealed partial class DomainEventInvoker<TEvent> : IDomainEventInvoker
+internal sealed class DomainEventInvoker<TEvent> : IDomainEventInvoker
     where TEvent : IDomainEvent
 {
     private readonly IServiceProvider _serviceProvider;
@@ -32,7 +32,7 @@ internal sealed partial class DomainEventInvoker<TEvent> : IDomainEventInvoker
         catch (Exception exception)
 #pragma warning restore CA1031
         {
-            LogHandlerResolutionFailed(exception, typeof(TEvent).Name);
+            _logger.LogError(exception, "Creating domain event handlers for {EventType} failed.", typeof(TEvent).Name);
             return;
         }
 
@@ -46,14 +46,13 @@ internal sealed partial class DomainEventInvoker<TEvent> : IDomainEventInvoker
             catch (Exception exception)
 #pragma warning restore CA1031
             {
-                LogHandlerFailed(exception, typeof(TEvent).Name, handler.GetType().Name);
+                _logger.LogError(
+                    exception,
+                    "Domain event handler {HandlerType} failed for {EventType}.",
+                    handler.GetType().Name,
+                    typeof(TEvent).Name
+                );
             }
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Creating domain event handlers for {EventType} failed.")]
-    private partial void LogHandlerResolutionFailed(Exception exception, string eventType);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Domain event handler {HandlerType} failed for {EventType}.")]
-    private partial void LogHandlerFailed(Exception exception, string eventType, string handlerType);
 }

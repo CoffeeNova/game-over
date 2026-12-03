@@ -145,6 +145,7 @@ Notes:
 - Migrations are backward compatible with the previous release (expand/contract), recorded in ADR-0002, `backend.md`, and `deployment.md` (owner decision).
 - Two `migrate` runs started at the same time against one fresh database both exited 0: EF Core 11 locks each history table (`LOCK TABLE ... IN ACCESS EXCLUSIVE MODE`), so one applied all seven migrations and the other found nothing pending. No pending-model-changes warning was logged.
 - Tests run the built host as a process (`dotnet exec GameOver.Host.dll migrate`), each against its own database in the shared Testcontainers PostgreSQL.
+- Logging convention (owner decision, recorded in `csharp-style.md`): plain `ILogger` extension calls instead of hand-written `[LoggerMessage]` partial methods; `stbychkov.AutoLoggerMessage` 1.0.17 (MIT) generates the `LoggerMessage` code through interceptors and keeps CA1848 and CA1873 satisfied. `MigrateCommand`, `LoggingBehavior`, and `DomainEventInvoker` were converted and are no longer `partial`. The generator emits types into foreign namespaces, so the assembly namespace architecture rule got a narrow exemption for them (owner decision, ADR-0014 Enforcement).
 
 ### E01-F03-S03 Dev seed data
 Milestone: M1 | Status: Todo | Depends on: E03-F02-S01

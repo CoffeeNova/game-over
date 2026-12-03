@@ -10,6 +10,7 @@ public sealed class AssemblyNamespaceRulesTests
         "GameOver.ArchitectureTestsExtras.SharedPrefixNamespace",
         "Contoso.Fixtures.ForeignRootNamespace",
         "GlobalNamespaceIgnoringService",
+        "Microsoft.Extensions.Logging.AutoLoggerMessage.HandWrittenInGeneratedNamespace",
     ];
 
     // The test assembly also holds generated types in other namespaces, so the tests check single fixtures, not the
@@ -39,6 +40,21 @@ public sealed class AssemblyNamespaceRulesTests
         violations
             .Select(violation => violation.Project)
             .ShouldNotContain("GameOver.ArchitectureTests.AssemblyNamespaceFixtures.InsideAssemblyNamespace");
+    }
+
+    [TestCase("Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage", true)]
+    [TestCase("Microsoft.Extensions.Logging.AutoLoggerMessage.LoggerInterceptors", true)]
+    [TestCase("System.Runtime.CompilerServices.InterceptsLocationAttribute", true)]
+    [TestCase("Microsoft.Extensions.Logging.AutoLoggerMessage.HandWrittenInGeneratedNamespace", false)]
+    [TestCase("System.Runtime.CompilerServices.Unsafe", false)]
+    [TestCase("Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage+Nested", false)]
+    public void IsGeneratedLoggingType_ReturnsExpected_WhenTypeNameIsChecked(string typeFullName, bool expected)
+    {
+        // Act
+        var exempt = CodeRules.IsGeneratedLoggingType(typeFullName);
+
+        // Assert
+        exempt.ShouldBe(expected);
     }
 
     [Test]
