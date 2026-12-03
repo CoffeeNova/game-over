@@ -6,24 +6,30 @@ Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json
 
 ## Dev environment
 
-[`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml) starts the services the API needs; the API itself runs on the host (see below). All ports are published on `127.0.0.1` only.
+[`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml) starts the services the API needs and applies migrations with the API image built from your working tree ([`deploy/docker/api.Dockerfile`](../../deploy/docker/api.Dockerfile)). For debugging, run the API on the host (see below); the `api` profile runs the same image in a container. All ports are published on `127.0.0.1` only.
 
 | Service | Address | Purpose |
 |---|---|---|
 | PostgreSQL 18 | `localhost:5432`, database `gameover`, user `postgres`, no password (trust authentication) | Application database |
 | Mailpit | SMTP `localhost:1025`, web UI [http://localhost:8025](http://localhost:8025) | Mail catcher: accepts every email and shows it in the UI; nothing is delivered |
+| `migrate` | none | One-shot: applies the migrations of all modules on every `up`, then exits |
+| `api` (profile `api`) | [http://localhost:5081](http://localhost:5081) | The API image of your working tree, to check the image itself; starts after `migrate` succeeded |
 
 ```
-docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait    # start
-docker compose -f deploy/compose/docker-compose.dev.yml down            # stop, keep data
-docker compose -f deploy/compose/docker-compose.dev.yml down -v         # stop and delete data
+docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait --build    # start, rebuild the API image
+docker compose -f deploy/compose/docker-compose.dev.yml wait migrate            # block until migrations are applied
+docker compose -f deploy/compose/docker-compose.dev.yml --profile api up -d --wait --build    # also run the API container
+docker compose -f deploy/compose/docker-compose.dev.yml --profile api down      # stop, keep data
+docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v   # stop and delete data
 ```
+
+`--wait` does not wait for `migrate` to finish (a running container without a health check counts as ready), so run `wait migrate` before using the database; it exits with the exit code of `migrate`. The first `--build` takes about a minute; later builds reuse the Docker layer cache. Drop `--build` to start with the image built last time.
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
 ## Apply migrations
 
-The API never migrates on its own. Apply migrations of all modules after starting the stack for the first time and after pulling changes that add migrations; running it again when nothing is pending changes nothing:
+The API never migrates on its own. The dev stack applies migrations through the `migrate` service on every `up` (see above). To apply them without the container, for example after adding a migration while the stack runs, use the host command; running it again when nothing is pending changes nothing:
 
 ```bash
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"

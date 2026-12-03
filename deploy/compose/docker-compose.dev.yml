@@ -1,8 +1,19 @@
 # Development stack only. Never use it in production.
 # PostgreSQL uses trust authentication on purpose: no password or secret lives in the repository,
 # and every port is published on 127.0.0.1 only, so the stack is reachable from this machine only.
+# The API image is built from the current working tree (deploy/docker/api.Dockerfile): migrate runs on every up,
+# the api service only with --profile api.
 # Usage: docs/operations/local-development.md
 name: gameover-dev
+
+x-api-image: &api-image
+  build:
+    context: ../..
+    dockerfile: deploy/docker/api.Dockerfile
+  image: gameover-api:dev
+
+x-database-connection: &database-connection
+  Database__ConnectionString: "Host=postgres;Port=5432;Username=postgres;Database=gameover"
 
 services:
   postgres:
@@ -33,6 +44,37 @@ services:
       resources:
         limits:
           memory: 64m
+
+  # One-shot: applies the migrations of all modules, then exits. A second run finds nothing pending.
+  migrate:
+    <<: *api-image
+    command: ["migrate"]
+    environment:
+      <<: *database-connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  api:
+    <<: *api-image
+    profiles: [api]
+    environment:
+      <<: *database-connection
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:5081:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 256m
 
 volumes:
   postgres-data:

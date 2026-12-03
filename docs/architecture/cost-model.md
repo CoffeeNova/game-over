@@ -13,7 +13,7 @@ Prices are pay-as-you-go list prices, region West Europe, retrieved 2026-11-29 f
 | Static public IPv4 (Standard) | $0.005/hour | $3.65 |
 | Outbound data transfer, first 100 GB | $0 | $0 |
 | Blob Storage Hot LRS for encrypted backups (~1-2 GB) | ~$0.02/GB-month | ~$0.05 |
-| Container images on GitHub Container Registry | $0 (free limits for private images not verified) | $0 |
+| Container images on GitHub Container Registry | $0: public packages are free; container storage and bandwidth are currently free ([GitHub Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages), retrieved 2026-12-03) | $0 |
 | Transactional email (free tier of a provider, to be selected) | $0 (not verified) | $0 |
 | **Total Azure** | | **~$13.1** |
 | Domain name (estimate, depends on registrar and TLD) | | ~$1 |

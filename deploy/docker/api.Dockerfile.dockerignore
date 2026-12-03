@@ -1,0 +1,14 @@
+# Build context exclusions for api.Dockerfile (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile).
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.github/
+.vs/
+.idea/
+tests/
+src/Windows/
+src/Web/
+docs/
+deploy/
+spikes/
