@@ -1,0 +1,8 @@
+[
+  {
+    "Id": "Fare",
+    "Version": "2.1.1",
+    "License": "MIT",
+    "Reason": "Transitive through AutoFixture. The nuspec has only a licenseUrl, which returns 404. The repository license is MIT (https://api.github.com/repos/moodmosaic/Fare/license), checked 2026-12-03. Pinned to this version: verify the license again before updating the entry."
+  }
+]

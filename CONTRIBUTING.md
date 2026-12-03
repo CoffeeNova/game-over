@@ -14,11 +14,13 @@ Every commit must carry a `Signed-off-by: Name <email>` line that matches the co
 git commit -s
 ```
 
-Pull requests with commits that lack the sign-off are rejected by CI (check added with the CI pipeline in E01-F04-S04).
+The sign-off is checked in review. Whether to add an automated check, and DCO versus CLA, are revisited with the first external contributions ([ADR-0011](docs/architecture/decisions/0011-license-agpl.md), Consequences).
 
 ## Dependency licenses
 
 Every dependency that ships in an artifact (NuGet and npm packages, container base images, anything else included in a release) must use a license on the allowlist in [ADR-0011](docs/architecture/decisions/0011-license-agpl.md). Forbidden: GPL-2.0-only, MS-RL, EPL-1.0, SSPL, BSL, Commons Clause, any non-commercial or source-available license. Check the license before adding a dependency.
+
+CI checks every NuGet package reference, including transitive ones, against [build/license-allowlist.json](build/license-allowlist.json). Run the check locally as described in [local development](docs/operations/local-development.md#check-dependency-licenses). A package whose license the tool cannot read needs an entry with the exact version and a reason in [build/license-overrides.json](build/license-overrides.json).
 
 ## Before you open a pull request
 
