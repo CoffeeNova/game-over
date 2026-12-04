@@ -1,0 +1,7 @@
+<Project>
+  <!-- Throwaway spike (E02-F05-S01): same compiler and analyzer settings as the product, but not part of GameOver.slnx. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

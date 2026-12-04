@@ -1,6 +1,6 @@
 # ADR-0008: ASP.NET Core Identity and OpenIddict
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
@@ -16,7 +16,48 @@ Everything server-side must run in containers and be portable, so a cloud identi
   - refresh tokens with rotation.
 - Token signing keys stored as secrets and rotated by procedure.
 
-Support for every required flow in the chosen OpenIddict version must be confirmed by a spike before implementation.
+Support for every required flow in the chosen OpenIddict version must be confirmed by a spike before implementation. Done in E02-F05-S01, see below.
+
+## Spike findings (E02-F05-S01, 2026-12-04)
+
+Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md). 21 tests against PostgreSQL in Testcontainers, plus a manual run with the real clients (Blazor WASM in Edge, the console device client) against the server in the product runtime image.
+
+### Version and license
+
+- OpenIddict 7.10.1, the latest stable release on nuget.org on 2026-12-04 (8.0 exists only as previews). Apache-2.0 ([nuspec](https://www.nuget.org/packages/OpenIddict.Server/7.10.1)). The packages ship `net11.0` assemblies.
+- All 129 packages of the spike's dependency graph (OpenIddict, Identity, EF Core 11, Npgsql 11, Blazor authentication) are on the ADR-0011 allowlist: MIT, Apache-2.0, BSD-3-Clause, PostgreSQL.
+- Packages for the product: the API references `OpenIddict.Server.AspNetCore`, `OpenIddict.Validation.AspNetCore`, and `OpenIddict.EntityFrameworkCore`, not the `OpenIddict.AspNetCore` metapackage, which also pulls in the client stack including `OpenIddict.Client.WebIntegration`. The Windows service uses `OpenIddict.Client.SystemNetHttp`.
+
+### Confirmed
+
+- **Authorization code with PKCE** from a Blazor WebAssembly client on its own origin (CORS on the API), using the framework's `Microsoft.AspNetCore.Components.WebAssembly.Authentication`. PKCE is required per client. Rejected with tests: wrong code verifier, reused code, unregistered redirect URI, missing code challenge (400 `invalid_request` error page, not a redirect). Silent sign-in (`prompt=none`) gets `login_required` when the endpoint handles it explicitly.
+- **Device authorization grant** from a console client built on `OpenIddict.Client`. The builder covers E02-F05-S03 without custom code: 8-character user code from a custom alphabet, display format `XXXX-XXXX`, 10-minute lifetime. Polling returns `authorization_pending` until a signed-in parent confirms; the device then gets its own subject (a new device ID) with the family claim, and the parent is recorded as the approver. A device code cannot be redeemed twice.
+- **Refresh token rotation**: every refresh issues a new refresh token (default), with sliding expiration. Per-client lifetimes through application settings work (14 days `web-panel`, 90 days `windows-device`). The Blazor client renews an expired access token with the `refresh_token` grant, not with a hidden iframe. Reuse detection: replaying a redeemed refresh token after the reuse leeway revokes the whole token chain, including the legitimate rotated token. Revoking the authorization stops further refreshes.
+- **EF Core stores on PostgreSQL** (EF Core 11, Npgsql 11) in the `identity` schema, in one `DbContext` with Identity.
+- **Signing and encryption keys from configuration** (RSA PEM signing key, symmetric encryption key): a token issued by one instance is accepted by another with the same keys. With ephemeral keys, every restart invalidates all tokens.
+
+### Gaps and pitfalls for later stories
+
+1. **Device authorizations have no subject** (E02-F05-S03, E04-F04). OpenIddict creates the ad-hoc authorization at the device request, before anybody is known, and ignores an authorization ID set at the verification step. Unless the verification step writes the device ID into that authorization (as the spike does), unpairing a device by its ID finds nothing to revoke.
+2. **Revocation does not end issued access tokens.** By default, validation does not query the database, so an access token stays valid until it expires (15 minutes) after a device is unpaired or a token chain is revoked. `EnableAuthorizationEntryValidation()` closes this with a database query per API request; its cost is not measured. Decision for E02-F05-S04.
+3. **Reuse leeway** (E02-F05-S04): the default 30 seconds lets a stolen refresh token be replayed within 30 seconds of its legitimate use. A leeway of 0 detects every replay, but two concurrent refreshes by the same client (for example two browser tabs) then revoke the session.
+4. **Web panel refresh token storage conflicts with [security-and-privacy](../security-and-privacy.md) section 4**, which requires the refresh token in an HttpOnly cookie scoped to the token endpoint. The framework's Blazor OIDC library keeps it in `sessionStorage`, readable by any script on the page. Owner decision needed before E02-F05-S02 (see below).
+5. **Unknown user codes**: for an unknown or expired user code the verification endpoint still returns a principal, only without claims. Check its `client_id` claim, as the OpenIddict samples do; otherwise sign-in fails with a 500.
+6. **Only S256**: the discovery document lists `plain` as a code challenge method. E02-F05-S02 removes it (`OpenIddictServerOptions.CodeChallengeMethods`).
+7. **Data Protection keys** (Identity cookie, antiforgery) must be persisted outside the container; the container logs a warning otherwise. E02-F05-S02 and the deployment stories.
+8. **Identity's default password rules** require digits and symbols; E02-F01-S01 has to switch them to length only.
+
+### Memory
+
+Rough reading, not the platform measurement (that is E01-F02-S01). The published spike server (Identity, OpenIddict, EF Core; no SignalR, no modules) ran in `aspnet:11.0-resolute-chiseled-extra` on Docker Desktop (x64, not ARM64), with and without a 200 MiB container limit: 72 MiB idle after start, 107 to 109 MiB after a browser session with a token refresh and a device pairing. The product API container used about 32 MiB idle in E01-F04-S05, so Identity and OpenIddict add roughly 40 MiB idle. Both stay inside the 150 to 200 MB API budget in the [cost model](../cost-model.md) section 3.
+
+### Open point for the owner: web panel refresh token storage
+
+Options, none verified in the spike:
+
+- Accept `sessionStorage` with a strict Content Security Policy and short refresh token lifetime; simplest, uses the framework library as is.
+- Keep refresh tokens out of the browser: the panel host keeps the tokens and gives the browser an HttpOnly session cookie (backend for frontend). Changes how the panel is hosted.
+- Custom OpenIddict event handlers that move the refresh token into an HttpOnly cookie on the token endpoint. Needs a custom renewal in the panel, because the framework library expects the token in the response.
 
 ## Alternatives
 

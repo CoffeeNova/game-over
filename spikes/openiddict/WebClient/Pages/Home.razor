@@ -1,0 +1,38 @@
+@page "/"
+@inject IHttpClientFactory HttpClients
+@inject NavigationManager Navigation
+
+<h1>OpenIddict spike: web panel</h1>
+
+<AuthorizeView>
+    <Authorized>
+        <p id="signed-in">Signed in as @context.User.Identity?.Name</p>
+        <button id="call-api" @onclick="CallApi">Call /api/me</button>
+        <button id="sign-out" @onclick="SignOut">Sign out</button>
+        <pre id="result">@_calls: @_result</pre>
+    </Authorized>
+    <NotAuthorized>
+        <a id="sign-in" href="authentication/login">Sign in</a>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private string _result = "";
+    private int _calls;
+
+    private async Task CallApi()
+    {
+        try
+        {
+            var client = HttpClients.CreateClient("api");
+            _result = await client.GetStringAsync(new Uri("api/me", UriKind.Relative));
+            _calls++;
+        }
+        catch (AccessTokenNotAvailableException exception)
+        {
+            exception.Redirect();
+        }
+    }
+
+    private void SignOut() => Navigation.NavigateToLogout("authentication/logout");
+}

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DeviceClient/OpenIddictSpike.DeviceClient.csproj" />
+  <Project Path="FlowTests/OpenIddictSpike.FlowTests.csproj" />
+  <Project Path="Server/OpenIddictSpike.Server.csproj" />
+  <Project Path="WebClient/OpenIddictSpike.WebClient.csproj" />
+</Solution>

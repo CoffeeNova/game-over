@@ -19,13 +19,19 @@ Architecture: [ADR-0008](../../architecture/decisions/0008-identity-openiddict.m
 ## Stories
 
 ### E02-F05-S01 OpenIddict flows spike
-Milestone: M0 | Status: Todo | Depends on: E01-F01-S02
+Milestone: M0 | Status: Done | Depends on: E01-F01-S02
 
 Confirm before building on it that the current OpenIddict release supports everything ADR-0008 needs.
 
 Acceptance criteria:
 - A throwaway prototype in `spikes/openiddict/` demonstrates: authorization code with PKCE from a Blazor WASM client, device authorization grant (RFC 8628) from a console client, refresh token rotation, EF Core stores on PostgreSQL.
 - Findings (version, license, gaps, memory impact) written into ADR-0008; ADR status set to Accepted or a replacement proposed to the owner.
+
+Notes:
+- OpenIddict 7.10.1 (Apache-2.0) supports all flows; ADR-0008 is Accepted and lists the findings, the gaps for E02-F01-S01, E02-F05-S02 to S04, and E04-F04, and a rough memory reading. Prototype and how to run it: [spikes/openiddict/README.md](../../../spikes/openiddict/README.md).
+- The spike has its own `Directory.Packages.props` and is not in `GameOver.slnx`, so CI, the inspection gate, and the license check do not see it. Its package licenses were checked by hand with the CI's `nuget-license` command and allowlist.
+- Verified by the spike's tests (PostgreSQL in Testcontainers) and by a manual run: the Blazor WASM client in headless Edge (sign-in, API call, renewal with the `refresh_token` grant after a 30-second access token expired, sign-out) and the console device client (pairing confirmed in the browser, rotation, replay) against the server in the product runtime image.
+- Open for the owner before E02-F05-S02: where the web panel keeps its refresh token. The framework's Blazor library uses `sessionStorage`, while [security-and-privacy](../../architecture/security-and-privacy.md) section 4 requires an HttpOnly cookie (options in ADR-0008).
 
 ### E02-F01-S01 Register with email and password
 Milestone: M1 | Status: Todo | Depends on: E01-F03-S02
