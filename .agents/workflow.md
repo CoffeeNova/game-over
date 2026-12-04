@@ -28,7 +28,10 @@
 - `.agents/` is for agents: context and rules. Keep it terse; no duplication of `docs/`, link instead.
 - New architecture decision: add an ADR and update the index in `docs/architecture/decisions/README.md`.
 
-## Commits
+## Branches and commits
 
+- Create a branch with `git switch -c <name> --no-track origin/main`. "Branch from main" means the start point, never tracking `origin/main`.
+- A local branch's upstream is always the remote branch with the same name. First push: `git push -u origin <name>`. If a branch tracks a differently named branch, run `git branch --unset-upstream` before any push.
+- Never push to `main` directly; changes reach `main` through pull requests.
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 - Message format: Conventional Commits subject in imperative mood, optional body of past-tense bullets. No test counts or "tests pass" statements.
