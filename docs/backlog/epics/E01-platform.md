@@ -125,7 +125,7 @@ Acceptance criteria:
 
 Notes:
 - Design: [spec](../../superpowers/specs/2026-12-02-dev-compose-stack-design.md). The stack is PostgreSQL 18 (`postgres:18-alpine`, the integration test image) and Mailpit v1.34.1 (MIT), both pinned by multi-arch index digest, published on `127.0.0.1` only, with memory limits. PostgreSQL keeps trust authentication, so no secret is in the repository.
-- API and Caddy are not in the compose file (owner decision): the API runs with `dotnet run` for debugging and hot reload. The API image comes with E01-F04-S05, Caddy with the deploy stories.
+- API and Caddy are not in the compose file (owner decision, temporary): the API runs with `dotnet run` for debugging and hot reload. The API image comes with E01-F04-S05, Caddy with the deploy stories. E01-F04-S05 added `migrate` and an `api` service (profile `api`) built from the image; all services are meant to run in containers eventually (owner).
 - The API has no email sending yet (E02-F01-S02), so email was verified with a `curl` SMTP message to `localhost:1025` that the Mailpit API then listed.
 - Verified on Windows with Docker Engine in WSL2 only: stack start, API `/health/ready` 200 against it, Mailpit message, data kept by `down` and deleted by `down -v`, integration tests from PowerShell. Docker Desktop is documented but not verified (owner decision, to be checked on another machine).
 - Testcontainers ignores the docker context and uses `npipe://./pipe/docker_engine` unless `DOCKER_HOST` is set (all host integration tests failed without it and passed with it), so the docs require `DOCKER_HOST` for the WSL2 option.
@@ -218,12 +218,24 @@ Notes:
 - `Licenses` is the slowest job (about 2 minutes: tool restore 22 s, because it also fetches `JetBrains.ReSharper.GlobalTools`; package restore 19 s; check and list 11 s each). Speeding it up is left for a separate change.
 
 ### E01-F04-S05 Container images
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01
 
 Acceptance criteria:
-- On main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, uses a pinned base image digest, and is pushed to GitHub Container Registry with commit SHA and `main` tags.
-- An image vulnerability scan (OSI-licensed scanner) runs; critical findings fail the workflow.
-- Dev compose runs the API image with `migrate` as a one-shot service before an API service would start (moved from E01-F03-S02).
+- On pull requests and on main: the API image is built for `linux/amd64` and `linux/arm64`, runs as non-root, and uses a pinned base image digest. On main only, after a passing scan, it is pushed to GitHub Container Registry with commit SHA and `main` tags.
+- An image vulnerability scan (OSI-licensed scanner) runs on both platforms; critical findings fail the workflow. Exceptions need an owner-approved entry with a reason in `build/vulnerability-ignores.yaml`.
+- Dev compose runs the API image with `migrate` as a one-shot service before the API service starts (moved from E01-F03-S02); the `api` service runs the image under the `api` profile.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-03-container-images-design.md). Multi-stage [`deploy/docker/api.Dockerfile`](../../../deploy/docker/api.Dockerfile) (owner decisions: a Dockerfile over SDK container publishing, so compose builds the current branch; all Dockerfiles in `deploy/docker/`). The SDK stage runs on the build platform and publishes with `-a $TARGETARCH`, so arm64 needs no emulation. Runtime `aspnet:11.0-resolute-chiseled-extra` (no shell; `-extra` adds ICU and tzdata, which the host needs without invariant globalization and for family time zones), user `app` (UID 1654). Both base images pinned by multi-arch index digest.
+- The build stage copies `.editorconfig`: without it the build fails with CA1707 on migrations, because `generated_code` for them lives there. The per-Dockerfile ignore file `api.Dockerfile.dockerignore` is used by BuildKit (no host `bin/Debug` in the build stage).
+- Workflow `.github/workflows/images.yml` (`name: Images`): job `Build and scan API image` on pull requests and `main` (owner decision: scan before merge); job `Push API image` only on `main`, after the scan job, the only one with `packages: write`, built from the scan job's per-platform GitHub Actions cache (after a cache miss it rebuilds from the same pinned inputs, so the pushed image is equivalent, not byte-identical; pushing the scanned images by digest is a possible later change). The report steps use `continue-on-error`, so they never decide the outcome. Scanner Grype v0.122.1 through `anchore/scan-action` (owner decision over Trivy, whose action tags and binary were compromised in March 2026, [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)). Fails on critical also without a fix; the job summary lists all findings.
+- Ignore entries only with owner approval (owner decision, recorded in [deploy.md](../../../.agents/rules/deploy.md)). Grype's database updates on its own, so `main` can turn red without a code change (accepted by the owner).
+- GHCR over Azure Container Registry: GHCR is free for public packages, ACR Basic costs about $5/month ([cost model](../../architecture/cost-model.md)).
+- Local scan on 2026-12-03: both platforms 82 Medium findings (Ubuntu `openssl`, `libc6`, `icu`), no High or Critical.
+- Dev compose: `migrate` runs on every `up`; `api` under the `api` profile on `127.0.0.1:5081` (no clash with `dotnet run` on 5080). Compose v2.24.7 `up --wait` returns while `migrate` still runs (a running container without a health check counts as ready), so the docs add `docker compose wait migrate`, which returns the exit code of `migrate`. Verified on a separate compose project: fresh database (all seven migrations), second run (nothing pending), `/health/ready` and `/health/live` 200 from the `api` container, memory about 32 MiB for `api`. A `migrate` run against an unreachable host ends with exit code 139 (unhandled exception in the host, existing behavior; non-zero as required by E01-F03-S02).
+- A `healthcheck` command in the host (chiseled has no `curl`) and the weekly base image refresh are left to later stories.
+- Verified on pull request #9: first run green, both scans passed, push skipped ([run](https://github.com/CoffeeNova/game-over/actions/runs/47207906123)); a planted `log4net` 2.0.8 (GHSA-2cwj-8chv-9pp9, Critical) failed both scan steps naming it, the report still ran, and `Push API image` was skipped ([run](https://github.com/CoffeeNova/game-over/actions/runs/47209662193)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47210355337)). The spec's planned plant `System.Text.Encodings.Web` 4.7.1 does not work: .NET 11 prunes framework-provided packages (NU1510), so it never reaches `deps.json`. The `log4net` plant also failed `Licenses` (license URL only), as expected for a throwaway commit. The build and scan job takes about 3 minutes.
+- Open after merge: the first push on `main` (SHA and `main` tags, both platforms) and the GHCR package visibility (it may be created private; then the owner switches it to public once).
 
 ### E01-F04-S06 Code inspection in CI
 Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S04

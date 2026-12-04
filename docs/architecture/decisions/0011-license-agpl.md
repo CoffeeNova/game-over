@@ -35,6 +35,8 @@ Server skeleton (E01-F01-S02, verified 2026-11-30 from NuGet license metadata): 
 
 License check (E01-F04-S04, verified 2026-12-03 from NuGet license metadata): nuget-license 4.0.19 (Apache-2.0).
 
+Container images (E01-F04-S05, verified 2026-12-03 from GitHub license metadata): Grype (Apache-2.0), `anchore/scan-action` (MIT), `docker/setup-buildx-action`, `docker/build-push-action`, `docker/login-action` (Apache-2.0); base images `mcr.microsoft.com/dotnet/sdk` and `mcr.microsoft.com/dotnet/aspnet` (.NET under MIT, on Ubuntu packages under their own open-source licenses).
+
 ## License check
 
 - The CI job `Licenses` (`.github/workflows/ci.yml`) runs the .NET local tool [nuget-license](https://github.com/sensslen/nuget-license) on every NuGet package of `GameOver.slnx`, including transitive packages, test-only packages, analyzers, and source generators (owner decision: every package, so nobody has to judge what ships). A license outside the allowlist fails the pull request. The job summary lists all packages with their licenses. Local command: [local development](../../operations/local-development.md#check-dependency-licenses).
