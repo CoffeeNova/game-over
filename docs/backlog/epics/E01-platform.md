@@ -238,7 +238,7 @@ Notes:
 - Open after merge: the first push on `main` (SHA and `main` tags, both platforms) and the GHCR package visibility (it may be created private; then the owner switches it to public once).
 
 ### E01-F04-S06 Code inspection in CI
-Milestone: M0 | Status: In progress | Depends on: E01-F04-S01, E01-F01-S04
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S04
 
 Acceptance criteria:
 - A GitHub Actions job runs `dotnet tool restore` and `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` ([ADR-0015](../../architecture/decisions/0015-code-inspection.md)); any warning or error fails the pull request and the report names rule, file, and line.
@@ -252,3 +252,5 @@ Notes:
 - Spike (2026-12-04, `mcr.microsoft.com/dotnet/sdk:11.0` container, SDK 11.0.100): the full `GameOver.slnx`, including the five `net11.0-windows` projects, builds and is inspected on Linux without `EnableWindowsTargeting` or a solution filter, so the `linux.slnf` plus Windows runner fallback is not needed. Planted namespace mismatches in `GameOver.Windows.Agent` and `GameOver.Host` were both reported as `CheckNamespace` with file and line. Local durations: 6 min 38 s with a cold NuGet cache, 2 min 37 s with a warm one. The NuGet cache was 2.7 GB, of which `jetbrains.resharper.globaltools` is 1.1 GB.
 - The job has its own cache key (`nuget-inspection-<os>-<hash>`): the hash adds `.config/dotnet-tools.json` to the files of the other jobs' key, so a tool version bump writes a new cache entry (seeded through `restore-keys` from the previous one, so old packages stay in it), and the 1.1 GB tool stays out of the other jobs' caches.
 - The `.razor` coverage check from ADR-0015 moved to E09-F01-S01, the first story with components (owner decision).
+- Verified on pull request #10: first run green with a cold cache ([run](https://github.com/CoffeeNova/game-over/actions/runs/47319634672)); a planted namespace mismatch in `GameOver.Host` failed `Code inspection` with exactly one finding, `warning CheckNamespace src/Server/Host/GameOver.Host/PlantedInspection.cs:1`, while the other jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47321535585)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47322284068)).
+- Runner durations: cold cache 1 min 58 s (tool restore 15 s, gate 89 s, cache save 8 s); warm cache 2 min 23 s and 2 min 27 s (cache restore 21 s, tool restore 5 s, gate 111 s). The saved cache is 1,363 MiB compressed. On the runner, restoring the cache is about as fast as downloading the packages from nuget.org, so the cache does not shorten the job today; it is kept because the acceptance criteria require it.
