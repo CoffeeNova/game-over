@@ -2,11 +2,11 @@
 
 Goal: everything a parent does, from any device, phone first.
 
-Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md).
+Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
-| E09-F01 | Panel shell | Blazor WASM app, sign-in with code + PKCE, navigation, responsive layout, localization (English, Russian), CSP | MVP | Must | E02-F05, E10-F02 |
+| E09-F01 | Panel shell | Blazor WASM app, sign-in through the panel host, navigation, responsive layout, localization (English, Russian), CSP | MVP | Must | E09-F11, E10-F02 |
 | E09-F02 | Dashboard | Per child: time left today, active device, live updates | MVP | Must | E09-F01, E11-F01 |
 | E09-F03 | Policy editor | Daily limits, allowed windows, limit mode, grants, lock now | MVP | Must | E05-F02 |
 | E09-F04 | Usage reports | Per child per day for 7 and 30 days, per device breakdown | MVP | Must | E09-F01 |
@@ -16,14 +16,40 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 | E09-F08 | Account settings | Profile, language, theme, external logins, sessions, export and deletion | MVP | Must | E02-F04 |
 | E09-F09 | Alerts view | Tamper events and silent devices | MVP | Must | E08-F04 |
 | E09-F10 | PWA and web push | Installable panel, web push notifications to parents | Post-MVP | Should | E09-F01 |
+| E09-F11 | Panel host (BFF) | ASP.NET Core host in its own container: serves the SPA, signs parents in as a confidential OAuth client, keeps tokens in an encrypted HttpOnly cookie, forwards `/api` and `/hubs` to the API with YARP, CSRF protection ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)) | MVP | Must | E02-F05 |
 
 ## Stories
 
-### E09-F01-S01 Panel shell and sign-in
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F02-S01, E10-F01-S01
+### E09-F11-S01 Panel host with BFF sign-in
+Milestone: M1 | Status: Todo | Depends on: E02-F05-S02
 
 Acceptance criteria:
-- Blazor WebAssembly app served by Caddy in the dev stack; sign-in through code + PKCE against the API; access token in memory only.
+- A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/bff/login`, `/bff/logout`, and `/bff/user` (the signed-in parent's display claims, never tokens).
+- Sign-in uses the `OpenIdConnect` handler against the API as the confidential `web-panel` client with code + PKCE; tokens are saved in the encrypted authentication cookie (HttpOnly, Secure, SameSite=Strict, host-only). No server-side session store.
+- `/api/*` and `/hubs/*` (including WebSocket) are forwarded to the API with YARP and carry the access token as a bearer header; requests without a session get 401, never a redirect.
+- The access token is refreshed before expiry and the rotated refresh token is written back into the cookie; concurrent requests do not revoke the session (test with parallel requests).
+- Requests to `/bff/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test).
+- Integration tests cover sign-in, forwarding, refresh, sign-out (end session at the API and cookie deleted), and the CSRF check; the cookie size after sign-in is recorded in the notes.
+
+- Architecture tests classify the host as a web project and fail when the panel or the host references a server project or `GameOver.Shared.Policy` ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement); the panel's existing `GameOver.Shared.Policy` reference is removed.
+- Solution filter `web.slnf` (panel, host, their tests, and the shared projects they reference) builds on Linux ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
+
+Notes: YARP is MIT; check the license job.
+
+### E09-F11-S02 Panel host container
+Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E01-F04-S05
+
+Acceptance criteria:
+- `deploy/docker/web.Dockerfile` builds a non-root image for `linux/amd64` and `linux/arm64` from pinned base images; the images workflow builds, scans, and (on `main`) pushes it like the API image.
+- Dev compose runs `web` next to `api`; the panel works end to end through it.
+- The Data Protection key ring survives container restarts and deploys; where it is stored and how it is protected is recorded in ADR-0016.
+- [Local development](../../operations/local-development.md) documents the frontend loop: API from dev compose, panel host with hot reload against it, no backend build needed.
+
+### E09-F01-S01 Panel shell and sign-in
+Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E02-F02-S01, E10-F01-S01
+
+Acceptance criteria:
+- Blazor WebAssembly app served by the panel host; sign-in and sign-out through its `/bff` endpoints; no token in browser storage or JavaScript-readable memory; API calls send the CSRF header.
 - Responsive layout usable at 360 px width; navigation: Family, Devices, Rules.
 - All strings from resource files (English, Russian); language follows the browser.
 - CSP without `unsafe-inline` for scripts.
@@ -52,8 +78,8 @@ Acceptance criteria:
 - Accounts with admin rights show an "admin" badge (full warning flow is M2).
 
 ### E09-F03-S01 Daily limit editor
-Milestone: M1 | Status: Todo | Depends on: E09-F07-S01, E05-F02-S01
+Milestone: M1 | Status: Todo | Depends on: E09-F07-S01, E05-F02-S01, E05-F02-S02
 
 Acceptance criteria:
 - Per child: a limit per weekday (hours and minutes, or unlimited), "same every day" shortcut, save with validation messages.
-- Shows today's usage and time left, computed with the shared policy engine from server data.
+- Shows today's usage and time left as returned by the child status endpoint; the panel computes nothing itself ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).

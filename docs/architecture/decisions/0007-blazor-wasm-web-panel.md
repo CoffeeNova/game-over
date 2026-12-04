@@ -8,7 +8,7 @@ Parents need a panel reachable from any device, including phones, without a mobi
 
 ## Decision
 
-Blazor WebAssembly SPA, served as static files by Caddy, responsive layout. Shares contracts and the policy engine with the backend. Live updates through SignalR.
+Blazor WebAssembly SPA, responsive layout, served by its own panel host ([ADR-0016](0016-web-panel-bff.md)). Uses the API's wire DTOs from `GameOver.Shared.Contracts` but no domain logic: values such as time left come from the API ([ADR-0017](0017-independent-web-panel.md)). Live updates through SignalR.
 
 ## Alternatives
 

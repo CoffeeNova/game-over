@@ -37,3 +37,12 @@ Acceptance criteria:
 - `GET` and `PUT /api/v1/children/{id}/policy` for Owners and Admins; validation: 0 to 1440 minutes per weekday or null for unlimited.
 - New children get a default policy (unlimited) so devices always receive a policy.
 - Cross-family tests.
+
+### E05-F02-S02 Child status for the panel
+Milestone: M1 | Status: Todo | Depends on: E05-F02-S01, E06-F06-S01
+
+The panel shows what the PC enforces without running the policy engine itself ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
+
+Acceptance criteria:
+- `GET /api/v1/children/{id}/status` for Owners and Admins returns: local date, today's usage in seconds, seconds left (or unlimited), allowed now, instant of the next change. Values come from the shared policy engine on the server with the stored usage, grants, and family time zone.
+- Same results as the engine for the same inputs (test); cross-family test.

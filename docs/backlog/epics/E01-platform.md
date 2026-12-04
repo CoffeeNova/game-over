@@ -9,9 +9,9 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F01 | Solution skeleton | `.editorconfig`, solution and project structure per the repository layout, module skeletons, shared projects, architecture tests that enforce module boundaries, AGENTS.md commands | MVP | Must | |
 | E01-F02 | Memory footprint spike | Run the full stack (Caddy, API with Identity, OpenIddict, SignalR, PostgreSQL) on a 1 GiB ARM64 VM under simulated load of 10 families; record results in the cost model; escalate to owner if it does not fit | MVP | Must | E01-F01 |
 | E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
-| E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry | MVP | Must | E01-F01 |
+| E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry, OpenAPI contract check | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for VM, disk, IP, NSG, storage account in West Europe; cloud-init with Docker, swap, firewall, unattended upgrades, SSH hardening | MVP | Must | E01-F02 |
-| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag without down migrations (backward-compatible migrations, ADR-0002) | MVP | Must | E01-F04, E01-F05 |
+| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag without down migrations (backward-compatible migrations, ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
 | E01-F07 | Backups and restore | Nightly encrypted `pg_dump` to Blob Storage, 14-day retention, documented and tested restore | MVP | Must | E01-F05 |
 | E01-F08 | Observability | Structured logs without personal data, health endpoints, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
 | E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
@@ -107,7 +107,7 @@ Milestone: M0 | Status: Todo | Depends on: E01-F04-S05, E02-F05-S01
 Prove that the full stack fits a 1 GiB ARM64 VM, or escalate early.
 
 Acceptance criteria:
-- Temporary Standard_B2pts_v2 VM in West Europe runs Caddy, the API (Identity, OpenIddict, SignalR enabled), and PostgreSQL with tuned settings and container memory limits.
+- Temporary Standard_B2pts_v2 VM in West Europe runs Caddy, the API (Identity, OpenIddict, SignalR enabled), the panel host (`web`, [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md); a minimal ASP.NET Core host with cookie authentication and YARP is enough if E09-F11 is not done yet), and PostgreSQL with tuned settings and container memory limits.
 - A load script simulates 70 SignalR connections, a device sync every 5 minutes per device, and parent panel requests, for at least 1 hour.
 - Peak and steady memory per container, swap usage, and p95 API latency recorded in `docs/architecture/cost-model.md` section 3.
 - Outcome recorded: fits, or does not fit with options for the owner. The VM is deleted after the spike.
@@ -254,3 +254,16 @@ Notes:
 - The `.razor` coverage check from ADR-0015 moved to E09-F01-S01, the first story with components (owner decision).
 - Verified on pull request #10: first run green with a cold cache ([run](https://github.com/CoffeeNova/game-over/actions/runs/47319634672)); a planted namespace mismatch in `GameOver.Host` failed `Code inspection` with exactly one finding, `warning CheckNamespace src/Server/Host/GameOver.Host/PlantedInspection.cs:1`, while the other jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47321535585)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47322284068)).
 - Runner durations: cold cache 1 min 58 s (tool restore 15 s, gate 89 s, cache save 8 s); warm cache 2 min 23 s and 2 min 27 s (cache restore 21 s, tool restore 5 s, gate 111 s). The saved cache is 1,363 MiB compressed. On the runner, restoring the cache is about as fast as downloading the packages from nuget.org, so the cache does not shorten the job today; it is kept because the acceptance criteria require it.
+
+### E01-F04-S07 OpenAPI contract check
+Milestone: M1 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S02
+
+The API is the contract between backend and frontend ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
+
+Acceptance criteria:
+- The API generates its OpenAPI document at build time with `Microsoft.AspNetCore.OpenApi`; the document is committed (for example `src/Server/Host/openapi/v1.json`).
+- A CI job fails when the committed document differs from the generated one, naming the difference.
+- The same job fails on a breaking change against the document on `main` (removed endpoint, removed or renamed field, new required request field, changed type) and passes additive changes; a planted breaking change on a throwaway branch proves it.
+- The breaking-change tool is OSI-licensed and on the allowlist ([ADR-0011](../../architecture/decisions/0011-license-agpl.md)); an intended breaking change needs `/api/v2` or an owner-approved exception recorded in the pull request.
+
+Notes: tool choice (for example oasdiff, license to be checked) is part of the story.

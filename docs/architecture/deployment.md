@@ -7,6 +7,7 @@ One Azure VM (Standard_B2pts_v2, ARM64, Ubuntu Server LTS) running Docker Compos
 | Container | Image | Exposed |
 |---|---|---|
 | `caddy` | Official Caddy image | 80, 443 (public) |
+| `web` | Built in CI, `linux/arm64`: parent panel host (SPA files and backend for frontend, [ADR-0016](decisions/0016-web-panel-bff.md)) | Internal network only |
 | `api` | Built in CI, `linux/arm64` | Internal network only |
 | `postgres` | Official PostgreSQL image | Internal network only |
 | `backup` | Small job image: `pg_dump`, encrypt, upload to Blob | None |

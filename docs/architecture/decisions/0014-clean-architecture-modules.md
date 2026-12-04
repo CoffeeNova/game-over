@@ -42,7 +42,7 @@ Rules:
 - A module layer references only the building block of the same layer or of a more inner layer (for example `Devices.Domain` sees only `BuildingBlocks.Domain`). Building blocks never reference modules.
 - Building blocks are treated as a public API: changes must not break modules silently, because after extraction each change becomes a package version. Code moves into a building block when a second module needs it, not in advance.
 
-`GameOver.Shared.Contracts` (`src/Shared/Contracts`) holds API DTOs used by the server, the web panel, and the Windows client. A module's `Contracts` project is server-internal and is not referenced by clients.
+`GameOver.Shared.Contracts` (`src/Shared/Contracts`) holds API DTOs used by the server, the web panel, and the Windows client: wire records only, no behavior. The public contract of the API is its OpenAPI document ([ADR-0017](0017-independent-web-panel.md)). A module's `Contracts` project is server-internal and is not referenced by clients.
 
 Shared errors move from `src/Shared/Contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
 
@@ -172,7 +172,7 @@ The Windows client mirrors the layers of a server module, so that humans and age
 - Mediator on the client: default is the same as on the server; E06-F01-S01 decides and justifies any deviation (the service is driven by timers and session events rather than requests).
 - The client does not reference server building blocks. If it needs `IError` or the shared errors, they move to a dependency-free shared project (see Building blocks).
 
-The web panel is not affected by this ADR.
+The web panel follows its own ADRs ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md)); from this ADR only the reference rule in Enforcement applies to it.
 
 ### Enforcement
 
@@ -187,6 +187,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
+- A web project (the panel or the panel host) references a server project or `GameOver.Shared.Policy` ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md); added by E09-F11-S01).
 - A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules. The only exemption is the logging code that `stbychkov.AutoLoggerMessage` emits ([csharp-style.md](../../../.agents/rules/csharp-style.md), Logging): exactly the types `Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage`, `Microsoft.Extensions.Logging.AutoLoggerMessage.LoggerInterceptors`, and `System.Runtime.CompilerServices.InterceptsLocationAttribute`, matched by full name. The generator's namespaces are not configurable, its types only forward log calls to `ILogger`, and ArchUnitNET does not see the `[Microsoft.CodeAnalysis.Embedded]` attribute the generator puts on them, so the names are the narrowest available match.
 - A project under `src/` fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules.
 

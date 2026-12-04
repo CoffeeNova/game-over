@@ -70,10 +70,13 @@ Approach C needs more operational work (OS patching, backups, monitoring), which
 flowchart LR
     Parent[Parent<br/>browser on PC or phone] -->|HTTPS| Edge
     subgraph VM[Azure VM, Docker Compose]
-        Edge[Caddy<br/>TLS, static files]
+        Edge[Caddy<br/>TLS, update artifacts]
+        Web[Web container<br/>panel host: SPA files + BFF]
         Api[API container<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
         Db[(PostgreSQL container)]
+        Edge --> Web
         Edge --> Api
+        Web --> Api
         Api --> Db
     end
     Api -->|nightly encrypted dump| Blob[(Azure Blob Storage)]
@@ -109,7 +112,7 @@ Cross-module communication is in-process: synchronous calls through interfaces i
 
 Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and integration events, an own dispatcher for domain events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
 
-API style: REST with JSON, versioned under `/api/v1`. Contracts (DTOs) live in a shared project used by the server, the web panel, and the Windows client.
+API style: REST with JSON, versioned under `/api/v1`, described by a committed OpenAPI document that CI checks for breaking changes; only additive changes within a version ([ADR-0017](decisions/0017-independent-web-panel.md)). Contracts (DTOs) live in a shared project used by the server, the web panel, and the Windows client.
 
 ### 6.2 Database: PostgreSQL ([ADR-0002](decisions/0002-postgresql.md))
 
@@ -117,11 +120,11 @@ PostgreSQL in a container, accessed through EF Core (Npgsql). One database, one 
 
 ### 6.3 Edge: Caddy
 
-Terminates TLS with automatic certificates, serves the parent web panel as static files, reverse-proxies `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) to the API, serves Windows client update artifacts.
+Terminates TLS with automatic certificates, routes the parent web panel to the panel host (`web`), reverse-proxies `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) to the API for the Windows client, serves Windows client update artifacts.
 
-### 6.4 Parent web panel ([ADR-0007](decisions/0007-blazor-wasm-web-panel.md))
+### 6.4 Parent web panel ([ADR-0007](decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](decisions/0016-web-panel-bff.md))
 
-Blazor WebAssembly SPA, responsive so it works on phones. Uses OAuth 2.0 authorization code flow with PKCE against the Identity module. Receives live updates (device status, remaining time, time requests) via SignalR. The component library is designed so a future mobile parent app can reuse it through .NET MAUI Blazor Hybrid.
+Blazor WebAssembly SPA, responsive so it works on phones, served by its own panel host: a small ASP.NET Core application in its own container that acts as a backend for frontend. The panel host signs the parent in with OAuth 2.0 authorization code flow with PKCE against the Identity module, keeps the tokens in an encrypted HttpOnly cookie, and forwards the SPA's API and SignalR calls to the API with the access token. No token reaches browser scripts, and the API stays stateless and unaware of the panel. The panel is developed and deployed independently of the backend ([ADR-0017](decisions/0017-independent-web-panel.md)): it holds no domain logic and shows values the API computes. Receives live updates (device status, remaining time, time requests) via SignalR. The component library is designed so a future mobile parent app can reuse it through .NET MAUI Blazor Hybrid.
 
 ### 6.5 Windows client ([ADR-0005](decisions/0005-windows-client-service-agent.md), [ADR-0006](decisions/0006-avalonia-agent-ui.md))
 
@@ -132,7 +135,7 @@ Two processes, both .NET 11:
 
 Shared libraries:
 
-- **Policy engine** (`GameOver.Policy`). Pure, deterministic evaluation of "how much time is left and is use allowed now" from rules, usage, grants, and time. Used by both the service (enforcement) and the server (display), so the parent sees exactly what the PC enforces.
+- **Policy engine** (`GameOver.Policy`). Pure, deterministic evaluation of "how much time is left and is use allowed now" from rules, usage, grants, and time. Used by both the service (enforcement) and the server (display through the API; the web panel does not run it), so the parent sees exactly what the PC enforces.
 - **Contracts** shared with the server.
 - **Theming** shared with the web panel ([ADR-0009](decisions/0009-design-tokens-theming.md)).
 

@@ -67,12 +67,12 @@ Statuses: `Todo`, `In progress`, `Blocked`, `Done`. A story is sized to 1-3 days
 2. In parallel: E01-F03-S01..S02 (dev environment), E01-F04-S01..S06 (CI, code inspection, and images).
 3. E02-F05-S01 (OpenIddict spike), then E01-F02-S01 (memory spike).
 
-### M1 story order (38 stories, walking skeleton)
+### M1 story order (42 stories, walking skeleton)
 
 Three tracks; within a track follow the order, across tracks follow the `Depends on` fields.
 
-1. Server: E10-F01-S01, E03-F01-S02, E02-F01-S01, E02-F01-S02, E02-F05-S02, E02-F05-S03, E02-F05-S04, E02-F02-S01, E03-F01-S01, E03-F02-S01, E01-F03-S03, E05-F01-S01, E05-F02-S01, E04-F01-S01, E04-F01-S02, E04-F02-S01, E06-F06-S01.
-2. Web panel: E09-F01-S01, E09-F07-S01, E09-F06-S01, E09-F06-S02, E09-F03-S01.
+1. Server: E01-F04-S07, E10-F01-S01, E03-F01-S02, E02-F01-S01, E02-F01-S02, E02-F05-S02, E02-F05-S03, E02-F05-S04, E02-F02-S01, E03-F01-S01, E03-F02-S01, E01-F03-S03, E05-F01-S01, E05-F02-S01, E04-F01-S01, E04-F01-S02, E04-F02-S01, E06-F06-S01, E05-F02-S02.
+2. Web panel: E09-F11-S01, E09-F11-S02, E09-F01-S01, E09-F07-S01, E09-F06-S01, E09-F06-S02, E09-F03-S01.
 3. Windows: E06-F01-S01, E06-F01-S02, E01-F03-S04, E06-F05-S01, E06-F02-S01, E06-F08-S01, E07-F01-S01, E07-F07-S01, E04-F01-S03, E04-F02-S02, E06-F03-S01, E06-F03-S02, E06-F06-S02, E07-F04-S01, E06-F04-S01.
 4. Finish: E01-F03-S05 (M1 end-to-end scenario).
 

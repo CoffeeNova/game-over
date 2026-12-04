@@ -41,7 +41,7 @@ Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md
 1. **Device authorizations have no subject** (E02-F05-S03, E04-F04). OpenIddict creates the ad-hoc authorization at the device request, before anybody is known, and ignores an authorization ID set at the verification step. Unless the verification step writes the device ID into that authorization (as the spike does), unpairing a device by its ID finds nothing to revoke.
 2. **Revocation does not end issued access tokens.** By default, validation does not query the database, so an access token stays valid until it expires (15 minutes) after a device is unpaired or a token chain is revoked. `EnableAuthorizationEntryValidation()` closes this with a database query per API request; its cost is not measured. Decision for E02-F05-S04.
 3. **Reuse leeway** (E02-F05-S04): the default 30 seconds lets a stolen refresh token be replayed within 30 seconds of its legitimate use. A leeway of 0 detects every replay, but two concurrent refreshes by the same client (for example two browser tabs) then revoke the session.
-4. **Web panel refresh token storage conflicts with [security-and-privacy](../security-and-privacy.md) section 4**, which requires the refresh token in an HttpOnly cookie scoped to the token endpoint. The framework's Blazor OIDC library keeps it in `sessionStorage`, readable by any script on the page. Owner decision needed before E02-F05-S02 (see below).
+4. **Web panel refresh token storage**: the framework's Blazor OIDC library keeps the refresh token in `sessionStorage`, readable by any script on the page, against [security-and-privacy](../security-and-privacy.md) section 4. Resolved by [ADR-0016](0016-web-panel-bff.md): a backend for frontend keeps all tokens out of the browser.
 5. **Unknown user codes**: for an unknown or expired user code the verification endpoint still returns a principal, only without claims. Check its `client_id` claim, as the OpenIddict samples do; otherwise sign-in fails with a 500.
 6. **Only S256**: the discovery document lists `plain` as a code challenge method. E02-F05-S02 removes it (`OpenIddictServerOptions.CodeChallengeMethods`).
 7. **Data Protection keys** (Identity cookie, antiforgery) must be persisted outside the container; the container logs a warning otherwise. E02-F05-S02 and the deployment stories.
@@ -50,14 +50,6 @@ Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md
 ### Memory
 
 Rough reading, not the platform measurement (that is E01-F02-S01). The published spike server (Identity, OpenIddict, EF Core; no SignalR, no modules) ran in `aspnet:11.0-resolute-chiseled-extra` on Docker Desktop (x64, not ARM64), with and without a 200 MiB container limit: 72 MiB idle after start, 107 to 109 MiB after a browser session with a token refresh and a device pairing. The product API container used about 32 MiB idle in E01-F04-S05, so Identity and OpenIddict add roughly 40 MiB idle. Both stay inside the 150 to 200 MB API budget in the [cost model](../cost-model.md) section 3.
-
-### Open point for the owner: web panel refresh token storage
-
-Options, none verified in the spike:
-
-- Accept `sessionStorage` with a strict Content Security Policy and short refresh token lifetime; simplest, uses the framework library as is.
-- Keep refresh tokens out of the browser: the panel host keeps the tokens and gives the browser an HttpOnly session cookie (backend for frontend). Changes how the panel is hosted.
-- Custom OpenIddict event handlers that move the refresh token into an HttpOnly cookie on the token endpoint. Needs a custom renewal in the panel, because the framework library expects the token in the response.
 
 ## Alternatives
 

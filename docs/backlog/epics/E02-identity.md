@@ -31,7 +31,7 @@ Notes:
 - OpenIddict 7.10.1 (Apache-2.0) supports all flows; ADR-0008 is Accepted and lists the findings, the gaps for E02-F01-S01, E02-F05-S02 to S04, and E04-F04, and a rough memory reading. Prototype and how to run it: [spikes/openiddict/README.md](../../../spikes/openiddict/README.md).
 - The spike has its own `Directory.Packages.props` and is not in `GameOver.slnx`, so CI, the inspection gate, and the license check do not see it. Its package licenses were checked by hand with the CI's `nuget-license` command and allowlist.
 - Verified by the spike's tests (PostgreSQL in Testcontainers) and by a manual run: the Blazor WASM client in headless Edge (sign-in, API call, renewal with the `refresh_token` grant after a 30-second access token expired, sign-out) and the console device client (pairing confirmed in the browser, rotation, replay) against the server in the product runtime image.
-- Open for the owner before E02-F05-S02: where the web panel keeps its refresh token. The framework's Blazor library uses `sessionStorage`, while [security-and-privacy](../../architecture/security-and-privacy.md) section 4 requires an HttpOnly cookie (options in ADR-0008).
+- The framework's Blazor library keeps the refresh token in `sessionStorage`, against [security-and-privacy](../../architecture/security-and-privacy.md) section 4. Owner decision: a backend for frontend in the panel's own host ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)); `web-panel` becomes a confidential client (E02-F05-S02) and the panel host is E09-F11.
 
 ### E02-F01-S01 Register with email and password
 Milestone: M1 | Status: Todo | Depends on: E01-F03-S02
@@ -70,8 +70,11 @@ Acceptance criteria:
 - OpenIddict server in the Identity module with EF Core stores in the `identity` schema.
 - Discovery document at `/.well-known/openid-configuration`.
 - Signing and encryption keys loaded from configuration; dev generates and persists keys locally; production fails to start without configured keys (test).
-- Clients registered by a seeding step: `web-panel` (public, code + PKCE, exact redirect URIs) and `windows-device` (public, device grant only).
-- Integration test performs code + PKCE and gets an access token with the parent's user ID and family claims.
+- Clients registered by a seeding step: `web-panel` (confidential, code + PKCE, exact redirect URIs of the panel host, secret from configuration, [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)) and `windows-device` (public, device grant only).
+- Only `S256` is accepted as code challenge method; the discovery document does not list `plain`.
+- Integration test performs code + PKCE with the client secret and gets an access token with the parent's user ID and family claims; a request without the secret is rejected.
+
+Notes: the pitfalls found in the spike (persisted Data Protection keys, `prompt=none`, per-client token lifetimes) are listed in [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md).
 
 ### E02-F05-S03 Device authorization grant
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02

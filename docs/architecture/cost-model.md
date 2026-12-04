@@ -32,6 +32,7 @@ Unverified: a meter "E4 LRS Disk Mount" ($0.338/month) appears in the API; it is
 | Linux (minimal Ubuntu Server) + Docker | ~200 MB |
 | PostgreSQL (tuned: small shared_buffers, few connections) | ~150 MB |
 | API (.NET, workstation or DATAS GC, heap hard limit) | ~150-200 MB |
+| Panel host (.NET, backend for frontend, [ADR-0016](decisions/0016-web-panel-bff.md)) | ~40-60 MB |
 | Caddy | ~30 MB |
 | Swap file | 1 GB |
 

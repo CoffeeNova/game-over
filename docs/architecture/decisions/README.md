@@ -19,5 +19,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0013](0013-expected-errors-as-unions.md) | Expected errors as union return values | Accepted |
 | [0014](0014-clean-architecture-modules.md) | Clean Architecture layers and vertical slices inside modules | Accepted |
 | [0015](0015-code-inspection.md) | Code inspection with JetBrains InspectCode | Accepted |
+| [0016](0016-web-panel-bff.md) | Backend for frontend for the web panel | Accepted |
+| [0017](0017-independent-web-panel.md) | Web panel developed and deployed independently of the backend | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

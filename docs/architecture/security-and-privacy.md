@@ -48,7 +48,7 @@ Principle: the **service** is the authority. Everything the child can touch (the
 - Parent accounts: ASP.NET Core Identity. Email verification required before a family can be created. Password policy follows [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) guidance (length over complexity, check against breached password lists when a free source is available). Account lockout and rate limiting on login, registration, password reset.
 - External login: Google and Microsoft through ASP.NET Core Identity external providers. Auto-linking to an existing account only when the provider reports a verified, matching email. Account recovery is mandatory: email reset, external provider, or the second Admin.
 - Token issuance: OpenIddict inside the API. Short-lived access tokens, rotating refresh tokens with reuse detection.
-  - Web panel: authorization code flow with PKCE. Tokens kept in memory; refresh token in an HttpOnly, Secure, SameSite=Strict cookie scoped to the token endpoint.
+  - Web panel: backend for frontend ([ADR-0016](decisions/0016-web-panel-bff.md)). The panel host signs in as a confidential client with authorization code and PKCE and keeps all tokens in its encrypted HttpOnly, Secure, SameSite=Strict session cookie; no token is ever readable by browser scripts. API and hub calls go through the panel host, which adds the access token. CSRF protection: SameSite=Strict plus a required custom request header.
   - Windows devices: device authorization grant at pairing, then a device-bound refresh token. Each device credential is individually revocable from the web panel ("unpair").
 - MFA (TOTP) for parents: optional in the closed beta, required for public launch.
 - Authorization: every request is scoped to a family. Every query filters by the caller's family membership, enforced centrally (EF Core global query filters plus authorization handlers). A device can only read and write data of its own family and its own mapped accounts. Tests must cover cross-family access attempts for every endpoint.
@@ -57,7 +57,7 @@ Principle: the **service** is the authority. Everything the child can touch (the
 ## 5. Transport and edge
 
 - TLS only (Caddy, automatic certificates), HSTS, secure headers (CSP for the web panel, no inline scripts).
-- SignalR over WebSocket with the same access tokens; hub methods re-check family scope.
+- SignalR over WebSocket with the same access tokens (for the web panel, added by the panel host); hub methods re-check family scope.
 - Request size limits and rate limiting (ASP.NET Core rate limiter) per IP and per account or device.
 
 ## 6. Infrastructure
@@ -65,7 +65,7 @@ Principle: the **service** is the authority. Everything the child can touch (the
 - VM: SSH key authentication only, no password login, SSH allowed only from the owner's IP range through the network security group, unattended security updates, firewall allows only 80/443 publicly.
 - PostgreSQL is not exposed outside the Docker network.
 - Containers run as non-root, read-only file systems where possible, images pinned by digest, image vulnerability scan in CI.
-- Secrets (database password, token signing keys, SMTP credentials, backup encryption key) live in a root-only environment file on the VM, provisioned from CI secrets, never committed. Signing keys are rotated by procedure.
+- Secrets (database password, token signing keys, the panel host's client secret, SMTP credentials, backup encryption key) live in a root-only environment file on the VM, provisioned from CI secrets, never committed. Signing keys are rotated by procedure.
 - Disks: Azure managed disks are encrypted at rest by default with server-side encryption ([docs](https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption)).
 - Backups: nightly `pg_dump`, encrypted client-side before upload to Blob Storage, 14-day retention, monthly restore test.
 
