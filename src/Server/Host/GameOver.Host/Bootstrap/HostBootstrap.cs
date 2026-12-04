@@ -4,6 +4,7 @@ using GameOver.Devices.Api.Bootstrap;
 using GameOver.Families.Api.Bootstrap;
 using GameOver.Host.Configuration;
 using GameOver.Host.Health;
+using GameOver.Host.OpenApi;
 using GameOver.Identity.Api.Bootstrap;
 using GameOver.Notifications.Api.Bootstrap;
 using GameOver.Policies.Api.Bootstrap;
@@ -66,6 +67,7 @@ internal static class HostBootstrap
                 .AddNotificationsModule()
                 .AddRealtimeModule();
 
+            services.AddGameOverOpenApi();
             services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
             return services;
         }

@@ -17,6 +17,7 @@ paths: "src/Server/**, tests/Server/**, src/Shared/**"
 - Family scope: every family-owned entity has `FamilyId`; apply EF Core global query filters and authorization handlers. Add a cross-family access test for every new endpoint.
 - Devices authenticate as devices; a device token may only touch its own family and its own device accounts.
 - Endpoints: minimal APIs or controllers under `/api/v1`, DTOs from `src/Shared/Contracts`. Validate input at the edge.
+- API contract ([ADR-0017](../../docs/architecture/decisions/0017-independent-web-panel.md)): a host build regenerates `src/Server/Host/openapi/gameover-api-v1.json`; commit it with every endpoint change. Within `/api/v1` only additive changes (new endpoints, optional request fields, response fields). Never call `MapOpenApi`: the document is not served at runtime.
 - SignalR messages are nudges only. Never send state that is not also available through REST.
 - Background jobs must be idempotent and safe with several API instances (database-based locking).
 - Configuration only through options bound from environment variables. No local file state.

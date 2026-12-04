@@ -45,6 +45,7 @@ Container images (E01-F04-S05, verified 2026-12-03 from GitHub license metadata)
 - The tool reads only package references (direct and transitive), not the .NET local tools in `.config/dotnet-tools.json`. The license of a new tool is checked by hand when it is added; a tool outside the allowlist goes into Build-only tools below.
 - Runtime packs that the SDK fetches as `PackageDownload` are not checked either. Today this is `Microsoft.NETCore.App.Runtime.Mono.browser-wasm` of the web panel, part of the .NET runtime (MIT, see Core stack above). Self-contained publishing of the Windows client may add more .NET runtime packs. Any other `PackageDownload` is checked by hand when added.
 - npm packages are added to the check with the first `package.json`.
+- CI tools fetched outside NuGet are checked by hand when added or upgraded. Today this is [oasdiff](https://github.com/oasdiff/oasdiff) 1.41.0 (Apache-2.0, `LICENSE` at the tag), downloaded as a release binary pinned by SHA-256 in `.github/workflows/api-contract.yml` for the API contract check (E01-F04-S07, [ADR-0017](0017-independent-web-panel.md)); never shipped.
 
 ## Build-only tools
 

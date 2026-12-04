@@ -69,6 +69,19 @@ dotnet ef migrations add <Name> --project src/Server/Modules/<Module>/GameOver.<
 
 Migrations must keep the previous release working (expand/contract): see the migration rules in [backend.md](../../.agents/rules/backend.md).
 
+## Update the OpenAPI document
+
+Every build of `GameOver.Host` (also through `server.slnf` or `linux.slnf`) regenerates the API contract [src/Server/Host/openapi/gameover-api-v1.json](../../src/Server/Host/openapi/gameover-api-v1.json) from the endpoints under `/api/v1` ([ADR-0017](../architecture/decisions/0017-independent-web-panel.md)). No database or environment variables are needed. Commit the file together with the endpoint change: the `API contract` workflow fails when the committed file differs from a fresh build.
+
+Within `/api/v1` only additive changes pass. To check a change against `main` before pushing, install [oasdiff](https://github.com/oasdiff/oasdiff/releases/tag/v1.41.0) (the version pinned in `.github/workflows/api-contract.yml`) on `PATH` and run from Git Bash or Linux:
+
+```
+git fetch origin
+bash build/check-openapi-breaking.sh origin/main
+```
+
+Exit code 0 means no breaking change. An intended breaking change needs `/api/v2` or the owner's approval through the pull request label `api-breaking-approved`.
+
 ## Run the Windows service
 
 Console mode, Windows only. E01-F03-S04 adds `--console` and a dev config pointing to the local API:

@@ -11,9 +11,10 @@ COPY .editorconfig global.json nuget.config Directory.Build.props Directory.Pack
 COPY src/Server/ src/Server/
 COPY src/Shared/ src/Shared/
 # Cross-publish on the build platform for the target architecture, so arm64 needs no emulation.
+# OpenAPI generation runs the built app, which fails for a foreign architecture; the image does not need the document.
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish src/Server/Host/GameOver.Host/GameOver.Host.csproj \
-    -c Release -a $TARGETARCH --no-self-contained -p:UseAppHost=false -o /app
+    -c Release -a $TARGETARCH --no-self-contained -p:UseAppHost=false -p:OpenApiGenerateDocuments=false -o /app
 
 # mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra
 # Chiseled: no shell, no package manager. The -extra variant adds ICU and tzdata, which the host needs
