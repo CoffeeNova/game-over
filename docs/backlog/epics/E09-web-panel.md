@@ -28,6 +28,7 @@ Acceptance criteria:
 - All strings from resource files (English, Russian); language follows the browser.
 - CSP without `unsafe-inline` for scripts.
 - Footer shows a "Source code" link to the repository at the deployed commit SHA (AGPL section 13); the API exposes the commit SHA at `/api/v1/version`.
+- `.razor` coverage of the inspection gate is checked (a planted violation in a component is reported) and the result is recorded in [ADR-0015](../../architecture/decisions/0015-code-inspection.md) (moved from E01-F04-S06).
 
 ### E09-F07-S01 Family setup screens
 Milestone: M1 | Status: Todo | Depends on: E09-F01-S01, E03-F02-S01

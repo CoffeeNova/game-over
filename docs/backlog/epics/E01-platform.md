@@ -83,7 +83,7 @@ Notes:
 - Agents must not change or weaken these tests without a new or updated ADR; see [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement.
 - Beyond the listed rules: types must live in the namespace of their layer assembly (namespace-based rules cannot be dodged), and `Api` may not use `BuildingBlocks.Infrastructure` either.
 - Gap closure after a mutation review ([spec](../../superpowers/specs/2026-12-02-architecture-tests-gap-closure.md)): real-graph tests fail when the graph lacks the project kinds a rule checks; module `Contracts` projects may not reference any package or framework; handlers outside a module are documented as unchecked. Each new test was verified by a mutation of the rule code in a scratch copy.
-- `tests/GameOver.QualityTests` is in `GameOver.slnx` only, not in any `.slnf`, because one run takes one to two minutes (it builds the solution, then inspects it). Run it with `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj`. CI wiring is E01-F04-S06.
+- `tests/GameOver.QualityTests` is in `GameOver.slnx` only, not in any `.slnf`, because one run takes one to two minutes (it builds the solution, then inspects it). Run it with `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj`. CI runs it in the `Code inspection` job (E01-F04-S06).
 - Cleanup done to reach zero findings: redundant braces and `record class` removed, `AuditInterceptor` rewritten without an `else if` chain (IDE0011 and RemoveRedundantBraces contradicted each other), `NotAccessedPositionalProperty.Global` switched off (positional records are the standard for DTOs, errors, and events), `CheckNamespace` off for architecture-test fixtures, `PartialTypeWithSinglePart` off for `*.axaml.cs`. Cosmetic edits in `tests/GameOver.ArchitectureTests/` do not change what the rules check.
 
 ### E01-F01-S05 Agent commands
@@ -238,13 +238,19 @@ Notes:
 - Open after merge: the first push on `main` (SHA and `main` tags, both platforms) and the GHCR package visibility (it may be created private; then the owner switches it to public once).
 
 ### E01-F04-S06 Code inspection in CI
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S04
+Milestone: M0 | Status: Done | Depends on: E01-F04-S01, E01-F01-S04
 
 Acceptance criteria:
 - A GitHub Actions job runs `dotnet tool restore` and `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` ([ADR-0015](../../architecture/decisions/0015-code-inspection.md)); any warning or error fails the pull request and the report names rule, file, and line.
 - The job runs on a clean Ubuntu runner without Rider or any IDE. If `inspectcode` does not work on Linux with the full solution, the job inspects `linux.slnf` and the Windows-only projects are inspected on a Windows runner; the outcome is recorded in ADR-0015.
 - The `JetBrains.ReSharper.GlobalTools` NuGet cache is cached between runs; the job stays under 10 minutes.
 - A planted violation on a throwaway branch proves the job fails (not merged).
-- The `.razor` coverage question from ADR-0015 is checked once the panel has components (E09) and recorded in the ADR.
 
-Notes: the gate also works locally, so agents run it before finishing a story. This story only adds the CI wiring.
+Notes:
+- The gate also works locally, so agents run it before finishing a story. This story only adds the CI wiring.
+- Design: [spec](../../superpowers/specs/2026-12-04-code-inspection-ci-design.md). The `Code inspection` job in `.github/workflows/ci.yml` runs on Ubuntu in parallel with the other jobs: checkout, .NET SDK from `global.json`, NuGet cache, `dotnet tool restore`, then the gate test. The test itself builds and inspects the solution and lists rule, file, and line in its failure message; no test code changed.
+- Spike (2026-12-04, `mcr.microsoft.com/dotnet/sdk:11.0` container, SDK 11.0.100): the full `GameOver.slnx`, including the five `net11.0-windows` projects, builds and is inspected on Linux without `EnableWindowsTargeting` or a solution filter, so the `linux.slnf` plus Windows runner fallback is not needed. Planted namespace mismatches in `GameOver.Windows.Agent` and `GameOver.Host` were both reported as `CheckNamespace` with file and line. Local durations: 6 min 38 s with a cold NuGet cache, 2 min 37 s with a warm one. The NuGet cache was 2.7 GB, of which `jetbrains.resharper.globaltools` is 1.1 GB.
+- The job has its own cache key (`nuget-inspection-<os>-<hash>`): the hash adds `.config/dotnet-tools.json` to the files of the other jobs' key, so a tool version bump writes a new cache entry (seeded through `restore-keys` from the previous one, so old packages stay in it), and the 1.1 GB tool stays out of the other jobs' caches.
+- The `.razor` coverage check from ADR-0015 moved to E09-F01-S01, the first story with components (owner decision).
+- Verified on pull request #10: first run green with a cold cache ([run](https://github.com/CoffeeNova/game-over/actions/runs/47319634672)); a planted namespace mismatch in `GameOver.Host` failed `Code inspection` with exactly one finding, `warning CheckNamespace src/Server/Host/GameOver.Host/PlantedInspection.cs:1`, while the other jobs passed ([run](https://github.com/CoffeeNova/game-over/actions/runs/47321535585)); after the revert the run was green ([run](https://github.com/CoffeeNova/game-over/actions/runs/47322284068)).
+- Runner durations: cold cache 1 min 58 s (tool restore 15 s, gate 89 s, cache save 8 s); warm cache 2 min 23 s and 2 min 27 s (cache restore 21 s, tool restore 5 s, gate 111 s). The saved cache is 1,363 MiB compressed. On the runner, restoring the cache is about as fast as downloading the packages from nuget.org, so the cache does not shorten the job today; it is kept because the acceptance criteria require it.
