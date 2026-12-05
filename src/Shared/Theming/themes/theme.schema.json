@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game Over theme",
+  "description": "Generated from the token catalog in GameOver.Shared.Theming. Do not edit. See docs/architecture/theming.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tokens"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "color.background",
+        "color.on-background",
+        "color.surface",
+        "color.on-surface",
+        "color.surface-variant",
+        "color.on-surface-variant",
+        "color.accent",
+        "color.on-accent",
+        "color.success",
+        "color.on-success",
+        "color.warning",
+        "color.on-warning",
+        "color.danger",
+        "color.on-danger",
+        "color.outline",
+        "color.focus",
+        "color.scrim",
+        "space.1",
+        "space.2",
+        "space.3",
+        "space.4",
+        "space.5",
+        "space.6",
+        "space.7",
+        "radius.sm",
+        "radius.md",
+        "radius.lg",
+        "radius.full",
+        "font.family.base",
+        "font.body.size",
+        "font.body.weight",
+        "font.body.line-height",
+        "font.label.size",
+        "font.label.weight",
+        "font.label.line-height",
+        "font.title.size",
+        "font.title.weight",
+        "font.title.line-height",
+        "font.display.size",
+        "font.display.weight",
+        "font.display.line-height",
+        "elevation.1",
+        "elevation.2"
+      ],
+      "properties": {
+        "color.background": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-background": {
+          "$ref": "#/$defs/color"
+        },
+        "color.surface": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-surface": {
+          "$ref": "#/$defs/color"
+        },
+        "color.surface-variant": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-surface-variant": {
+          "$ref": "#/$defs/color"
+        },
+        "color.accent": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-accent": {
+          "$ref": "#/$defs/color"
+        },
+        "color.success": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-success": {
+          "$ref": "#/$defs/color"
+        },
+        "color.warning": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-warning": {
+          "$ref": "#/$defs/color"
+        },
+        "color.danger": {
+          "$ref": "#/$defs/color"
+        },
+        "color.on-danger": {
+          "$ref": "#/$defs/color"
+        },
+        "color.outline": {
+          "$ref": "#/$defs/color"
+        },
+        "color.focus": {
+          "$ref": "#/$defs/color"
+        },
+        "color.scrim": {
+          "$ref": "#/$defs/color"
+        },
+        "space.1": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.2": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.3": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.4": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.5": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.6": {
+          "$ref": "#/$defs/dimension"
+        },
+        "space.7": {
+          "$ref": "#/$defs/dimension"
+        },
+        "radius.sm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "radius.md": {
+          "$ref": "#/$defs/dimension"
+        },
+        "radius.lg": {
+          "$ref": "#/$defs/dimension"
+        },
+        "radius.full": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.family.base": {
+          "$ref": "#/$defs/fontFamily"
+        },
+        "font.body.size": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.body.weight": {
+          "$ref": "#/$defs/fontWeight"
+        },
+        "font.body.line-height": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.label.size": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.label.weight": {
+          "$ref": "#/$defs/fontWeight"
+        },
+        "font.label.line-height": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.title.size": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.title.weight": {
+          "$ref": "#/$defs/fontWeight"
+        },
+        "font.title.line-height": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.display.size": {
+          "$ref": "#/$defs/dimension"
+        },
+        "font.display.weight": {
+          "$ref": "#/$defs/fontWeight"
+        },
+        "font.display.line-height": {
+          "$ref": "#/$defs/dimension"
+        },
+        "elevation.1": {
+          "$ref": "#/$defs/shadow"
+        },
+        "elevation.2": {
+          "$ref": "#/$defs/shadow"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    },
+    "dimension": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fontFamily": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fontWeight": {
+      "enum": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900
+      ]
+    },
+    "shadow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "blur",
+        "spread",
+        "color"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0006](0006-avalonia-agent-ui.md) | Avalonia for the Windows agent UI | Proposed |
 | [0007](0007-blazor-wasm-web-panel.md) | Blazor WebAssembly for the parent web panel | Proposed |
 | [0008](0008-identity-openiddict.md) | ASP.NET Core Identity and OpenIddict | Accepted |
-| [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Proposed |
+| [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Accepted |
 | [0010](0010-offline-first-sync.md) | Offline-first client with push-as-nudge sync | Proposed |
 | [0011](0011-license-agpl.md) | License AGPL-3.0 | Accepted |
 | [0012](0012-dotnet-11-csharp-15.md) | .NET 11 and C# 15 | Accepted |

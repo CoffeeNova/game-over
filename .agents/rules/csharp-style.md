@@ -48,12 +48,40 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: fields, constants, constructor, public members, private members.
 
+## Methods
+
+- Size: aim for 10 lines between the braces of a method (after CSharpier), never more than 15. Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
+- Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
+- Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
+- Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
+- A helper returns its result instead of filling a collection passed in. When it can fail, return a `union` of the value and the problem (`union TokenValueResult(TokenValue, ValueProblem)`); only the top-level method collects problems.
+- Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement.
+- Performance wins over these limits only when the cost of splitting is measurable: do not allocate in a hot loop or add an extra pass over data just to shorten a method.
+
+## Comments
+
+- Code says what it does; a comment never repeats it. Readers (people and AI agents) read the code.
+- Write a comment only to say what the code cannot: why this solution was chosen when changing it would cause a bug (`// \z, not $: in .NET, $ also matches before a final newline.`), a contract or invariant set outside the code (public error codes, output order that snapshots depend on), or what a block does when that is hard to see from the code on one screen.
+- No XML documentation on `private` or `internal` members and types. Document a `public` member only when its name and signature leave its behavior unclear (units, null meaning, side effects, thrown exceptions). Most do not need it.
+- A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
+- `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
+- The same applies to comments in MSBuild, YAML, and other configuration files.
+
 ## Naming
 
 - Private fields `_camelCase`; constants PascalCase.
 - DTO suffixes: `Model` (service layer), `Request` and `Response` (API).
 - No `Async` suffix on methods returning `Task` or `ValueTask` (`GetCustomers`, not `GetCustomersAsync`). Keep the suffix only when overriding or implementing a framework member that has it (`ExecuteAsync`).
 - `CancellationToken cancellationToken` is the last parameter of every asynchronous method and is passed to every call that accepts it.
+
+## Constants
+
+- Name a literal with a `const` (or a `static readonly` member for values that cannot be `const`, such as sets) when it is used in more than one place, or when it is part of a contract: file format property names, error codes, CLI options, configuration keys, header or claim names, limits that are both checked and reported.
+- Place the constant at the narrowest level that covers every use: `private const` when one class uses it; on the type it describes when it is a property of that type (`FontWeightValue.Min`); an `internal static class` named after the concept (`ThemeFile`, `ShadowProperties`, `ThemeErrorCodes`) in the folder of the code that owns it when several classes of the project use it. `public` only when it is part of the public surface (see Structure).
+- Group related constants in one static class. When code checks membership, expose the group as a read-only collection next to the constants (`GenericFontFamilies.All`), not as a copy in the consumer.
+- Build derived text (usage strings, error messages, references) from the constants with interpolation, so it cannot drift from the values.
+- Keep a literal when it is used once and its meaning is obvious at the call site: well-known vocabulary written by a single serializer (JSON Schema keywords, XAML element names), lookup tables in a `switch` expression, format strings, log message templates.
+- Tests assert contract values (error codes, generated output, CLI arguments) with literals, not with the production constants, so a wrong constant fails a test.
 
 ## Logging
 
@@ -72,6 +100,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`.
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
+- Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 
 ## Inspections
 
