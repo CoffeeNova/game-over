@@ -2,9 +2,6 @@ using System.Collections.Frozen;
 
 namespace GameOver.Shared.Theming.Tokens;
 
-/// <summary>
-/// CSS generic font families a font family token may end with. Only the web uses them; Avalonia ignores them.
-/// </summary>
 internal static class GenericFontFamilies
 {
     public const string SansSerif = "sans-serif";

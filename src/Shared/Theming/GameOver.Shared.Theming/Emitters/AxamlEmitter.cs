@@ -6,10 +6,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Emitters;
 
-/// <summary>
-/// Writes a theme as an Avalonia resource dictionary. Colors become a <c>Color</c> and a <c>SolidColorBrush</c>
-/// (<c>&lt;Key&gt;Brush</c>); dimensions an <c>x:Double</c> and a uniform <c>Thickness</c> (<c>&lt;Key&gt;Thickness</c>).
-/// </summary>
 internal static class AxamlEmitter
 {
     public static string Emit(Theme theme)
@@ -40,6 +36,7 @@ internal static class AxamlEmitter
                 Resource("Thickness", $"{key}Thickness", NumberFormat.Format(dimension.Pixels)),
             ],
             RadiusValue radius => [Resource("CornerRadius", key, NumberFormat.Format(radius.Pixels))],
+            // GenericFamily is a CSS keyword with no Avalonia equivalent, so only the web uses it.
             FontFamilyValue family =>
             [
                 Resource("FontFamily", key, SecurityElement.Escape(string.Join(", ", family.Names))),

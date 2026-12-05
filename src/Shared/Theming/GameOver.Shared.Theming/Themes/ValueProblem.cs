@@ -2,7 +2,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>Why a token value was rejected. <see cref="ThemeLoader"/> attaches the token name.</summary>
 internal sealed record ValueProblem(string Code, string Message)
 {
     public static ValueProblem WrongType(string expected) =>

@@ -3,7 +3,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>Reads one token value from its JSON element according to the token type.</summary>
 internal static class TokenValueReader
 {
     public static TokenValueResult Read(TokenType type, JsonElement element) =>

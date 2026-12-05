@@ -3,7 +3,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>Reads a shadow token: an object with exactly the <see cref="ShadowProperties.All"/> properties.</summary>
 internal static class ShadowReader
 {
     private static readonly string _propertyList = string.Join(", ", ShadowProperties.All);

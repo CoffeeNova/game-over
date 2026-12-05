@@ -41,7 +41,6 @@
     </MSBuild>
     <PropertyGroup>
       <_GameOverThemeOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'themes'))</_GameOverThemeOutputDirectory>
-      <!-- Shared by every format; each generation target appends its format name. -->
       <_GameOverThemeGeneratorCommand>&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot; --format</_GameOverThemeGeneratorCommand>
       <!-- IDE design-time builds do not build references; skip generation until the generator exists. -->
       <_GameOverRunThemeGenerator>true</_GameOverRunThemeGenerator>
@@ -50,7 +49,6 @@
     </PropertyGroup>
   </Target>
 
-  <!-- CSS for the web panel. -->
   <Target
     Name="_GameOverGenerateThemeCss"
     DependsOnTargets="_GameOverResolveThemeGenerator"
@@ -74,7 +72,6 @@
     </ItemGroup>
   </Target>
 
-  <!-- Avalonia resource dictionaries for the agent. -->
   <Target
     Name="_GameOverGenerateThemeAxaml"
     DependsOnTargets="_GameOverResolveThemeGenerator"

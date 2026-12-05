@@ -2,10 +2,6 @@ using System.Text;
 
 namespace GameOver.Shared.Theming.UnitTests.Snapshots;
 
-/// <summary>
-/// Compares generated text with a committed expected file byte for byte (UTF-8 without BOM).
-/// Run the tests with UPDATE_SNAPSHOTS=1 to rewrite the expected files after an intended change, then review the diff.
-/// </summary>
 internal static class Snapshot
 {
     private const string UpdateVariable = "UPDATE_SNAPSHOTS";

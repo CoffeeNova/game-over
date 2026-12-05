@@ -58,6 +58,15 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement.
 - Performance wins over these limits only when the cost of splitting is measurable: do not allocate in a hot loop or add an extra pass over data just to shorten a method.
 
+## Comments
+
+- Code says what it does; a comment never repeats it. Readers (people and AI agents) read the code.
+- Write a comment only to say what the code cannot: why this solution was chosen when changing it would cause a bug (`// \z, not $: in .NET, $ also matches before a final newline.`), a contract or invariant set outside the code (public error codes, output order that snapshots depend on), or what a block does when that is hard to see from the code on one screen.
+- No XML documentation on `private` or `internal` members and types. Document a `public` member only when its name and signature leave its behavior unclear (units, null meaning, side effects, thrown exceptions). Most do not need it.
+- A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
+- `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
+- The same applies to comments in MSBuild, YAML, and other configuration files.
+
 ## Naming
 
 - Private fields `_camelCase`; constants PascalCase.

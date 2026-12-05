@@ -1,9 +1,6 @@
 namespace GameOver.Shared.Theming.Tokens;
 
-/// <summary>
-/// The single source of truth for token names and types (docs/architecture/theming.md). Every theme defines exactly
-/// these tokens; the order here is the order of the generated output and the JSON schema.
-/// </summary>
+// The order here is the order of the generated CSS, AXAML, and JSON schema; reordering changes all snapshots.
 internal static class TokenCatalog
 {
     public static IReadOnlyList<TokenDefinition> Tokens { get; } =

@@ -5,10 +5,8 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>
-/// Parses and validates a theme file against <see cref="TokenCatalog"/>. Reports every problem, not only the first,
-/// so one build shows all mistakes in a theme. Reused at runtime by server-delivered themes (E10-F05).
-/// </summary>
+// Collects every problem instead of stopping at the first, so one build shows all mistakes in a theme.
+// Also used at runtime for server-delivered themes (E10-F05): keep it free of file system and MSBuild concerns.
 internal static partial class ThemeLoader
 {
     private static readonly JsonDocumentOptions _options = new()
@@ -115,7 +113,6 @@ internal static partial class ThemeLoader
             issues.Add(MissingToken(definition.Name));
     }
 
-    /// <summary>Returns the properties of an object in file order, reporting and skipping repeated names.</summary>
     private static List<JsonProperty> DistinctProperties(
         JsonElement element,
         List<ThemeIssue> issues,

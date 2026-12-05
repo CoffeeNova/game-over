@@ -5,7 +5,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Emitters;
 
-/// <summary>Writes a theme as CSS custom properties scoped to <c>[data-theme="&lt;id&gt;"]</c>.</summary>
 internal static class CssEmitter
 {
     public static string Emit(Theme theme)

@@ -5,13 +5,10 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>Parses theme file colors written as <c>#RRGGBB</c> or <c>#RRGGBBAA</c>.</summary>
 internal static partial class HexColor
 {
-    /// <summary>Accepted notations, as shown in error messages.</summary>
     public const string Formats = "'#RRGGBB' or '#RRGGBBAA'";
 
-    /// <summary>Returns null when the element is not a string in one of the <see cref="Formats"/>.</summary>
     public static ColorValue? Parse(JsonElement element) =>
         element.ValueKind == JsonValueKind.String ? Parse(element.GetString()!) : null;
 

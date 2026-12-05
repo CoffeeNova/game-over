@@ -2,7 +2,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.UnitTests.Themes;
 
-/// <summary>Builds theme JSON that is valid for the current catalog, with targeted changes per test.</summary>
 internal sealed class ThemeJsonBuilder
 {
     private readonly List<KeyValuePair<string, string>> _tokens;

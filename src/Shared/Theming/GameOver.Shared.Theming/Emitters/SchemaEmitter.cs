@@ -5,10 +5,8 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Emitters;
 
-/// <summary>
-/// Writes the JSON schema for theme files from <see cref="TokenCatalog"/>. Editors use it for completion and
-/// highlighting; the build validates with <see cref="Themes.ThemeLoader"/>, which applies the same rules and more.
-/// </summary>
+// The schema only serves editor completion and highlighting. ThemeLoader is the validator and is stricter (for example
+// safe font names), so a rule missing here is not a bug, but a rule here that ThemeLoader lacks is.
 internal static class SchemaEmitter
 {
     private const string Definitions = "$defs";
@@ -133,7 +131,6 @@ internal static class SchemaEmitter
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown token type."),
         };
 
-    /// <summary>Writes <c>type: object</c>, <c>additionalProperties: false</c>, and the required property names.</summary>
     private static void WriteClosedObjectHeader(Utf8JsonWriter writer, IEnumerable<string> required)
     {
         writer.WriteString("type", "object");

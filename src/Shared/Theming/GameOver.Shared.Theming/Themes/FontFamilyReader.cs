@@ -4,10 +4,6 @@ using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Themes;
 
-/// <summary>
-/// Reads a font family token: named families in fallback order, optionally ending with a CSS generic family.
-/// Names are restricted so that they are safe to write into CSS and XAML without escaping rules of their own.
-/// </summary>
 internal static partial class FontFamilyReader
 {
     public static TokenValueResult Read(JsonElement element)
@@ -28,7 +24,6 @@ internal static partial class FontFamilyReader
 
     private static bool IsNotString(JsonElement entry) => entry.ValueKind != JsonValueKind.String;
 
-    /// <summary>Removes and returns the last entry when it is a generic family.</summary>
     private static string? RemoveGenericFamily(List<string> names)
     {
         var last = names[^1];
@@ -59,6 +54,7 @@ internal static partial class FontFamilyReader
 
     private static ValueProblem Invalid(string reason) => ValueProblem.InvalidValue($"Invalid font family: {reason}.");
 
+    // CssEmitter writes names into quoted CSS strings without escaping, so these characters must never pass.
     [GeneratedRegex(
         """^[^\s",;{}<>&\\\p{Cc}](?:[^",;{}<>&\\\p{Cc}]*[^\s",;{}<>&\\\p{Cc}])?\z""",
         RegexOptions.CultureInvariant

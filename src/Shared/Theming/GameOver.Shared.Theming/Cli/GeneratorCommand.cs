@@ -4,11 +4,6 @@ using GameOver.Shared.Theming.Themes;
 
 namespace GameOver.Shared.Theming.Cli;
 
-/// <summary>
-/// <c>--themes &lt;dir&gt; --format css|axaml --out &lt;dir&gt;</c>: validates every theme in the directory, then writes
-/// one file per theme and deletes stale files of that format. Errors use the MSBuild canonical format so that the
-/// build shows them as errors. Exit codes: 0 success, 1 invalid theme (nothing written), 2 usage error.
-/// </summary>
 internal static class GeneratorCommand
 {
     private const int Success = 0;
@@ -50,7 +45,6 @@ internal static class GeneratorCommand
             _ => null,
         };
 
-    /// <summary>Returns every theme, or null when at least one is invalid; reports the issues of all files.</summary>
     private static List<Theme>? LoadThemes(string directory, TextWriter error)
     {
         var files = ThemeFiles(directory);
@@ -83,6 +77,7 @@ internal static class GeneratorCommand
         foreach (var issue in invalid.Issues)
         {
             var token = issue.Token is null ? "" : $"{issue.Token}: ";
+            // MSBuild canonical format ("origin: error CODE: text"): any other shape is not shown as a build error.
             error.WriteLine($"{file}: error {issue.Code}: {token}{issue.Message}");
         }
     }
