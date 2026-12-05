@@ -7,10 +7,10 @@ internal static class ContractProbe
     {
         public WebApplication MapContractProbe()
         {
-            app.MapGet("/api/v1/contract-probe", () => TypedResults.Ok(new ContractProbeResponse("probe", 1)));
+            app.MapGet("/api/v1/contract-probe", () => TypedResults.Ok(new ContractProbeResponse("probe")));
             return app;
         }
     }
 }
 
-internal sealed record ContractProbeResponse(string Name, int Count);
+internal sealed record ContractProbeResponse(string Name);

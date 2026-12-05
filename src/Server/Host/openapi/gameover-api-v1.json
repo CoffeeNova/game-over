@@ -29,21 +29,12 @@
     "schemas": {
       "ContractProbeResponse": {
         "required": [
-          "name",
-          "count"
+          "name"
         ],
         "type": "object",
         "properties": {
           "name": {
             "type": "string"
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
           }
         }
       }
