@@ -71,7 +71,7 @@ Consequences for the design: OpenAPI version stays at the .NET default (3.2); th
 - Locally: build, tests, formatting, the inspection gate, and the architecture tests pass; a manual edit of `gameover-api-v1.json` makes the freshness command fail; oasdiff locally against planted documents behaves as in spike item 5.
 - On GitHub (needs the owner's go for commit, push, and pull requests), all throwaway, none merged:
   1. This story's PR: `API contract` green (no base document on `main` yet, reported in the summary).
-  2. Throwaway branch A from the story branch: adds a dummy endpoint with a request and response DTO and its regenerated document. Pushed as a branch only.
+  2. Throwaway branch A from the story branch: adds a dummy endpoint with a response DTO and its regenerated document (request-side rules were covered by the spike, item 5). Pushed as a branch only.
   3. Throwaway PR B into A, removing a response field: `API contract` fails naming the change. Adding the `api-breaking-approved` label reruns it green with the change in the summary. Removing the label fails it again.
   4. Throwaway PR C into A, adding an optional response field: green.
   5. A commit on B or C with a stale `gameover-api-v1.json`: freshness step fails showing the diff.
