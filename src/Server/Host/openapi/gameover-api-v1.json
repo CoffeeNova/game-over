@@ -12,7 +12,7 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Edited by hand",
             "content": {
               "application/json": {
                 "schema": {
