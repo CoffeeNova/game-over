@@ -1,3 +1,4 @@
+using GameOver.Host;
 using GameOver.Host.Bootstrap;
 using GameOver.Host.Migrations;
 using GameOver.Host.OpenApi;
@@ -22,5 +23,6 @@ if (args is [MigrateCommand.Name, ..])
 }
 
 app.MapGameOverEndpoints();
+app.MapContractProbe();
 await app.RunAsync();
 return 0;
