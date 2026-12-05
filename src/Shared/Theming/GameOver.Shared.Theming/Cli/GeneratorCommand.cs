@@ -119,7 +119,7 @@ internal static class GeneratorCommand
 
     private static int Fail(TextWriter error, string message)
     {
-        error.WriteLine($"GameOver.Shared.Theming: error THEME000: {message}");
+        error.WriteLine($"GameOver.Shared.Theming: error {ThemeErrorCodes.UsageError}: {message}");
         return UsageError;
     }
 

@@ -43,7 +43,7 @@ internal static partial class ThemeLoader
         {
             issues.Add(
                 Issue(
-                    "THEME008",
+                    ThemeErrorCodes.InvalidThemeId,
                     null,
                     $"Theme ID '{themeId}' must be lowercase letters, digits, and hyphens, starting with a letter; it is the file name without extension."
                 )
@@ -57,7 +57,7 @@ internal static partial class ThemeLoader
         }
         catch (JsonException exception)
         {
-            issues.Add(Issue("THEME001", null, $"Invalid JSON: {exception.Message}"));
+            issues.Add(Issue(ThemeErrorCodes.InvalidJson, null, $"Invalid JSON: {exception.Message}"));
             return new ThemeValidationError(issues);
         }
 
@@ -78,7 +78,9 @@ internal static partial class ThemeLoader
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            issues.Add(Issue("THEME002", null, "The file must be a JSON object with a 'tokens' object."));
+            issues.Add(
+                Issue(ThemeErrorCodes.InvalidStructure, null, "The file must be a JSON object with a 'tokens' object.")
+            );
             return null;
         }
 
@@ -89,7 +91,9 @@ internal static partial class ThemeLoader
         {
             if (!seen.Add(property.Name))
             {
-                issues.Add(Issue("THEME007", null, $"Property '{property.Name}' appears more than once."));
+                issues.Add(
+                    Issue(ThemeErrorCodes.DuplicateKey, null, $"Property '{property.Name}' appears more than once.")
+                );
                 continue;
             }
 
@@ -104,7 +108,7 @@ internal static partial class ThemeLoader
                 default:
                     issues.Add(
                         Issue(
-                            "THEME002",
+                            ThemeErrorCodes.InvalidStructure,
                             null,
                             $"Unexpected top-level property '{property.Name}' or wrong type; allowed are '$schema' (string) and 'tokens' (object)."
                         )
@@ -113,8 +117,8 @@ internal static partial class ThemeLoader
             }
         }
 
-        if (!seenTokensProperty && !issues.Any(issue => issue.Code == "THEME002"))
-            issues.Add(Issue("THEME002", null, "The file must contain a 'tokens' object."));
+        if (!seenTokensProperty && !issues.Any(issue => issue.Code == ThemeErrorCodes.InvalidStructure))
+            issues.Add(Issue(ThemeErrorCodes.InvalidStructure, null, "The file must contain a 'tokens' object."));
 
         return tokens;
     }
@@ -127,13 +131,15 @@ internal static partial class ThemeLoader
         {
             if (!seen.Add(property.Name))
             {
-                issues.Add(Issue("THEME007", property.Name, "Token appears more than once."));
+                issues.Add(Issue(ThemeErrorCodes.DuplicateKey, property.Name, "Token appears more than once."));
                 continue;
             }
 
             if (!_catalog.TryGetValue(property.Name, out var definition))
             {
-                issues.Add(Issue("THEME004", property.Name, "Unknown token; it is not in the token catalog."));
+                issues.Add(
+                    Issue(ThemeErrorCodes.UnknownToken, property.Name, "Unknown token; it is not in the token catalog.")
+                );
                 continue;
             }
 
@@ -145,7 +151,11 @@ internal static partial class ThemeLoader
         foreach (var definition in TokenCatalog.Tokens.Where(definition => !seen.Contains(definition.Name)))
         {
             issues.Add(
-                Issue("THEME003", definition.Name, "Token is missing; every theme defines every catalog token.")
+                Issue(
+                    ThemeErrorCodes.MissingToken,
+                    definition.Name,
+                    "Token is missing; every theme defines every catalog token."
+                )
             );
         }
 
@@ -173,7 +183,7 @@ internal static partial class ThemeLoader
         {
             issues.Add(
                 Issue(
-                    "THEME006",
+                    ThemeErrorCodes.InvalidValue,
                     definition.Name,
                     $"{element.GetRawText()} is not a color; use '#RRGGBB' or '#RRGGBBAA'."
                 )
@@ -194,7 +204,7 @@ internal static partial class ThemeLoader
 
         issues.Add(
             Issue(
-                "THEME006",
+                ThemeErrorCodes.InvalidValue,
                 definition.Name,
                 $"{element.GetRawText()} is out of range; dimensions are finite numbers of zero or more pixels."
             )
@@ -211,7 +221,11 @@ internal static partial class ThemeLoader
             return new FontWeightValue(weight);
 
         issues.Add(
-            Issue("THEME006", definition.Name, $"{element.GetRawText()} is not a font weight; use 100, 200, ..., 900.")
+            Issue(
+                ThemeErrorCodes.InvalidValue,
+                definition.Name,
+                $"{element.GetRawText()} is not a font weight; use 100, 200, ..., 900."
+            )
         );
         return null;
     }
@@ -306,19 +320,19 @@ internal static partial class ThemeLoader
 
     private static TokenValue? WrongType(TokenDefinition definition, string expected, List<ThemeIssue> issues)
     {
-        issues.Add(Issue("THEME005", definition.Name, $"Wrong JSON type; expected {expected}."));
+        issues.Add(Issue(ThemeErrorCodes.WrongType, definition.Name, $"Wrong JSON type; expected {expected}."));
         return null;
     }
 
     private static TokenValue? InvalidFontFamily(TokenDefinition definition, string reason, List<ThemeIssue> issues)
     {
-        issues.Add(Issue("THEME006", definition.Name, $"Invalid font family: {reason}."));
+        issues.Add(Issue(ThemeErrorCodes.InvalidValue, definition.Name, $"Invalid font family: {reason}."));
         return null;
     }
 
     private static TokenValue? InvalidShadow(TokenDefinition definition, string reason, List<ThemeIssue> issues)
     {
-        issues.Add(Issue("THEME006", definition.Name, $"Invalid shadow: {reason}."));
+        issues.Add(Issue(ThemeErrorCodes.InvalidValue, definition.Name, $"Invalid shadow: {reason}."));
         return null;
     }
 
