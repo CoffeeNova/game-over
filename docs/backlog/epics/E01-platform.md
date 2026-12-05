@@ -256,7 +256,7 @@ Notes:
 - Runner durations: cold cache 1 min 58 s (tool restore 15 s, gate 89 s, cache save 8 s); warm cache 2 min 23 s and 2 min 27 s (cache restore 21 s, tool restore 5 s, gate 111 s). The saved cache is 1,363 MiB compressed. On the runner, restoring the cache is about as fast as downloading the packages from nuget.org, so the cache does not shorten the job today; it is kept because the acceptance criteria require it.
 
 ### E01-F04-S07 OpenAPI contract check
-Milestone: M1 | Status: Todo | Depends on: E01-F04-S01, E01-F01-S02
+Milestone: M1 | Status: Done | Depends on: E01-F04-S01, E01-F01-S02
 
 The API is the contract between backend and frontend ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
 
@@ -266,4 +266,16 @@ Acceptance criteria:
 - The same job fails on a breaking change against the document on `main` (removed endpoint, removed or renamed field, new required request field, changed type) and passes additive changes; a planted breaking change on a throwaway branch proves it.
 - The breaking-change tool is OSI-licensed and on the allowlist ([ADR-0011](../../architecture/decisions/0011-license-agpl.md)); an intended breaking change needs `/api/v2` or an owner-approved exception recorded in the pull request.
 
-Notes: tool choice (for example oasdiff, license to be checked) is part of the story.
+Notes:
+- Tool choice (for example oasdiff, license to be checked) is part of the story.
+- Design: [spec](../../superpowers/specs/2026-12-04-openapi-contract-check-design.md). Every build of `GameOver.Host` writes `src/Server/Host/openapi/gameover-api-v1.json` (`Microsoft.AspNetCore.OpenApi` and `Microsoft.Extensions.ApiDescription.Server` 11.0.0, MIT). The workflow `.github/workflows/api-contract.yml` (job `API contract`) builds the host, fails when `src/Server/Host/openapi/` differs from the build output (diff in the log), and on pull requests runs `build/check-openapi-breaking.sh` with oasdiff v1.41.0 (Apache-2.0, pinned binary checked by SHA-256, recorded in ADR-0011) against the document on the PR's base branch, with the oasdiff changelog in the job summary.
+- Owner decisions: the document covers only `/api/v1` (OpenIddict, health checks, and SignalR hubs stay out); file name `gameover-api-v1.json`; the document is never served at runtime (no `MapOpenApi`); an approved breaking change is marked with the label `api-breaking-approved`, which only users with triage or write access can set.
+- SignalR hubs are not covered: OpenAPI cannot describe hub methods. A hub contract check needs another tool and has no backlog item yet.
+- Spike (2026-12-04, SDK 11.0.100): .NET 11 emits OpenAPI 3.2, which oasdiff reads. The generator starts the host without environment variables, so the host adds a placeholder connection string only when the entry assembly is `GetDocument.Insider`; the production `DatabaseOptions` check is unchanged. The cross-architecture image publish cannot run the generator, so `api.Dockerfile` passes `-p:OpenApiGenerateDocuments=false`. oasdiff rates the removal of an optional response field as `info`; `build/openapi-severity-levels.txt` raises it to `error`, so every removed field fails. The generator target is incremental on the host assembly only, so the host deletes its cache before each generation; generation adds about 1 to 2 s to an incremental `server.slnf` build.
+- Verified on pull request #11 and throwaway pull requests #12 and #13 into a throwaway branch with a probe endpoint `GET /api/v1/contract-probe` (closed, branches deleted):
+  - #11: `API contract` green, summary "No OpenAPI document on origin/main; nothing to compare." ([run](https://github.com/CoffeeNova/game-over/actions/runs/47512956526)); `CI` and `Images` green.
+  - #12 removed the response field `count`: failed with `response-required-property-removed` naming `count` ([run](https://github.com/CoffeeNova/game-over/actions/runs/47513314225)); adding the label started a new run that passed with "Breaking changes approved with the label api-breaking-approved." ([run](https://github.com/CoffeeNova/game-over/actions/runs/47513422556)); removing it failed again ([run](https://github.com/CoffeeNova/game-over/actions/runs/47513514867)).
+  - #13 added an optional response field `note`: green, "No breaking changes." ([run](https://github.com/CoffeeNova/game-over/actions/runs/47513379384)); a hand edit of the document then failed the freshness step with the diff in the log ([run](https://github.com/CoffeeNova/game-over/actions/runs/47513479476)).
+  - Job duration 29 to 48 s.
+- Adding or removing the label starts a new run by itself; no manual rerun is needed.
+- Owner action after merge: add `API contract` to the required status checks of the `Protect main` ruleset.
