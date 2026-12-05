@@ -10,6 +10,10 @@ Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 Caddyfile text eol=lf
 
+# Themes, the theme schema, and snapshot files are compared byte for byte by tests (docs/architecture/theming.md).
+src/Shared/Theming/themes/*.json text eol=lf
+tests/Shared/Theming/**/Snapshots/* text eol=lf
+
 # Windows batch files break with LF.
 *.cmd text eol=crlf
 *.bat text eol=crlf

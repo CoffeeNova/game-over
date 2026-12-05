@@ -1,0 +1,78 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Generated from themes/light.json by GameOver.Shared.Theming. Do not edit. -->
+  <Color x:Key="ColorBackground">#FFF7F8FA</Color>
+  <SolidColorBrush x:Key="ColorBackgroundBrush" Color="#FFF7F8FA" />
+  <Color x:Key="ColorOnBackground">#FF1B1D22</Color>
+  <SolidColorBrush x:Key="ColorOnBackgroundBrush" Color="#FF1B1D22" />
+  <Color x:Key="ColorSurface">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="ColorSurfaceBrush" Color="#FFFFFFFF" />
+  <Color x:Key="ColorOnSurface">#FF1B1D22</Color>
+  <SolidColorBrush x:Key="ColorOnSurfaceBrush" Color="#FF1B1D22" />
+  <Color x:Key="ColorSurfaceVariant">#FFEEF0F4</Color>
+  <SolidColorBrush x:Key="ColorSurfaceVariantBrush" Color="#FFEEF0F4" />
+  <Color x:Key="ColorOnSurfaceVariant">#FF4A505C</Color>
+  <SolidColorBrush x:Key="ColorOnSurfaceVariantBrush" Color="#FF4A505C" />
+  <Color x:Key="ColorAccent">#FF3B5BDB</Color>
+  <SolidColorBrush x:Key="ColorAccentBrush" Color="#FF3B5BDB" />
+  <Color x:Key="ColorOnAccent">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="ColorOnAccentBrush" Color="#FFFFFFFF" />
+  <Color x:Key="ColorSuccess">#FF2B8A3E</Color>
+  <SolidColorBrush x:Key="ColorSuccessBrush" Color="#FF2B8A3E" />
+  <Color x:Key="ColorOnSuccess">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="ColorOnSuccessBrush" Color="#FFFFFFFF" />
+  <Color x:Key="ColorWarning">#FFF59F00</Color>
+  <SolidColorBrush x:Key="ColorWarningBrush" Color="#FFF59F00" />
+  <Color x:Key="ColorOnWarning">#FF1B1D22</Color>
+  <SolidColorBrush x:Key="ColorOnWarningBrush" Color="#FF1B1D22" />
+  <Color x:Key="ColorDanger">#FFC92A2A</Color>
+  <SolidColorBrush x:Key="ColorDangerBrush" Color="#FFC92A2A" />
+  <Color x:Key="ColorOnDanger">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="ColorOnDangerBrush" Color="#FFFFFFFF" />
+  <Color x:Key="ColorOutline">#FFC9CED8</Color>
+  <SolidColorBrush x:Key="ColorOutlineBrush" Color="#FFC9CED8" />
+  <Color x:Key="ColorFocus">#FF4C6EF5</Color>
+  <SolidColorBrush x:Key="ColorFocusBrush" Color="#FF4C6EF5" />
+  <Color x:Key="ColorScrim">#B31B1D22</Color>
+  <SolidColorBrush x:Key="ColorScrimBrush" Color="#B31B1D22" />
+  <x:Double x:Key="Space1">4</x:Double>
+  <Thickness x:Key="Space1Thickness">4</Thickness>
+  <x:Double x:Key="Space2">8</x:Double>
+  <Thickness x:Key="Space2Thickness">8</Thickness>
+  <x:Double x:Key="Space3">12</x:Double>
+  <Thickness x:Key="Space3Thickness">12</Thickness>
+  <x:Double x:Key="Space4">16</x:Double>
+  <Thickness x:Key="Space4Thickness">16</Thickness>
+  <x:Double x:Key="Space5">24</x:Double>
+  <Thickness x:Key="Space5Thickness">24</Thickness>
+  <x:Double x:Key="Space6">32</x:Double>
+  <Thickness x:Key="Space6Thickness">32</Thickness>
+  <x:Double x:Key="Space7">48</x:Double>
+  <Thickness x:Key="Space7Thickness">48</Thickness>
+  <CornerRadius x:Key="RadiusSm">4</CornerRadius>
+  <CornerRadius x:Key="RadiusMd">8</CornerRadius>
+  <CornerRadius x:Key="RadiusLg">16</CornerRadius>
+  <CornerRadius x:Key="RadiusFull">9999</CornerRadius>
+  <FontFamily x:Key="FontFamilyBase">Segoe UI, Roboto, Helvetica Neue, Arial</FontFamily>
+  <x:Double x:Key="FontBodySize">16</x:Double>
+  <Thickness x:Key="FontBodySizeThickness">16</Thickness>
+  <FontWeight x:Key="FontBodyWeight">Normal</FontWeight>
+  <x:Double x:Key="FontBodyLineHeight">24</x:Double>
+  <Thickness x:Key="FontBodyLineHeightThickness">24</Thickness>
+  <x:Double x:Key="FontLabelSize">14</x:Double>
+  <Thickness x:Key="FontLabelSizeThickness">14</Thickness>
+  <FontWeight x:Key="FontLabelWeight">Medium</FontWeight>
+  <x:Double x:Key="FontLabelLineHeight">20</x:Double>
+  <Thickness x:Key="FontLabelLineHeightThickness">20</Thickness>
+  <x:Double x:Key="FontTitleSize">20</x:Double>
+  <Thickness x:Key="FontTitleSizeThickness">20</Thickness>
+  <FontWeight x:Key="FontTitleWeight">SemiBold</FontWeight>
+  <x:Double x:Key="FontTitleLineHeight">28</x:Double>
+  <Thickness x:Key="FontTitleLineHeightThickness">28</Thickness>
+  <x:Double x:Key="FontDisplaySize">48</x:Double>
+  <Thickness x:Key="FontDisplaySizeThickness">48</Thickness>
+  <FontWeight x:Key="FontDisplayWeight">Bold</FontWeight>
+  <x:Double x:Key="FontDisplayLineHeight">56</x:Double>
+  <Thickness x:Key="FontDisplayLineHeightThickness">56</Thickness>
+  <BoxShadows x:Key="Elevation1">0 1 3 0 #261B1D22</BoxShadows>
+  <BoxShadows x:Key="Elevation2">0 4 12 0 #331B1D22</BoxShadows>
+</ResourceDictionary>

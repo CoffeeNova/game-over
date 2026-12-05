@@ -15,7 +15,7 @@ Architecture: [ADR-0009](../../architecture/decisions/0009-design-tokens-theming
 ## Stories
 
 ### E10-F01-S01 Token schema and generator
-Milestone: M1 | Status: Todo | Depends on: E01-F01-S03
+Milestone: M1 | Status: Done | Depends on: E01-F01-S03
 
 Started in M1 so that no UI is ever written with literal colors.
 

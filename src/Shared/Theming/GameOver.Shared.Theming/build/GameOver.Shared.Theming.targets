@@ -1,0 +1,106 @@
+<Project>
+  <!--
+    Generates theme output from src/Shared/Theming/themes/*.json at build time (ADR-0009, docs/architecture/theming.md).
+    A consuming project references GameOver.Shared.Theming with ReferenceOutputAssembly="false", Private="false", and
+    GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" (built first as a plain net11.0 tool, never shipped),
+    sets one or both opt-in properties, and imports this file:
+      GenerateThemeCss=true    CSS per theme, served as the static web asset themes/<id>.css
+      GenerateThemeAxaml=true  Avalonia resource dictionary per theme, embedded as avares://<assembly>/Themes/<id>.axaml
+    An invalid theme makes the generator print MSBuild-format errors and exit non-zero, which fails the build.
+  -->
+  <PropertyGroup>
+    <_GameOverThemingProject>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'GameOver.Shared.Theming.csproj'))</_GameOverThemingProject>
+    <_GameOverThemesDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'themes'))</_GameOverThemesDirectory>
+    <_GameOverThemeHost Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_GameOverThemeHost>
+    <_GameOverThemeHost Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</_GameOverThemeHost>
+    <!-- Avalonia extension point: runs before its resources are collected and its XAML compiler validates them. -->
+    <BuildAvaloniaResourcesDependsOn Condition="'$(GenerateThemeAxaml)' == 'true'"
+      >$(BuildAvaloniaResourcesDependsOn);GameOverAddThemeAxaml</BuildAvaloniaResourcesDependsOn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_GameOverThemeFile
+      Include="$(_GameOverThemesDirectory)*.json"
+      Exclude="$(_GameOverThemesDirectory)theme.schema.json"
+    />
+  </ItemGroup>
+
+  <!-- Theme edits must invalidate the IDE fast up-to-date check and trigger dotnet watch. -->
+  <ItemGroup Condition="'$(GenerateThemeCss)' == 'true' or '$(GenerateThemeAxaml)' == 'true'">
+    <UpToDateCheckInput Include="@(_GameOverThemeFile)" />
+    <Watch Include="@(_GameOverThemeFile)" />
+  </ItemGroup>
+
+  <Target Name="_GameOverResolveThemeGenerator" DependsOnTargets="ResolveProjectReferences">
+    <MSBuild
+      Projects="$(_GameOverThemingProject)"
+      Targets="GetTargetPath"
+      RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained"
+    >
+      <Output TaskParameter="TargetOutputs" PropertyName="_GameOverThemeGenerator" />
+    </MSBuild>
+    <PropertyGroup>
+      <_GameOverThemeOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'themes'))</_GameOverThemeOutputDirectory>
+      <!-- IDE design-time builds do not build references; skip generation until the generator exists. -->
+      <_GameOverRunThemeGenerator>true</_GameOverRunThemeGenerator>
+      <_GameOverRunThemeGenerator Condition="'$(DesignTimeBuild)' == 'true' and !Exists('$(_GameOverThemeGenerator)')"
+        >false</_GameOverRunThemeGenerator>
+    </PropertyGroup>
+  </Target>
+
+  <!-- CSS for the web panel. -->
+  <Target
+    Name="_GameOverGenerateThemeCss"
+    DependsOnTargets="_GameOverResolveThemeGenerator"
+    Inputs="@(_GameOverThemeFile);$(_GameOverThemeGenerator)"
+    Outputs="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).css')"
+  >
+    <Exec
+      Condition="'$(_GameOverRunThemeGenerator)' == 'true'"
+      Command="&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --format css --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot;"
+    />
+  </Target>
+
+  <!-- Static web assets are discovered from @(Content) under wwwroot/; the link places the generated file at themes/<id>.css. -->
+  <Target
+    Name="GameOverAddThemeCss"
+    Condition="'$(GenerateThemeCss)' == 'true'"
+    BeforeTargets="ResolveProjectStaticWebAssets"
+    DependsOnTargets="_GameOverGenerateThemeCss"
+  >
+    <ItemGroup>
+      <_GameOverThemeCss Include="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).css')" />
+      <Content Include="@(_GameOverThemeCss)" Condition="Exists('%(FullPath)')" Link="wwwroot/themes/%(Filename).css" />
+      <FileWrites Include="@(_GameOverThemeCss)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Avalonia resource dictionaries for the agent. -->
+  <Target
+    Name="_GameOverGenerateThemeAxaml"
+    DependsOnTargets="_GameOverResolveThemeGenerator"
+    Inputs="@(_GameOverThemeFile);$(_GameOverThemeGenerator)"
+    Outputs="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).axaml')"
+  >
+    <Exec
+      Condition="'$(_GameOverRunThemeGenerator)' == 'true'"
+      Command="&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --format axaml --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot;"
+    />
+  </Target>
+
+  <Target
+    Name="GameOverAddThemeAxaml"
+    Condition="'$(GenerateThemeAxaml)' == 'true'"
+    DependsOnTargets="_GameOverGenerateThemeAxaml"
+  >
+    <ItemGroup>
+      <_GameOverThemeAxaml Include="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).axaml')" />
+      <AvaloniaResource
+        Include="@(_GameOverThemeAxaml)"
+        Condition="Exists('%(FullPath)')"
+        Link="Themes/%(Filename).axaml"
+      />
+      <FileWrites Include="@(_GameOverThemeAxaml)" />
+    </ItemGroup>
+  </Target>
+</Project>

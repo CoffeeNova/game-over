@@ -72,6 +72,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`.
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
+- Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 
 ## Inspections
 

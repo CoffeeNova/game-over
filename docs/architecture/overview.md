@@ -149,7 +149,7 @@ IPC: named pipe with an ACL. The service verifies the connecting process (execut
 
 ### 6.6 Theming ([ADR-0009](decisions/0009-design-tokens-theming.md))
 
-Themes are defined once as design tokens (colors, typography, radii, spacing, illustrations) in JSON. A build step generates CSS custom properties for the web panel and Avalonia resource dictionaries for the agent. Switching a theme swaps the active token set at runtime in both clients, no restart. The MVP ships with at least three themes (light, dark, one playful theme for children). The theme format allows themes to be delivered from the server later without a client release.
+Themes are defined once as design tokens (colors, typography, radii, spacing, illustrations) in JSON. A build step generates CSS custom properties for the web panel and Avalonia resource dictionaries for the agent. Switching a theme swaps the active token set at runtime in both clients, no restart. The MVP ships with at least three themes (light, dark, one playful theme for children). The theme format allows themes to be delivered from the server later without a client release. Token naming, catalog, file format, and build integration: [theming.md](theming.md).
 
 ## 7. Domain model (MVP)
 

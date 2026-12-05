@@ -1,1 +1,14 @@
-<Project Sdk="Microsoft.NET.Sdk"></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Theme generator run at build time by build/GameOver.Shared.Theming.targets (ADR-0009). -->
+    <OutputType>Exe</OutputType>
+    <!--
+      Consumers reference this project only to build it first (ReferenceOutputAssembly="false") and never ship it,
+      so the self-contained executable reference check (NETSDK1150) does not apply; the panel is self-contained WebAssembly.
+    -->
+    <ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Shared.Theming.UnitTests" />
+  </ItemGroup>
+</Project>
