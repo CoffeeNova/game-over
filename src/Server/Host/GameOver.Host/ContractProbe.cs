@@ -13,4 +13,7 @@ internal static class ContractProbe
     }
 }
 
-internal sealed record ContractProbeResponse(string Name, int Count);
+internal sealed record ContractProbeResponse(string Name, int Count)
+{
+    public string? Note { get; init; }
+}
