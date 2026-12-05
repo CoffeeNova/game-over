@@ -19,50 +19,44 @@ internal static class AxamlEmitter
             "<ResourceDictionary xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">\n"
         );
         builder.Append(CultureInfo.InvariantCulture, $"  <!-- {GeneratedNotice.ForTheme(theme.Id)} -->\n");
-        foreach (var token in theme.Tokens)
-        {
-            foreach (var line in Resources(token))
-                builder.Append("  ").Append(line).Append('\n');
-        }
+        foreach (var line in theme.Tokens.SelectMany(token => Resources(token.Definition.ResourceKey, token.Value)))
+            builder.Append("  ").Append(line).Append('\n');
 
         builder.Append("</ResourceDictionary>\n");
         return builder.ToString();
     }
 
-    private static string[] Resources(ThemeToken token)
-    {
-        var key = token.Definition.ResourceKey;
-        return token.Value switch
+    private static string[] Resources(string key, TokenValue value) =>
+        value switch
         {
             ColorValue color =>
             [
-                $"<Color x:Key=\"{key}\">{Color(color)}</Color>",
+                Resource("Color", key, Color(color)),
                 $"<SolidColorBrush x:Key=\"{key}Brush\" Color=\"{Color(color)}\" />",
-            ],
-            DimensionValue dimension when token.Definition.Type == TokenType.Radius =>
-            [
-                $"<CornerRadius x:Key=\"{key}\">{NumberFormat.Format(dimension.Pixels)}</CornerRadius>",
             ],
             DimensionValue dimension =>
             [
-                $"<x:Double x:Key=\"{key}\">{NumberFormat.Format(dimension.Pixels)}</x:Double>",
-                $"<Thickness x:Key=\"{key}Thickness\">{NumberFormat.Format(dimension.Pixels)}</Thickness>",
+                Resource("x:Double", key, NumberFormat.Format(dimension.Pixels)),
+                Resource("Thickness", $"{key}Thickness", NumberFormat.Format(dimension.Pixels)),
             ],
+            RadiusValue radius => [Resource("CornerRadius", key, NumberFormat.Format(radius.Pixels))],
             FontFamilyValue family =>
             [
-                $"<FontFamily x:Key=\"{key}\">{SecurityElement.Escape(string.Join(", ", family.Names))}</FontFamily>",
+                Resource("FontFamily", key, SecurityElement.Escape(string.Join(", ", family.Names))),
             ],
-            FontWeightValue weight => [$"<FontWeight x:Key=\"{key}\">{WeightName(weight.Weight)}</FontWeight>"],
-            ShadowValue shadow =>
-            [
-                $"<BoxShadows x:Key=\"{key}\">{NumberFormat.Format(shadow.X)} {NumberFormat.Format(shadow.Y)} "
-                    + $"{NumberFormat.Format(shadow.Blur)} {NumberFormat.Format(shadow.Spread)} {Color(shadow.Color)}</BoxShadows>",
-            ],
+            FontWeightValue weight => [Resource("FontWeight", key, WeightName(weight.Weight))],
+            ShadowValue shadow => [Resource("BoxShadows", key, Shadow(shadow))],
         };
-    }
+
+    private static string Resource(string element, string key, string content) =>
+        $"<{element} x:Key=\"{key}\">{content}</{element}>";
 
     // Avalonia color strings put alpha first: #AARRGGBB.
     private static string Color(ColorValue color) => $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static string Shadow(ShadowValue shadow) =>
+        $"{NumberFormat.Format(shadow.X)} {NumberFormat.Format(shadow.Y)} {NumberFormat.Format(shadow.Blur)} "
+        + $"{NumberFormat.Format(shadow.Spread)} {Color(shadow.Color)}";
 
     private static string WeightName(int weight) =>
         weight switch

@@ -48,6 +48,16 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: fields, constants, constructor, public members, private members.
 
+## Methods
+
+- Size: aim for 10 lines between the braces of a method (after CSharpier), never more than 15. Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
+- Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
+- Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
+- Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
+- A helper returns its result instead of filling a collection passed in. When it can fail, return a `union` of the value and the problem (`union TokenValueResult(TokenValue, ValueProblem)`); only the top-level method collects problems.
+- Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement.
+- Performance wins over these limits only when the cost of splitting is measurable: do not allocate in a hot loop or add an extra pass over data just to shorten a method.
+
 ## Naming
 
 - Private fields `_camelCase`; constants PascalCase.

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using GameOver.Shared.Theming.Emitters;
 using GameOver.Shared.Theming.Themes;
@@ -27,83 +26,88 @@ internal static class GeneratorCommand
 
     public static int Run(IReadOnlyList<string> args, TextWriter error)
     {
-        var options = ParseOptions(args);
-        if (options is null)
+        if (ParseOptions(args) is not { } options)
             return Fail(error, Usage);
 
-        Func<Theme, string>? emit = options.Format switch
-        {
-            CssFormat => CssEmitter.Emit,
-            AxamlFormat => AxamlEmitter.Emit,
-            _ => null,
-        };
-        if (emit is null)
+        if (EmitterFor(options.Format) is not { } emit)
             return Fail(error, $"Unknown format '{options.Format}'. {Usage}");
 
         if (!Directory.Exists(options.Themes))
             return Fail(error, $"Themes directory '{options.Themes}' does not exist.");
 
-        var themes = LoadThemes(options.Themes, error);
-        if (themes is null)
+        if (LoadThemes(options.Themes, error) is not { } themes)
             return InvalidTheme;
 
-        Directory.CreateDirectory(options.Output);
-        HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (var theme in themes)
-        {
-            var path = Path.Combine(options.Output, $"{theme.Id}.{options.Format}");
-            File.WriteAllText(path, emit(theme), _utf8);
-            written.Add(Path.GetFullPath(path));
-        }
-
-        foreach (var stale in Directory.GetFiles(options.Output, $"*.{options.Format}"))
-        {
-            if (!written.Contains(Path.GetFullPath(stale)))
-                File.Delete(stale);
-        }
-
+        WriteThemes(themes, emit, options);
         return Success;
     }
 
+    private static Func<Theme, string>? EmitterFor(string format) =>
+        format switch
+        {
+            CssFormat => CssEmitter.Emit,
+            AxamlFormat => AxamlEmitter.Emit,
+            _ => null,
+        };
+
+    /// <summary>Returns every theme, or null when at least one is invalid; reports the issues of all files.</summary>
     private static List<Theme>? LoadThemes(string directory, TextWriter error)
     {
-        var files = Directory
-            .GetFiles(directory, "*.json")
-            .Where(file =>
-                !string.Equals(Path.GetFileName(file), ThemeFile.SchemaFileName, StringComparison.OrdinalIgnoreCase)
-            )
-            .Order(StringComparer.Ordinal);
-
+        var files = ThemeFiles(directory);
         List<Theme> themes = [];
-        var valid = true;
         foreach (var file in files)
         {
             var result = ThemeLoader.Load(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
-            var theme = result switch
-            {
-                Theme loaded => loaded,
-                ThemeValidationError invalid => Report(file, invalid, error),
-                null => throw new UnreachableException(),
-            };
-
-            if (theme is null)
-                valid = false;
-            else
+            if (result is Theme theme)
                 themes.Add(theme);
+
+            if (result is ThemeValidationError invalid)
+                Report(file, invalid, error);
         }
 
-        return valid ? themes : null;
+        return themes.Count == files.Count ? themes : null;
     }
 
-    private static Theme? Report(string file, ThemeValidationError invalid, TextWriter error)
+    private static List<string> ThemeFiles(string directory) =>
+        [
+            .. Directory
+                .GetFiles(directory, "*.json")
+                .Where(file =>
+                    !string.Equals(Path.GetFileName(file), ThemeFile.SchemaFileName, StringComparison.OrdinalIgnoreCase)
+                )
+                .Order(StringComparer.Ordinal),
+        ];
+
+    private static void Report(string file, ThemeValidationError invalid, TextWriter error)
     {
         foreach (var issue in invalid.Issues)
         {
             var token = issue.Token is null ? "" : $"{issue.Token}: ";
             error.WriteLine($"{file}: error {issue.Code}: {token}{issue.Message}");
         }
+    }
 
-        return null;
+    private static void WriteThemes(List<Theme> themes, Func<Theme, string> emit, Options options)
+    {
+        Directory.CreateDirectory(options.Output);
+        HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (var theme in themes)
+        {
+            var path = Path.GetFullPath(Path.Combine(options.Output, $"{theme.Id}.{options.Format}"));
+            File.WriteAllText(path, emit(theme), _utf8);
+            written.Add(path);
+        }
+
+        DeleteStaleFiles(options, written);
+    }
+
+    private static void DeleteStaleFiles(Options options, HashSet<string> written)
+    {
+        var stale = Directory
+            .GetFiles(options.Output, $"*.{options.Format}")
+            .Where(file => !written.Contains(Path.GetFullPath(file)));
+        foreach (var file in stale)
+            File.Delete(file);
     }
 
     private static Options? ParseOptions(IReadOnlyList<string> args)

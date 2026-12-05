@@ -18,57 +18,47 @@ internal static class SchemaEmitter
     private const string FontWeightDefinition = "fontWeight";
     private const string ShadowDefinition = "shadow";
 
+    private static readonly JsonWriterOptions _writerOptions = new()
+    {
+        Indented = true,
+        IndentSize = 2,
+        NewLine = "\n",
+    };
+
     public static string Emit()
     {
         using var stream = new MemoryStream();
-        using (
-            var writer = new Utf8JsonWriter(
-                stream,
-                new JsonWriterOptions
-                {
-                    Indented = true,
-                    IndentSize = 2,
-                    NewLine = "\n",
-                }
-            )
-        )
-        {
-            writer.WriteStartObject();
-            writer.WriteString("$schema", "https://json-schema.org/draft/2020-12/schema");
-            writer.WriteString("title", "Game Over theme");
-            writer.WriteString(
-                "description",
-                $"Generated from the token catalog in {GeneratedNotice.GeneratorName}. Do not edit. See docs/architecture/theming.md."
-            );
-            writer.WriteString("type", "object");
-            writer.WriteBoolean("additionalProperties", false);
-            WriteStrings(writer, "required", [ThemeFile.TokensProperty]);
-            writer.WriteStartObject("properties");
-            writer.WriteStartObject(ThemeFile.SchemaProperty);
-            writer.WriteString("type", "string");
-            writer.WriteEndObject();
-            WriteTokens(writer);
-            writer.WriteEndObject();
-            WriteDefinitions(writer);
-            writer.WriteEndObject();
-        }
+        using (var writer = new Utf8JsonWriter(stream, _writerOptions))
+            WriteRoot(writer);
 
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void WriteRoot(Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("$schema", "https://json-schema.org/draft/2020-12/schema");
+        writer.WriteString("title", "Game Over theme");
+        writer.WriteString(
+            "description",
+            $"Generated from the token catalog in {GeneratedNotice.GeneratorName}. Do not edit. See docs/architecture/theming.md."
+        );
+        WriteClosedObjectHeader(writer, [ThemeFile.TokensProperty]);
+        writer.WriteStartObject("properties");
+        WriteTypedProperty(writer, ThemeFile.SchemaProperty, "string");
+        WriteTokens(writer);
+        writer.WriteEndObject();
+        WriteDefinitions(writer);
+        writer.WriteEndObject();
     }
 
     private static void WriteTokens(Utf8JsonWriter writer)
     {
         writer.WriteStartObject(ThemeFile.TokensProperty);
-        writer.WriteString("type", "object");
-        writer.WriteBoolean("additionalProperties", false);
-        WriteStrings(writer, "required", TokenCatalog.Tokens.Select(token => token.Name));
+        WriteClosedObjectHeader(writer, TokenCatalog.Tokens.Select(token => token.Name));
         writer.WriteStartObject("properties");
         foreach (var token in TokenCatalog.Tokens)
-        {
-            writer.WriteStartObject(token.Name);
-            writer.WriteString("$ref", Reference(DefinitionName(token.Type)));
-            writer.WriteEndObject();
-        }
+            WriteReference(writer, token.Name, DefinitionName(token.Type));
 
         writer.WriteEndObject();
         writer.WriteEndObject();
@@ -77,17 +67,27 @@ internal static class SchemaEmitter
     private static void WriteDefinitions(Utf8JsonWriter writer)
     {
         writer.WriteStartObject(Definitions);
+        WriteColorDefinition(writer);
+        WriteDimensionDefinition(writer);
+        WriteFontFamilyDefinition(writer);
+        WriteFontWeightDefinition(writer);
+        WriteShadowDefinition(writer);
+        writer.WriteEndObject();
+    }
 
+    private static void WriteColorDefinition(Utf8JsonWriter writer)
+    {
         writer.WriteStartObject(ColorDefinition);
         writer.WriteString("type", "string");
         writer.WriteString("pattern", "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
         writer.WriteEndObject();
+    }
 
-        writer.WriteStartObject(DimensionDefinition);
-        writer.WriteString("type", "number");
-        writer.WriteNumber("minimum", 0);
-        writer.WriteEndObject();
+    private static void WriteDimensionDefinition(Utf8JsonWriter writer) =>
+        WriteNumberProperty(writer, DimensionDefinition, minimum: 0);
 
+    private static void WriteFontFamilyDefinition(Utf8JsonWriter writer)
+    {
         writer.WriteStartObject(FontFamilyDefinition);
         writer.WriteString("type", "array");
         writer.WriteNumber("minItems", 1);
@@ -96,29 +96,29 @@ internal static class SchemaEmitter
         writer.WriteNumber("minLength", 1);
         writer.WriteEndObject();
         writer.WriteEndObject();
+    }
 
+    private static void WriteFontWeightDefinition(Utf8JsonWriter writer)
+    {
         writer.WriteStartObject(FontWeightDefinition);
         writer.WriteStartArray("enum");
         for (var weight = FontWeightValue.Min; weight <= FontWeightValue.Max; weight += FontWeightValue.Step)
             writer.WriteNumberValue(weight);
+
         writer.WriteEndArray();
         writer.WriteEndObject();
+    }
 
+    private static void WriteShadowDefinition(Utf8JsonWriter writer)
+    {
         writer.WriteStartObject(ShadowDefinition);
-        writer.WriteString("type", "object");
-        writer.WriteBoolean("additionalProperties", false);
-        WriteStrings(writer, "required", ShadowProperties.All);
+        WriteClosedObjectHeader(writer, ShadowProperties.All);
         writer.WriteStartObject("properties");
-        WriteNumberProperty(writer, ShadowProperties.X, minimum: null);
-        WriteNumberProperty(writer, ShadowProperties.Y, minimum: null);
-        WriteNumberProperty(writer, ShadowProperties.Blur, minimum: 0);
-        WriteNumberProperty(writer, ShadowProperties.Spread, minimum: null);
-        writer.WriteStartObject(ShadowProperties.Color);
-        writer.WriteString("$ref", Reference(ColorDefinition));
-        writer.WriteEndObject();
-        writer.WriteEndObject();
-        writer.WriteEndObject();
+        foreach (var length in ShadowProperties.Lengths)
+            WriteNumberProperty(writer, length, minimum: length == ShadowProperties.Blur ? 0 : null);
 
+        WriteReference(writer, ShadowProperties.Color, ColorDefinition);
+        writer.WriteEndObject();
         writer.WriteEndObject();
     }
 
@@ -133,7 +133,24 @@ internal static class SchemaEmitter
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown token type."),
         };
 
-    private static string Reference(string definition) => $"#/{Definitions}/{definition}";
+    /// <summary>Writes <c>type: object</c>, <c>additionalProperties: false</c>, and the required property names.</summary>
+    private static void WriteClosedObjectHeader(Utf8JsonWriter writer, IEnumerable<string> required)
+    {
+        writer.WriteString("type", "object");
+        writer.WriteBoolean("additionalProperties", false);
+        writer.WriteStartArray("required");
+        foreach (var name in required)
+            writer.WriteStringValue(name);
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteTypedProperty(Utf8JsonWriter writer, string name, string type)
+    {
+        writer.WriteStartObject(name);
+        writer.WriteString("type", type);
+        writer.WriteEndObject();
+    }
 
     private static void WriteNumberProperty(Utf8JsonWriter writer, string name, int? minimum)
     {
@@ -141,14 +158,14 @@ internal static class SchemaEmitter
         writer.WriteString("type", "number");
         if (minimum is { } value)
             writer.WriteNumber("minimum", value);
+
         writer.WriteEndObject();
     }
 
-    private static void WriteStrings(Utf8JsonWriter writer, string name, IEnumerable<string> values)
+    private static void WriteReference(Utf8JsonWriter writer, string name, string definition)
     {
-        writer.WriteStartArray(name);
-        foreach (var value in values)
-            writer.WriteStringValue(value);
-        writer.WriteEndArray();
+        writer.WriteStartObject(name);
+        writer.WriteString("$ref", $"#/{Definitions}/{definition}");
+        writer.WriteEndObject();
     }
 }

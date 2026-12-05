@@ -137,6 +137,28 @@ internal sealed class ThemeLoaderTests
         ShouldHaveIssue(result, "THEME002", null);
     }
 
+    [Test]
+    public void Load_ReportsMissingTokensObject_WhenTopLevelHasOnlyUnknownProperty()
+    {
+        // Act
+        var result = ThemeLoader.Load("light", """{ "extra": 1 }""");
+
+        // Assert
+        var error = result.Value.ShouldBeOfType<ThemeValidationError>();
+        error.Issues.Count(issue => issue.Code == "THEME002").ShouldBe(2, string.Join("\n", error.Issues));
+    }
+
+    [Test]
+    public void Load_ReportsOneStructureIssue_WhenTokensHasWrongType()
+    {
+        // Act
+        var result = ThemeLoader.Load("light", """{ "tokens": [] }""");
+
+        // Assert
+        var error = result.Value.ShouldBeOfType<ThemeValidationError>();
+        error.Issues.Count(issue => issue.Code == "THEME002").ShouldBe(1, string.Join("\n", error.Issues));
+    }
+
     [TestCase("""{ "$schema": "theme.schema.json" }""")]
     [TestCase("""{ "tokens": [] }""")]
     [TestCase("[]")]
@@ -267,6 +289,21 @@ internal sealed class ThemeLoaderTests
     }
 
     [Test]
+    public void Load_ReturnsDuplicateKey_WhenShadowPropertyAppearsTwice()
+    {
+        // Arrange
+        var json = new ThemeJsonBuilder()
+            .With("elevation.1", """{ "x": 0, "x": 0, "y": 1, "blur": 3, "spread": 0, "color": "#000000" }""")
+            .Build();
+
+        // Act
+        var result = ThemeLoader.Load("light", json);
+
+        // Assert
+        ShouldHaveIssue(result, "THEME007", "elevation.1");
+    }
+
+    [Test]
     public void Load_AcceptsNegativeOffsets_WhenShadowHasThem()
     {
         // Arrange
@@ -307,6 +344,33 @@ internal sealed class ThemeLoaderTests
 
         // Assert
         TokenValueOf(result, "space.2").ShouldBe(new DimensionValue(8.5));
+    }
+
+    [Test]
+    public void Load_ParsesRadius_WhenTokenIsRadius()
+    {
+        // Arrange
+        var json = new ThemeJsonBuilder().With("radius.md", "8").Build();
+
+        // Act
+        var result = ThemeLoader.Load("light", json);
+
+        // Assert
+        TokenValueOf(result, "radius.md").ShouldBe(new RadiusValue(8));
+    }
+
+    [TestCase("400.0")]
+    [TestCase("4e2")]
+    public void Load_ParsesFontWeight_WhenNumberIsIntegral(string rawJson)
+    {
+        // Arrange
+        var json = new ThemeJsonBuilder().With("font.body.weight", rawJson).Build();
+
+        // Act
+        var result = ThemeLoader.Load("light", json);
+
+        // Assert
+        TokenValueOf(result, "font.body.weight").ShouldBe(new FontWeightValue(400));
     }
 
     [TestCaseSource(nameof(ThemeFiles))]

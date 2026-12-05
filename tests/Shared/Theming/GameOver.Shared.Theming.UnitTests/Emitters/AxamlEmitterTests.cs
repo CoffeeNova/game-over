@@ -67,7 +67,7 @@ internal sealed class AxamlEmitterTests
     public void Emit_WritesCornerRadius_WhenTokenIsRadius()
     {
         // Arrange
-        var theme = Single("radius.md", TokenType.Radius, new DimensionValue(8));
+        var theme = Single("radius.md", TokenType.Radius, new RadiusValue(8));
 
         // Act
         var axaml = AxamlEmitter.Emit(theme);

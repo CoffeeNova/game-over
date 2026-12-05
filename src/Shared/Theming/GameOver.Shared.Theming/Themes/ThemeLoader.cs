@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GameOver.Shared.Theming.Tokens;
@@ -17,343 +17,163 @@ internal static partial class ThemeLoader
         CommentHandling = JsonCommentHandling.Disallow,
     };
 
-    private static readonly Dictionary<string, TokenDefinition> _catalog = TokenCatalog.Tokens.ToDictionary(
+    private static readonly FrozenDictionary<string, TokenDefinition> _catalog = TokenCatalog.Tokens.ToFrozenDictionary(
         token => token.Name,
         StringComparer.Ordinal
     );
-
-    private static readonly string _shadowPropertyList = string.Join(", ", ShadowProperties.All);
-    private static readonly string _shadowLengthList = string.Join(", ", ShadowProperties.Lengths);
 
     public static ThemeLoadResult Load(string themeId, string json)
     {
         List<ThemeIssue> issues = [];
         if (!ThemeIdPattern().IsMatch(themeId))
-        {
-            issues.Add(
-                Issue(
-                    ThemeErrorCodes.InvalidThemeId,
-                    null,
-                    $"Theme ID '{themeId}' must be lowercase letters, digits, and hyphens, starting with a letter; it is the file name without extension."
-                )
-            );
-        }
+            issues.Add(InvalidThemeId(themeId));
 
-        JsonDocument document;
+        using var document = Parse(json, issues);
+        var tokens = document is null ? null : ReadTokens(document.RootElement, issues);
+        if (issues.Count > 0 || tokens is null)
+            return new ThemeValidationError(issues);
+
+        return new Theme(
+            themeId,
+            [.. TokenCatalog.Tokens.Select(definition => new ThemeToken(definition, tokens[definition.Name]))]
+        );
+    }
+
+    private static JsonDocument? Parse(string json, List<ThemeIssue> issues)
+    {
         try
         {
-            document = JsonDocument.Parse(json, _options);
+            return JsonDocument.Parse(json, _options);
         }
         catch (JsonException exception)
         {
-            issues.Add(Issue(ThemeErrorCodes.InvalidJson, null, $"Invalid JSON: {exception.Message}"));
-            return new ThemeValidationError(issues);
-        }
-
-        using (document)
-        {
-            var tokens = ReadRoot(document.RootElement, issues);
-            if (issues.Count > 0 || tokens is null)
-                return new ThemeValidationError(issues);
-
-            return new Theme(
-                themeId,
-                [.. TokenCatalog.Tokens.Select(definition => new ThemeToken(definition, tokens[definition.Name]))]
-            );
+            issues.Add(FileIssue(ThemeErrorCodes.InvalidJson, $"Invalid JSON: {exception.Message}"));
+            return null;
         }
     }
 
-    private static Dictionary<string, TokenValue>? ReadRoot(JsonElement root, List<ThemeIssue> issues)
+    private static Dictionary<string, TokenValue>? ReadTokens(JsonElement root, List<ThemeIssue> issues)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            issues.Add(
-                Issue(
-                    ThemeErrorCodes.InvalidStructure,
-                    null,
-                    $"The file must be a JSON object with a '{ThemeFile.TokensProperty}' object."
-                )
-            );
+            issues.Add(RootIsNotObject());
             return null;
         }
 
-        Dictionary<string, TokenValue>? tokens = null;
-        var seenTokensProperty = false;
-        HashSet<string> seen = [with(StringComparer.Ordinal)];
-        foreach (var property in root.EnumerateObject())
-        {
-            if (!seen.Add(property.Name))
-            {
-                issues.Add(
-                    Issue(ThemeErrorCodes.DuplicateKey, null, $"Property '{property.Name}' appears more than once.")
-                );
-                continue;
-            }
+        return FindTokensObject(root, issues) is { } tokens ? ReadTokenValues(tokens, issues) : null;
+    }
 
-            switch (property.Name)
-            {
-                case ThemeFile.SchemaProperty when property.Value.ValueKind == JsonValueKind.String:
-                    break;
-                case ThemeFile.TokensProperty when property.Value.ValueKind == JsonValueKind.Object:
-                    seenTokensProperty = true;
-                    tokens = ReadTokens(property.Value, issues);
-                    break;
-                default:
-                    issues.Add(
-                        Issue(
-                            ThemeErrorCodes.InvalidStructure,
-                            null,
-                            $"Unexpected top-level property '{property.Name}' or wrong type; allowed are '{ThemeFile.SchemaProperty}' (string) and '{ThemeFile.TokensProperty}' (object)."
-                        )
-                    );
-                    break;
-            }
+    private static JsonElement? FindTokensObject(JsonElement root, List<ThemeIssue> issues)
+    {
+        JsonElement? tokens = null;
+        foreach (var property in DistinctProperties(root, issues, DuplicateTopLevelProperty))
+        {
+            if (Is(property, ThemeFile.TokensProperty, JsonValueKind.Object))
+                tokens = property.Value;
+            else if (!Is(property, ThemeFile.SchemaProperty, JsonValueKind.String))
+                issues.Add(UnexpectedProperty(property.Name));
         }
 
-        if (!seenTokensProperty && !issues.Any(issue => issue.Code == ThemeErrorCodes.InvalidStructure))
-        {
-            issues.Add(
-                Issue(
-                    ThemeErrorCodes.InvalidStructure,
-                    null,
-                    $"The file must contain a '{ThemeFile.TokensProperty}' object."
-                )
-            );
-        }
+        if (!root.TryGetProperty(ThemeFile.TokensProperty, out _))
+            issues.Add(MissingTokensObject());
 
         return tokens;
     }
 
-    private static Dictionary<string, TokenValue> ReadTokens(JsonElement tokensElement, List<ThemeIssue> issues)
+    private static Dictionary<string, TokenValue> ReadTokenValues(JsonElement tokens, List<ThemeIssue> issues)
     {
-        Dictionary<string, TokenValue> tokens = [with(StringComparer.Ordinal)];
-        HashSet<string> seen = [with(StringComparer.Ordinal)];
-        foreach (var property in tokensElement.EnumerateObject())
+        Dictionary<string, TokenValue> values = [with(StringComparer.Ordinal)];
+        foreach (var property in DistinctProperties(tokens, issues, DuplicateToken))
         {
-            if (!seen.Add(property.Name))
-            {
-                issues.Add(Issue(ThemeErrorCodes.DuplicateKey, property.Name, "Token appears more than once."));
-                continue;
-            }
-
-            if (!_catalog.TryGetValue(property.Name, out var definition))
-            {
-                issues.Add(
-                    Issue(ThemeErrorCodes.UnknownToken, property.Name, "Unknown token; it is not in the token catalog.")
-                );
-                continue;
-            }
-
-            var value = ReadValue(definition, property.Value, issues);
-            if (value is not null)
-                tokens[definition.Name] = value;
+            if (ReadToken(property, issues) is { } value)
+                values[property.Name] = value;
         }
 
-        foreach (var definition in TokenCatalog.Tokens.Where(definition => !seen.Contains(definition.Name)))
+        ReportMissingTokens(tokens, issues);
+        return values;
+    }
+
+    private static TokenValue? ReadToken(JsonProperty property, List<ThemeIssue> issues)
+    {
+        if (!_catalog.TryGetValue(property.Name, out var definition))
         {
-            issues.Add(
-                Issue(
-                    ThemeErrorCodes.MissingToken,
-                    definition.Name,
-                    "Token is missing; every theme defines every catalog token."
-                )
-            );
-        }
-
-        return tokens;
-    }
-
-    private static TokenValue? ReadValue(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues) =>
-        definition.Type switch
-        {
-            TokenType.Color => ReadColorToken(definition, element, issues),
-            TokenType.Dimension or TokenType.Radius => ReadDimension(definition, element, issues),
-            TokenType.FontFamily => ReadFontFamily(definition, element, issues),
-            TokenType.FontWeight => ReadFontWeight(definition, element, issues),
-            TokenType.Shadow => ReadShadow(definition, element, issues),
-            _ => throw new ArgumentOutOfRangeException(nameof(definition), definition.Type, "Unknown token type."),
-        };
-
-    private static TokenValue? ReadColorToken(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
-    {
-        if (element.ValueKind != JsonValueKind.String)
-            return WrongType(definition, "a string '#RRGGBB' or '#RRGGBBAA'", issues);
-
-        var color = ParseColor(element.GetString()!);
-        if (color is null)
-        {
-            issues.Add(
-                Issue(
-                    ThemeErrorCodes.InvalidValue,
-                    definition.Name,
-                    $"{element.GetRawText()} is not a color; use '#RRGGBB' or '#RRGGBBAA'."
-                )
-            );
-        }
-
-        return color;
-    }
-
-    private static TokenValue? ReadDimension(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
-    {
-        if (element.ValueKind != JsonValueKind.Number)
-            return WrongType(definition, "a number of pixels", issues);
-
-        var pixels = element.GetDouble();
-        if (double.IsFinite(pixels) && pixels >= 0)
-            return new DimensionValue(pixels);
-
-        issues.Add(
-            Issue(
-                ThemeErrorCodes.InvalidValue,
-                definition.Name,
-                $"{element.GetRawText()} is out of range; dimensions are finite numbers of zero or more pixels."
-            )
-        );
-        return null;
-    }
-
-    private static TokenValue? ReadFontWeight(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
-    {
-        if (element.ValueKind != JsonValueKind.Number)
-            return WrongType(definition, $"a number from {FontWeightValue.Min} to {FontWeightValue.Max}", issues);
-
-        if (element.TryGetInt32(out var weight) && IsFontWeight(weight))
-            return new FontWeightValue(weight);
-
-        issues.Add(
-            Issue(
-                ThemeErrorCodes.InvalidValue,
-                definition.Name,
-                $"{element.GetRawText()} is not a font weight; use {FontWeightValue.Min}, {FontWeightValue.Min + FontWeightValue.Step}, ..., {FontWeightValue.Max}."
-            )
-        );
-        return null;
-    }
-
-    private static bool IsFontWeight(int weight) =>
-        weight is >= FontWeightValue.Min and <= FontWeightValue.Max && weight % FontWeightValue.Step == 0;
-
-    private static TokenValue? ReadFontFamily(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
-    {
-        if (element.ValueKind != JsonValueKind.Array)
-            return WrongType(definition, "an array of font family names", issues);
-
-        var entries = element.EnumerateArray().ToList();
-        if (entries.Count == 0 || entries.Any(entry => entry.ValueKind != JsonValueKind.String))
-            return InvalidFontFamily(definition, "it must be a non-empty array of strings", issues);
-
-        var names = entries.Select(entry => entry.GetString()!).ToList();
-        var generic = GenericFontFamilies.All.Contains(names[^1]) ? names[^1] : null;
-        if (generic is not null)
-            names.RemoveAt(names.Count - 1);
-
-        if (names.Count == 0)
-        {
-            return InvalidFontFamily(
-                definition,
-                "it needs at least one named family before the generic family",
-                issues
-            );
-        }
-
-        if (names.Any(GenericFontFamilies.All.Contains))
-            return InvalidFontFamily(definition, "a generic family is allowed only as the last entry", issues);
-
-        if (names.Any(name => !SafeFontNamePattern().IsMatch(name)))
-        {
-            return InvalidFontFamily(
-                definition,
-                "names must be non-empty, without leading or trailing spaces, and must not contain \" , ; { } < > & \\ or control characters",
-                issues
-            );
-        }
-
-        return new FontFamilyValue(names, generic);
-    }
-
-    private static TokenValue? ReadShadow(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
-    {
-        if (element.ValueKind != JsonValueKind.Object)
-            return WrongType(definition, $"an object with {_shadowPropertyList}", issues);
-
-        var properties = element.EnumerateObject().ToList();
-        var names = properties.Select(property => property.Name).ToList();
-        if (names.Count != ShadowProperties.All.Count || !ShadowProperties.All.All(names.Contains))
-            return InvalidShadow(definition, $"it must have exactly the properties {_shadowPropertyList}", issues);
-
-        var values = properties.ToDictionary(
-            property => property.Name,
-            property => property.Value,
-            StringComparer.Ordinal
-        );
-        var finiteNumbers = ShadowProperties.Lengths.All(name =>
-            values[name].ValueKind == JsonValueKind.Number && double.IsFinite(values[name].GetDouble())
-        );
-        if (!finiteNumbers)
-            return InvalidShadow(definition, $"{_shadowLengthList} must be finite numbers of pixels", issues);
-
-        var blur = values[ShadowProperties.Blur].GetDouble();
-        if (blur < 0)
-            return InvalidShadow(definition, $"{ShadowProperties.Blur} must be zero or more", issues);
-
-        var colorElement = values[ShadowProperties.Color];
-        var color = colorElement.ValueKind == JsonValueKind.String ? ParseColor(colorElement.GetString()!) : null;
-        if (color is null)
-            return InvalidShadow(definition, $"{ShadowProperties.Color} must be '#RRGGBB' or '#RRGGBBAA'", issues);
-
-        return new ShadowValue(
-            values[ShadowProperties.X].GetDouble(),
-            values[ShadowProperties.Y].GetDouble(),
-            blur,
-            values[ShadowProperties.Spread].GetDouble(),
-            color
-        );
-    }
-
-    private static ColorValue? ParseColor(string text)
-    {
-        if (!ColorPattern().IsMatch(text))
+            issues.Add(UnknownToken(property.Name));
             return null;
+        }
 
-        var hex = text.AsSpan(1);
-        var alpha = hex.Length == 8 ? ParseByte(hex[6..8]) : (byte)255;
-        return new ColorValue(ParseByte(hex[..2]), ParseByte(hex[2..4]), ParseByte(hex[4..6]), alpha);
+        var result = TokenValueReader.Read(definition.Type, property.Value);
+        if (result is ValueProblem problem)
+            issues.Add(new(problem.Code, property.Name, problem.Message));
+
+        return result is TokenValue value ? value : null;
     }
 
-    private static byte ParseByte(ReadOnlySpan<char> hex) =>
-        byte.Parse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
-
-    private static TokenValue? WrongType(TokenDefinition definition, string expected, List<ThemeIssue> issues)
+    private static void ReportMissingTokens(JsonElement tokens, List<ThemeIssue> issues)
     {
-        issues.Add(Issue(ThemeErrorCodes.WrongType, definition.Name, $"Wrong JSON type; expected {expected}."));
-        return null;
+        var missing = TokenCatalog.Tokens.Where(definition => !tokens.TryGetProperty(definition.Name, out _));
+        foreach (var definition in missing)
+            issues.Add(MissingToken(definition.Name));
     }
 
-    private static TokenValue? InvalidFontFamily(TokenDefinition definition, string reason, List<ThemeIssue> issues)
+    /// <summary>Returns the properties of an object in file order, reporting and skipping repeated names.</summary>
+    private static List<JsonProperty> DistinctProperties(
+        JsonElement element,
+        List<ThemeIssue> issues,
+        Func<string, ThemeIssue> duplicateIssue
+    )
     {
-        issues.Add(Issue(ThemeErrorCodes.InvalidValue, definition.Name, $"Invalid font family: {reason}."));
-        return null;
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
+        List<JsonProperty> distinct = [];
+        foreach (var property in element.EnumerateObject())
+        {
+            if (seen.Add(property.Name))
+                distinct.Add(property);
+            else
+                issues.Add(duplicateIssue(property.Name));
+        }
+
+        return distinct;
     }
 
-    private static TokenValue? InvalidShadow(TokenDefinition definition, string reason, List<ThemeIssue> issues)
-    {
-        issues.Add(Issue(ThemeErrorCodes.InvalidValue, definition.Name, $"Invalid shadow: {reason}."));
-        return null;
-    }
+    private static bool Is(JsonProperty property, string name, JsonValueKind kind) =>
+        property.NameEquals(name) && property.Value.ValueKind == kind;
 
-    private static ThemeIssue Issue(string code, string? token, string message) => new(code, token, message);
+    private static ThemeIssue InvalidThemeId(string themeId) =>
+        FileIssue(
+            ThemeErrorCodes.InvalidThemeId,
+            $"Theme ID '{themeId}' must be lowercase letters, digits, and hyphens, starting with a letter; it is the file name without extension."
+        );
+
+    private static ThemeIssue RootIsNotObject() =>
+        FileIssue(
+            ThemeErrorCodes.InvalidStructure,
+            $"The file must be a JSON object with a '{ThemeFile.TokensProperty}' object."
+        );
+
+    private static ThemeIssue UnexpectedProperty(string name) =>
+        FileIssue(
+            ThemeErrorCodes.InvalidStructure,
+            $"Unexpected top-level property '{name}' or wrong type; allowed are '{ThemeFile.SchemaProperty}' (string) and '{ThemeFile.TokensProperty}' (object)."
+        );
+
+    private static ThemeIssue MissingTokensObject() =>
+        FileIssue(ThemeErrorCodes.InvalidStructure, $"The file must contain a '{ThemeFile.TokensProperty}' object.");
+
+    private static ThemeIssue DuplicateTopLevelProperty(string name) =>
+        FileIssue(ThemeErrorCodes.DuplicateKey, $"Property '{name}' appears more than once.");
+
+    private static ThemeIssue UnknownToken(string name) =>
+        new(ThemeErrorCodes.UnknownToken, name, "Unknown token; it is not in the token catalog.");
+
+    private static ThemeIssue MissingToken(string name) =>
+        new(ThemeErrorCodes.MissingToken, name, "Token is missing; every theme defines every catalog token.");
+
+    private static ThemeIssue DuplicateToken(string name) =>
+        new(ThemeErrorCodes.DuplicateKey, name, "Token appears more than once.");
+
+    private static ThemeIssue FileIssue(string code, string message) => new(code, null, message);
 
     // \z, not $: in .NET, $ also matches before a final newline.
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex ThemeIdPattern();
-
-    [GeneratedRegex(@"^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ColorPattern();
-
-    [GeneratedRegex(
-        """^[^\s",;{}<>&\\\p{Cc}](?:[^",;{}<>&\\\p{Cc}]*[^\s",;{}<>&\\\p{Cc}])?\z""",
-        RegexOptions.CultureInvariant
-    )]
-    private static partial Regex SafeFontNamePattern();
 }

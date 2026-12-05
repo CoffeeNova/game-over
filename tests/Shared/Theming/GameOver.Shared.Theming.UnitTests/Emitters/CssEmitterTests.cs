@@ -26,15 +26,10 @@ internal sealed class CssEmitterTests
     public void Emit_UsesInvariantNumbers_WhenCurrentCultureIsRussian()
     {
         // Arrange
-        var theme = new Theme(
-            "probe",
-            [
-                new ThemeToken(new TokenDefinition("space.2", TokenType.Dimension), new DimensionValue(8.5)),
-                new ThemeToken(
-                    new TokenDefinition("elevation.1", TokenType.Shadow),
-                    new ShadowValue(0.5, 1, 2.25, 0, new ColorValue(0, 0, 0, 255))
-                ),
-            ]
+        var shadow = new ShadowValue(0.5, 1, 2.25, 0, new ColorValue(0, 0, 0, 255));
+        var theme = ProbeTheme(
+            Token("space.2", TokenType.Dimension, new DimensionValue(8.5)),
+            Token("elevation.1", TokenType.Shadow, shadow)
         );
 
         // Act
@@ -72,6 +67,19 @@ internal sealed class CssEmitterTests
     }
 
     [Test]
+    public void Emit_WritesPixels_WhenTokenIsRadius()
+    {
+        // Arrange
+        var theme = ProbeTheme(Token("radius.md", TokenType.Radius, new RadiusValue(8)));
+
+        // Act
+        var css = CssEmitter.Emit(theme);
+
+        // Assert
+        css.ShouldContain("    --radius-md: 8px;\n");
+    }
+
+    [Test]
     public void Emit_UsesLfOnly_WhenCalled()
     {
         // Arrange
@@ -85,6 +93,10 @@ internal sealed class CssEmitterTests
         css.ShouldEndWith("}\n");
     }
 
-    private static Theme SingleColor(ColorValue color) =>
-        new("probe", [new ThemeToken(new TokenDefinition("color.scrim", TokenType.Color), color)]);
+    private static Theme SingleColor(ColorValue color) => ProbeTheme(Token("color.scrim", TokenType.Color, color));
+
+    private static Theme ProbeTheme(params ReadOnlySpan<ThemeToken> tokens) => new("probe", [.. tokens]);
+
+    private static ThemeToken Token(string name, TokenType type, TokenValue value) =>
+        new(new TokenDefinition(name, type), value);
 }

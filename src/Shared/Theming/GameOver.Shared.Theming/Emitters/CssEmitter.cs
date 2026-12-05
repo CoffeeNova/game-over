@@ -25,6 +25,7 @@ internal static class CssEmitter
         {
             ColorValue color => Color(color),
             DimensionValue dimension => Pixels(dimension.Pixels),
+            RadiusValue radius => Pixels(radius.Pixels),
             FontFamilyValue family => FontFamily(family),
             FontWeightValue weight => weight.Weight.ToString(CultureInfo.InvariantCulture),
             ShadowValue shadow =>

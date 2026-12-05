@@ -6,8 +6,11 @@ internal closed record TokenValue;
 /// <summary>Color with straight (non-premultiplied) alpha; <see cref="A"/> is 255 for opaque colors.</summary>
 internal sealed record ColorValue(byte R, byte G, byte B, byte A) : TokenValue;
 
-/// <summary>Non-negative length in device-independent pixels; used by dimension and radius tokens.</summary>
+/// <summary>Non-negative length in device-independent pixels: spacing, sizes, line heights.</summary>
 internal sealed record DimensionValue(double Pixels) : TokenValue;
+
+/// <summary>Non-negative corner radius in device-independent pixels.</summary>
+internal sealed record RadiusValue(double Pixels) : TokenValue;
 
 /// <summary>Named font families in fallback order, plus an optional CSS generic family used only by the web.</summary>
 internal sealed record FontFamilyValue(IReadOnlyList<string> Names, string? GenericFamily) : TokenValue;

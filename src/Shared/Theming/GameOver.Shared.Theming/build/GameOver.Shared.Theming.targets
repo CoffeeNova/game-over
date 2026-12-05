@@ -41,6 +41,8 @@
     </MSBuild>
     <PropertyGroup>
       <_GameOverThemeOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'themes'))</_GameOverThemeOutputDirectory>
+      <!-- Shared by every format; each generation target appends its format name. -->
+      <_GameOverThemeGeneratorCommand>&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot; --format</_GameOverThemeGeneratorCommand>
       <!-- IDE design-time builds do not build references; skip generation until the generator exists. -->
       <_GameOverRunThemeGenerator>true</_GameOverRunThemeGenerator>
       <_GameOverRunThemeGenerator Condition="'$(DesignTimeBuild)' == 'true' and !Exists('$(_GameOverThemeGenerator)')"
@@ -55,10 +57,7 @@
     Inputs="@(_GameOverThemeFile);$(_GameOverThemeGenerator)"
     Outputs="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).css')"
   >
-    <Exec
-      Condition="'$(_GameOverRunThemeGenerator)' == 'true'"
-      Command="&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --format css --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot;"
-    />
+    <Exec Condition="'$(_GameOverRunThemeGenerator)' == 'true'" Command="$(_GameOverThemeGeneratorCommand) css" />
   </Target>
 
   <!-- Static web assets are discovered from @(Content) under wwwroot/; the link places the generated file at themes/<id>.css. -->
@@ -82,10 +81,7 @@
     Inputs="@(_GameOverThemeFile);$(_GameOverThemeGenerator)"
     Outputs="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).axaml')"
   >
-    <Exec
-      Condition="'$(_GameOverRunThemeGenerator)' == 'true'"
-      Command="&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --format axaml --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot;"
-    />
+    <Exec Condition="'$(_GameOverRunThemeGenerator)' == 'true'" Command="$(_GameOverThemeGeneratorCommand) axaml" />
   </Target>
 
   <Target
