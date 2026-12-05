@@ -28,8 +28,8 @@ The owner wants a stateless backend and the freedom to replace the web UI later,
 ## Consequences
 
 - The parent's experience does not change (same sign-in page, same sign-out). The session is shared by all tabs and survives reloads, which `sessionStorage` did not.
-- One more container on the 1 GiB VM (estimate 40 to 60 MiB, not measured). Its memory is measured with the full stack in E01-F02-S01; if the stack does not fit, the owner decides between a larger VM and moving the panel host into the API process.
-- The panel and its host share one origin. Caddy routes the panel's domain to `web`; the API's OAuth and device endpoints stay on `api`.
+- The panel host runs as its own Container Apps app `web` (0.25 vCPU, 0.5 GiB, scale to zero, [ADR-0018](0018-azure-container-apps-shared-vm-postgresql.md)).
+- The panel and its host share one origin. The panel's domain points to the `web` app's ingress; the API's OAuth and device endpoints stay on `api`.
 - The panel's cookie grows with the tokens (several kilobytes, chunked by ASP.NET Core). The size and the request header limits are checked in E09-F11-S01.
 - Concurrent requests can trigger concurrent refreshes with the same refresh token. The panel host serializes refreshes per session, or the OpenIddict reuse leeway covers them ([ADR-0008](0008-identity-openiddict.md) finding 3); decided in E09-F11-S01.
 - The panel host references no server project (no module, no building block); E09-F11-S01 adds it to the architecture tests' project classification with this rule ([ADR-0014](0014-clean-architecture-modules.md) Enforcement).

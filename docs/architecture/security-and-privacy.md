@@ -17,7 +17,7 @@ Status: Draft. Scope: MVP (backend, parent web panel, Windows client).
 1. **The child** (primary). Standard Windows user, physical access to the PC, time, motivation, internet tutorials. Not an administrator.
 2. **External attacker.** Credential stuffing, API abuse, attempts to read other families' data.
 3. **Curious or malicious co-member.** A parent in one family trying to access another family.
-4. **Infrastructure compromise.** Leaked SSH key, vulnerable container image, stolen backup.
+4. **Infrastructure compromise.** Leaked SSH key, vulnerable container image, stolen backup, leaked database client certificate or connection string, attack on the internet-reachable PostgreSQL port.
 
 Out of scope for the MVP: a child with Windows administrator rights, booting another OS or a live USB, firmware or hardware attacks, nation-state attackers. The product states this openly in onboarding and recommends a firmware password and BitLocker.
 
@@ -56,18 +56,18 @@ Principle: the **service** is the authority. Everything the child can touch (the
 
 ## 5. Transport and edge
 
-- TLS only (Caddy, automatic certificates), HSTS, secure headers (CSP for the web panel, no inline scripts).
+- TLS only (Container Apps ingress, free managed certificates), HSTS, secure headers (CSP for the web panel, no inline scripts).
 - SignalR over WebSocket with the same access tokens (for the web panel, added by the panel host); hub methods re-check family scope.
 - Request size limits and rate limiting (ASP.NET Core rate limiter) per IP and per account or device.
 
 ## 6. Infrastructure
 
-- VM: SSH key authentication only, no password login, SSH allowed only from the owner's IP range through the network security group, unattended security updates, firewall allows only 80/443 publicly.
-- PostgreSQL is not exposed outside the Docker network.
+- Hosting per [ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md): Container Apps for `api` and `web`, PostgreSQL on the owner's VM `Vpn`. Game Over adds no login path to the VM. Changes on the VM and in its resource group `proxy_group` are done only by runbook; no pipeline has rights there or access to the VM.
+- PostgreSQL is reachable over the internet (owner decision for the MVP) with these controls: the NSG allows its non-default port only from the service tag `AzureCloud.NorthEurope`; only `hostssl` connections with TLS 1.3 minimum; `scram-sha-256` password plus `clientcert=verify-full` with one client certificate per role whose common name matches the role name, signed by a private CA whose key is kept offline; clients verify the server with `SSL Mode=VerifyFull` and the CA certificate; the `postgres` superuser only over the local socket; each environment's roles can connect only to their own database (`gameover_dev`, `gameover_prod`); failed authentications are logged.
 - Containers run as non-root, read-only file systems where possible, images pinned by digest, image vulnerability scan in CI.
-- Secrets (database password, token signing keys, the panel host's client secret, SMTP credentials, backup encryption key) live in a root-only environment file on the VM, provisioned from CI secrets, never committed. Signing keys are rotated by procedure.
+- Secrets (database connection strings, PostgreSQL client certificates and keys, token signing keys, the panel host's client secret, SMTP credentials, the backup encryption public key) live in one Key Vault per environment and reach the apps as environment variables or secret files through Container Apps secret references and the environment's managed identity; never committed. CI workflows have no Azure access; only the CD workflow deploys, through one OpenID Connect federated credential per environment that trusts only jobs in the matching GitHub environment, with owner approval for prod. Signing keys and certificates are rotated by procedure.
 - Disks: Azure managed disks are encrypted at rest by default with server-side encryption ([docs](https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption)).
-- Backups: nightly `pg_dump`, encrypted client-side before upload to Blob Storage, 14-day retention, monthly restore test.
+- Backups: nightly `pg_dump` of prod, encrypted client-side before upload to Blob Storage, deleted after 14 days by a lifecycle rule and kept 7 more days by blob soft delete (protection against accidental or malicious deletion), so a backup is fully gone within 21 days; monthly restore test into a temporary database, never into the dev database.
 
 ## 7. Privacy
 
@@ -75,7 +75,7 @@ Children's data is the most sensitive part of the system. Target market is the E
 
 Closed beta minimum (before the first external family):
 
-- All personal data hosted in the EU (Azure West Europe). Sub-processors (Azure, email provider, Google and Microsoft as login providers) listed in the privacy notice. Email provider must process data in the EU or under an adequate transfer mechanism.
+- All personal data hosted in the EU (Azure North Europe, Ireland). Sub-processors (Azure, email provider, Google and Microsoft as login providers) listed in the privacy notice. Email provider must process data in the EU or under an adequate transfer mechanism.
 - Short privacy notice and beta terms, accepted at sign-up. Parents confirm they are the legal guardian of the children they add.
 - Data export and deletion available (rights of access and erasure).
 - Records of processing kept in `docs/operations/` (owner maintains).
@@ -85,7 +85,7 @@ Principles:
 - **Data minimization.** Child profile: display name and avatar only. Usage: time intervals per Windows account. No app names, window titles, URLs, screenshots, keystrokes, or location in the MVP.
 - **Parents are the account holders.** Children have no accounts and no credentials.
 - **Retention.** Usage intervals 90 days, then daily aggregates only; aggregates 1 year; audit log 1 year; tamper events 1 year. Values are defaults, configurable.
-- **Deletion.** Deleting a family hard-deletes all its data; backups expire within the retention window. Deleting a parent account removes membership; if the account is the only Owner, the family must be deleted or ownership transferred first.
+- **Deletion.** Deleting a family hard-deletes all its data; backups expire within the retention window (fully gone within 21 days, see section 6). Deleting a parent account removes membership; if the account is the only Owner, the family must be deleted or ownership transferred first.
 - **Export.** Parents can export all family data as JSON.
 - **No third-party tracking** in the web panel or the client. No analytics SDKs. Operational logs contain no personal data beyond pseudonymous IDs.
 - **Transparency to the child.** The agent shows that the PC is managed and how much time is left. No hidden monitoring.

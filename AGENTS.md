@@ -19,7 +19,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 - All code, comments, and documentation in English.
 - Never use em-dashes. Never hard-wrap Markdown paragraphs.
 - Follow `.editorconfig` for formatting. It wins over surrounding code.
-- Hosting budget is $15/month in total. Never add a paid resource or cloud-proprietary runtime service without owner approval, an ADR, and an update to `docs/architecture/cost-model.md`.
+- Hosting budget is $20/month for all Game Over resources (dev and prod together). Never add a paid resource or cloud-proprietary runtime service without owner approval, an ADR, and an update to `docs/architecture/cost-model.md`.
 - Every server-side component runs in a container and must stay portable between clouds.
 - Domain logic lives in backend code, not in the database.
 - Modules never access another module's tables or internals.
@@ -44,7 +44,7 @@ src/Web/           Blazor WebAssembly parent panel
 src/Windows/       Windows service, agent, installer
 src/Shared/        contracts, policy engine, theme tokens
 tests/             tests mirroring src/
-deploy/            Docker Compose, Caddy, cloud-init, Bicep
+deploy/            Bicep, PostgreSQL compose for the VM, Dockerfiles, dev compose
 build/             CI and build scripts
 ```
 

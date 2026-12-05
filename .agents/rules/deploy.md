@@ -10,8 +10,10 @@ paths: "deploy/**, build/**, .github/**, **/Dockerfile, **/docker-compose*.yml"
 - Pipelines: every job and every step has an explicit `name` that says what it does in plain words (`Check out repository`, `Unit tests`), so a reader of the run log knows what is running or ran without opening it. Never rely on default names (`Run actions/checkout@<sha>`, the job ID, the command line).
 - Scripts: two languages only. Bash for short glue around CLI tools (git, oasdiff, docker) with no real logic, including inline `run:` steps. A C# [file-based app](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps) (`dotnet run <file>.cs`) once a script has logic: parsing JSON or YAML, comparing sets, building reports, branching beyond a few checks, or roughly 50 lines of Bash. Never Python, Node, or PowerShell for committed scripts: they add a runtime the .NET SDK already covers.
 - C# scripts live in `build/scripts/`, which has its own `Directory.Build.props` and `Directory.Packages.props` so the root analyzer and package settings do not leak in. They build without warnings, follow `csharp.md` where it applies, pin every `#:package` version, and pass `dotnet csharpier check`. Pipelines call them with `dotnet run build/scripts/<name>.cs -- <args>`; documented local commands use the same line, so they work on Windows without Git Bash.
-- Only Caddy exposes ports publicly. PostgreSQL stays on the internal Docker network.
-- Secrets only from the environment file on the host or CI secrets. Never in images, compose files, or the repository.
-- Keep the stack portable: Azure-specific items only in `deploy/azure/`. Cloud-init and compose must run on any Linux VM.
-- Memory limits on every container; the whole stack must fit a 1 GiB VM with swap.
+- Hosting per [ADR-0018](../../docs/architecture/decisions/0018-azure-container-apps-shared-vm-postgresql.md). Only Container Apps ingress and the PostgreSQL port on the owner's VM (TLS plus client certificate, NSG limited to `AzureCloud.NorthEurope`) are public. Database clients always use `SSL Mode=VerifyFull` with the private CA certificate.
+- Secrets only from Key Vault references or GitHub environment secrets. Never in images, compose files, Bicep parameter files, or the repository.
+- Azure-specific items only in `deploy/azure/`, the CD workflow, and the telemetry exporter registration in the host composition.
+- CI workflows have no Azure access. Only the CD workflow deploys, through one federated credential per environment bound to the matching GitHub environment.
+- No pipeline gets rights in the owner's resource group `proxy_group` or access to the VM; changes there are done by runbook.
+- CPU and memory sizes on every container app and job; a memory limit on every compose container.
 - Any change that affects monthly cost updates `docs/architecture/cost-model.md`.

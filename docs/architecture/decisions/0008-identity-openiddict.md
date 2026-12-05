@@ -49,7 +49,7 @@ Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md
 
 ### Memory
 
-Rough reading, not the platform measurement (that is E01-F02-S01). The published spike server (Identity, OpenIddict, EF Core; no SignalR, no modules) ran in `aspnet:11.0-resolute-chiseled-extra` on Docker Desktop (x64, not ARM64), with and without a 200 MiB container limit: 72 MiB idle after start, 107 to 109 MiB after a browser session with a token refresh and a device pairing. The product API container used about 32 MiB idle in E01-F04-S05, so Identity and OpenIddict add roughly 40 MiB idle. Both stay inside the 150 to 200 MB API budget in the [cost model](../cost-model.md) section 3.
+Rough reading, not the platform measurement (that is E01-F02-S01). The published spike server (Identity, OpenIddict, EF Core; no SignalR, no modules) ran in `aspnet:11.0-resolute-chiseled-extra` on Docker Desktop (x64, not ARM64), with and without a 200 MiB container limit: 72 MiB idle after start, 107 to 109 MiB after a browser session with a token refresh and a device pairing. The product API container used about 32 MiB idle in E01-F04-S05, so Identity and OpenIddict add roughly 40 MiB idle. Both stay inside the 150 to 200 MB API budget that the [cost model](../cost-model.md) section 3 had at the time; since [ADR-0018](0018-azure-container-apps-shared-vm-postgresql.md) the API has 0.5 GiB.
 
 ## Alternatives
 

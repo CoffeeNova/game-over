@@ -13,7 +13,7 @@ Release: **closed beta, about 10 families, EU.** Full feature list with prioriti
 - Parent web panel: phone-friendly, live updates, usage reports for 7 and 30 days, alerts.
 - Themes: light, dark, child-friendly, switched at runtime in the panel and the agent. English and Russian UI.
 - Privacy: privacy notice and beta terms, data export, deletion, retention jobs. EU hosting.
-- Operations: one Azure VM at about $14/month, CI/CD, encrypted backups, monitoring.
+- Operations: Azure Container Apps (dev and prod) with PostgreSQL on a shared VM, about $18/month, CI/CD, encrypted backups, monitoring.
 
 ## Should-have (ship if it fits)
 

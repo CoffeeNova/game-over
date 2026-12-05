@@ -1,6 +1,6 @@
 # ADR-0003: Single VM with Docker Compose on Azure
 
-Status: Accepted
+Status: Superseded by [ADR-0018](0018-azure-container-apps-shared-vm-postgresql.md)
 
 ## Context
 
