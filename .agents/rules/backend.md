@@ -16,7 +16,7 @@ paths: "src/Server/**, tests/Server/**, src/Shared/**"
 - Each module owns one PostgreSQL schema and its own `DbContext`. No cross-schema queries, no foreign keys across modules (reference by ID).
 - Family scope: every family-owned entity has `FamilyId`; apply EF Core global query filters and authorization handlers. Add a cross-family access test for every new endpoint.
 - Devices authenticate as devices; a device token may only touch its own family and its own device accounts.
-- Endpoints: minimal APIs or controllers under `/api/v1`, DTOs from `src/Shared/Contracts`. Validate input at the edge.
+- Endpoints: minimal APIs under `/api/v1`, DTOs from `src/Shared/Contracts`. Validate input at the edge with built-in minimal API validation (DataAnnotations on request records). Each module that maps endpoints calls `services.AddValidation()` in its own `Api` bootstrap: the host's call does not cover them ([validation across assemblies](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation#register-validation-across-assemblies)).
 - API contract ([ADR-0017](../../docs/architecture/decisions/0017-independent-web-panel.md)): a host build regenerates `src/Server/Host/openapi/gameover-api-v1.json`; commit it with every endpoint change. Within `/api/v1` only additive changes (new endpoints, optional request fields, response fields). Never call `MapOpenApi`: the document is not served at runtime.
 - SignalR messages are nudges only. Never send state that is not also available through REST.
 - Background jobs must be idempotent and safe with several API instances (database-based locking).

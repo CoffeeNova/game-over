@@ -101,6 +101,18 @@ Notes:
 - Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
 - After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
+### E01-F01-S06 Global exception handler
+Milestone: M1 | Status: Todo | Depends on: E01-F01-S02
+
+The host turns every unhandled exception into one log record and a generic `500` response, as [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes ("the global exception handler logs and returns 500").
+
+Acceptance criteria:
+- The host registers one exception handler (`AddExceptionHandler` and `UseExceptionHandler`, [handle errors](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api)); an unhandled exception in an endpoint returns `500` with `application/problem+json` and no exception type, message, or stack trace in the body, in every environment (test).
+- The exception is logged once, at error level, with a structured template and the request's trace ID; no request body or personal data (test with a captured logger).
+- A client that disconnected (`OperationCanceledException` with the request aborted) is not logged as an error (test).
+
+Notes: found in E02-F01-S01, where two concurrent registrations of the same new email produce a `500` with ASP.NET Core's default logging. Add a Production-environment variant of the registration log test (`RegistrationLoggingTests`) in this story.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 

@@ -5,4 +5,8 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\Shared\Contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Accounts\Passwords\common-passwords.txt" />
+    <InternalsVisibleTo Include="GameOver.Identity.UnitTests" />
+  </ItemGroup>
 </Project>

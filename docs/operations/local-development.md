@@ -59,6 +59,14 @@ $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Da
 dotnet run --project src/Server/Host/GameOver.Host
 ```
 
+Optional settings:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
+
+Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
+
 ## Add a migration
 
 Each module keeps its migrations in `src/Server/Modules/<Module>/GameOver.<Module>.Infrastructure/Persistence/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):

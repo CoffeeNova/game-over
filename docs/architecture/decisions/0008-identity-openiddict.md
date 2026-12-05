@@ -45,7 +45,7 @@ Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md
 5. **Unknown user codes**: for an unknown or expired user code the verification endpoint still returns a principal, only without claims. Check its `client_id` claim, as the OpenIddict samples do; otherwise sign-in fails with a 500.
 6. **Only S256**: the discovery document lists `plain` as a code challenge method. E02-F05-S02 removes it (`OpenIddictServerOptions.CodeChallengeMethods`).
 7. **Data Protection keys** (Identity cookie, antiforgery) must be persisted outside the container; the container logs a warning otherwise. E02-F05-S02 and the deployment stories.
-8. **Identity's default password rules** require digits and symbols; E02-F01-S01 has to switch them to length only.
+8. **Identity's default password rules** require digits and symbols; E02-F01-S01 has to switch them to length only. Resolved in E02-F01-S01: the built-in rules are made permissive and the product's own password validator applies the policy in [security-and-privacy](../security-and-privacy.md) section 4 (owner decision: not length only).
 
 ### Memory
 

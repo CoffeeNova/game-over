@@ -45,7 +45,17 @@ Principle: the **service** is the authority. Everything the child can touch (the
 
 ## 4. Authentication and authorization
 
-- Parent accounts: ASP.NET Core Identity. Email verification required before a family can be created. Password policy follows [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) guidance (length over complexity, check against breached password lists when a free source is available). Account lockout and rate limiting on login, registration, password reset.
+- Parent accounts: ASP.NET Core Identity. Email verification required before a family can be created. Account lockout and rate limiting on login, registration, password reset.
+- Password policy (one validator for every flow that sets a password): 8 to 128 Unicode characters (scalar values); below 15 at least one letter and one digit; not equal to the email; not on a list of 10,000 common passwords. Two owner decisions deviate from [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver):
+  - 8 characters are accepted without MFA (NIST allows 8 only when the password is part of MFA, and requires 15 for single-factor use).
+  - Below 15 characters a letter and a digit are required (NIST rules out composition requirements).
+  - Mitigations: the common-password list (now), account lockout (E02-F02-S01), a breached-password check (M2), MFA required for public launch (E02-F08).
+- Account enumeration on registration:
+  - New and existing emails get the same response (`202`, empty body), and a password is hashed on both paths.
+  - A minimum response time for accepted registrations is configurable (0 to 5 s) and **disabled by default** until E02-F01-S03 measures the right value on Azure.
+  - Residual risk until then: response time can reveal whether an account exists. Hashing on both paths narrows the gap but does not close it. No rate limiting exists today; E02-F02-S02 (M2) adds it to limit enumeration at scale.
+  - Residual risk once a floor is set: a request whose work takes longer than the floor can still reveal whether the account exists.
+- Account pre-hijacking: someone can register another person's email with a password they know, and the owner's later registration gets the same `202` while the owner's password is discarded. E02-F01-S02 (email verification) must make sure such a password is never activated ([Sudhodanan and Paverd, USENIX Security 2022](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)).
 - External login: Google and Microsoft through ASP.NET Core Identity external providers. Auto-linking to an existing account only when the provider reports a verified, matching email. Account recovery is mandatory: email reset, external provider, or the second Admin.
 - Token issuance: OpenIddict inside the API. Short-lived access tokens, rotating refresh tokens with reuse detection.
   - Web panel: backend for frontend ([ADR-0016](decisions/0016-web-panel-bff.md)). The panel host signs in as a confidential client with authorization code and PKCE and keeps all tokens in its encrypted HttpOnly, Secure, SameSite=Strict session cookie; no token is ever readable by browser scripts. API and hub calls go through the panel host, which adds the access token. CSRF protection: SameSite=Strict plus a required custom request header.

@@ -67,6 +67,7 @@ internal static class HostBootstrap
                 .AddNotificationsModule()
                 .AddRealtimeModule();
 
+            services.AddProblemDetails();
             services.AddGameOverOpenApi();
             services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
             return services;

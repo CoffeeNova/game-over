@@ -37,6 +37,14 @@ License check (E01-F04-S04, verified 2026-12-03 from NuGet license metadata): nu
 
 Container images (E01-F04-S05, verified 2026-12-03 from GitHub license metadata): Grype (Apache-2.0), `anchore/scan-action` (MIT), `docker/setup-buildx-action`, `docker/build-push-action`, `docker/login-action` (Apache-2.0); base images `mcr.microsoft.com/dotnet/sdk` and `mcr.microsoft.com/dotnet/aspnet` (.NET under MIT, on Ubuntu packages under their own open-source licenses).
 
+## Shipped data files
+
+Third-party data shipped in an artifact follows the same allowlist. The CI license check reads only NuGet packages, so these files are checked by hand when added or updated.
+
+| File | Source | License |
+|---|---|---|
+| [`common-passwords.txt`](../../../src/Server/Modules/Identity/GameOver.Identity.Application/Accounts/Passwords/common-passwords.txt), embedded in `GameOver.Identity.Application` | SecLists [`xato-net-10-million-passwords-100000.txt`](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt) at commit `66fffe1`, filtered to 10,000 entries (E02-F01-S01, verified 2026-12-05) | [MIT](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/LICENSE), Copyright (c) 2018 Daniel Miessler; the notice is in the file header |
+
 ## License check
 
 - The CI job `Licenses` (`.github/workflows/ci.yml`) runs the .NET local tool [nuget-license](https://github.com/sensslen/nuget-license) on every NuGet package of `GameOver.slnx`, including transitive packages, test-only packages, analyzers, and source generators (owner decision: every package, so nobody has to judge what ships). A license outside the allowlist fails the pull request. The job summary lists all packages with their licenses. Local command: [local development](../../operations/local-development.md#check-dependency-licenses).

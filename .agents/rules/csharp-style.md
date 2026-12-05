@@ -38,6 +38,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Structure
 
 - Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014). Exception: Mediator handlers are `public sealed` (ADR-0014).
+- Never make a type or member more visible only for tests. Give the test project access with `<InternalsVisibleTo Include="<TestAssembly>" />` in the production project file (owner decision).
 - Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
 - Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
 - No reflection (`MakeGenericType`, `MakeGenericMethod`, `Activator.CreateInstance`, `GetMethod`/`GetProperty` plus `Invoke`, `dynamic`, runtime type scanning) when a typed alternative exists: generics, a typed registration helper (for example `services.AddDomainEventHandler<TEvent, THandler>()`), keyed services, or a source generator. Framework internals (DI, EF Core, ASP.NET Core) are exempt. If reflection is unavoidable, keep it in one place and state the reason in a comment.
@@ -50,7 +51,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 ## Methods
 
-- Size: aim for 10 lines between the braces of a method (after CSharpier), never more than 15. Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
+- Size: aim for 10 lines between the braces of a method (after CSharpier), usually no more than 15. A small overrun (a few lines, rarely more) is acceptable when splitting would hurt readability (owner decision). Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
 - Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
 - Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
 - Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.

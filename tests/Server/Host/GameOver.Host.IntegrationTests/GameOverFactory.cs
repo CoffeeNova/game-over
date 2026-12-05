@@ -10,11 +10,17 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
 {
     private readonly string? _connectionString;
     private readonly Action<IServiceCollection>? _configureServices;
+    private readonly IReadOnlyDictionary<string, string?>? _settings;
 
-    public GameOverFactory(string? connectionString, Action<IServiceCollection>? configureServices = null)
+    public GameOverFactory(
+        string? connectionString,
+        Action<IServiceCollection>? configureServices = null,
+        IReadOnlyDictionary<string, string?>? settings = null
+    )
     {
         _connectionString = connectionString;
         _configureServices = configureServices;
+        _settings = settings;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -26,6 +32,9 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
                 configuration.AddInMemoryCollection([new("Database:ConnectionString", _connectionString)])
             );
         }
+
+        if (_settings is not null)
+            builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(_settings));
 
         if (_configureServices is not null)
             builder.ConfigureTestServices(_configureServices);

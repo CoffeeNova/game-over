@@ -34,7 +34,7 @@ Code shared by several modules lives in building-block projects, one per layer, 
 | `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
 | `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
 | `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`) | `BuildingBlocks.Application` |
-| `GameOver.BuildingBlocks.Api` | Validation endpoint filter, shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
+| `GameOver.BuildingBlocks.Api` | Shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
 
 Rules:
 
@@ -98,7 +98,7 @@ Inside `Application`, folders follow use cases, not technical layers: `Pairing/P
 - Command and query results are unions per [ADR-0013](0013-expected-errors-as-unions.md).
 - Pipeline behaviors: logging for all requests; a transaction behavior for commands that calls `IUnitOfWork.SaveChanges` when the handler returns a success case and skips it when it returns an error. Errors are recognized through a marker interface `IError` implemented by every error record (`response is IUnion { Value: IError }`).
 - Each module's `IUnitOfWork` is a keyed service. The key is the module's Application assembly name, exposed as `<Module>Module.Key`; the transaction behavior resolves it from the command's assembly. A command from an assembly without a registered unit of work throws `InvalidOperationException` (programmer error).
-- Input validation runs in an endpoint filter before the command is sent, not in a pipeline behavior, so validation failures stay union values.
+- Input validation runs at the endpoint before the command is sent (built-in minimal API validation, see Open points resolved in E02-F01-S01), not in a pipeline behavior.
 
 ### Persistence
 
@@ -229,7 +229,7 @@ How the tests work:
 
 ## Open points resolved in E01-F01-S02
 
-- **Internal handlers across assemblies: not possible.** With `internal sealed class PingHandler` in `GameOver.Devices.Application`, the host's generated `Mediator.g.cs` fails with CS0122 (`'PingHandler' is inaccessible due to its protection level`). Handlers are `public sealed`; `InternalsVisibleTo` is reserved for unit test projects. E01-F01-S04 adds the rule that handlers are not referenced outside their module.
+- **Internal handlers across assemblies: not possible.** With `internal sealed class PingHandler` in `GameOver.Devices.Application`, the host's generated `Mediator.g.cs` fails with CS0122 (`'PingHandler' is inaccessible due to its protection level`). Handlers are `public sealed`; `InternalsVisibleTo` is reserved for test projects (unit tests; since E02-F01-S01 also integration tests, so that types such as `ParentUser` are not made `public` only for tests). E01-F01-S04 adds the rule that handlers are not referenced outside their module.
 - **Error detection in the transaction behavior: works.** `response is IUnion { Value: IError }` detects the error case of any C# 15 union generically ([union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)); covered by `TransactionBehaviorTests` and `MediatorPipelineTests`.
 - **Mediator.Abstractions 3.0.2 on `net11.0`: works.** Build and the `PingCommand` pipeline test pass on Windows and Linux.
 - **Domain events through a Mediator wrapper: not possible.** The owner chose a generic `DomainEventNotification<TEvent> : INotification` to keep `Domain` free of Mediator. Mediator does not support generic notifications ([README, section 6](https://github.com/martinothamar/Mediator#6-differences-from-mediatr)): handlers for the closed wrapper are not registered, and scanning the open wrapper produces uncompilable generated code. The owner chose an own dispatcher instead (`IDomainEventHandler<TEvent>`, `DomainEventDispatcher`), covered by `UnitOfWorkTests`.
@@ -239,3 +239,9 @@ How the tests work:
 - **ArchUnitNET 0.13.5 reads the .NET 11 server assemblies, including C# 15 unions: works.** Calls to methods of libraries that are not loaded (EF Core, Ardalis.Specification) are visible as method-call dependencies, so `IgnoreQueryFilters` calls are found by method name without loading those libraries.
 - **Generated Mediator code in the host: exempt by attribute.** The generator emits the handler registration into namespace `Microsoft.Extensions.DependencyInjection`, not only `Mediator`, so the handler rule exempts host-assembly types (and their nested types) marked `[GeneratedCode("Mediator.SourceGenerator", ...)]` instead of a namespace.
 - **Cross-family jobs: the `IgnoreQueryFilters` ban has no exemption yet.** The story of the first such job adds a narrow named exemption and a fixture (see Family isolation).
+
+## Open points resolved in E02-F01-S01
+
+- **Identity port pattern.** `ParentUser : IdentityUser<Guid>` stays in `Identity.Infrastructure`. `Identity.Application` defines the port `IParentAccounts`, and `Infrastructure` implements it over `UserManager` and `IPasswordHasher`. The password rules are a pure `PasswordPolicy` in `Application`; an `IPasswordValidator<ParentUser>` in `Infrastructure` adapts it to Identity, so every Identity flow applies the same rules.
+- **Identity writes go through the unit of work.** The user store (`UnitOfWorkUserStore`) sets `AutoSaveChanges = false`, so every `UserManager` write, not only user creation, is committed by the module's `IUnitOfWork`. Code that writes through `UserManager` outside a command, or in a command that returns an error, calls `SaveChanges` itself.
+- **Edge validation: built-in minimal API validation.** The validation endpoint filter is the framework's, added by `AddValidation()`; `BuildingBlocks.Api` has no validation filter of its own. The source generator creates metadata only for the assembly where `AddValidation()` is called ([validation across assemblies](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation#register-validation-across-assemblies)), so each module `Api` calls it in its own bootstrap; a call in the host alone left invalid requests unvalidated. `[ValidatableType]` on the request record in `GameOver.Shared.Contracts` failed the build with ASP0038, because that project has no `AddValidation()` call ([ASP0038](https://learn.microsoft.com/en-us/aspnet/core/diagnostics/asp0038)). The host calls `AddProblemDetails()`, so the `400` is sent as `application/problem+json`.
