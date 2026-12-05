@@ -11,9 +11,6 @@ namespace GameOver.Shared.Theming.Themes;
 /// </summary>
 internal static partial class ThemeLoader
 {
-    private const string SchemaProperty = "$schema";
-    private const string TokensProperty = "tokens";
-
     private static readonly JsonDocumentOptions _options = new()
     {
         AllowTrailingCommas = false,
@@ -25,16 +22,8 @@ internal static partial class ThemeLoader
         StringComparer.Ordinal
     );
 
-    private static readonly HashSet<string> _genericFamilies =
-    [
-        with(StringComparer.Ordinal),
-        "sans-serif",
-        "serif",
-        "monospace",
-        "system-ui",
-    ];
-
-    private static readonly string[] _shadowProperties = ["x", "y", "blur", "spread", "color"];
+    private static readonly string _shadowPropertyList = string.Join(", ", ShadowProperties.All);
+    private static readonly string _shadowLengthList = string.Join(", ", ShadowProperties.Lengths);
 
     public static ThemeLoadResult Load(string themeId, string json)
     {
@@ -79,7 +68,11 @@ internal static partial class ThemeLoader
         if (root.ValueKind != JsonValueKind.Object)
         {
             issues.Add(
-                Issue(ThemeErrorCodes.InvalidStructure, null, "The file must be a JSON object with a 'tokens' object.")
+                Issue(
+                    ThemeErrorCodes.InvalidStructure,
+                    null,
+                    $"The file must be a JSON object with a '{ThemeFile.TokensProperty}' object."
+                )
             );
             return null;
         }
@@ -99,9 +92,9 @@ internal static partial class ThemeLoader
 
             switch (property.Name)
             {
-                case SchemaProperty when property.Value.ValueKind == JsonValueKind.String:
+                case ThemeFile.SchemaProperty when property.Value.ValueKind == JsonValueKind.String:
                     break;
-                case TokensProperty when property.Value.ValueKind == JsonValueKind.Object:
+                case ThemeFile.TokensProperty when property.Value.ValueKind == JsonValueKind.Object:
                     seenTokensProperty = true;
                     tokens = ReadTokens(property.Value, issues);
                     break;
@@ -110,7 +103,7 @@ internal static partial class ThemeLoader
                         Issue(
                             ThemeErrorCodes.InvalidStructure,
                             null,
-                            $"Unexpected top-level property '{property.Name}' or wrong type; allowed are '$schema' (string) and 'tokens' (object)."
+                            $"Unexpected top-level property '{property.Name}' or wrong type; allowed are '{ThemeFile.SchemaProperty}' (string) and '{ThemeFile.TokensProperty}' (object)."
                         )
                     );
                     break;
@@ -118,7 +111,15 @@ internal static partial class ThemeLoader
         }
 
         if (!seenTokensProperty && !issues.Any(issue => issue.Code == ThemeErrorCodes.InvalidStructure))
-            issues.Add(Issue(ThemeErrorCodes.InvalidStructure, null, "The file must contain a 'tokens' object."));
+        {
+            issues.Add(
+                Issue(
+                    ThemeErrorCodes.InvalidStructure,
+                    null,
+                    $"The file must contain a '{ThemeFile.TokensProperty}' object."
+                )
+            );
+        }
 
         return tokens;
     }
@@ -215,20 +216,23 @@ internal static partial class ThemeLoader
     private static TokenValue? ReadFontWeight(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
     {
         if (element.ValueKind != JsonValueKind.Number)
-            return WrongType(definition, "a number from 100 to 900", issues);
+            return WrongType(definition, $"a number from {FontWeightValue.Min} to {FontWeightValue.Max}", issues);
 
-        if (element.TryGetInt32(out var weight) && weight is >= 100 and <= 900 && weight % 100 == 0)
+        if (element.TryGetInt32(out var weight) && IsFontWeight(weight))
             return new FontWeightValue(weight);
 
         issues.Add(
             Issue(
                 ThemeErrorCodes.InvalidValue,
                 definition.Name,
-                $"{element.GetRawText()} is not a font weight; use 100, 200, ..., 900."
+                $"{element.GetRawText()} is not a font weight; use {FontWeightValue.Min}, {FontWeightValue.Min + FontWeightValue.Step}, ..., {FontWeightValue.Max}."
             )
         );
         return null;
     }
+
+    private static bool IsFontWeight(int weight) =>
+        weight is >= FontWeightValue.Min and <= FontWeightValue.Max && weight % FontWeightValue.Step == 0;
 
     private static TokenValue? ReadFontFamily(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
     {
@@ -240,7 +244,7 @@ internal static partial class ThemeLoader
             return InvalidFontFamily(definition, "it must be a non-empty array of strings", issues);
 
         var names = entries.Select(entry => entry.GetString()!).ToList();
-        var generic = _genericFamilies.Contains(names[^1]) ? names[^1] : null;
+        var generic = GenericFontFamilies.All.Contains(names[^1]) ? names[^1] : null;
         if (generic is not null)
             names.RemoveAt(names.Count - 1);
 
@@ -253,7 +257,7 @@ internal static partial class ThemeLoader
             );
         }
 
-        if (names.Any(_genericFamilies.Contains))
+        if (names.Any(GenericFontFamilies.All.Contains))
             return InvalidFontFamily(definition, "a generic family is allowed only as the last entry", issues);
 
         if (names.Any(name => !SafeFontNamePattern().IsMatch(name)))
@@ -271,36 +275,38 @@ internal static partial class ThemeLoader
     private static TokenValue? ReadShadow(TokenDefinition definition, JsonElement element, List<ThemeIssue> issues)
     {
         if (element.ValueKind != JsonValueKind.Object)
-            return WrongType(definition, "an object with x, y, blur, spread, color", issues);
+            return WrongType(definition, $"an object with {_shadowPropertyList}", issues);
 
         var properties = element.EnumerateObject().ToList();
         var names = properties.Select(property => property.Name).ToList();
-        if (names.Count != _shadowProperties.Length || !_shadowProperties.All(names.Contains))
-            return InvalidShadow(definition, "it must have exactly the properties x, y, blur, spread, color", issues);
+        if (names.Count != ShadowProperties.All.Count || !ShadowProperties.All.All(names.Contains))
+            return InvalidShadow(definition, $"it must have exactly the properties {_shadowPropertyList}", issues);
 
         var values = properties.ToDictionary(
             property => property.Name,
             property => property.Value,
             StringComparer.Ordinal
         );
-        var finiteNumbers = _shadowProperties[..4]
-            .All(name => values[name].ValueKind == JsonValueKind.Number && double.IsFinite(values[name].GetDouble()));
+        var finiteNumbers = ShadowProperties.Lengths.All(name =>
+            values[name].ValueKind == JsonValueKind.Number && double.IsFinite(values[name].GetDouble())
+        );
         if (!finiteNumbers)
-            return InvalidShadow(definition, "x, y, blur, spread must be finite numbers of pixels", issues);
+            return InvalidShadow(definition, $"{_shadowLengthList} must be finite numbers of pixels", issues);
 
-        var blur = values["blur"].GetDouble();
+        var blur = values[ShadowProperties.Blur].GetDouble();
         if (blur < 0)
-            return InvalidShadow(definition, "blur must be zero or more", issues);
+            return InvalidShadow(definition, $"{ShadowProperties.Blur} must be zero or more", issues);
 
-        var color = values["color"].ValueKind == JsonValueKind.String ? ParseColor(values["color"].GetString()!) : null;
+        var colorElement = values[ShadowProperties.Color];
+        var color = colorElement.ValueKind == JsonValueKind.String ? ParseColor(colorElement.GetString()!) : null;
         if (color is null)
-            return InvalidShadow(definition, "color must be '#RRGGBB' or '#RRGGBBAA'", issues);
+            return InvalidShadow(definition, $"{ShadowProperties.Color} must be '#RRGGBB' or '#RRGGBBAA'", issues);
 
         return new ShadowValue(
-            values["x"].GetDouble(),
-            values["y"].GetDouble(),
+            values[ShadowProperties.X].GetDouble(),
+            values[ShadowProperties.Y].GetDouble(),
             blur,
-            values["spread"].GetDouble(),
+            values[ShadowProperties.Spread].GetDouble(),
             color
         );
     }

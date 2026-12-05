@@ -11,10 +11,7 @@ internal static class CssEmitter
     public static string Emit(Theme theme)
     {
         var builder = new StringBuilder();
-        builder.Append(
-            CultureInfo.InvariantCulture,
-            $"/* Generated from themes/{theme.Id}.json by GameOver.Shared.Theming. Do not edit. */\n"
-        );
+        builder.Append(CultureInfo.InvariantCulture, $"/* {GeneratedNotice.ForTheme(theme.Id)} */\n");
         builder.Append(CultureInfo.InvariantCulture, $"[data-theme=\"{theme.Id}\"] {{\n");
         foreach (var token in theme.Tokens)
             builder.Append(CultureInfo.InvariantCulture, $"    {token.Definition.CssName}: {Value(token.Value)};\n");

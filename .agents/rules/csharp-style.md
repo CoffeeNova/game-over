@@ -55,6 +55,15 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - No `Async` suffix on methods returning `Task` or `ValueTask` (`GetCustomers`, not `GetCustomersAsync`). Keep the suffix only when overriding or implementing a framework member that has it (`ExecuteAsync`).
 - `CancellationToken cancellationToken` is the last parameter of every asynchronous method and is passed to every call that accepts it.
 
+## Constants
+
+- Name a literal with a `const` (or a `static readonly` member for values that cannot be `const`, such as sets) when it is used in more than one place, or when it is part of a contract: file format property names, error codes, CLI options, configuration keys, header or claim names, limits that are both checked and reported.
+- Place the constant at the narrowest level that covers every use: `private const` when one class uses it; on the type it describes when it is a property of that type (`FontWeightValue.Min`); an `internal static class` named after the concept (`ThemeFile`, `ShadowProperties`, `ThemeErrorCodes`) in the folder of the code that owns it when several classes of the project use it. `public` only when it is part of the public surface (see Structure).
+- Group related constants in one static class. When code checks membership, expose the group as a read-only collection next to the constants (`GenericFontFamilies.All`), not as a copy in the consumer.
+- Build derived text (usage strings, error messages, references) from the constants with interpolation, so it cannot drift from the values.
+- Keep a literal when it is used once and its meaning is obvious at the call site: well-known vocabulary written by a single serializer (JSON Schema keywords, XAML element names), lookup tables in a `switch` expression, format strings, log message templates.
+- Tests assert contract values (error codes, generated output, CLI arguments) with literals, not with the production constants, so a wrong constant fails a test.
+
 ## Logging
 
 - Structured templates with named placeholders: `_logger.LogError(ex, "{OperationName} operation failed.", nameof(PairDevice));`. Never interpolate values into the message. Never log personal data.

@@ -18,10 +18,7 @@ internal static class AxamlEmitter
         builder.Append(
             "<ResourceDictionary xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">\n"
         );
-        builder.Append(
-            CultureInfo.InvariantCulture,
-            $"  <!-- Generated from themes/{theme.Id}.json by GameOver.Shared.Theming. Do not edit. -->\n"
-        );
+        builder.Append(CultureInfo.InvariantCulture, $"  <!-- {GeneratedNotice.ForTheme(theme.Id)} -->\n");
         foreach (var token in theme.Tokens)
         {
             foreach (var line in Resources(token))

@@ -15,8 +15,13 @@ internal static class GeneratorCommand
     private const int Success = 0;
     private const int InvalidTheme = 1;
     private const int UsageError = 2;
-    private const string SchemaFileName = "theme.schema.json";
-    private const string Usage = "Usage: --themes <directory> --format css|axaml --out <directory>";
+    private const string ThemesOption = "--themes";
+    private const string FormatOption = "--format";
+    private const string OutputOption = "--out";
+    private const string CssFormat = "css";
+    private const string AxamlFormat = "axaml";
+    private const string Usage =
+        $"Usage: {ThemesOption} <directory> {FormatOption} {CssFormat}|{AxamlFormat} {OutputOption} <directory>";
 
     private static readonly UTF8Encoding _utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -28,8 +33,8 @@ internal static class GeneratorCommand
 
         Func<Theme, string>? emit = options.Format switch
         {
-            "css" => CssEmitter.Emit,
-            "axaml" => AxamlEmitter.Emit,
+            CssFormat => CssEmitter.Emit,
+            AxamlFormat => AxamlEmitter.Emit,
             _ => null,
         };
         if (emit is null)
@@ -64,7 +69,9 @@ internal static class GeneratorCommand
     {
         var files = Directory
             .GetFiles(directory, "*.json")
-            .Where(file => !string.Equals(Path.GetFileName(file), SchemaFileName, StringComparison.OrdinalIgnoreCase))
+            .Where(file =>
+                !string.Equals(Path.GetFileName(file), ThemeFile.SchemaFileName, StringComparison.OrdinalIgnoreCase)
+            )
             .Order(StringComparer.Ordinal);
 
         List<Theme> themes = [];
@@ -110,16 +117,16 @@ internal static class GeneratorCommand
 
         return
             values.Count == 3
-            && values.TryGetValue("--themes", out var themes)
-            && values.TryGetValue("--format", out var format)
-            && values.TryGetValue("--out", out var output)
+            && values.TryGetValue(ThemesOption, out var themes)
+            && values.TryGetValue(FormatOption, out var format)
+            && values.TryGetValue(OutputOption, out var output)
             ? new Options(themes, format, output)
             : null;
     }
 
     private static int Fail(TextWriter error, string message)
     {
-        error.WriteLine($"GameOver.Shared.Theming: error {ThemeErrorCodes.UsageError}: {message}");
+        error.WriteLine($"{GeneratedNotice.GeneratorName}: error {ThemeErrorCodes.UsageError}: {message}");
         return UsageError;
     }
 

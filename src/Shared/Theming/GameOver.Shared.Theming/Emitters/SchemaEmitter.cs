@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using GameOver.Shared.Theming.Themes;
 using GameOver.Shared.Theming.Tokens;
 
 namespace GameOver.Shared.Theming.Emitters;
@@ -10,6 +11,13 @@ namespace GameOver.Shared.Theming.Emitters;
 /// </summary>
 internal static class SchemaEmitter
 {
+    private const string Definitions = "$defs";
+    private const string ColorDefinition = "color";
+    private const string DimensionDefinition = "dimension";
+    private const string FontFamilyDefinition = "fontFamily";
+    private const string FontWeightDefinition = "fontWeight";
+    private const string ShadowDefinition = "shadow";
+
     public static string Emit()
     {
         using var stream = new MemoryStream();
@@ -30,13 +38,13 @@ internal static class SchemaEmitter
             writer.WriteString("title", "Game Over theme");
             writer.WriteString(
                 "description",
-                "Generated from the token catalog in GameOver.Shared.Theming. Do not edit. See docs/architecture/theming.md."
+                $"Generated from the token catalog in {GeneratedNotice.GeneratorName}. Do not edit. See docs/architecture/theming.md."
             );
             writer.WriteString("type", "object");
             writer.WriteBoolean("additionalProperties", false);
-            WriteStrings(writer, "required", ["tokens"]);
+            WriteStrings(writer, "required", [ThemeFile.TokensProperty]);
             writer.WriteStartObject("properties");
-            writer.WriteStartObject("$schema");
+            writer.WriteStartObject(ThemeFile.SchemaProperty);
             writer.WriteString("type", "string");
             writer.WriteEndObject();
             WriteTokens(writer);
@@ -50,7 +58,7 @@ internal static class SchemaEmitter
 
     private static void WriteTokens(Utf8JsonWriter writer)
     {
-        writer.WriteStartObject("tokens");
+        writer.WriteStartObject(ThemeFile.TokensProperty);
         writer.WriteString("type", "object");
         writer.WriteBoolean("additionalProperties", false);
         WriteStrings(writer, "required", TokenCatalog.Tokens.Select(token => token.Name));
@@ -58,7 +66,7 @@ internal static class SchemaEmitter
         foreach (var token in TokenCatalog.Tokens)
         {
             writer.WriteStartObject(token.Name);
-            writer.WriteString("$ref", "#/$defs/" + DefinitionName(token.Type));
+            writer.WriteString("$ref", Reference(DefinitionName(token.Type)));
             writer.WriteEndObject();
         }
 
@@ -68,19 +76,19 @@ internal static class SchemaEmitter
 
     private static void WriteDefinitions(Utf8JsonWriter writer)
     {
-        writer.WriteStartObject("$defs");
+        writer.WriteStartObject(Definitions);
 
-        writer.WriteStartObject("color");
+        writer.WriteStartObject(ColorDefinition);
         writer.WriteString("type", "string");
         writer.WriteString("pattern", "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
         writer.WriteEndObject();
 
-        writer.WriteStartObject("dimension");
+        writer.WriteStartObject(DimensionDefinition);
         writer.WriteString("type", "number");
         writer.WriteNumber("minimum", 0);
         writer.WriteEndObject();
 
-        writer.WriteStartObject("fontFamily");
+        writer.WriteStartObject(FontFamilyDefinition);
         writer.WriteString("type", "array");
         writer.WriteNumber("minItems", 1);
         writer.WriteStartObject("items");
@@ -89,24 +97,24 @@ internal static class SchemaEmitter
         writer.WriteEndObject();
         writer.WriteEndObject();
 
-        writer.WriteStartObject("fontWeight");
+        writer.WriteStartObject(FontWeightDefinition);
         writer.WriteStartArray("enum");
-        for (var weight = 100; weight <= 900; weight += 100)
+        for (var weight = FontWeightValue.Min; weight <= FontWeightValue.Max; weight += FontWeightValue.Step)
             writer.WriteNumberValue(weight);
         writer.WriteEndArray();
         writer.WriteEndObject();
 
-        writer.WriteStartObject("shadow");
+        writer.WriteStartObject(ShadowDefinition);
         writer.WriteString("type", "object");
         writer.WriteBoolean("additionalProperties", false);
-        WriteStrings(writer, "required", ["x", "y", "blur", "spread", "color"]);
+        WriteStrings(writer, "required", ShadowProperties.All);
         writer.WriteStartObject("properties");
-        WriteNumberProperty(writer, "x", minimum: null);
-        WriteNumberProperty(writer, "y", minimum: null);
-        WriteNumberProperty(writer, "blur", minimum: 0);
-        WriteNumberProperty(writer, "spread", minimum: null);
-        writer.WriteStartObject("color");
-        writer.WriteString("$ref", "#/$defs/color");
+        WriteNumberProperty(writer, ShadowProperties.X, minimum: null);
+        WriteNumberProperty(writer, ShadowProperties.Y, minimum: null);
+        WriteNumberProperty(writer, ShadowProperties.Blur, minimum: 0);
+        WriteNumberProperty(writer, ShadowProperties.Spread, minimum: null);
+        writer.WriteStartObject(ShadowProperties.Color);
+        writer.WriteString("$ref", Reference(ColorDefinition));
         writer.WriteEndObject();
         writer.WriteEndObject();
         writer.WriteEndObject();
@@ -117,13 +125,15 @@ internal static class SchemaEmitter
     private static string DefinitionName(TokenType type) =>
         type switch
         {
-            TokenType.Color => "color",
-            TokenType.Dimension or TokenType.Radius => "dimension",
-            TokenType.FontFamily => "fontFamily",
-            TokenType.FontWeight => "fontWeight",
-            TokenType.Shadow => "shadow",
+            TokenType.Color => ColorDefinition,
+            TokenType.Dimension or TokenType.Radius => DimensionDefinition,
+            TokenType.FontFamily => FontFamilyDefinition,
+            TokenType.FontWeight => FontWeightDefinition,
+            TokenType.Shadow => ShadowDefinition,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown token type."),
         };
+
+    private static string Reference(string definition) => $"#/{Definitions}/{definition}";
 
     private static void WriteNumberProperty(Utf8JsonWriter writer, string name, int? minimum)
     {
