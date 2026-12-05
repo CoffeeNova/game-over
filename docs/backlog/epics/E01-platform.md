@@ -1,20 +1,20 @@
 # E01 Platform foundation
 
-Goal: a repository, build, and hosting platform that one developer and AI agents can work in safely, within $15/month.
+Goal: a repository, build, and hosting platform that one developer and AI agents can work in safely, within $20/month for dev and prod ([ADR-0018](../../architecture/decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
 
 Architecture: [overview](../../architecture/overview.md), [deployment](../../architecture/deployment.md), [cost model](../../architecture/cost-model.md).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
 | E01-F01 | Solution skeleton | `.editorconfig`, solution and project structure per the repository layout, module skeletons, shared projects, architecture tests that enforce module boundaries, AGENTS.md commands | MVP | Must | |
-| E01-F02 | Memory footprint spike | Run the full stack (Caddy, API with Identity, OpenIddict, SignalR, PostgreSQL) on a 1 GiB ARM64 VM under simulated load of 10 families; record results in the cost model; escalate to owner if it does not fit | MVP | Must | E01-F01 |
+| E01-F02 | Hosting cost and sizing spike | Run the API in the dev Container Apps environment at min 1 replica under simulated load of 10 families for at least 3 days; record billed meters, peak memory, p95 latency, and panel cold start in the cost model; escalate to owner if prod plus dev exceed $20/month; must finish before prod is created | MVP | Must | E01-F05, E01-F06, E11-F01, E06-F06, E09-F11 |
 | E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
 | E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry, OpenAPI contract check | MVP | Must | E01-F01 |
-| E01-F05 | Azure infrastructure | Bicep for VM, disk, IP, NSG, storage account in West Europe; cloud-init with Docker, swap, firewall, unattended upgrades, SSH hardening | MVP | Must | E01-F02 |
-| E01-F06 | Deployment pipeline | Deploy on merge to main over SSH, migration job before API start, smoke test, rollback to previous image tag without down migrations (backward-compatible migrations, ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
-| E01-F07 | Backups and restore | Nightly encrypted `pg_dump` to Blob Storage, 14-day retention, documented and tested restore | MVP | Must | E01-F05 |
-| E01-F08 | Observability | Structured logs without personal data, health endpoints, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
-| E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
+| E01-F05 | Azure infrastructure | Bicep for `gameover-dev` and `gameover-prod` in North Europe (Container Apps environment, apps, jobs, Key Vault, managed identity, Log Analytics, Application Insights, backup storage in prod), budgets; runbook for `proxy_group` and the VM (NSG rules, DNS label, PostgreSQL compose in `deploy/vm/`, CA and certificates, databases and roles) per ADR-0018. Verify that the environment's outbound IPs fall inside the NSG service tag `AzureCloud.NorthEurope` (widen to `AzureCloud` if not) and check the ingestion of the existing `DefaultWorkspace-...-NEU`, which shares the free 5 GB log allowance. Only dev is provisioned at first; the prod resource group is deployed before the first external family joins, after E01-F02-S01, never earlier | MVP | Must | E01-F04 |
+| E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
+| E01-F07 | Backups and restore | Nightly `backup` job in prod: encrypted `pg_dump` to Blob Storage, 14-day lifecycle plus 7-day soft delete (fully gone within 21 days); monthly restore test into `gameover_restore_test`, never into dev | MVP | Must | E01-F05 |
+| E01-F08 | Observability | OpenTelemetry SDK with the exporter chosen in the host composition, Application Insights with daily caps, structured logs without personal data, health probes, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
+| E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets and certificates, VM-side and `proxy_group` setup, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
 
 ## Stories
 
@@ -101,18 +101,18 @@ Notes:
 - Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
 - After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
-### E01-F02-S01 Memory footprint spike
-Milestone: M0 | Status: Todo | Depends on: E01-F04-S05, E02-F05-S01
+### E01-F02-S01 Hosting cost and sizing spike
+Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
-Prove that the full stack fits a 1 GiB ARM64 VM, or escalate early.
+Measure what the prod topology of [ADR-0018](../../architecture/decisions/0018-azure-container-apps-shared-vm-postgresql.md) costs and needs before prod is created, or escalate early.
 
 Acceptance criteria:
-- Temporary Standard_B2pts_v2 VM in West Europe runs Caddy, the API (Identity, OpenIddict, SignalR enabled), the panel host (`web`, [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md); a minimal ASP.NET Core host with cookie authentication and YARP is enough if E09-F11 is not done yet), and PostgreSQL with tuned settings and container memory limits.
-- A load script simulates 70 SignalR connections, a device sync every 5 minutes per device, and parent panel requests, for at least 1 hour.
-- Peak and steady memory per container, swap usage, and p95 API latency recorded in `docs/architecture/cost-model.md` section 3.
-- Outcome recorded: fits, or does not fit with options for the owner. The VM is deleted after the spike.
+- The dev environment runs `api` (0.25 vCPU / 0.5 GiB) temporarily at min 1 replica, `web` at min 0, against `gameover_dev` on the VM over TLS with client certificates.
+- A load script simulates 70 SignalR connections, a device sync every 5 minutes per device, and parent panel requests, for at least 3 days.
+- Recorded in `docs/architecture/cost-model.md` section 3: billed Container Apps meters per day (active versus idle vCPU and memory), peak API memory, p95 API latency including the database round trip, panel cold start time.
+- Outcome recorded: projected prod plus dev at most $20/month goes ahead; otherwise options for the owner (App Service B1 fallback or a change to the client connection model). `api` in dev is set back to min 0 afterwards.
 
-Notes: spike code lives in `spikes/memory/` and is not production code.
+Notes: spike code lives in `spikes/hosting/` and is not production code. Must finish before prod is created. Replaces the earlier 1 GiB VM memory spike (ADR-0003, superseded).
 
 ### E01-F03-S01 Development compose stack
 Milestone: M0 | Status: Done | Depends on: E01-F01-S02

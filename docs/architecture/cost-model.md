@@ -1,52 +1,76 @@
 # Cost Model
 
-Budget: **<= $15/month total** for hosting at <= 10 families. Any new paid resource requires owner approval and an update to this file.
+Budget: **at most $20/month for all Game Over resources (dev and prod together)** at <= 10 families. Any new paid resource requires owner approval and an update to this file.
 
-Prices are pay-as-you-go list prices, region West Europe, retrieved 2026-11-29 from the [Azure Retail Prices API](https://prices.azure.com/api/retail/prices). Monthly values are computed with 730 hours per month.
+The Azure subscription is a Visual Studio Professional subscription with $50/month credit and a spending limit: when the credit is used up, all resources stop until the next billing month ([docs](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/spending-limit)). The owner's personal VM shares the credit, so Game Over must stay within its budget to keep a margin. Hosting design: [ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md).
 
-## 1. Hosting (MVP)
+Prices are pay-as-you-go list prices, region North Europe, retrieved 2026-12-05 from the [Azure Retail Prices API](https://prices.azure.com/api/retail/prices). Monthly values are computed with 730 hours per month.
 
-| Item | Unit price | Monthly |
+## 1. Hosting
+
+| Item | Calculation | $/month |
 |---|---|---|
-| VM Standard_B2pts_v2 (ARM64, 2 vCPU, 1 GiB RAM), Linux | $0.0096/hour | $7.01 |
-| OS disk Standard SSD E4 (32 GiB) | $2.40/month | $2.40 |
-| Static public IPv4 (Standard) | $0.005/hour | $3.65 |
-| Outbound data transfer, first 100 GB | $0 | $0 |
-| Blob Storage Hot LRS for encrypted backups (~1-2 GB) | ~$0.02/GB-month | ~$0.05 |
-| Container images on GitHub Container Registry | $0: public packages are free; container storage and bandwidth are currently free ([GitHub Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages), retrieved 2026-12-03) | $0 |
-| Transactional email (free tier of a provider, to be selected) | $0 (not verified) | $0 |
-| **Total Azure** | | **~$13.1** |
-| Domain name (estimate, depends on registrar and TLD) | | ~$1 |
-| **Total** | | **~$14** |
+| prod `api`, always active | (657,000 vCPU-s minus 180,000 free) x $0.000024 + (1,314,000 GiB-s minus 360,000 free) x $0.000003 | 14.31 |
+| prod `web`, scale to zero | about 50 active hours: 45,000 vCPU-s x $0.000024 + 90,000 GiB-s x $0.000003 | ~1.4 |
+| dev `api` and `web` | about 40 active hours each | ~2.2 |
+| Jobs (`migrate`, `backup`) | minutes per month | <0.05 |
+| HTTP requests | under 2 million free per month | 0 |
+| Key Vault (2) | a few thousand operations at $0.03 per 10,000 | <0.05 |
+| Log Analytics and Application Insights | ingestion free up to 5 GB/month per billing account, then $2.76/GB; daily caps keep Game Over below it. The existing workspace `DefaultWorkspace-...-NEU` in the subscription shares the same allowance; its usage is checked in E01-F05 | 0 |
+| Blob Storage backups | under 1 GB Hot LRS at $0.022/GB | <0.05 |
+| VM outbound traffic to Container Apps | well inside the first 100 GB free | 0 |
+| Budgets, managed certificates, managed identities, DNS name label | free | 0 |
+| Container images on GitHub Container Registry | public packages are free; container storage and bandwidth are currently free ([GitHub Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages), retrieved 2026-12-03) | 0 |
+| Transactional email (free tier of a provider, to be selected) | not verified | 0 |
+| **Game Over Azure total** | | **~18** |
+| Domain name (estimate, depends on registrar and TLD) | | ~1 |
 
-Unverified: a meter "E4 LRS Disk Mount" ($0.338/month) appears in the API; it is unclear whether it applies to a regular OS disk.
+Until prod exists, Game Over costs only the dev line (about $2) plus the free items. Prod is created before the first external family joins.
+
+The Container Apps free grants (180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests) are per subscription per month ([billing](https://learn.microsoft.com/en-us/azure/container-apps/billing)) and are counted once, against prod `api`.
+
+Idle pricing hypothesis: a Consumption replica with min replicas above zero is billed at the idle rate ($0.000003 per vCPU-second instead of $0.000024) only while it is not processing any HTTP request, uses under 0.01 vCPU, and receives under 1,000 bytes/s ([billing](https://learn.microsoft.com/en-us/azure/container-apps/billing)). Open WebSocket connections most likely count as requests in progress, so the table assumes active billing all month. If E01-F02-S01 shows idle billing, prod `api` drops to roughly $2-6.
+
+Subscription context:
+
+| Item | $/month |
+|---|---|
+| Personal VM `Vpn` (B1ms $16.57, Standard SSD E6 $4.80, Basic static IP $2.63, traffic about $2.5) | ~26.5 |
+| Game Over (above) | ~18 |
+| **Subscription forecast** | **~44.5 of 50** |
+
+Azure Budgets (free): $45 on the subscription, $20 on the Game Over resource groups `gameover-dev` and `gameover-prod` together, both alerting the owner at 80% and 100% of actual and forecast cost.
 
 ## 2. Load assumptions
 
-10 families x (2 parents x 2 devices + 2-3 child PCs) = about 60-70 concurrent WebSocket connections and a few requests per minute. SignalR keep-alive defaults to 15 seconds ([docs](https://learn.microsoft.com/en-us/aspnet/core/signalr/configuration)). This load is negligible for one small VM.
+10 families x (2 parents x 2 devices + 2-3 child PCs) = about 60-70 concurrent WebSocket connections and a few requests per minute. SignalR keep-alive defaults to 15 seconds ([docs](https://learn.microsoft.com/en-us/aspnet/core/signalr/configuration)). The open connections most likely keep prod `api` billed at the active rate (hypothesis, measured by E01-F02-S01).
 
-## 3. Memory budget (1 GiB VM, estimate, not measured)
+## 3. Sizing (estimate, not measured)
 
-| Component | Target |
+| Component | Size |
 |---|---|
-| Linux (minimal Ubuntu Server) + Docker | ~200 MB |
-| PostgreSQL (tuned: small shared_buffers, few connections) | ~150 MB |
-| API (.NET, workstation or DATAS GC, heap hard limit) | ~150-200 MB |
-| Panel host (.NET, backend for frontend, [ADR-0016](decisions/0016-web-panel-bff.md)) | ~40-60 MB |
-| Caddy | ~30 MB |
-| Swap file | 1 GB |
+| `api` (Container Apps) | 0.25 vCPU / 0.5 GiB |
+| `web`, panel host ([ADR-0016](decisions/0016-web-panel-bff.md)) | 0.25 vCPU / 0.5 GiB |
+| PostgreSQL on the VM `Vpn` (tuned: small `shared_buffers`, low `max_connections`) | under 250 MB RAM |
 
-Measuring real usage is a story in the platform epic. If it does not fit, the next VM size with more memory (Standard_B2pls_v2, 4 GiB) costs $0.0384/hour, about $28/month, which breaks the budget. Fallback options before resizing: reduce API memory, move PostgreSQL tuning further, consider a non-Azure VPS.
+The VM `Vpn` (Standard_B1ms, 1 vCPU, 2 GiB) also runs the owner's workloads. After a reboot on 2026-12-05 it used about 485 MB RAM and was idle. Before that reboot an RDP desktop session (xrdp, Xorg) had been open for 335 days, used about 15% CPU constantly, and kept the burstable CPU credits near zero (average 6.4 of 144 over 7 days); the B1ms baseline is 20% of one vCPU. A forgotten RDP session would slow PostgreSQL, so the owner logs off RDP sessions instead of disconnecting.
+
+E01-F02-S01 measures peak API memory, p95 latency, panel cold start, and the billed meters, and records them here.
 
 ## 4. Rejected options and why (price driven)
 
 | Option | Monthly | Reason |
 |---|---|---|
-| Azure Database for PostgreSQL Flexible B1ms + 32 GB | ~$18 | Over budget alone; not a container |
+| Container Apps environment in our own VNet (private access to the VM) | ~$25 per environment | One Standard load balancer and two static Standard public IPs ($3.65 each) per external environment ([managed resources](https://learn.microsoft.com/en-us/azure/container-apps/custom-virtual-networks#managed-resources)); load balancer price estimated, not verified through the price API |
+| Azure Database for PostgreSQL Flexible B1ms + 32 GB | ~$17.2 | Over budget alone ($0.018/hour plus $0.1265/GB-month) |
+| App Service B1 Linux, four apps in one plan, VNet integration | ~$13.5 | Within budget and private, but no revisions or slots, dev and prod share one core; rejected by the owner, fallback if E01-F02-S01 shows Container Apps above budget |
 | Azure SignalR Standard | ~$49 (at $1.61/unit/day) | Over budget; Free tier allows only 20 connections ([pricing](https://azure.microsoft.com/en-us/pricing/details/signalr-service/)) |
 | Azure Container Registry Basic | ~$5 | GitHub Container Registry is free |
+| Azure App Configuration Standard | ~$36 ($1.2/day) | Not needed: environment variables cover configuration |
 | Azure SQL free tier | $0 | Open connections prevent auto-pause; an always-on API exhausts 100,000 vCore-seconds in days ([docs](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier)) |
 | Cosmos DB free tier | $0 | Azure-only, cannot run in a container |
+| Region West Europe | +40% on Container Apps vCPU | $0.000034 per vCPU-second instead of $0.000024 in North Europe |
+| Region Sweden Central | ~$0.75 saving | Would need the VM rebuilt with a new public IP |
 
 ## 5. Code signing
 

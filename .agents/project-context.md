@@ -5,9 +5,9 @@ Terse summary for agents. Details: `docs/architecture/overview.md`.
 ## System
 
 - Backend: ASP.NET Core (.NET 11, C# 15) modular monolith in one container. REST `/api/v1`, SignalR `/hubs/family`, OAuth server (OpenIddict) `/connect`.
-- Database: PostgreSQL in a container, EF Core + Npgsql, one schema per module, JSONB for flexible data.
-- Edge: Caddy (TLS, reverse proxy, client downloads).
-- Hosting: one Azure ARM64 VM with Docker Compose. Images must be multi-arch (`linux/amd64`, `linux/arm64`).
+- Database: PostgreSQL in a container on the owner's VM (shared by dev and prod, TLS with client certificates), EF Core + Npgsql, one schema per module, JSONB for flexible data.
+- Edge: Container Apps ingress (TLS, routing, WebSocket).
+- Hosting: Azure Container Apps in North Europe, environments `dev` and `prod` (ADR-0018). Images stay multi-arch (`linux/amd64`, `linux/arm64`).
 - Web panel: Blazor WebAssembly, responsive, served by its own panel host (ASP.NET Core backend for frontend, own container `web`, ADR-0016): OAuth code + PKCE as a confidential client, tokens only in an encrypted HttpOnly cookie, `/api` and `/hubs` forwarded with YARP.
 - Windows client: LocalSystem service (authority) + Avalonia agent per user session (UI, idle detection). Named pipe IPC with ACL. Projects mirror server module layers (Domain, Application, Infrastructure, Contracts, Service host, Agent).
 - Shared: contracts (wire DTOs only), policy engine (same evaluation on server and Windows client; not in the web panel), theme tokens (generate CSS and Avalonia resources).

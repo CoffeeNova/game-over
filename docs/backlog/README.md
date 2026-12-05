@@ -35,10 +35,10 @@ Post-MVP epics: [post-mvp.md](epics/post-mvp.md).
 
 | Milestone | Content | Done when |
 |---|---|---|
-| M0 Foundation | E01-F01, E01-F02 (memory spike), E01-F03, E01-F04, E02-F05 spike on OpenIddict flows | Skeleton builds in CI; memory fit confirmed or escalated to owner |
+| M0 Foundation | E01-F01, E01-F03, E01-F04, E02-F05 spike on OpenIddict flows | Skeleton builds in CI |
 | M1 Walking skeleton | Thin slice through E02, E03, E04, E05, E06, E07: register, create family, pair a PC, map an account, set a daily limit, PC enforces with a basic overlay | One real PC is controlled end to end from the web panel on a dev environment |
 | M2 Feature complete | All remaining `Must` features | Every MVP `Must` feature accepted |
-| M3 Beta hardening | E08 bypass test suite, E12 updates, E13 privacy, E01 production deploy, backups, monitoring | Bypass checklist passes, restore test passes, auto-update tested from N-1 to N |
+| M3 Beta hardening | E08 bypass test suite, E12 updates, E13 privacy, E01 hosting cost spike (E01-F02) before production deploy, backups, monitoring | Bypass checklist passes, hosting cost within budget or escalated to owner, restore test passes, auto-update tested from N-1 to N |
 | M4 Beta launch | E14 onboarding of families | First families onboarded |
 
 ## Stories
@@ -61,11 +61,13 @@ Notes: constraints, hints, out of scope.
 
 Statuses: `Todo`, `In progress`, `Blocked`, `Done`. A story is sized to 1-3 days of work for one developer with AI agents; split it if larger.
 
-### M0 story order (15 stories)
+### M0 story order (14 stories)
 
 1. E01-F01-S01..S05 (skeleton).
 2. In parallel: E01-F03-S01..S02 (dev environment), E01-F04-S01..S06 (CI, code inspection, and images).
-3. E02-F05-S01 (OpenIddict spike), then E01-F02-S01 (memory spike).
+3. E02-F05-S01 (OpenIddict spike).
+
+E01-F02-S01 (hosting cost and sizing spike) moved to M3: it needs the SignalR hub and the sync endpoint and must finish before prod is created ([ADR-0018](../architecture/decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
 
 ### M1 story order (42 stories, walking skeleton)
 

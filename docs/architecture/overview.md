@@ -20,7 +20,7 @@ Goals (MVP):
 - The Windows client updates itself automatically from the first release.
 - The Windows client enforces the rules reliably, including offline, and resists common bypass attempts by a child with a standard (non-admin) Windows account.
 - The UI design is easy to change and the theme can be switched at runtime without restart.
-- The backend is containerized, portable between clouds, and costs at most **$15/month in total** for up to ~10 families.
+- The backend is containerized, portable between clouds, and costs at most **$20/month for all Game Over resources (dev and prod together)** for up to ~10 families.
 
 Non-goals (MVP):
 
@@ -34,7 +34,7 @@ Non-goals (MVP):
 Anti-goals (a failure even if it works):
 
 - Collecting more data about children than needed for time control. No window titles, URLs, keystrokes, or screenshots in the MVP.
-- Monthly hosting cost above $15, or any design that requires a paid managed service to function.
+- Monthly hosting cost above $20 for Game Over, or application code that requires a cloud-proprietary service to function.
 - Lock-in to a cloud-proprietary runtime service (Cosmos DB, Azure SignalR, Azure Functions) without an explicit ADR.
 - A client that blocks a child from the PC because the server is down or the network is gone, when the child still has time left.
 
@@ -42,7 +42,7 @@ Anti-goals (a failure even if it works):
 
 | Constraint | Source |
 |---|---|
-| Total hosting cost <= $15/month at <= 10 families | Owner |
+| Game Over hosting cost <= $20/month (dev and prod together) at <= 10 families, inside a $50/month Azure credit shared with the owner's VM | Owner |
 | All server-side services run in Docker containers, portable to any cloud | Owner |
 | Start on Azure (existing subscription) | Owner |
 | One developer plus AI agents, one Git repository | Owner |
@@ -56,31 +56,35 @@ Anti-goals (a failure even if it works):
 
 ## 4. Approaches considered
 
-| Approach | Monthly cost | Portability | Verdict |
-|---|---|---|---|
-| A. Azure Container Apps + Azure Database for PostgreSQL | ~$22-32 | High | Rejected: over budget, managed DB is not a container |
-| B. Azure Container Apps + Cosmos DB free tier | ~$4-14 | Low | Rejected: Cosmos DB is Azure-only, not containerizable |
-| **C. One small VM + Docker Compose (API, PostgreSQL, Caddy)** | **~$13-14** | **Maximum** | **Chosen** ([ADR-0003](decisions/0003-single-vm-docker-compose.md)) |
+| Approach | Game Over $/month | Verdict |
+|---|---|---|
+| A. Container Apps in our own VNet + PostgreSQL on the owner's VM over the private network | ~69 | Rejected: load balancer and public IPs per environment |
+| **A'. Container Apps without own VNet + PostgreSQL on the owner's VM, TLS with client certificates** | **~18** | **Chosen** ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)) |
+| B. App Service B1 Linux + PostgreSQL on the owner's VM over VNet integration | ~13.5 | Rejected by the owner (stay on a container platform); fallback |
+| C. Container Apps + Azure Database for PostgreSQL Flexible B1ms | ~32-34 | Rejected: over budget |
 
-Approach C needs more operational work (OS patching, backups, monitoring), which is automated as part of the platform epic. The code is written so that moving to approach A or to Kubernetes is a deployment change, not a rewrite ([deployment.md](deployment.md)).
+The owner chose A': a managed container platform with revisions and scale to zero, and an internet-reachable database with strong authentication accepted for the MVP. The earlier single-VM Docker Compose design ([ADR-0003](decisions/0003-single-vm-docker-compose.md)) is superseded. Details in [deployment.md](deployment.md).
 
 ## 5. System context
 
 ```mermaid
 flowchart LR
-    Parent[Parent<br/>browser on PC or phone] -->|HTTPS| Edge
-    subgraph VM[Azure VM, Docker Compose]
-        Edge[Caddy<br/>TLS, update artifacts]
-        Web[Web container<br/>panel host: SPA files + BFF]
-        Api[API container<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
-        Db[(PostgreSQL container)]
-        Edge --> Web
-        Edge --> Api
+    Parent[Parent<br/>browser on PC or phone] -->|HTTPS| Web
+    subgraph Env[Azure Container Apps environment, dev and prod each]
+        Web[web app<br/>panel host: SPA files + BFF]
+        Api[api app<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
+        Backup[backup job, prod]
         Web --> Api
-        Api --> Db
     end
-    Api -->|nightly encrypted dump| Blob[(Azure Blob Storage)]
+    subgraph VM[Owner's VM]
+        Db[(PostgreSQL container)]
+    end
+    Api -->|TLS + client cert| Db
+    Backup --> Db
+    Backup -->|nightly encrypted dump| Blob[(Azure Blob Storage)]
     Api -->|SMTP| Mail[Transactional email provider]
+    Api -.-> Obs[Application Insights]
+    KV[Key Vault] -.->|secrets| Env
     subgraph PC[Child's Windows 11 PC]
         Svc[Windows Service<br/>LocalSystem]
         Agent1[Session agent<br/>child A]
@@ -88,7 +92,7 @@ flowchart LR
         Svc <-->|named pipe| Agent1
         Svc <-->|named pipe| Agent2
     end
-    Svc -->|HTTPS REST + WebSocket| Edge
+    Svc -->|HTTPS REST + WebSocket| Api
 ```
 
 ## 6. Components
@@ -118,9 +122,9 @@ API style: REST with JSON, versioned under `/api/v1`, described by a committed O
 
 PostgreSQL in a container, accessed through EF Core (Npgsql). One database, one schema per module. Flexible data (policy rules, theme preferences) is stored as JSONB. Business rules live in code; the database provides transactions and basic integrity (keys, uniqueness).
 
-### 6.3 Edge: Caddy
+### 6.3 Edge: Container Apps ingress
 
-Terminates TLS with automatic certificates, routes the parent web panel to the panel host (`web`), reverse-proxies `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) to the API for the Windows client, serves Windows client update artifacts.
+Each app has its own ingress with TLS and free managed certificates ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)): the parent web panel's domain points to the panel host (`web`); the Windows client reaches `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) on the `api` app. Windows client update artifacts are served on our own domain (host decided in E12-F03).
 
 ### 6.4 Parent web panel ([ADR-0007](decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](decisions/0016-web-panel-bff.md))
 
@@ -249,9 +253,9 @@ Full detail in [deployment.md](deployment.md).
 
 | Stage | Trigger (indicative) | Change |
 |---|---|---|
-| 0 | MVP, <= tens of families | One VM, Docker Compose |
-| 1 | Memory or CPU pressure | Larger VM, same compose file |
-| 2 | Need for availability or more than one API instance | Database on its own VM or managed PostgreSQL (needs owner approval, it is not a container), API on Container Apps or Kubernetes, Redis backplane for SignalR |
+| 0 | MVP, <= tens of families | Container Apps, one prod `api` replica, PostgreSQL on the owner's VM |
+| 1 | CPU or memory pressure on `api` | Larger `api` size (owner approval for budget) |
+| 2 | Need for availability or more than one API instance | Two or more `api` replicas with a Redis backplane or Azure SignalR; managed or dedicated PostgreSQL (needs owner approval) |
 | 3 | Realtime load dominates | Split Realtime module into its own container, message broker between modules |
 
 Rules that keep this path open: stateless API (no local files, no in-memory session state except SignalR connections), configuration only through environment variables, all background jobs safe to run on several instances (database-based locking), no direct module-to-module table access.
@@ -267,7 +271,7 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 /src/Windows/               Windows client: layers per ADR-0014, service, agent, installer
 /src/Shared/                Contracts, policy engine, theming tokens
 /tests/                     Tests mirroring /src
-/deploy/                    Docker Compose, Caddy config, cloud-init, Bicep
+/deploy/                    Bicep, PostgreSQL compose for the VM, Dockerfiles, dev compose
 /build/                     CI and build scripts
 ```
 
@@ -275,7 +279,8 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 
 - Cloud-backed product from the MVP, not local-only.
 - Containers everywhere on the server side, start on Azure, keep portability.
-- Hosting budget $15/month in total, sized for <= 10 families at launch.
+- Hosting budget $20/month for all Game Over resources (dev and prod together), sized for <= 10 families at launch.
+- Hosting on Azure Container Apps with PostgreSQL on the owner's VM, reachable over the internet with TLS and client certificates; separate `dev` and `prod` resource groups; nightly prod backups ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
 - PostgreSQL; domain logic in backend code.
 - SignalR inside the API process, modular monolith in one container.
 - Target market EU (GDPR, EU hosting). Russia out of scope.
@@ -287,11 +292,11 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 - MFA not required for the closed beta, required for public launch.
 - Account recovery is mandatory. External login with common providers (Google first).
 - "Time is up" screen with custom or AI-generated images: post-MVP.
-- First platform story: memory footprint spike.
+- Hosting cost and sizing spike (E01-F02-S01) before prod is created.
 
 ## 12. Decided by the architect (owner may override)
 
-- Single VM with Docker Compose (only option that meets budget and the container constraint).
+- Prod is created before the first external family joins; changes on the owner's VM and in its resource group only by runbook; telemetry exporter chosen in the host composition ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
 - ASP.NET Core Identity plus OpenIddict, device authorization grant for PC pairing.
 - Blazor WebAssembly for the parent panel; Avalonia for the Windows agent.
 - Design tokens as the single theme source.
@@ -303,7 +308,7 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 - Update security: signed manifest (Ed25519) plus pinned self-signed publisher certificate.
 - External providers in the MVP: Google and Microsoft. Apple and others later.
 - Recovery through password reset, the external provider, or the second Admin; manual support runbook as last resort.
-- Hosting region: Azure West Europe.
+- Hosting region: Azure North Europe.
 
 ## 13. Left to the builder
 
