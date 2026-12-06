@@ -1,0 +1,5 @@
+name: local
+variables:
+  - name: baseUrl
+    value: http://localhost:5080
+    description: API started with the GameOver.Host launch profile. For the API container of the dev compose `api` profile, pass --env-var baseUrl=http://localhost:5081 instead of editing this file.

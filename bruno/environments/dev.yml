@@ -1,0 +1,5 @@
+name: dev
+variables:
+  - name: baseUrl
+    value: https://dev-api.invalid
+    description: Placeholder until E01-F05 provisions dev; replace with the default Container Apps host name (docs/architecture/deployment.md).

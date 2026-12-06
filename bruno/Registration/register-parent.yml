@@ -1,0 +1,27 @@
+info:
+  name: Register parent
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/registrations"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "parent-{{$timestamp}}@example.com",
+        "password": "example-password-2026"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Registers a parent account with email and password.
+
+  - 202: always for valid input, also for an email that is already registered (by design, no account enumeration).
+  - 400: validation problem details.
+
+  On `local` the email shows up in Mailpit at http://localhost:8025.

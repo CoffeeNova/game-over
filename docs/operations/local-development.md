@@ -1,6 +1,6 @@
 # Local development
 
-How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands).
+How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands). To call the API by hand or from an agent, see [API requests](api-requests.md).
 
 Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and a Linux Docker engine with Docker Compose (on Windows see [Windows: reaching the Docker engine](#windows-reaching-the-docker-engine)). Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
 

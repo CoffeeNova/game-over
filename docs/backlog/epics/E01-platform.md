@@ -193,6 +193,21 @@ Notes:
 - `WebApplicationFactory` sets the `Development` environment by default ([source](https://github.com/dotnet/aspnetcore/blob/main/src/Mvc/Mvc.Testing/src/WebApplicationFactory.cs)), so `GameOverFactory` uses `Testing` and turns on DI scope and build validation, which ASP.NET Core enables by default only in `Development`. `HostProcess` (tests that run the built host as a process) sets `ASPNETCORE_ENVIRONMENT=Testing` too, so a runner with `Development` in its environment does not pass the developer's secrets to the child (reproduced: with a user secret connection string and `Development`, `migrate` no longer reported the missing variable).
 - Verified manually without a database: the default profile serves `/health/live` 200 on port 5080 and tries `localhost:5432`; the `migrate` profile runs `migrate`; a user secret connection string is used in `Development` and ignored in `Production` (startup fails with the missing-variable error); an environment variable overrides an invalid user secret.
 
+### E01-F03-S07 Bruno API collection
+Milestone: M0 | Status: Done | Depends on: E01-F03-S06
+
+Acceptance criteria:
+- A Bruno collection in OpenCollection YAML in `bruno/` with environments `local`, `dev`, and `prod`.
+- Every `/api/v1` endpoint and both health endpoints have a request with a working example.
+- `bru run` prints the status line and body of every response.
+- Secrets only in the gitignored `bruno/.env`; `bruno/.env.example` is committed.
+- [API requests](../../operations/api-requests.md) documents the app, the CLI, environments, secrets, and how to add a request; `backend.md` requires updating the request with every endpoint change.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-06-bruno-collection-design.md).
+- Only `local` can be verified; `dev` and `prod` hold `.invalid` placeholder URLs until E01-F05.
+- Verified without a database with `@usebruno/cli@4.4.0`: `/health/live` 200, `/health/ready` 503, registration 500 (no database), each printed with status and body; `{{$timestamp}}` makes the registration email unique; `dev` fails with a DNS error and exit code 1; a `bruno/.env` stays untracked. Against a local stub server: a folder run, `--env-var baseUrl=...`, and an empty 202 body print correctly; a refused connection exits with 1; a run outside `bruno/` exits with 4. Verified by the owner with the dev stack running: registration 202 and `/health/ready` 200 on `local`.
+
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03
 

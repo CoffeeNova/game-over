@@ -46,6 +46,7 @@ src/Shared/        contracts, policy engine, theme tokens
 tests/             tests mirroring src/
 deploy/            Bicep, PostgreSQL compose for the VM, Dockerfiles, dev compose
 build/             CI and build scripts
+bruno/             Bruno API collection for manual calls
 ```
 
 ## Commands
@@ -84,3 +85,5 @@ dotnet csharpier check .     # verify, as CI does
 ```
 
 Dev environment, running the API locally, and running the Windows service: read [docs/operations/local-development.md](docs/operations/local-development.md) when the task needs them.
+
+Calling the API (Bruno collection and CLI): read [docs/operations/api-requests.md](docs/operations/api-requests.md).
