@@ -39,7 +39,7 @@ internal static class DatabaseInspector
         if (await exists.ExecuteScalarAsync(cancellationToken) is not true)
             return [];
 
-        await using var select = new NpgsqlCommand($"SELECT \"MigrationId\" FROM {table} ORDER BY 1", connection);
+        await using var select = new NpgsqlCommand($"SELECT migration_id FROM {table} ORDER BY 1", connection);
         await using var reader = await select.ExecuteReaderAsync(cancellationToken);
         List<string> ids = [];
         while (await reader.ReadAsync(cancellationToken))

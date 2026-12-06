@@ -11,8 +11,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GameOver.Usage.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(UsageDbContext))]
-[Migration("20261202212533_Initial")]
-partial class _20261202212533_Initial
+[Migration("20261206173540_Initial")]
+partial class _20261206173540_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

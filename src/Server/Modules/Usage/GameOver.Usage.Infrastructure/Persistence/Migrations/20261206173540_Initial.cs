@@ -2,10 +2,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace GameOver.Notifications.Infrastructure.Persistence.Migrations;
+namespace GameOver.Usage.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202212609_Initial : Migration
+public partial class _20261206173540_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) { }

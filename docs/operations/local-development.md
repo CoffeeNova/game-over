@@ -27,6 +27,8 @@ docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v   
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
+If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack and `wait migrate` as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.users;`.
+
 ## Apply migrations
 
 The API never migrates on its own. The dev stack applies migrations through the `migrate` service on every `up` (see above). To apply them without the container, for example after adding a migration while the stack runs, run the `migrate` launch profile (Rider and Visual Studio list it too); running it again when nothing is pending changes nothing:

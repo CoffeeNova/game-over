@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GameOver.Security.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202212551_Initial : Migration
+public partial class _20261206173541_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) { }

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GameOver.Identity.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(IdentityDbContext))]
-[Migration("20261205211002_AddParentUsers")]
-partial class _20261205211002_AddParentUsers
+[Migration("20261206183048_Initial")]
+partial class _20261206183048_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -30,130 +30,163 @@ partial class _20261205211002_AddParentUsers
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<int>("AccessFailedCount")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("access_failed_count");
 
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("concurrency_stamp");
 
                 b.Property<string>("Email")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("email");
 
                 b.Property<bool>("EmailConfirmed")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("email_confirmed");
 
                 b.Property<bool>("LockoutEnabled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("lockout_enabled");
 
                 b.Property<DateTimeOffset?>("LockoutEnd")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lockout_end");
 
                 b.Property<string>("NormalizedEmail")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("normalized_email");
 
                 b.Property<string>("NormalizedUserName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("normalized_user_name");
 
                 b.Property<string>("PasswordHash")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("password_hash");
 
                 b.Property<string>("PhoneNumber")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("phone_number");
 
                 b.Property<bool>("PhoneNumberConfirmed")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("phone_number_confirmed");
 
                 b.Property<string>("SecurityStamp")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("security_stamp");
 
                 b.Property<bool>("TwoFactorEnabled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("two_factor_enabled");
 
                 b.Property<string>("UserName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("user_name");
 
-                b.HasKey("Id");
+                b.HasKey("Id")
+                    .HasName("pk_users");
 
                 b.HasIndex("NormalizedEmail")
                     .IsUnique()
-                    .HasDatabaseName("EmailIndex");
+                    .HasDatabaseName("email_index");
 
                 b.HasIndex("NormalizedUserName")
                     .IsUnique()
-                    .HasDatabaseName("UserNameIndex");
+                    .HasDatabaseName("user_name_index");
 
-                b.ToTable("AspNetUsers", "identity");
+                b.ToTable("users", "identity");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<string>("ClaimType")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("claim_type");
 
                 b.Property<string>("ClaimValue")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("claim_value");
 
                 b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
 
-                b.HasKey("Id");
+                b.HasKey("Id")
+                    .HasName("pk_user_claims");
 
-                b.HasIndex("UserId");
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_user_claims_user_id");
 
-                b.ToTable("AspNetUserClaims", "identity");
+                b.ToTable("user_claims", "identity");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
             {
                 b.Property<string>("LoginProvider")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("login_provider");
 
                 b.Property<string>("ProviderKey")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("provider_key");
 
                 b.Property<string>("ProviderDisplayName")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("provider_display_name");
 
                 b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
 
-                b.HasKey("LoginProvider", "ProviderKey");
+                b.HasKey("LoginProvider", "ProviderKey")
+                    .HasName("pk_user_logins");
 
-                b.HasIndex("UserId");
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_user_logins_user_id");
 
-                b.ToTable("AspNetUserLogins", "identity");
+                b.ToTable("user_logins", "identity");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
             {
                 b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
 
                 b.Property<string>("LoginProvider")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("login_provider");
 
                 b.Property<string>("Name")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("name");
 
                 b.Property<string>("Value")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("value");
 
-                b.HasKey("UserId", "LoginProvider", "Name");
+                b.HasKey("UserId", "LoginProvider", "Name")
+                    .HasName("pk_user_tokens");
 
-                b.ToTable("AspNetUserTokens", "identity");
+                b.ToTable("user_tokens", "identity");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -162,7 +195,8 @@ partial class _20261205211002_AddParentUsers
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .IsRequired()
+                    .HasConstraintName("fk_user_claims_users_user_id");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
@@ -171,7 +205,8 @@ partial class _20261205211002_AddParentUsers
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .IsRequired()
+                    .HasConstraintName("fk_user_logins_users_user_id");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
@@ -180,7 +215,8 @@ partial class _20261205211002_AddParentUsers
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .IsRequired()
+                    .HasConstraintName("fk_user_tokens_users_user_id");
             });
 #pragma warning restore 612, 618
     }

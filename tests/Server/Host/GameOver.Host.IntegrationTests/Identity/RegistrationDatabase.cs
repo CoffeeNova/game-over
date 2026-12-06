@@ -10,9 +10,9 @@ namespace GameOver.Host.IntegrationTests.Identity;
 internal sealed class RegistrationDatabase
 {
     private const string Registrations = "/api/v1/registrations";
-    private const string UserRows = """SELECT count(*) FROM identity."AspNetUsers" """;
-    private const string Users = """SELECT "Id", "Email", "UserName", "EmailConfirmed" FROM identity."AspNetUsers" """;
-    private const string BlockInserts = """LOCK TABLE identity."AspNetUsers" IN SHARE MODE""";
+    private const string UserRows = "SELECT count(*) FROM identity.users";
+    private const string Users = "SELECT id, email, user_name, email_confirmed FROM identity.users";
+    private const string BlockInserts = "LOCK TABLE identity.users IN SHARE MODE";
     private const string BlockedBackends = """
         SELECT count(*) FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'

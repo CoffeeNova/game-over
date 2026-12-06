@@ -12,16 +12,16 @@ public sealed class IdentitySchemaTests
 {
     private const string UsersTables = """
         SELECT count(*) FROM pg_tables
-        WHERE schemaname = 'identity' AND tablename = 'AspNetUsers'
+        WHERE schemaname = 'identity' AND tablename = 'users'
         """;
 
     private const string UniqueEmailIndexes = """
         SELECT count(*) FROM pg_indexes
-        WHERE schemaname = 'identity' AND tablename = 'AspNetUsers'
-            AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%"NormalizedEmail"%'
+        WHERE schemaname = 'identity' AND tablename = 'users'
+            AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%(normalized_email)%'
         """;
 
-    private const string UserRows = """SELECT count(*) FROM identity."AspNetUsers" """;
+    private const string UserRows = "SELECT count(*) FROM identity.users";
 
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
