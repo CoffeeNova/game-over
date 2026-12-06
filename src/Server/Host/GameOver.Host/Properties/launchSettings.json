@@ -8,7 +8,8 @@
       "applicationUrl": "http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+        "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover",
+        "Identity__Registration__MinimumResponseTime": "00:00:00"
       }
     },
     "migrate": {

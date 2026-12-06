@@ -57,7 +57,7 @@ With the dev stack running, run or debug the `GameOver.Host` launch profile ([la
 dotnet run --project src/Server/Host/GameOver.Host
 ```
 
-The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, and the dev connection string. Without launch profiles, set the variables yourself:
+The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connection string, and every optional setting below with its default value; change a value there to try it locally. Without launch profiles, set the variables yourself:
 
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
