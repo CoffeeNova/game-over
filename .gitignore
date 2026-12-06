@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Throwaway spikes and experiments; commit only their findings (ADR-0021)
+.scratch/

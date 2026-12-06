@@ -36,24 +36,25 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build API host
-        run: dotnet build src/Server/Host/GameOver.Host/GameOver.Host.csproj
+        working-directory: src
+        run: dotnet build server/host/GameOver.Host/GameOver.Host.csproj
 
       - name: Check OpenAPI document is up to date
         run: |
-          if [ -n "$(git status --porcelain -- src/Server/Host/openapi/)" ]; then
-            git status --short -- src/Server/Host/openapi/
-            git diff -- src/Server/Host/openapi/
-            echo "::error::The OpenAPI document is out of date. Build the host (dotnet build server.slnf) and commit src/Server/Host/openapi/."
+          if [ -n "$(git status --porcelain -- src/server/host/openapi/)" ]; then
+            git status --short -- src/server/host/openapi/
+            git diff -- src/server/host/openapi/
+            echo "::error::The OpenAPI document is out of date. Build the host (dotnet build server.slnf in src/) and commit src/server/host/openapi/."
             exit 1
           fi
 

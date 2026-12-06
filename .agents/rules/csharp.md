@@ -1,5 +1,5 @@
 ---
-paths: "src/**/*.cs, src/**/*.razor, tests/**/*.cs"
+paths: "src/**/*.cs, src/**/*.razor"
 ---
 
 # C# rules

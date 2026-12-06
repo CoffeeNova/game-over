@@ -28,8 +28,8 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 - Never commit secrets, keys, connection strings, or personal data. Never log personal data. Assume everything in the repository is read by the public, including children looking for bypasses: security must never depend on secrecy of the code.
 - Do not collect new kinds of data about children without updating `docs/architecture/security-and-privacy.md` and getting owner approval.
 - Architecture changes require a new or updated ADR.
-- Do not change or weaken the architecture tests in `tests/GameOver.ArchitectureTests/` without a new or updated ADR. When one fails, fix the code.
-- Before finishing any story that touches code, run the inspection gate `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` ([ADR-0015](docs/architecture/decisions/0015-code-inspection.md)). It must report no warnings or errors. Do not weaken it or its rule severities without an ADR.
+- Do not change or weaken the architecture tests in `src/tests/fitness/GameOver.ArchitectureTests/` without a new or updated ADR. When one fails, fix the code.
+- Before finishing any story that touches code, run the inspection gate `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj` from `src/` ([ADR-0015](docs/architecture/decisions/0015-code-inspection.md)). It must report no warnings or errors. Do not weaken it or its rule severities without an ADR.
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 
 ## Repository layout
@@ -39,11 +39,12 @@ AGENTS.md          this file
 opencode.json      OpenCode config: loads .agents/rules/*.md
 .agents/           AI agent docs and scoped rules
 docs/              project documentation (architecture, product, backlog, operations)
-src/Server/        API host and modules
-src/Web/           Blazor WebAssembly parent panel
-src/Windows/       Windows service, agent, installer
-src/Shared/        contracts, policy engine, theme tokens
-tests/             tests mirroring src/
+src/               .NET workspace: GameOver.slnx, *.slnf, global.json, nuget.config, MSBuild props, .editorconfig
+src/server/        API host and modules
+src/web/           Blazor WebAssembly parent panel
+src/windows/       Windows service, agent, installer
+src/shared/        contracts, policy engine, theme tokens
+src/tests/         tests by category, projects flat inside: unit/, integration/, e2e/, fitness/ (architecture, inspection)
 deploy/            Bicep, PostgreSQL compose for the VM, Dockerfiles, dev compose
 build/             CI and build scripts
 bruno/             Bruno API collection for manual calls
@@ -51,7 +52,7 @@ bruno/             Bruno API collection for manual calls
 
 ## Commands
 
-Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and Docker (integration tests).
+Run every `dotnet` command from `src/` ([ADR-0021](docs/architecture/decisions/0021-repository-layout.md)): `global.json` and the test runner setting apply only there. Prerequisites: the .NET SDK pinned in `src/global.json` and Docker (integration tests). Folders are lowercase (kebab-case for several words) except namespace folders inside a project; throwaway spikes go into the git-ignored `.scratch/`.
 
 Restore local tools (CSharpier, InspectCode, dotnet-ef) once per clone:
 
@@ -73,8 +74,8 @@ Test (integration tests need Docker):
 dotnet test --solution server.slnf
 dotnet test --solution linux.slnf
 dotnet test --solution windows.slnf    # Windows only
-dotnet test --project tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj
-dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj    # inspection gate, one to two minutes
+dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj
+dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj    # inspection gate, one to two minutes
 ```
 
 Format:

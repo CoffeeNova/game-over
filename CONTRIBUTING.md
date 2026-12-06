@@ -25,4 +25,4 @@ CI checks every NuGet package reference, including transitive ones, against [bui
 ## Before you open a pull request
 
 - Read [AGENTS.md](AGENTS.md) and the [workflow](.agents/workflow.md) for the definition of done.
-- Run `dotnet build GameOver.slnx` and `dotnet csharpier check .` and fix every warning and formatting issue.
+- In `src/`, run `dotnet build GameOver.slnx` and `dotnet csharpier check .` and fix every warning and formatting issue.

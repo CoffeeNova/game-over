@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Local secrets in Development only (ADR-0019). -->
+    <UserSecretsId>gameover-host</UserSecretsId>
+    <!-- Every build writes the committed API contract (ADR-0017): src/server/host/openapi/gameover-api-v1.json. -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name gameover-api-v1</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+  <!--
+    The generator target is incremental on the host assembly only, so a change inside a module or a deleted document
+    would leave the committed file stale. Deleting its cache makes every host build regenerate the document.
+  -->
+  <Target Name="ForceOpenApiDocumentGeneration" BeforeTargets="GenerateOpenApiDocuments">
+    <Delete Files="$(_OpenApiDocumentsCache)" />
+  </Target>
+  <ItemGroup>
+    <ProjectReference Include="..\..\building-blocks\GameOver.BuildingBlocks.Domain\GameOver.BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\..\building-blocks\GameOver.BuildingBlocks.Contracts\GameOver.BuildingBlocks.Contracts.csproj" />
+    <ProjectReference Include="..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\building-blocks\GameOver.BuildingBlocks.Infrastructure\GameOver.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\building-blocks\GameOver.BuildingBlocks.Api\GameOver.BuildingBlocks.Api.csproj" />
+    <ProjectReference Include="..\..\modules\identity\GameOver.Identity.Api\GameOver.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\modules\families\GameOver.Families.Api\GameOver.Families.Api.csproj" />
+    <ProjectReference Include="..\..\modules\devices\GameOver.Devices.Api\GameOver.Devices.Api.csproj" />
+    <ProjectReference Include="..\..\modules\policies\GameOver.Policies.Api\GameOver.Policies.Api.csproj" />
+    <ProjectReference Include="..\..\modules\usage\GameOver.Usage.Api\GameOver.Usage.Api.csproj" />
+    <ProjectReference Include="..\..\modules\security\GameOver.Security.Api\GameOver.Security.Api.csproj" />
+    <ProjectReference Include="..\..\modules\notifications\GameOver.Notifications.Api\GameOver.Notifications.Api.csproj" />
+    <ProjectReference Include="..\..\modules\identity\GameOver.Identity.Infrastructure\GameOver.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\families\GameOver.Families.Infrastructure\GameOver.Families.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\devices\GameOver.Devices.Infrastructure\GameOver.Devices.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\policies\GameOver.Policies.Infrastructure\GameOver.Policies.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\usage\GameOver.Usage.Infrastructure\GameOver.Usage.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\security\GameOver.Security.Infrastructure\GameOver.Security.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\notifications\GameOver.Notifications.Infrastructure\GameOver.Notifications.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\modules\realtime\GameOver.Realtime.Api\GameOver.Realtime.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference
+      Include="Microsoft.Extensions.ApiDescription.Server"
+      PrivateAssets="all"
+      IncludeAssets="runtime; build; native; contentfiles; analyzers"
+    />
+    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="Mediator.SourceGenerator"
+      PrivateAssets="all"
+      IncludeAssets="runtime; build; native; contentfiles; analyzers"
+    />
+  </ItemGroup>
+</Project>

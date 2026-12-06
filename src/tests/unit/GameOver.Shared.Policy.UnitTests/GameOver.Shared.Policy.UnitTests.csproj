@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\shared\policy\GameOver.Shared.Policy\GameOver.Shared.Policy.csproj" />
+  </ItemGroup>
+</Project>

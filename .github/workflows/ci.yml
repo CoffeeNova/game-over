@@ -18,6 +18,11 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
+# The .NET workspace (global.json, nuget.config, solution) lives in src/ (ADR-0021).
+defaults:
+  run:
+    working-directory: src
+
 jobs:
   linux-unit:
     name: Linux unit
@@ -30,23 +35,23 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build
         run: dotnet build linux.slnf
 
       - name: Unit tests
-        run: dotnet test --test-modules "tests/**/bin/Debug/*/GameOver.*.UnitTests.dll" --ignore-exit-code 8
+        run: dotnet test --test-modules "tests/unit/*/bin/Debug/*/GameOver.*.UnitTests.dll" --ignore-exit-code 8
 
       - name: Architecture tests
-        run: dotnet test --project tests/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj --no-build
+        run: dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj --no-build
 
   linux-integration:
     name: Linux integration
@@ -59,20 +64,20 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build
         run: dotnet build linux.slnf
 
       - name: Integration tests
-        run: dotnet test --test-modules "tests/**/bin/Debug/*/GameOver.*.IntegrationTests.dll" --ignore-exit-code 8
+        run: dotnet test --test-modules "tests/integration/*/bin/Debug/*/GameOver.*.IntegrationTests.dll" --ignore-exit-code 8
 
   formatting:
     name: Formatting
@@ -85,7 +90,7 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -104,13 +109,13 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore .NET tools
@@ -121,12 +126,12 @@ jobs:
         run: dotnet restore GameOver.slnx
 
       - name: Check licenses
-        run: dotnet nuget-license -i GameOver.slnx -t -a build/license-allowlist.json -override build/license-overrides.json -o Markdown -err
+        run: dotnet nuget-license -i GameOver.slnx -t -a ../build/license-allowlist.json -override ../build/license-overrides.json -o Markdown -err
 
       - name: List licenses
         if: always() && steps.restore.outcome == 'success'
         run: |
-          dotnet nuget-license -i GameOver.slnx -t -override build/license-overrides.json -o Markdown -fo licenses.md || true
+          dotnet nuget-license -i GameOver.slnx -t -override ../build/license-overrides.json -o Markdown -fo licenses.md || true
           { echo "## NuGet package licenses"; echo; cat licenses.md; } >> "$GITHUB_STEP_SUMMARY"
 
   code-inspection:
@@ -140,20 +145,20 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages and .NET tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-inspection-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj', '.config/dotnet-tools.json') }}
+          key: nuget-inspection-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj', 'src/.config/dotnet-tools.json') }}
           restore-keys: nuget-inspection-${{ runner.os }}-
 
       - name: Restore .NET tools
         run: dotnet tool restore
 
       - name: Code inspection
-        run: dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj
+        run: dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj
 
   windows-unit:
     name: Windows unit
@@ -166,20 +171,20 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build
         run: dotnet build windows.slnf
 
       - name: Agent unit tests
-        run: dotnet test --project tests/Windows/GameOver.Windows.Agent.UnitTests/GameOver.Windows.Agent.UnitTests.csproj --no-build
+        run: dotnet test --project tests/unit/GameOver.Windows.Agent.UnitTests/GameOver.Windows.Agent.UnitTests.csproj --no-build
 
   windows-integration:
     name: Windows integration
@@ -192,17 +197,17 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: src/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build
         run: dotnet build windows.slnf
 
       - name: Integration tests
-        run: dotnet test --project tests/Windows/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj --no-build
+        run: dotnet test --project tests/integration/GameOver.Windows.IntegrationTests/GameOver.Windows.IntegrationTests.csproj --no-build

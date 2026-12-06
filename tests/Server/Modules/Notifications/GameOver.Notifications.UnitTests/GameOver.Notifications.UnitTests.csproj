@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Notifications\GameOver.Notifications.Domain\GameOver.Notifications.Domain.csproj" />
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Notifications\GameOver.Notifications.Application\GameOver.Notifications.Application.csproj" />
-  </ItemGroup>
-</Project>

@@ -18,7 +18,7 @@
 - Acceptance criteria of the story are met and covered by automated tests.
 - Build, tests, and formatters pass locally.
 - No new warnings in touched projects.
-- The code inspection gate passes: `dotnet test --project tests/GameOver.QualityTests/GameOver.QualityTests.csproj` (one to two minutes, [ADR-0015](../docs/architecture/decisions/0015-code-inspection.md)). Fix findings; do not suppress them except with `// ReSharper disable once <Rule> : <reason>`, and never weaken the test or `.editorconfig` severities to get green.
+- The code inspection gate passes: `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj`, run from `src/` (one to two minutes, [ADR-0015](../docs/architecture/decisions/0015-code-inspection.md)). Fix findings; do not suppress them except with `// ReSharper disable once <Rule> : <reason>`, and never weaken the test or `.editorconfig` severities to get green.
 - Docs updated when behavior, configuration, API, data, or architecture changed (overview, ADR, security, cost model, runbooks).
 - A story that adds or changes a user flow writes or updates its e2e scenarios in `docs/operations/test-scenarios/e2e/` (server and panel separately, format in its README); once the matching E15 harness exists, it also automates them.
 - Story status updated in the backlog file.

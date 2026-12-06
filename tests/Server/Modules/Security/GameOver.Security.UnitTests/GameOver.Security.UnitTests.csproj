@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Security\GameOver.Security.Domain\GameOver.Security.Domain.csproj" />
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Security\GameOver.Security.Application\GameOver.Security.Application.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,6 +1,6 @@
 # API requests
 
-The [Bruno](https://www.usebruno.com/) collection in [`bruno/`](../../bruno) holds ready-made requests for calling the API by hand or once, from the Bruno app or from the terminal (people and AI agents). It has no tests or assertions. The API contract itself is [src/Server/Host/openapi/gameover-api-v1.json](../../src/Server/Host/openapi/gameover-api-v1.json).
+The [Bruno](https://www.usebruno.com/) collection in [`bruno/`](../../bruno) holds ready-made requests for calling the API by hand or once, from the Bruno app or from the terminal (people and AI agents). It has no tests or assertions. The API contract itself is [src/server/host/openapi/gameover-api-v1.json](../../src/server/host/openapi/gameover-api-v1.json).
 
 The collection uses the OpenCollection YAML format: `opencollection.yml` at the root, one `.yml` file per request, one folder per OpenAPI tag ([format reference](https://docs.usebruno.com/opencollection-yaml/structure-reference)).
 

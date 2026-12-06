@@ -266,14 +266,18 @@ Rules that keep this path open: stateless API (no local files, no in-memory sess
 /AGENTS.md                  AI agent entry point
 /.agents/                   AI agent documentation and rules
 /docs/                      Project documentation (this folder)
-/src/Server/                API host and modules
-/src/Web/                   Blazor WebAssembly parent panel
-/src/Windows/               Windows client: layers per ADR-0014, service, agent, installer
-/src/Shared/                Contracts, policy engine, theming tokens
-/tests/                     Tests mirroring /src
+/src/                       .NET workspace: solution, filters, global.json, MSBuild props; run dotnet here
+/src/server/                API host and modules
+/src/web/                   Blazor WebAssembly parent panel
+/src/windows/               Windows client: layers per ADR-0014, service, agent, installer
+/src/shared/                Contracts, policy engine, theming tokens
+/src/tests/                 Tests by category: unit/, integration/, e2e/, fitness/
 /deploy/                    Bicep, PostgreSQL compose for the VM, Dockerfiles, dev compose
 /build/                     CI and build scripts
+/bruno/                     Bruno API collection for manual calls
 ```
+
+Details and naming rules: [ADR-0021](decisions/0021-repository-layout.md).
 
 ## 11. Decided by the owner
 
