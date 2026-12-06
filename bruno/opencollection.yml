@@ -1,0 +1,20 @@
+opencollection: 1.0.0
+
+info:
+  name: Game Over API
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+
+# Bruno CLI does not print responses; this script prints status, method, URL, and body for every request.
+request:
+  scripts:
+    - type: after-response
+      code: |-
+        console.log(`${res.getStatus()} ${req.getMethod()} ${req.getUrl()}`);
+        const body = res.getBody();
+        if (body !== undefined && body !== null && body !== "")
+          console.log(JSON.stringify(body, null, 2));

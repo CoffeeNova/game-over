@@ -85,6 +85,10 @@ insert_final_newline = false
 # EF Core migrations are tool output (dotnet ef migrations add); EF Core 11 names classes _<timestamp>_<Name>.
 generated_code = true
 
+[src/Shared/**.cs]
+# Shared is a Visual Basic keyword (CA1716); the GameOver.Shared.* names are fixed by ADR-0014 (owner decision).
+dotnet_diagnostic.CA1716.severity = none
+
 [tests/**.cs]
 # Test names use Method_Outcome_WhenCondition (csharp-style.md)
 dotnet_diagnostic.CA1707.severity = none

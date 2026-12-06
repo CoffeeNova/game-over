@@ -16,6 +16,8 @@ Architecture: [ADR-0008](../../architecture/decisions/0008-identity-openiddict.m
 | E02-F08 | MFA required | Enforce MFA for all parents | Public | Must | E02-F07 |
 | E02-F09 | Apple and other providers | Additional external login providers | Post-MVP | Should | E02-F04 |
 
+Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Later the owner wants throttling per client (not only per IP), and to evaluate a CDN or edge protection in front of the API; a CDN needs an ADR and a `cost-model.md` update (budget rule in `AGENTS.md`).
+
 ## Stories
 
 ### E02-F05-S01 OpenIddict flows spike
@@ -34,15 +36,24 @@ Notes:
 - The framework's Blazor library keeps the refresh token in `sessionStorage`, against [security-and-privacy](../../architecture/security-and-privacy.md) section 4. Owner decision: a backend for frontend in the panel's own host ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)); `web-panel` becomes a confidential client (E02-F05-S02) and the panel host is E09-F11.
 
 ### E02-F01-S01 Register with email and password
-Milestone: M1 | Status: Todo | Depends on: E01-F03-S02
+Milestone: M1 | Status: Done | Depends on: E01-F03-S02
 
 Acceptance criteria:
 - `POST` registration creates an unverified parent account (ASP.NET Core Identity, `identity` schema).
-- Password rules: length 10 to 128, no composition rules, password must not equal the email.
+- Password rules: length 8 to 128; below 15 characters at least one letter and one digit; not equal to the email; not on the common-password list. Changed by the owner (was: length 10 to 128, no composition rules).
 - Duplicate email returns the same response as success (no account enumeration); tested.
 - Email stored normalized; never written to logs (log assertion test).
 
-Notes: breached-password check is a later story (M2).
+Notes: breached-password check is a later story (M2). Design: [spec](../../superpowers/specs/2026-12-05-email-registration-design.md). E2E scenarios: [server/registration.md](../../operations/test-scenarios/e2e/server/registration.md) (`SRV-REG-01` to `SRV-REG-05`, added by E15-F01-S01).
+- Route: `POST /api/v1/registrations` with `{ email, password }`, anonymous. `202` with an empty body for new and existing emails; `400` validation problem otherwise. A body that is not JSON (for example `text/plain`) gets `415` from the framework ([parameter binding](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding)), whether or not an account exists; `415` is not listed in the OpenAPI document.
+- Edge validation: built-in minimal API validation, with `services.AddValidation()` in `AddIdentityModule()` ([validation across assemblies](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation#register-validation-across-assemblies)); the host calls `AddProblemDetails()` for `application/problem+json`.
+- Minimum response time: `Identity__Registration__MinimumResponseTime`, 0 to 5 s, default 0 (disabled), owner decision of 2026-12-06. Until E02-F01-S03 sets a value, response time can reveal whether an account exists ([security](../../architecture/security-and-privacy.md) section 4).
+- Local timing, measured with the floor set to 1 ms before the default became 0, 20 requests per path, median / p90 / maximum (WSL2 on an Intel i7-10610U, not Azure hardware): with `docker run --cpus=0.25` new email 532 / 789 / 820 ms, existing email 494 / 963 / 1277 ms; without a CPU limit new email 72 / 91 / 109 ms, existing email 63 / 70 / 92 ms.
+- Public types in `GameOver.Shared.Contracts` raise [CA1716](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca1716) (`Shared` is a [Visual Basic keyword](https://learn.microsoft.com/en-us/dotnet/visual-basic/language-reference/keywords/)). Owner decision: the rule is off for `src/Shared/**.cs` in `.editorconfig`.
+- `ParentUser` is `internal`; the test projects get `InternalsVisibleTo` (owner decision: no code is made `public` only for tests, recorded in `csharp-style.md`).
+- Gap, now story E01-F01-S06: the host has no global exception handler, although [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes one. Two concurrent registrations of the same new email give one `500` with ASP.NET Core's default logging.
+- Database naming switched to snake_case for all modules ([ADR-0020](../../architecture/decisions/0020-snake-case-database-naming.md)): `EFCore.NamingConventions` applied in `AddModuleDbContext`; each module's migrations were regenerated as a single `Initial` (Identity's `Initial` and `AddParentUsers` merged). Identity's tables drop the `AspNet` prefix (owner decision): users live in `identity.users`, next to `user_claims`, `user_logins`, and `user_tokens`.
+- For E02-F02-S01: the Identity user store has `AutoSaveChanges = false`, so every `UserManager` write (including lockout counters) is saved only by the module's unit of work. An error result skips the commit in the transaction behavior, so a failed sign-in must save the counter explicitly.
 
 ### E02-F01-S02 Email verification
 Milestone: M1 | Status: Todo | Depends on: E02-F01-S01
@@ -52,6 +63,21 @@ Acceptance criteria:
 - Opening the link marks the email verified; reused or expired links are rejected (tests).
 - Resend is possible, rate limited to 3 per hour per account.
 - Unverified accounts cannot create a family (tested in E03-F01-S01).
+- Verification never activates a password the email owner did not set ([account pre-hijacking](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)): a registration for an existing unverified account replaces its password or restarts verification, so the owner's password wins (tested).
+- Unverified accounts expire after a set time.
+
+### E02-F01-S03 Spike: registration minimum response time on Azure
+Milestone: M2 | Status: Todo | Depends on: E01-F06, E02-F01-S01
+
+Choose the minimum response time that hides whether an account exists on the real hosting.
+
+Acceptance criteria:
+- The new-email and existing-email registration paths are measured in the dev Container Apps environment at the configured `api` size with the floor disabled: at least 100 requests per path; median, p90, p99, and maximum recorded.
+- A floor value that covers the new-email path with margin is proposed, and the owner decides.
+- The value is set in the environment configuration and recorded in [security-and-privacy.md](../../architecture/security-and-privacy.md) and in this story.
+- The CPU time of one password hash is recorded, as input for rate limiting (E02-F02-S02).
+
+Notes: local numbers are in the E02-F01-S01 notes. Measurement code goes into `spikes/` and is not production code. The floor must also cover work that only the new-email path does: `UserManager.CreateAsync` runs the password policy again, and Identity's user validator runs two extra `SELECT` queries (by user name and by email) before the `INSERT`.
 
 ### E02-F02-S01 Sign-in and sign-out pages
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E10-F01-S01

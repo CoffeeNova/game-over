@@ -101,6 +101,18 @@ Notes:
 - Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
 - After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
+### E01-F01-S06 Global exception handler
+Milestone: M1 | Status: Todo | Depends on: E01-F01-S02
+
+The host turns every unhandled exception into one log record and a generic `500` response, as [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes ("the global exception handler logs and returns 500").
+
+Acceptance criteria:
+- The host registers one exception handler (`AddExceptionHandler` and `UseExceptionHandler`, [handle errors](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api)); an unhandled exception in an endpoint returns `500` with `application/problem+json` and no exception type, message, or stack trace in the body, in every environment (test).
+- The exception is logged once, at error level, with a structured template and the request's trace ID; no request body or personal data (test with a captured logger).
+- A client that disconnected (`OperationCanceledException` with the request aborted) is not logged as an error (test).
+
+Notes: found in E02-F01-S01, where two concurrent registrations of the same new email produce a `500` with ASP.NET Core's default logging. Add a Production-environment variant of the registration log test (`RegistrationLoggingTests`) in this story.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
@@ -164,6 +176,37 @@ Milestone: M1 | Status: Todo | Depends on: all other M1 stories
 
 Acceptance criteria:
 - The M1 acceptance scenario in [backlog README](../README.md) is written as a step-by-step manual test in `docs/operations/test-scenarios/m1-walking-skeleton.md` and passes on a Windows 11 VM against the dev environment.
+
+Notes: the server and panel parts of the path are written as e2e scenarios story by story ([catalog](../../operations/test-scenarios/e2e/README.md), E15) and automated there; Windows steps are covered only by this manual test.
+
+### E01-F03-S06 API run profiles and local secrets
+Milestone: M0 | Status: Done | Depends on: E01-F03-S02
+
+Acceptance criteria:
+- Committed launch profiles `GameOver.Host` and `migrate` start the API and the migration from Rider, Visual Studio, and `dotnet run` with no environment setup.
+- The host reads .NET User Secrets only in `Development`, and environment variables override them (tests).
+- Integration tests do not run the host in `Development` (test).
+- [Local development](../../operations/local-development.md) documents the profiles and local secrets.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-06-local-run-configuration-design.md), [ADR-0019](../../architecture/decisions/0019-local-development-configuration.md).
+- `WebApplicationFactory` sets the `Development` environment by default ([source](https://github.com/dotnet/aspnetcore/blob/main/src/Mvc/Mvc.Testing/src/WebApplicationFactory.cs)), so `GameOverFactory` uses `Testing` and turns on DI scope and build validation, which ASP.NET Core enables by default only in `Development`. `HostProcess` (tests that run the built host as a process) sets `ASPNETCORE_ENVIRONMENT=Testing` too, so a runner with `Development` in its environment does not pass the developer's secrets to the child (reproduced: with a user secret connection string and `Development`, `migrate` no longer reported the missing variable).
+- Verified manually without a database: the default profile serves `/health/live` 200 on port 5080 and tries `localhost:5432`; the `migrate` profile runs `migrate`; a user secret connection string is used in `Development` and ignored in `Production` (startup fails with the missing-variable error); an environment variable overrides an invalid user secret.
+
+### E01-F03-S07 Bruno API collection
+Milestone: M0 | Status: Done | Depends on: E01-F03-S06
+
+Acceptance criteria:
+- A Bruno collection in OpenCollection YAML in `bruno/` with environments `local`, `dev`, and `prod`.
+- Every `/api/v1` endpoint and both health endpoints have a request with a working example.
+- `bru run` prints the status line and body of every response.
+- Secrets only in the gitignored `bruno/.env`; `bruno/.env.example` is committed.
+- [API requests](../../operations/api-requests.md) documents the app, the CLI, environments, secrets, and how to add a request; `backend.md` requires updating the request with every endpoint change.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-06-bruno-collection-design.md).
+- Only `local` can be verified; `dev` and `prod` hold `.invalid` placeholder URLs until E01-F05.
+- Verified without a database with `@usebruno/cli@4.4.0`: `/health/live` 200, `/health/ready` 503, registration 500 (no database), each printed with status and body; `{{$timestamp}}` makes the registration email unique; `dev` fails with a DNS error and exit code 1; a `bruno/.env` stays untracked. Against a local stub server: a folder run, `--env-var baseUrl=...`, and an empty 202 body print correctly; a refused connection exits with 1; a run outside `bruno/` exits with 4. Verified by the owner with the dev stack running: registration 202 and `/health/ready` 200 on `local`.
 
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03

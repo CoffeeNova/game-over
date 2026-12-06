@@ -14,6 +14,9 @@ Caddyfile text eol=lf
 src/Shared/Theming/themes/*.json text eol=lf
 tests/Shared/Theming/**/Snapshots/* text eol=lf
 
+# The OpenAPI generator writes LF on every OS during each host build; another checkout ending would dirty the file.
+src/Server/Host/openapi/*.json text eol=lf
+
 # Windows batch files break with LF.
 *.cmd text eol=crlf
 *.bat text eol=crlf

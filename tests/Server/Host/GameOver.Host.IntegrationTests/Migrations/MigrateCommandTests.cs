@@ -20,7 +20,8 @@ public sealed class MigrateCommandTests
         foreach (var schema in DatabaseInspector.ModuleSchemas)
         {
             var ids = await DatabaseInspector.MigrationIds(connectionString, schema, CancellationToken);
-            ids.ShouldHaveSingleItem(schema).ShouldEndWith("_Initial");
+            ids.ShouldNotBeEmpty(schema);
+            ids[0].ShouldEndWith("_Initial", Case.Sensitive, schema);
         }
     }
 

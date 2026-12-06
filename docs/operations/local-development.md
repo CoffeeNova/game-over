@@ -1,6 +1,6 @@
 # Local development
 
-How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands).
+How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands). To call the API by hand or from an agent, see [API requests](api-requests.md).
 
 Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and a Linux Docker engine with Docker Compose (on Windows see [Windows: reaching the Docker engine](#windows-reaching-the-docker-engine)). Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
 
@@ -27,37 +27,70 @@ docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v   
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
+If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack and `wait migrate` as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.users;`.
+
 ## Apply migrations
 
-The API never migrates on its own. The dev stack applies migrations through the `migrate` service on every `up` (see above). To apply them without the container, for example after adding a migration while the stack runs, use the host command; running it again when nothing is pending changes nothing:
+The API never migrates on its own. The dev stack applies migrations through the `migrate` service on every `up` (see above). To apply them without the container, for example after adding a migration while the stack runs, run the `migrate` launch profile (Rider and Visual Studio list it too); running it again when nothing is pending changes nothing:
+
+```
+dotnet run --project src/Server/Host/GameOver.Host --launch-profile migrate
+```
+
+Without launch profiles, set the variables yourself:
 
 ```bash
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host -- migrate
+dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 ```powershell
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host -- migrate
+dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
 
 ## Run the API
 
-Run the API against the dev database, then check `http://localhost:5080/health/ready`:
+With the dev stack running, run or debug the `GameOver.Host` launch profile ([launchSettings.json](../../src/Server/Host/GameOver.Host/Properties/launchSettings.json)), then check `http://localhost:5080/health/ready`. Rider and Visual Studio list the profile; from a terminal:
+
+```
+dotnet run --project src/Server/Host/GameOver.Host
+```
+
+The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connection string, and every optional setting below with its default value; change a value there to try it locally. Without launch profiles, set the variables yourself:
 
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host
+dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile
 ```
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host
+dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile
 ```
+
+Optional settings:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
+
+Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
+
+## Local secrets
+
+Settings that are secret go into .NET User Secrets, never into the repository or `launchSettings.json` ([ADR-0019](../architecture/decisions/0019-local-development-configuration.md)). Use the configuration key with `:` as the separator:
+
+```
+dotnet user-secrets set <Section>:<Key> <Value> --project src/Server/Host/GameOver.Host
+dotnet user-secrets list --project src/Server/Host/GameOver.Host
+```
+
+The values are stored in plain text in `%APPDATA%\Microsoft\UserSecrets\gameover-host\secrets.json` (Windows) or `~/.microsoft/usersecrets/gameover-host/secrets.json` (Linux, macOS); you can also edit that file directly. The host reads it only when `ASPNETCORE_ENVIRONMENT` is `Development`, and an environment variable with the same key (`<Section>__<Key>`) overrides it. Integration tests run in the `Testing` environment and never read it.
 
 ## Add a migration
 

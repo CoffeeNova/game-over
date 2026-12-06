@@ -4,4 +4,11 @@
     <ProjectReference Include="..\GameOver.Identity.Domain\GameOver.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\GameOver.BuildingBlocks.Infrastructure\GameOver.BuildingBlocks.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Identity.IntegrationTests" />
+    <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
+  </ItemGroup>
 </Project>

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
+    <!-- Local secrets in Development only (ADR-0019). -->
+    <UserSecretsId>gameover-host</UserSecretsId>
     <!-- Every build writes the committed API contract (ADR-0017): src/Server/Host/openapi/gameover-api-v1.json. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name gameover-api-v1</OpenApiGenerateDocumentsOptions>

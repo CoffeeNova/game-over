@@ -1,0 +1,5 @@
+name: prod
+variables:
+  - name: baseUrl
+    value: https://prod-api.invalid
+    description: Placeholder until E01-F05 provisions prod; replace with the API custom domain (docs/architecture/deployment.md).

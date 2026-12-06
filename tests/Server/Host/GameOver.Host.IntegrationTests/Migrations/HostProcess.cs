@@ -12,6 +12,10 @@ internal static class HostProcess
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private const string ConnectionStringVariable = "Database__ConnectionString";
+    private const string EnvironmentVariable = "ASPNETCORE_ENVIRONMENT";
+
+    // Never inherit Development from the test runner: the host would read the developer's user secrets (ADR-0019).
+    private const string HostEnvironment = "Testing";
 
     public static async Task<HostProcessResult> Run(
         string[] args,
@@ -29,6 +33,7 @@ internal static class HostProcess
         startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "GameOver.Host.dll"));
         foreach (var arg in args)
             startInfo.ArgumentList.Add(arg);
+        startInfo.Environment[EnvironmentVariable] = HostEnvironment;
         startInfo.Environment.Remove(ConnectionStringVariable);
         if (connectionString is not null)
             startInfo.Environment[ConnectionStringVariable] = connectionString;
