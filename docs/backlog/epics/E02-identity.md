@@ -16,6 +16,8 @@ Architecture: [ADR-0008](../../architecture/decisions/0008-identity-openiddict.m
 | E02-F08 | MFA required | Enforce MFA for all parents | Public | Must | E02-F07 |
 | E02-F09 | Apple and other providers | Additional external login providers | Post-MVP | Should | E02-F04 |
 
+Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Later the owner wants throttling per client (not only per IP), and to evaluate a CDN or edge protection in front of the API; a CDN needs an ADR and a `cost-model.md` update (budget rule in `AGENTS.md`).
+
 ## Stories
 
 ### E02-F05-S01 OpenIddict flows spike
@@ -42,7 +44,7 @@ Acceptance criteria:
 - Duplicate email returns the same response as success (no account enumeration); tested.
 - Email stored normalized; never written to logs (log assertion test).
 
-Notes: breached-password check is a later story (M2). Design: [spec](../../superpowers/specs/2026-12-05-email-registration-design.md).
+Notes: breached-password check is a later story (M2). Design: [spec](../../superpowers/specs/2026-12-05-email-registration-design.md). E2E scenarios: [server/registration.md](../../operations/test-scenarios/e2e/server/registration.md) (`SRV-REG-01` to `SRV-REG-05`, added by E15-F01-S01).
 - Route: `POST /api/v1/registrations` with `{ email, password }`, anonymous. `202` with an empty body for new and existing emails; `400` validation problem otherwise. A body that is not JSON (for example `text/plain`) gets `415` from the framework ([parameter binding](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding)), whether or not an account exists; `415` is not listed in the OpenAPI document.
 - Edge validation: built-in minimal API validation, with `services.AddValidation()` in `AddIdentityModule()` ([validation across assemblies](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation#register-validation-across-assemblies)); the host calls `AddProblemDetails()` for `application/problem+json`.
 - Minimum response time: `Identity__Registration__MinimumResponseTime`, 0 to 5 s, default 0 (disabled), owner decision of 2026-12-06. Until E02-F01-S03 sets a value, response time can reveal whether an account exists ([security](../../architecture/security-and-privacy.md) section 4).

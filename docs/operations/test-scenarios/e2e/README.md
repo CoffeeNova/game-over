@@ -1,0 +1,47 @@
+# End-to-end scenarios
+
+Human-readable scenarios for the server and the parent web panel, run against the built Docker images. Automation is planned in [E15](../../../backlog/epics/E15-e2e-scenarios.md). The Windows client is not covered here: its steps stay in the manual checklists (E01-F03-S05, `windows-sessions.md` from E06).
+
+## Layout
+
+- `server/`: scenarios that use only the public HTTP API (`/api/v1`, OAuth endpoints) and the mail catcher API.
+- `web/`: scenarios that use only the browser and the mail catcher, against the panel host image and the real API image.
+- One file per user journey (for example `server/registration.md`).
+
+The server and the panel are independent applications ([ADR-0017](../../../architecture/decisions/0017-independent-web-panel.md)), so their scenarios are written separately even when they cover the same flow.
+
+## Who writes scenarios
+
+Every story that adds or changes a user flow writes or updates the scenarios of its feature, as part of the story ([definition of done](../../../../.agents/workflow.md)). Once the matching E15 harness exists, the story also automates them.
+
+## Scenario format
+
+```
+### SRV-REG-01 Title
+
+Status: Planned: E15-F02-S01
+Source: E02-F01-S01
+
+Preconditions:
+- ...
+
+Steps:
+- Given ...
+- When ...
+- Then ...
+
+Observation: how the result is checked, and any database read with its reason.
+```
+
+- ID: `SRV-<AREA>-NN` for server scenarios, `WEB-<AREA>-NN` for web scenarios. `AREA` is a short journey code (`REG` for registration). IDs are never reused or renumbered.
+- Status: `Manual` (run by hand only), `Planned: <story ID>` (automation story exists), `Automated: <test name>`, or `Retired` (kept for history, no longer valid).
+- Source: the story that defined the behavior.
+- Steps are plain Given / When / Then lines, not executable Gherkin. Name inputs and expected values exactly; do not assert text the API contract does not promise (for example built-in validation messages).
+
+## Observation rule
+
+Check results through what a real client sees: API responses, the mail catcher, the browser. Read the database only when a result cannot be observed otherwise. Such a read is read-only, and the scenario states why it is needed and which story will make it unnecessary.
+
+## Environment
+
+The automated run starts the built images with PostgreSQL and the mail catcher (Mailpit) on a GitHub Linux runner. Run by hand, the same scenarios work against the local compose stack ([local development](../../local-development.md)).
