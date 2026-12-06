@@ -1,5 +1,7 @@
+using System.Net;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Host.IntegrationTests.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -58,17 +60,36 @@ internal sealed class RegistrationDatabase
     }
 
     // Holds back every INSERT until all requests have passed the existence check, so the race always happens.
-    public async Task<HttpResponseMessage[]> RaceRegistrations(HttpClient client, object body, int count)
+    public async Task<HttpStatusCode[]> RaceRegistrations(HttpClient client, object body, int count)
     {
         await using var blocker = await Open();
         await using var transaction = await blocker.BeginTransactionAsync(CancellationToken);
         await using var block = new NpgsqlCommand(BlockInserts, blocker, transaction);
         await block.ExecuteNonQueryAsync(CancellationToken);
 
-        var posts = Enumerable.Range(0, count).Select(_ => client.PostAsJsonAsync(Registrations, body)).ToList();
+        var statuses = Enumerable
+            .Range(0, count)
+            .Select(_ => StatusOf(client.PostAsJsonAsync(Registrations, body)))
+            .ToList();
         await WaitUntilBlocked(count);
         await transaction.RollbackAsync(CancellationToken);
-        return await Task.WhenAll(posts);
+        return await Task.WhenAll(statuses);
+    }
+
+    // The host has no global exception handler yet (E01-F01-S06): Kestrel answers the unique violation with 500, but
+    // TestServer rethrows it to the client. Only that exception stands for 500; anything else still fails the test.
+    private static async Task<HttpStatusCode> StatusOf(Task<HttpResponseMessage> post)
+    {
+        try
+        {
+            using var response = await post;
+            return response.StatusCode;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return HttpStatusCode.InternalServerError;
+        }
     }
 
     private async Task WaitUntilBlocked(int count)

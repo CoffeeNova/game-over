@@ -145,10 +145,9 @@ public sealed class RegistrationTests
         var body = new { email = Email, password = Password };
 
         // Act
-        var responses = await _database.RaceRegistrations(_client, body, 5);
+        var statuses = await _database.RaceRegistrations(_client, body, 5);
 
         // Assert
-        var statuses = responses.Select(response => response.StatusCode).ToList();
         statuses.ShouldAllBe(status =>
             status == HttpStatusCode.Accepted || status == HttpStatusCode.InternalServerError
         );

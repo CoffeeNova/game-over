@@ -30,7 +30,7 @@ public sealed class RegistrationLoggingTests
         var raced = await database.RaceRegistrations(client, new { email = RacedEmail, password = Password }, 5);
 
         // Assert
-        raced.ShouldContain(response => response.StatusCode == HttpStatusCode.InternalServerError);
+        raced.ShouldContain(HttpStatusCode.InternalServerError);
         var texts = CapturedTexts(factory);
         texts.ShouldNotContain(text => text.Contains(EmailFragment, StringComparison.OrdinalIgnoreCase));
         texts.ShouldNotContain(text => text.Contains(Password, StringComparison.OrdinalIgnoreCase));
