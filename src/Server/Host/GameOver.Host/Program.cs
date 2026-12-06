@@ -10,7 +10,7 @@ if (args is [var command, ..] && !command.StartsWith('-') && command != MigrateC
     return 2;
 }
 
-var builder = WebApplication.CreateBuilder(args).UseEnvironmentConfigurationOnly().AddOpenApiGenerationPlaceholders();
+var builder = WebApplication.CreateBuilder(args).UseConfigurationSources().AddOpenApiGenerationPlaceholders();
 builder.Services.AddGameOverHost(builder.Configuration);
 
 var app = builder.Build();

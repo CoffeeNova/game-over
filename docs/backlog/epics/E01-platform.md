@@ -179,6 +179,20 @@ Acceptance criteria:
 
 Notes: the server and panel parts of the path are written as e2e scenarios story by story ([catalog](../../operations/test-scenarios/e2e/README.md), E15) and automated there; Windows steps are covered only by this manual test.
 
+### E01-F03-S06 API run profiles and local secrets
+Milestone: M0 | Status: Done | Depends on: E01-F03-S02
+
+Acceptance criteria:
+- Committed launch profiles `GameOver.Host` and `migrate` start the API and the migration from Rider, Visual Studio, and `dotnet run` with no environment setup.
+- The host reads .NET User Secrets only in `Development`, and environment variables override them (tests).
+- Integration tests do not run the host in `Development` (test).
+- [Local development](../../operations/local-development.md) documents the profiles and local secrets.
+
+Notes:
+- Design: [spec](../../superpowers/specs/2026-12-06-local-run-configuration-design.md), [ADR-0019](../../architecture/decisions/0019-local-development-configuration.md).
+- `WebApplicationFactory` sets the `Development` environment by default ([source](https://github.com/dotnet/aspnetcore/blob/main/src/Mvc/Mvc.Testing/src/WebApplicationFactory.cs)), so `GameOverFactory` uses `Testing` and turns on DI scope and build validation, which ASP.NET Core enables by default only in `Development`. `HostProcess` (tests that run the built host as a process) sets `ASPNETCORE_ENVIRONMENT=Testing` too, so a runner with `Development` in its environment does not pass the developer's secrets to the child (reproduced: with a user secret connection string and `Development`, `migrate` no longer reported the missing variable).
+- Verified manually without a database: the default profile serves `/health/live` 200 on port 5080 and tries `localhost:5432`; the `migrate` profile runs `migrate`; a user secret connection string is used in `Development` and ignored in `Production` (startup fails with the missing-variable error); an environment variable overrides an invalid user secret.
+
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03
 

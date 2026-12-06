@@ -258,7 +258,7 @@ Full detail in [deployment.md](deployment.md).
 | 2 | Need for availability or more than one API instance | Two or more `api` replicas with a Redis backplane or Azure SignalR; managed or dedicated PostgreSQL (needs owner approval) |
 | 3 | Realtime load dominates | Split Realtime module into its own container, message broker between modules |
 
-Rules that keep this path open: stateless API (no local files, no in-memory session state except SignalR connections), configuration only through environment variables, all background jobs safe to run on several instances (database-based locking), no direct module-to-module table access.
+Rules that keep this path open: stateless API (no local files, no in-memory session state except SignalR connections), configuration only through environment variables (local development also reads user secrets, [ADR-0019](decisions/0019-local-development-configuration.md)), all background jobs safe to run on several instances (database-based locking), no direct module-to-module table access.
 
 ## 10. Repository layout
 

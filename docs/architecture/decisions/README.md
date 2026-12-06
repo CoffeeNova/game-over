@@ -22,5 +22,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0016](0016-web-panel-bff.md) | Backend for frontend for the web panel | Accepted |
 | [0017](0017-independent-web-panel.md) | Web panel developed and deployed independently of the backend | Accepted |
 | [0018](0018-azure-container-apps-shared-vm-postgresql.md) | Azure Container Apps with PostgreSQL on a shared VM | Accepted |
+| [0019](0019-local-development-configuration.md) | Local development configuration | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

@@ -20,7 +20,7 @@ paths: "src/Server/**, tests/Server/**, src/Shared/**"
 - API contract ([ADR-0017](../../docs/architecture/decisions/0017-independent-web-panel.md)): a host build regenerates `src/Server/Host/openapi/gameover-api-v1.json`; commit it with every endpoint change. Within `/api/v1` only additive changes (new endpoints, optional request fields, response fields). Never call `MapOpenApi`: the document is not served at runtime.
 - SignalR messages are nudges only. Never send state that is not also available through REST.
 - Background jobs must be idempotent and safe with several API instances (database-based locking).
-- Configuration only through options bound from environment variables. No local file state.
+- Configuration only through options bound from environment variables; in `Development` the host also reads .NET User Secrets ([ADR-0019](../../docs/architecture/decisions/0019-local-development-configuration.md)). No local file state.
 - Time: inject `TimeProvider`; never call `DateTime.Now`. Store UTC.
 - Migrations: EF Core, one per change, reviewed; run by the migration job, not at API startup.
 - Migrations keep the previous release working (expand/contract, [ADR-0002](../../docs/architecture/decisions/0002-postgresql.md)): the old API runs while they apply, and rollback only restores the previous image. New columns are nullable or have a default; rename or retype by adding the new shape first; drop a column or table only in a later release, once no deployed code reads it. No logic in migrations (no triggers or functions).

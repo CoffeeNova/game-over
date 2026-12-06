@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "GameOver.Host": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+      }
+    },
+    "migrate": {
+      "commandName": "Project",
+      "commandLineArgs": "migrate",
+      "launchBrowser": false,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+      }
+    }
+  }
+}

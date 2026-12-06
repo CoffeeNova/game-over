@@ -22,12 +22,14 @@ internal static class HostBootstrap
 
     extension(WebApplicationBuilder builder)
     {
-        /// <summary>
-        /// Configuration comes only from environment variables (backend.md); no files, no command line.
-        /// </summary>
-        public WebApplicationBuilder UseEnvironmentConfigurationOnly()
+        // Deployed environments read only environment variables (backend.md); no files, no command line. In
+        // Development, user secrets hold local secrets (ADR-0019); added first so environment variables win.
+        public WebApplicationBuilder UseConfigurationSources()
         {
             builder.Configuration.Sources.Clear();
+            if (builder.Environment.IsDevelopment())
+                builder.Configuration.AddUserSecrets(typeof(HostBootstrap).Assembly, optional: true);
+
             builder.Configuration.AddEnvironmentVariables("ASPNETCORE_");
             builder.Configuration.AddEnvironmentVariables("DOTNET_");
             builder.Configuration.AddEnvironmentVariables();
