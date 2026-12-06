@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOver.Realtime.Application\GameOver.Realtime.Application.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Api\GameOver.BuildingBlocks.Api.csproj" />
+    <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+  </ItemGroup>
+</Project>

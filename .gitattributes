@@ -11,11 +11,11 @@ Dockerfile text eol=lf
 Caddyfile text eol=lf
 
 # Themes, the theme schema, and snapshot files are compared byte for byte by tests (docs/architecture/theming.md).
-src/Shared/Theming/themes/*.json text eol=lf
-tests/Shared/Theming/**/Snapshots/* text eol=lf
+src/shared/theming/themes/*.json text eol=lf
+src/tests/unit/GameOver.Shared.Theming.UnitTests/Snapshots/* text eol=lf
 
 # The OpenAPI generator writes LF on every OS during each host build; another checkout ending would dirty the file.
-src/Server/Host/openapi/*.json text eol=lf
+src/server/host/openapi/*.json text eol=lf
 
 # Windows batch files break with LF.
 *.cmd text eol=crlf

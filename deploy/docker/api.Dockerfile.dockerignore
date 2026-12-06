@@ -6,9 +6,9 @@
 .github/
 .vs/
 .idea/
-tests/
-src/Windows/
-src/Web/
+src/tests/
+src/windows/
+src/web/
 docs/
 deploy/
-spikes/
+.scratch/

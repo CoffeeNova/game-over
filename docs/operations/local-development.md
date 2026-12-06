@@ -2,7 +2,7 @@
 
 How to run the system on a development machine. Build, test, and format commands are in [AGENTS.md](../../AGENTS.md#commands). To call the API by hand or from an agent, see [API requests](api-requests.md).
 
-Run from the repository root. Prerequisites: the .NET SDK pinned in `global.json` and a Linux Docker engine with Docker Compose (on Windows see [Windows: reaching the Docker engine](#windows-reaching-the-docker-engine)). Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
+Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architecture/decisions/0021-repository-layout.md)), and `docker compose` and `bash build/...` commands from the repository root. Prerequisites: the .NET SDK pinned in [src/global.json](../../src/global.json) and a Linux Docker engine with Docker Compose (on Windows see [Windows: reaching the Docker engine](#windows-reaching-the-docker-engine)). Commands that set environment variables are shown for bash and PowerShell, because the API reads configuration only from environment variables.
 
 ## Dev environment
 
@@ -34,29 +34,29 @@ If your local database was created before the switch to snake_case names ([ADR-0
 The API never migrates on its own. The dev stack applies migrations through the `migrate` service on every `up` (see above). To apply them without the container, for example after adding a migration while the stack runs, run the `migrate` launch profile (Rider and Visual Studio list it too); running it again when nothing is pending changes nothing:
 
 ```
-dotnet run --project src/Server/Host/GameOver.Host --launch-profile migrate
+dotnet run --project server/host/GameOver.Host --launch-profile migrate
 ```
 
 Without launch profiles, set the variables yourself:
 
 ```bash
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile -- migrate
+dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 ```powershell
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile -- migrate
+dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
 
 ## Run the API
 
-With the dev stack running, run or debug the `GameOver.Host` launch profile ([launchSettings.json](../../src/Server/Host/GameOver.Host/Properties/launchSettings.json)), then check `http://localhost:5080/health/ready`. Rider and Visual Studio list the profile; from a terminal:
+With the dev stack running, run or debug the `GameOver.Host` launch profile ([launchSettings.json](../../src/server/host/GameOver.Host/Properties/launchSettings.json)), then check `http://localhost:5080/health/ready`. Rider and Visual Studio list the profile; from a terminal:
 
 ```
-dotnet run --project src/Server/Host/GameOver.Host
+dotnet run --project server/host/GameOver.Host
 ```
 
 The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connection string, and every optional setting below with its default value; change a value there to try it locally. Without launch profiles, set the variables yourself:
@@ -64,13 +64,13 @@ The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connecti
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile
+dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-dotnet run --project src/Server/Host/GameOver.Host --no-launch-profile
+dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
 
 Optional settings:
@@ -86,25 +86,25 @@ Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionStr
 Settings that are secret go into .NET User Secrets, never into the repository or `launchSettings.json` ([ADR-0019](../architecture/decisions/0019-local-development-configuration.md)). Use the configuration key with `:` as the separator:
 
 ```
-dotnet user-secrets set <Section>:<Key> <Value> --project src/Server/Host/GameOver.Host
-dotnet user-secrets list --project src/Server/Host/GameOver.Host
+dotnet user-secrets set <Section>:<Key> <Value> --project server/host/GameOver.Host
+dotnet user-secrets list --project server/host/GameOver.Host
 ```
 
 The values are stored in plain text in `%APPDATA%\Microsoft\UserSecrets\gameover-host\secrets.json` (Windows) or `~/.microsoft/usersecrets/gameover-host/secrets.json` (Linux, macOS); you can also edit that file directly. The host reads it only when `ASPNETCORE_ENVIRONMENT` is `Development`, and an environment variable with the same key (`<Section>__<Key>`) overrides it. Integration tests run in the `Testing` environment and never read it.
 
 ## Add a migration
 
-Each module keeps its migrations in `src/Server/Modules/<Module>/GameOver.<Module>.Infrastructure/Persistence/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):
+Each module keeps its migrations in `src/server/modules/<module>/GameOver.<Module>.Infrastructure/Persistence/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):
 
 ```
-dotnet ef migrations add <Name> --project src/Server/Modules/<Module>/GameOver.<Module>.Infrastructure --startup-project src/Server/Host/GameOver.Host --context <Module>DbContext --output-dir Persistence/Migrations
+dotnet ef migrations add <Name> --project server/modules/<module>/GameOver.<Module>.Infrastructure --startup-project server/host/GameOver.Host --context <Module>DbContext --output-dir Persistence/Migrations
 ```
 
 Migrations must keep the previous release working (expand/contract): see the migration rules in [backend.md](../../.agents/rules/backend.md).
 
 ## Update the OpenAPI document
 
-Every build of `GameOver.Host` (also through `server.slnf` or `linux.slnf`) regenerates the API contract [src/Server/Host/openapi/gameover-api-v1.json](../../src/Server/Host/openapi/gameover-api-v1.json) from the endpoints under `/api/v1` ([ADR-0017](../architecture/decisions/0017-independent-web-panel.md)). No database or environment variables are needed. Commit the file together with the endpoint change: the `API contract` workflow fails when the committed file differs from a fresh build.
+Every build of `GameOver.Host` (also through `server.slnf` or `linux.slnf`) regenerates the API contract [src/server/host/openapi/gameover-api-v1.json](../../src/server/host/openapi/gameover-api-v1.json) from the endpoints under `/api/v1` ([ADR-0017](../architecture/decisions/0017-independent-web-panel.md)). No database or environment variables are needed. Commit the file together with the endpoint change: the `API contract` workflow fails when the committed file differs from a fresh build.
 
 Within `/api/v1` only additive changes pass. To check a change against `main` before pushing, install [oasdiff](https://github.com/oasdiff/oasdiff/releases/tag/v1.41.0) (the version pinned in `.github/workflows/api-contract.yml`) on `PATH` and run from Git Bash or Linux:
 
@@ -120,7 +120,7 @@ Exit code 0 means no breaking change. An intended breaking change needs `/api/v2
 Console mode, Windows only. E01-F03-S04 adds `--console` and a dev config pointing to the local API:
 
 ```
-dotnet run --project src/Windows/GameOver.Windows.Service
+dotnet run --project windows/GameOver.Windows.Service
 ```
 
 ## Check dependency licenses
@@ -130,7 +130,7 @@ The `Licenses` CI job checks every NuGet package of `GameOver.slnx`, including t
 ```
 dotnet tool restore
 dotnet restore GameOver.slnx
-dotnet nuget-license -i GameOver.slnx -t -a build/license-allowlist.json -override build/license-overrides.json -o Markdown -err
+dotnet nuget-license -i GameOver.slnx -t -a ../build/license-allowlist.json -override ../build/license-overrides.json -o Markdown -err
 ```
 
 No rows and exit code 0 mean the check passed. On a failure, choose another package. If the tool cannot read the license (for example only a dead license URL), read the license yourself and add an entry with the exact version and a reason to [build/license-overrides.json](../../build/license-overrides.json). Drop `-a ...` and `-err` to list all packages with their licenses.

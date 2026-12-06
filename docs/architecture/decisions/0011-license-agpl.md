@@ -43,7 +43,7 @@ Third-party data shipped in an artifact follows the same allowlist. The CI licen
 
 | File | Source | License |
 |---|---|---|
-| [`common-passwords.txt`](../../../src/Server/Modules/Identity/GameOver.Identity.Application/Accounts/Passwords/common-passwords.txt), embedded in `GameOver.Identity.Application` | SecLists [`xato-net-10-million-passwords-100000.txt`](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt) at commit `66fffe1`, filtered to 10,000 entries (E02-F01-S01, verified 2026-12-05) | [MIT](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/LICENSE), Copyright (c) 2018 Daniel Miessler; the notice is in the file header |
+| [`common-passwords.txt`](../../../src/server/modules/identity/GameOver.Identity.Application/Accounts/Passwords/common-passwords.txt), embedded in `GameOver.Identity.Application` | SecLists [`xato-net-10-million-passwords-100000.txt`](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt) at commit `66fffe1`, filtered to 10,000 entries (E02-F01-S01, verified 2026-12-05) | [MIT](https://github.com/danielmiessler/SecLists/blob/66fffe1c4a2cd5318d6dd33259762717e9e2a09a/LICENSE), Copyright (c) 2018 Daniel Miessler; the notice is in the file header |
 
 ## License check
 

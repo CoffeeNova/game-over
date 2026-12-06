@@ -42,9 +42,9 @@ Rules:
 - A module layer references only the building block of the same layer or of a more inner layer (for example `Devices.Domain` sees only `BuildingBlocks.Domain`). Building blocks never reference modules.
 - Building blocks are treated as a public API: changes must not break modules silently, because after extraction each change becomes a package version. Code moves into a building block when a second module needs it, not in advance.
 
-`GameOver.Shared.Contracts` (`src/Shared/Contracts`) holds API DTOs used by the server, the web panel, and the Windows client: wire records only, no behavior. The public contract of the API is its OpenAPI document ([ADR-0017](0017-independent-web-panel.md)). A module's `Contracts` project is server-internal and is not referenced by clients.
+`GameOver.Shared.Contracts` (`src/shared/contracts`) holds API DTOs used by the server, the web panel, and the Windows client: wire records only, no behavior. The public contract of the API is its OpenAPI document ([ADR-0017](0017-independent-web-panel.md)). A module's `Contracts` project is server-internal and is not referenced by clients.
 
-Shared errors move from `src/Shared/Contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
+Shared errors move from `src/shared/contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
 
 Not every module needs all five projects. A module creates only the layers it has: for example, Realtime has no tables, so it has no `DbContext` and may have no `Domain` project. Architecture tests apply to whichever layers exist.
 
@@ -58,29 +58,29 @@ Not every module needs all five projects. A module creates only the layers it ha
 ### Layout and solution
 
 ```
-src/Server/
-  Host/GameOver.Host/                         composition root, calls AddDevicesModule() etc.
-  BuildingBlocks/GameOver.BuildingBlocks.Domain/
-  BuildingBlocks/GameOver.BuildingBlocks.Contracts/
-  BuildingBlocks/GameOver.BuildingBlocks.Application/
-  BuildingBlocks/GameOver.BuildingBlocks.Infrastructure/
-  BuildingBlocks/GameOver.BuildingBlocks.Api/
-  Modules/Devices/GameOver.Devices.Domain/
-  Modules/Devices/GameOver.Devices.Application/
-  Modules/Devices/GameOver.Devices.Infrastructure/
-  Modules/Devices/GameOver.Devices.Api/
-  Modules/Devices/GameOver.Devices.Contracts/
-tests/Server/
-  Modules/Devices/GameOver.Devices.UnitTests/          Domain and Application
-  Modules/Devices/GameOver.Devices.IntegrationTests/   Infrastructure and Api, PostgreSQL via Testcontainers
-tests/GameOver.ArchitectureTests/              architecture tests for Server, Shared, Web, and Windows
-tests/GameOver.QualityTests/                   code inspection gate, see ADR-0015
-src/Windows/                                  Windows client, see Windows client below
+src/server/
+  host/GameOver.Host/                         composition root, calls AddDevicesModule() etc.
+  building-blocks/GameOver.BuildingBlocks.Domain/
+  building-blocks/GameOver.BuildingBlocks.Contracts/
+  building-blocks/GameOver.BuildingBlocks.Application/
+  building-blocks/GameOver.BuildingBlocks.Infrastructure/
+  building-blocks/GameOver.BuildingBlocks.Api/
+  modules/devices/GameOver.Devices.Domain/
+  modules/devices/GameOver.Devices.Application/
+  modules/devices/GameOver.Devices.Infrastructure/
+  modules/devices/GameOver.Devices.Api/
+  modules/devices/GameOver.Devices.Contracts/
+src/windows/                                  Windows client, see Windows client below
   GameOver.Windows.Domain/  .Application/  .Infrastructure/  .Contracts/  .Service/  .Agent/
-tests/Windows/
-  GameOver.Windows.UnitTests/  GameOver.Windows.IntegrationTests/  GameOver.Windows.Agent.UnitTests/
+src/tests/
+  unit/GameOver.Devices.UnitTests/                  Domain and Application
+  integration/GameOver.Devices.IntegrationTests/    Infrastructure and Api, PostgreSQL via Testcontainers
+  unit/GameOver.Windows.UnitTests/  integration/GameOver.Windows.IntegrationTests/  unit/GameOver.Windows.Agent.UnitTests/
+  fitness/GameOver.ArchitectureTests/               architecture tests for Server, Shared, Web, and Windows
+  fitness/GameOver.QualityTests/                    code inspection gate, see ADR-0015
 ```
 
+- Folder names follow [ADR-0021](0021-repository-layout.md): a module folder is the kebab-case of the module name (`GameOver.AuditLog.*` lives in `modules/audit-log/`); test projects sit flat in their category folder.
 - One `.slnx` whose solution folders mirror the directories, so each module collapses into one folder in the IDE.
 - Solution filters: `server.slnf` (server and shared projects, the fast backend loop), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; built by the Windows CI jobs, which run only the test projects that cannot run on Linux). Per-module filters are optional.
 - Two test projects per module, not one per layer.
@@ -189,13 +189,13 @@ Architecture tests (E01-F01-S04) fail when:
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
 - A web project (the panel or the panel host) references a server project or `GameOver.Shared.Policy` ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md); added by E09-F11-S01).
 - A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules. The only exemption is the logging code that `stbychkov.AutoLoggerMessage` emits ([csharp-style.md](../../../.agents/rules/csharp-style.md), Logging): exactly the types `Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage`, `Microsoft.Extensions.Logging.AutoLoggerMessage.LoggerInterceptors`, and `System.Runtime.CompilerServices.InterceptsLocationAttribute`, matched by full name. The generator's namespaces are not configurable, its types only forward log calls to `ILogger`, and ArchUnitNET does not see the `[Microsoft.CodeAnalysis.Embedded]` attribute the generator puts on them, so the names are the narrowest available match.
-- A project under `src/` fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules.
+- A project under `src/` (outside `src/tests/`) fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules. The kind is derived from the folder path and the project name; the folders above a project must be the kebab-case of the name parts they stand for ([ADR-0021](0021-repository-layout.md)), so `server/modules/Devices/` or `server/modules/auditlog/` for `GameOver.AuditLog.*` fit no kind.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
 
 How the tests work:
 
-- Reference rules read every `src/**/*.csproj` as XML into a project graph and check it against an allowlist of direct references per project kind, plus forbidden packages. They run on Linux and Windows and cover the `net11.0-windows` projects.
+- Reference rules read every `src/**/*.csproj` except the test projects under `src/tests/` as XML into a project graph and check it against an allowlist of direct references per project kind, plus forbidden packages. They run on Linux and Windows and cover the `net11.0-windows` projects.
 - Code rules load the server assemblies with ArchUnitNET (Apache-2.0) and cover what references cannot show: layer dependencies on framework namespaces and other modules, `Api` to `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` calls, and handler references.
 - Modules, layers, and projects are discovered from the repository, so new ones are covered without editing the tests.
 - Each rule has fixtures that break it on purpose and tests that the rule reports exactly those fixtures. A rule that finds nothing to check fails instead of passing silently, except the `Api` to `Infrastructure` rule, because real `Api` projects hold only `Bootstrap` types today; its fixtures prove it works.

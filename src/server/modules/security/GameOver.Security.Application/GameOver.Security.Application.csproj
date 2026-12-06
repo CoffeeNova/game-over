@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\GameOver.Security.Domain\GameOver.Security.Domain.csproj" />
+    <ProjectReference Include="..\GameOver.Security.Contracts\GameOver.Security.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+  </ItemGroup>
+</Project>

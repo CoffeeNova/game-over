@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+    <GenerateThemeCss>true</GenerateThemeCss>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\shared\policy\GameOver.Shared.Policy\GameOver.Shared.Policy.csproj" />
+    <!-- Theme generator: built before this project, run by the imported targets, not referenced as an assembly. -->
+    <ProjectReference
+      Include="..\..\..\shared\theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false"
+      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="..\..\..\shared\theming\GameOver.Shared.Theming\build\GameOver.Shared.Theming.targets" />
+</Project>

@@ -5,15 +5,17 @@
 # mcr.microsoft.com/dotnet/sdk:11.0
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 ARG TARGETARCH
-WORKDIR /src
+WORKDIR /source
 # .editorconfig is part of the build: analyzer severities and generated_code for migrations live there.
-COPY .editorconfig global.json nuget.config Directory.Build.props Directory.Packages.props ./
-COPY src/Server/ src/Server/
-COPY src/Shared/ src/Shared/
+COPY src/.editorconfig src/global.json src/nuget.config src/Directory.Build.props src/Directory.Packages.props src/
+COPY src/server/ src/server/
+COPY src/shared/ src/shared/
+# The .NET workspace is src/ (ADR-0021): global.json is found from the working directory.
+WORKDIR /source/src
 # Cross-publish on the build platform for the target architecture, so arm64 needs no emulation.
 # OpenAPI generation runs the built app, which fails for a foreign architecture; the image does not need the document.
 RUN --mount=type=cache,target=/root/.nuget/packages \
-    dotnet publish src/Server/Host/GameOver.Host/GameOver.Host.csproj \
+    dotnet publish server/host/GameOver.Host/GameOver.Host.csproj \
     -c Release -a $TARGETARCH --no-self-contained -p:UseAppHost=false -p:OpenApiGenerateDocuments=false -o /app
 
 # mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra

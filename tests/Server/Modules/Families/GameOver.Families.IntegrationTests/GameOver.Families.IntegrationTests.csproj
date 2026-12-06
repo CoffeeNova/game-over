@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Families\GameOver.Families.Infrastructure\GameOver.Families.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\..\..\..\src\Server\Modules\Families\GameOver.Families.Api\GameOver.Families.Api.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Testcontainers.PostgreSql" />
-  </ItemGroup>
-</Project>

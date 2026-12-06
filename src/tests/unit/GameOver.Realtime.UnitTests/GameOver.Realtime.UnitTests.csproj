@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\server\modules\realtime\GameOver.Realtime.Application\GameOver.Realtime.Application.csproj" />
+  </ItemGroup>
+</Project>

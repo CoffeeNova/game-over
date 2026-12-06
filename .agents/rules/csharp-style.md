@@ -1,5 +1,5 @@
 ---
-paths: "src/**/*.cs, src/**/*.razor, tests/**/*.cs"
+paths: "src/**/*.cs, src/**/*.razor"
 ---
 
 # C# style rules
@@ -9,7 +9,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Expected errors are values ([ADR-0013](../../docs/architecture/decisions/0013-expected-errors-as-unions.md))
 
 - Model an expected failure (not found, invalid input, conflict, forbidden, expired) as a return value. Never throw and catch exceptions for it. Do not use `OneOf` or other result libraries: use `union`.
-- Shared error records live in `GameOver.BuildingBlocks.Domain` (`src/Server/BuildingBlocks`): `NotFoundError`, `ValidationError(IReadOnlyList<string> Errors)`, `ConflictError`, `ForbiddenError`. Add operation-specific errors as `sealed record` next to the operation. Every error type implements the `IError` marker interface and ends with `Error`, which also avoids clashes with `Microsoft.AspNetCore.Http.HttpResults.NotFound` and `Conflict`.
+- Shared error records live in `GameOver.BuildingBlocks.Domain` (`src/server/building-blocks`): `NotFoundError`, `ValidationError(IReadOnlyList<string> Errors)`, `ConflictError`, `ForbiddenError`. Add operation-specific errors as `sealed record` next to the operation. Every error type implements the `IError` marker interface and ends with `Error`, which also avoids clashes with `Microsoft.AspNetCore.Http.HttpResults.NotFound` and `Conflict`.
 - One `union` per operation, listing exactly the success type and the errors it can return. The union has the same accessibility as the interface that returns it:
   ```csharp
   public union PairDeviceResult(DeviceModel, NotFoundError, CodeExpiredError, FamilyFullError);
@@ -105,10 +105,10 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 ## Inspections
 
-- ReSharper inspections run through `tests/GameOver.QualityTests` ([ADR-0015](../../docs/architecture/decisions/0015-code-inspection.md)); warning and above fail it. Write code that does not trigger them instead of suppressing: namespace matches the folder, no `record class` (use `record`), no braces around a single-line body (`csharp_prefer_braces = when_multiline`), no `else if` chain that needs braces on one branch only (split into separate `if` statements), no unused accessors, ordinal comparers for string ordering.
+- ReSharper inspections run through `src/tests/fitness/GameOver.QualityTests` ([ADR-0015](../../docs/architecture/decisions/0015-code-inspection.md)); warning and above fail it. Write code that does not trigger them instead of suppressing: namespace matches the folder, no `record class` (use `record`), no braces around a single-line body (`csharp_prefer_braces = when_multiline`), no `else if` chain that needs braces on one branch only (split into separate `if` statements), no unused accessors, ordinal comparers for string ordering.
 - A justified exception is a single `// ReSharper disable once <Rule> : <reason>` comment. Do not add `resharper_*` or `dotnet_diagnostic` entries to `.editorconfig` to silence a finding without owner approval.
 
 ## Formatting
 
 - CSharpier with `printWidth: 120` formats all C# files; never hand-format against it.
-- Before finishing, format the files you changed. If `csharpier --version` works, use the global install: `csharpier format <paths>`. Otherwise run `dotnet tool restore` (installs the version pinned in `.config/dotnet-tools.json`) and use `dotnet csharpier format <paths>`.
+- Before finishing, format the files you changed. If `csharpier --version` works, use the global install: `csharpier format <paths>`. Otherwise run `dotnet tool restore` in `src/` (installs the version pinned in `src/.config/dotnet-tools.json`) and use `dotnet csharpier format <paths>`.

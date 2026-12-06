@@ -10,7 +10,7 @@ The API reads configuration only from environment variables ([backend.md](../../
 
 ## Decision
 
-- `src/Server/Host/GameOver.Host/Properties/launchSettings.json` is committed with the non-secret local values and two profiles: `GameOver.Host` (API on `http://localhost:5080`) and `migrate`. Rider, Visual Studio, and `dotnet run` set these as environment variables of the process; the host still reads only environment variables from them. The file is not part of published output or images.
+- `src/server/host/GameOver.Host/Properties/launchSettings.json` is committed with the non-secret local values and two profiles: `GameOver.Host` (API on `http://localhost:5080`) and `migrate`. Rider, Visual Studio, and `dotnet run` set these as environment variables of the process; the host still reads only environment variables from them. The file is not part of published output or images.
 - Local secrets live in .NET User Secrets ([app secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets)), `UserSecretsId` `gameover-host`, in the user profile outside the repository. The host adds this source only when the environment is `Development`, before the environment variable sources, so an environment variable overrides a secret.
 - Integration tests run the host in the `Testing` environment (`WebApplicationFactory` defaults to `Development`), so a developer's secrets never affect test results.
 - Deployed environments are unchanged: they never run in `Development` and read only environment variables.

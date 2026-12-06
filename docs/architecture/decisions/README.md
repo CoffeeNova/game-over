@@ -24,5 +24,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0018](0018-azure-container-apps-shared-vm-postgresql.md) | Azure Container Apps with PostgreSQL on a shared VM | Accepted |
 | [0019](0019-local-development-configuration.md) | Local development configuration | Accepted |
 | [0020](0020-snake-case-database-naming.md) | snake_case database naming | Accepted |
+| [0021](0021-repository-layout.md) | Repository layout: .NET workspace in src/, tests by category | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

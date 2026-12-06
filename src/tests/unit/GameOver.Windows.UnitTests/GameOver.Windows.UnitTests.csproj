@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\windows\GameOver.Windows.Domain\GameOver.Windows.Domain.csproj" />
+    <ProjectReference Include="..\..\..\windows\GameOver.Windows.Application\GameOver.Windows.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net11.0-windows</TargetFramework>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Windows\GameOver.Windows.Agent\GameOver.Windows.Agent.csproj" />
-  </ItemGroup>
-</Project>

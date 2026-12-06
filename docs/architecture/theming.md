@@ -4,7 +4,7 @@ How themes are defined and turned into CSS for the web panel and Avalonia resour
 
 ## Overview
 
-- A theme is a JSON file of design tokens in `src/Shared/Theming/themes/<id>.json`. The theme ID is the file name: lowercase letters, digits, and hyphens, starting with a letter.
+- A theme is a JSON file of design tokens in `src/shared/theming/themes/<id>.json`. The theme ID is the file name: lowercase letters, digits, and hyphens, starting with a letter.
 - The token catalog (`TokenCatalog` in `GameOver.Shared.Theming`) is the single source of truth for token names and types. Every theme defines exactly the catalog tokens, no more and no fewer.
 - `GameOver.Shared.Theming` is a console generator. The panel and the agent run it during `dotnet build`. An invalid theme fails the build.
 - UI code uses only tokens, never literal colors or sizes.
@@ -115,8 +115,8 @@ A project opts in by referencing the generator and importing its targets:
 Add or change a token:
 
 1. Edit `TokenCatalog.cs`.
-2. Add the token to every file in `src/Shared/Theming/themes/`.
-3. Run `dotnet test --project tests/Shared/Theming/GameOver.Shared.Theming.UnitTests/GameOver.Shared.Theming.UnitTests.csproj` with `UPDATE_SNAPSHOTS=1`. It rewrites `theme.schema.json` and the snapshots in `Snapshots/`.
+2. Add the token to every file in `src/shared/theming/themes/`.
+3. From `src/`, run `dotnet test --project tests/unit/GameOver.Shared.Theming.UnitTests/GameOver.Shared.Theming.UnitTests.csproj` with `UPDATE_SNAPSHOTS=1`. It rewrites `theme.schema.json` and the snapshots in `Snapshots/`.
 4. Review the diff of the schema and the snapshots, then run the tests again without the variable.
 
 Add a theme: copy `light.json` to `<id>.json` and change the values. The unit tests validate every theme file in the folder, and the next build generates its output.

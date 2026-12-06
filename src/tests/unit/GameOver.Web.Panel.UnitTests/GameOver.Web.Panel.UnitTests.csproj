@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\web\panel\GameOver.Web.Panel\GameOver.Web.Panel.csproj" />
+  </ItemGroup>
+</Project>

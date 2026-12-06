@@ -7,7 +7,7 @@ Scenarios: [catalog](../../operations/test-scenarios/e2e/README.md). Design: [sp
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
 | E15-F01 | Scenario catalog | Scenario format and catalog in `docs/operations/test-scenarios/e2e/`; every story that adds or changes a user flow writes or updates its scenarios | MVP | Must | |
-| E15-F02 | Server e2e | Test project under `tests/E2E/` (NUnit, `HttpClient`); compose file with the `api` image, the migration job, PostgreSQL, and Mailpit; CI workflow on GitHub Linux runners that builds the images from the commit under test | MVP | Must | E01-F04 |
+| E15-F02 | Server e2e | Test project under `src/tests/e2e/` (NUnit, `HttpClient`); compose file with the `api` image, the migration job, PostgreSQL, and Mailpit; CI workflow on GitHub Linux runners that builds the images from the commit under test | MVP | Must | E01-F04 |
 | E15-F03 | Web panel e2e | Playwright for .NET ([MIT](https://github.com/microsoft/playwright-dotnet/blob/main/LICENSE), runs the [Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE) Playwright driver; check both against the ADR-0011 allowlist) against the panel host image and the real API image, on the same compose stack | MVP | Must | E09-F11, E15-F02 |
 
 Notes:
@@ -31,7 +31,7 @@ Milestone: M1 | Status: Todo | Depends on: E01-F04-S05, E01-F03-S01
 
 Acceptance criteria:
 - A compose file under `deploy/compose/` starts the built `api` image, the migration job, PostgreSQL, and Mailpit with memory limits; no secrets in the file.
-- A test project under `tests/E2E/` (NUnit, Shouldly) runs the scenarios over HTTP against that stack; each test name contains its scenario ID, so a failure names the scenario.
+- A test project under `src/tests/e2e/` (NUnit, Shouldly) runs the scenarios over HTTP against that stack; each test name contains its scenario ID, so a failure names the scenario.
 - Every server scenario in the catalog when the story starts is automated, and its status changes to `Automated: <test name>`.
 - A scenario that needs the database uses one read-only helper and keeps the reason stated in the scenario.
 - A CI workflow builds the images from the commit under test (not from the registry), runs the suite on pull requests to `main`, and names every job and step (`deploy.md`); actions are pinned by commit SHA.
@@ -42,7 +42,7 @@ Milestone: M1 | Status: Todo | Depends on: E09-F11-S02, E15-F02-S01
 
 Acceptance criteria:
 - The e2e compose stack also starts the panel host image, pointed at the real API image.
-- A test project under `tests/E2E/` runs the `web/` scenarios with Playwright for .NET; browsers are installed in CI; each test name contains its scenario ID.
+- A test project under `src/tests/e2e/` runs the `web/` scenarios with Playwright for .NET; browsers are installed in CI; each test name contains its scenario ID.
 - Every web scenario in the catalog when the story starts is automated, and its status is updated.
 - On failure, screenshots and traces are kept as workflow artifacts.
 - The suite runs in the same workflow as the server e2e suite, on pull requests to `main`.

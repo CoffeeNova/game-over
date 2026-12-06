@@ -20,7 +20,7 @@ Support for every required flow in the chosen OpenIddict version must be confirm
 
 ## Spike findings (E02-F05-S01, 2026-12-04)
 
-Prototype and tests: [`spikes/openiddict/`](../../../spikes/openiddict/README.md). 21 tests against PostgreSQL in Testcontainers, plus a manual run with the real clients (Blazor WASM in Edge, the console device client) against the server in the product runtime image.
+Prototype and tests: [`spikes/openiddict/`](https://github.com/CoffeeNova/game-over/tree/faa2a9a/spikes/openiddict) (removed from the repository with [ADR-0021](0021-repository-layout.md); the link points to the last commit that has it). 21 tests against PostgreSQL in Testcontainers, plus a manual run with the real clients (Blazor WASM in Edge, the console device client) against the server in the product runtime image.
 
 ### Version and license
 

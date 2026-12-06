@@ -8,7 +8,7 @@
 # error, so every removed field fails.
 set -euo pipefail
 
-document=src/Server/Host/openapi/gameover-api-v1.json
+document=src/server/host/openapi/gameover-api-v1.json
 severity_levels=build/openapi-severity-levels.txt
 base_ref=${1:?Usage: $0 <base-ref>}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}

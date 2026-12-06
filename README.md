@@ -15,9 +15,10 @@ Pre-release, under active development. Nothing is ready for use yet.
 
 ## Building
 
-Requires the .NET 11 SDK (version pinned in [global.json](global.json)).
+Requires the .NET 11 SDK (version pinned in [src/global.json](src/global.json)). The .NET workspace is `src/`: run every `dotnet` command there.
 
 ```shell
+cd src
 dotnet tool restore
 dotnet build GameOver.slnx
 dotnet csharpier check .
