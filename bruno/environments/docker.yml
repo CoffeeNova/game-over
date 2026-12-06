@@ -1,0 +1,5 @@
+name: docker
+variables:
+  - name: baseUrl
+    value: http://localhost:5081
+    description: API container of the dev compose `api` profile.

@@ -8,7 +8,8 @@ The collection uses the OpenCollection YAML format: `opencollection.yml` at the 
 
 | Environment | `baseUrl` | Notes |
 |---|---|---|
-| `local` | `http://localhost:5080` | The `GameOver.Host` launch profile ([local development](local-development.md#run-the-api)). For the API container of the compose `api` profile, add `--env-var baseUrl=http://localhost:5081` to the CLI command instead of editing the file |
+| `local` | `http://localhost:5080` | The `GameOver.Host` launch profile ([local development](local-development.md#run-the-api)) |
+| `docker` | `http://localhost:5081` | The API container of the compose `api` profile ([local development](local-development.md)) |
 | `dev` | `https://dev-api.invalid` | Placeholder until E01-F05 provisions dev; requests fail with a DNS error |
 | `prod` | `https://prod-api.invalid` | Placeholder until E01-F05 provisions prod; requests fail with a DNS error |
 
