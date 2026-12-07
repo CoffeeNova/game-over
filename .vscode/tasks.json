@@ -1,0 +1,22 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build: GameOver.Host",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "build",
+                "server/host/GameOver.Host/GameOver.Host.csproj",
+                "-nologo",
+                "-p:GenerateFullPaths=true",
+                "-consoleLoggerParameters:NoSummary"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/src"
+            },
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}
