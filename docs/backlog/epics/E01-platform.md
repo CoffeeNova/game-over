@@ -102,7 +102,7 @@ Notes:
 - After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
 ### E01-F01-S06 Global exception handler
-Milestone: M1 | Status: Todo | Depends on: E01-F01-S02
+Milestone: M1 | Status: Done | Depends on: E01-F01-S02
 
 The host turns every unhandled exception into one log record and a generic `500` response, as [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes ("the global exception handler logs and returns 500").
 
@@ -111,7 +111,13 @@ Acceptance criteria:
 - The exception is logged once, at error level, with a structured template and the request's trace ID; no request body or personal data (test with a captured logger).
 - A client that disconnected (`OperationCanceledException` with the request aborted) is not logged as an error (test).
 
-Notes: found in E02-F01-S01, where two concurrent registrations of the same new email produce a `500` with ASP.NET Core's default logging. Add a Production-environment variant of the registration log test (`RegistrationLoggingTests`) in this story.
+Notes:
+- Found in E02-F01-S01, where two concurrent registrations of the same new email produce a `500` with ASP.NET Core's default logging. `RegistrationLoggingTests` now runs in the Testing and Production environments, and the test workaround for `TestServer` rethrowing the exception is gone.
+- Plan: [plan](../../superpowers/plans/2026-12-07-global-exception-handler.md). `UnhandledExceptionHandler` (`IExceptionHandler`) lives in the host (`GameOver.Host/ErrorHandling/`), not in `BuildingBlocks.Api`, because only the host needs it. It logs `Unhandled exception in {Method} {Route}, trace {TraceId}` with the exception attached. `Route` is the endpoint's route pattern, never the raw path or query string, which could carry personal data.
+- The `500` body has status, the framework's default title and type, and `traceId` (owner decision), the same value as `{TraceId}` in the log. A client whose `Accept` header excludes JSON gets an empty `500` (the problem details writer declines). In Development the handler runs before the developer exception page, so the page never shows (tested).
+- "Logged once" means one record from the handler; EF Core's own error records for a failed command are out of scope (owner decision). `ExceptionHandlerMiddleware` skips its own error record when an `IExceptionHandler` returns `true`, the default of [`ExceptionHandlerOptions.SuppressDiagnosticsCallback`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.builder.exceptionhandleroptions.suppressdiagnosticscallback); a test asserts exactly one error record.
+- Client disconnect needed no code: the framework handles an `OperationCanceledException` of an aborted request before it calls the handler. The test was checked by a temporary mutation (an `InvalidOperationException` after the abort made it fail).
+- Tests replace the Identity port `IParentAccounts` with a substitute that throws, so the request runs through the real endpoint and Mediator pipeline. Substituting `IMediator.Send` was dropped: NSubstitute setup on a `ValueTask` return fails the build with CA2012.
 
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02

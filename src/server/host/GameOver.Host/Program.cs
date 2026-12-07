@@ -21,6 +21,7 @@ if (args is [MigrateCommand.Name, ..])
     return 0;
 }
 
+app.UseExceptionHandler();
 app.MapGameOverEndpoints();
 await app.RunAsync();
 return 0;

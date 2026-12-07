@@ -17,12 +17,13 @@ public sealed class RegistrationLoggingTests
     // Part of every form of the probe addresses, including JSON-escaped and URL-encoded ones.
     private const string EmailFragment = "log-probe";
 
-    [Test]
-    public async Task Register_LogsNeitherEmailNorPassword_WhenRequestsSucceedAndFail()
+    [TestCase("Testing")]
+    [TestCase("Production")]
+    public async Task Register_LogsNeitherEmailNorPassword_WhenRequestsSucceedAndFail(string environmentName)
     {
         // Arrange
         var database = await RegistrationDatabase.Create();
-        await using var factory = CreateFactory(database);
+        await using var factory = CreateFactory(database, environmentName);
         using var client = factory.CreateClient();
 
         // Act
@@ -36,9 +37,11 @@ public sealed class RegistrationLoggingTests
         texts.ShouldNotContain(text => text.Contains(Password, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static GameOverFactory CreateFactory(RegistrationDatabase database) =>
-        new(database.ConnectionString, services =>
-            services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging())
+    private static GameOverFactory CreateFactory(RegistrationDatabase database, string environmentName) =>
+        new(
+            database.ConnectionString,
+            services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging()),
+            environmentName: environmentName
         );
 
     private static async Task RegisterNewDuplicateAndInvalid(HttpClient client)

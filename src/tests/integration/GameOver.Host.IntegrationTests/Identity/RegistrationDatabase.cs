@@ -1,7 +1,6 @@
 using System.Net;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Host.IntegrationTests.Migrations;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -76,20 +75,10 @@ internal sealed class RegistrationDatabase
         return await Task.WhenAll(statuses);
     }
 
-    // The host has no global exception handler yet (E01-F01-S06): Kestrel answers the unique violation with 500, but
-    // TestServer rethrows it to the client. Only that exception stands for 500; anything else still fails the test.
     private static async Task<HttpStatusCode> StatusOf(Task<HttpResponseMessage> post)
     {
-        try
-        {
-            using var response = await post;
-            return response.StatusCode;
-        }
-        catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return HttpStatusCode.InternalServerError;
-        }
+        using var response = await post;
+        return response.StatusCode;
     }
 
     private async Task WaitUntilBlocked(int count)

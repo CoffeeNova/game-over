@@ -3,6 +3,7 @@ using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Devices.Api.Bootstrap;
 using GameOver.Families.Api.Bootstrap;
 using GameOver.Host.Configuration;
+using GameOver.Host.ErrorHandling;
 using GameOver.Host.Health;
 using GameOver.Host.OpenApi;
 using GameOver.Identity.Api.Bootstrap;
@@ -70,6 +71,7 @@ internal static class HostBootstrap
                 .AddRealtimeModule();
 
             services.AddProblemDetails();
+            services.AddExceptionHandler<UnhandledExceptionHandler>();
             services.AddGameOverOpenApi();
             services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
             return services;

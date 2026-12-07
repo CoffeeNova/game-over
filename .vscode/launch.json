@@ -1,0 +1,35 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "GameOver.Host (API)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build: GameOver.Host",
+            "program": "${workspaceFolder}/src/server/host/GameOver.Host/bin/Debug/net11.0/GameOver.Host.dll",
+            "cwd": "${workspaceFolder}/src/server/host/GameOver.Host",
+            "launchSettingsFilePath": "${workspaceFolder}/src/server/host/GameOver.Host/Properties/launchSettings.json",
+            "launchSettingsProfile": "GameOver.Host",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
+            "name": "GameOver.Host (migrate)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build: GameOver.Host",
+            "program": "${workspaceFolder}/src/server/host/GameOver.Host/bin/Debug/net11.0/GameOver.Host.dll",
+            "args": ["migrate"],
+            "cwd": "${workspaceFolder}/src/server/host/GameOver.Host",
+            "launchSettingsFilePath": "${workspaceFolder}/src/server/host/GameOver.Host/Properties/launchSettings.json",
+            "launchSettingsProfile": "migrate",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
+            "name": "Attach to .NET process",
+            "type": "coreclr",
+            "request": "attach"
+        }
+    ]
+}
