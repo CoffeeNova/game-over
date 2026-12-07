@@ -18,6 +18,10 @@ Architecture: [ADR-0008](../../architecture/decisions/0008-identity-openiddict.m
 
 Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Later the owner wants throttling per client (not only per IP), and to evaluate a CDN or edge protection in front of the API; a CDN needs an ADR and a `cost-model.md` update (budget rule in `AGENTS.md`).
 
+Notes on E02-F02 rate limiting (owner decision of 2026-12-07): E02-F01-S02 limits verification emails to 3 per account per 10 minutes, which lets a stranger who keeps registering an email lock its owner out of verification (residual risk in [security-and-privacy](../../architecture/security-and-privacy.md) section 4). E02-F02-S02 must switch that limit to a key of account plus client IP (trusted forwarded header, hashed IP kept only for the window). E02-F02-S02 must ship before any environment is open to external users: until then, the per-account limit and the global email cap of E02-F01-S02 are the only protection against email abuse.
+
+Notes on E02-F04 (from E02-F01-S02): linking an external login to an unverified account must mark the email verified (the provider reports a verified matching email), so the cleanup job never deletes an account that has an external login. Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md).
+
 ## Stories
 
 ### E02-F05-S01 OpenIddict flows spike
@@ -59,12 +63,15 @@ Notes: breached-password check is a later story (M2). Design: [spec](../../super
 Milestone: M1 | Status: Todo | Depends on: E02-F01-S01
 
 Acceptance criteria:
-- After registration a verification email with a single-use link (valid 24 hours) is sent through an SMTP abstraction; in dev it appears in the mail catcher.
-- Opening the link marks the email verified; reused or expired links are rejected (tests).
-- Resend is possible, rate limited to 3 per hour per account.
+- After registration a verification email with a single-use link (valid 24 hours) is sent through an SMTP abstraction; in dev it appears in the mail catcher. A registration for a verified account sends an "account already exists" notice instead.
+- Opening the link shows a confirm page; confirming marks the email verified; reused or expired links are rejected (tests).
+- Resend is possible by registering again with the same email and password. Emails are limited to 3 per account per 10 minutes (changed by the owner, was: 3 resends per hour) and by a global cap per environment.
+- Emails and the confirm page in `en-US`, `ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR` (owner decision).
 - Unverified accounts cannot create a family (tested in E03-F01-S01).
-- Verification never activates a password the email owner did not set ([account pre-hijacking](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)): a registration for an existing unverified account replaces its password or restarts verification, so the owner's password wins (tested).
-- Unverified accounts expire after a set time.
+- Verification never activates a password the email owner did not set ([account pre-hijacking](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)): each registration of an unverified account keeps its own password, and a link activates only the password of the registration that sent it, so a later registration cannot replace the owner's password (tested). Met here for a single registration; when several registrations compete, the owner can still confirm a stranger's link, which E02-F01-S04 closes (owner decision, accepted M1 residual risk).
+- Unverified accounts are deleted 7 days after creation (owner decision) by a scheduled job outside the API.
+
+Notes: design: [spec](../../superpowers/specs/2026-12-07-email-verification-design.md).
 
 ### E02-F01-S03 Spike: registration minimum response time on Azure
 Milestone: M2 | Status: Todo | Depends on: E01-F06, E02-F01-S01
@@ -77,13 +84,34 @@ Acceptance criteria:
 - The value is set in the environment configuration and recorded in [security-and-privacy.md](../../architecture/security-and-privacy.md) and in this story.
 - The CPU time of one password hash is recorded, as input for rate limiting (E02-F02-S02).
 
-Notes: local numbers are in the E02-F01-S01 notes. Measurement code goes into the git-ignored `.scratch/` and is not committed; only the findings are ([ADR-0021](../../architecture/decisions/0021-repository-layout.md)). The floor must also cover work that only the new-email path does: `UserManager.CreateAsync` runs the password policy again, and Identity's user validator runs two extra `SELECT` queries (by user name and by email) before the `INSERT`.
+Notes: local numbers are in the E02-F01-S01 notes. Since E02-F01-S02 the new-email path also writes a pending registration and a send-log row and takes an advisory lock, while the verified-email path writes only a send-log row; the floor must cover the difference. Measurement code goes into the git-ignored `.scratch/` and is not committed; only the findings are ([ADR-0021](../../architecture/decisions/0021-repository-layout.md)). The floor must also cover work that only the new-email path does: `UserManager.CreateAsync` runs the password policy again, and Identity's user validator runs two extra `SELECT` queries (by user name and by email) before the `INSERT`.
+
+### E02-F01-S04 Verify competing registrations by code
+Milestone: M2 | Status: Todo | Depends on: E02-F01-S02, E02-F02-S01
+
+Closes the residual risk of E02-F01-S02: when an email has several pending registrations, the owner can confirm a stranger's link and activate the stranger's password.
+
+Acceptance criteria:
+- When an email has more than one pending registration (a conflict), or a registration was dropped by the rate limit, verification works only through a code from the email, typed into the same browser tab where the registration form was submitted. This proves that the person who typed the password also controls the mailbox (tested, including a stranger's code typed into the owner's tab and the owner's code typed into the stranger's tab).
+- Fallback for people who closed that tab: the link from the email opens a "Set your password" page instead of activating any pending password. The link proves mailbox control, so this works like a password reset.
+- The normal case (one registration, no conflict) stays as in E02-F01-S02: link, Confirm button, done.
+- The M1 residual risk entry in [security-and-privacy](../../architecture/security-and-privacy.md) section 4 is removed.
+
+Notes: design context: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md), Deferred.
+
+### E02-F01-S05 JSON endpoint for email verification
+Milestone: M2 | Status: Todo | Depends on: E02-F01-S02, E09-F11 (or the first client that needs to confirm a token without the API page)
+
+Acceptance criteria:
+- First check whether a client needs it. The panel may just link to the API's confirm page; if so, close the story without building anything and record why.
+- If needed: `POST /api/v1/email-verifications` with `{ token }`, anonymous, sending the same Mediator command as the confirm page. Added to the committed OpenAPI document and to Bruno (additive change, [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
+- It follows the same conflict handling as the confirm page, including what E02-F01-S04 defines, so the endpoint is no way around it (tested).
 
 ### E02-F02-S01 Sign-in and sign-out pages
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E10-F01-S01
 
 Acceptance criteria:
-- Server-rendered sign-in, sign-out, and registration pages on the API (used by the OAuth authorization endpoint), styled with generated theme CSS, English and Russian.
+- Server-rendered sign-in, sign-out, and registration pages on the API (used by the OAuth authorization endpoint), styled with generated theme CSS, in `en-US`, `ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR` (owner decision in E02-F01-S02). Rendered as Razor components through `RazorComponentResult` by the Identity module (ADR-0023).
 - Lockout after 5 failed attempts for 15 minutes (Identity lockout); tested.
 - Anti-forgery on all forms; cookies Secure, HttpOnly, SameSite=Lax for the auth cookie.
 
