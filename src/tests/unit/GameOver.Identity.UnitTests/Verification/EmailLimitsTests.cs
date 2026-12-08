@@ -21,7 +21,7 @@ public class EmailLimitsTests
     public void SetUp()
     {
         _log.Clear();
-        _options = new EmailVerificationOptions();
+        _options = new EmailVerificationOptions { PublicBaseUrl = new Uri("https://example.test") };
         var repository = Substitute.For<IReadRepository<SentEmail>>();
         repository
             .Count(Arg.Any<ISpecification<SentEmail>>(), Arg.Any<CancellationToken>())

@@ -7,7 +7,7 @@ internal sealed class SmtpOptions
     public const string SectionName = "Notifications:Smtp";
 
     [Required(ErrorMessage = "Environment variable Notifications__Smtp__Host is required.")]
-    public string Host { get; init; } = string.Empty;
+    public required string Host { get; init; }
 
     [Range(1, 65535, ErrorMessage = "Environment variable Notifications__Smtp__Port must be between 1 and 65535.")]
     public int Port { get; init; } = 1025;
@@ -24,7 +24,7 @@ internal sealed class SmtpOptions
 
     [Required(ErrorMessage = "Environment variable Notifications__Smtp__SenderAddress is required.")]
     [EmailAddress(ErrorMessage = "Environment variable Notifications__Smtp__SenderAddress must be an email address.")]
-    public string SenderAddress { get; init; } = string.Empty;
+    public required string SenderAddress { get; init; }
 
     public string SenderName { get; init; } = "Game Over";
 }

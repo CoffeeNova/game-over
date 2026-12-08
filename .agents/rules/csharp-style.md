@@ -46,6 +46,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Types and members
 
 - Data (DTOs, models, errors, events): `record`, positional when short.
+- A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: fields, constants, constructor, public members, private members.
 
