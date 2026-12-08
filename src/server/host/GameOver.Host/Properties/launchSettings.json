@@ -11,13 +11,16 @@
         "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover",
         "Identity__Registration__MinimumResponseTime": "00:00:00",
         "Identity__EmailVerification__PublicBaseUrl": "http://localhost:5080",
+        "Identity__EmailVerification__PerAccountCap": "3",
+        "Identity__EmailVerification__PerAccountWindow": "00:10:00",
         "Identity__EmailVerification__GlobalHourlyCap": "50",
         "Identity__EmailVerification__GlobalDailyCap": "200",
         "Notifications__Smtp__Host": "localhost",
         "Notifications__Smtp__Port": "1025",
         "Notifications__Smtp__Security": "None",
         "Notifications__Smtp__SenderAddress": "no-reply@gameover.local",
-        "Notifications__Smtp__SenderName": "Game Over"
+        "Notifications__Smtp__SenderName": "Game Over",
+        "Notifications__Smtp__Timeout": "00:00:30"
       }
     },
     "migrate": {

@@ -36,7 +36,8 @@ public sealed class DatabaseNamingTests
         await RegistrationDatabase.Migrate(factory);
 
         // Assert
-        (await ReadNames(connectionString)).ShouldBeEmpty();
+        var names = await ReadNames(connectionString);
+        names.ShouldBeEmpty();
     }
 
     private static async Task<IReadOnlyList<string>> ReadNames(string connectionString)

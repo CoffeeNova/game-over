@@ -18,11 +18,11 @@ internal static class VerifyEmailEndpoints
         public IEndpointRouteBuilder MapVerifyEmailEndpoints()
         {
             var page = endpoints.MapGroup(Route).AllowAnonymous().ExcludeFromDescription();
-            page.MapGet("", ShowConfirm);
+            page.MapGet(string.Empty, ShowConfirm);
             // No antiforgery token: the form carries no ambient credential such as a cookie for a forged request to
             // ride on, and the token in the form is itself the secret. Antiforgery would also need a persisted key
             // ring, which the API does not have yet (E02-F05-S02).
-            page.MapPost("", Confirm).DisableAntiforgery();
+            page.MapPost(string.Empty, Confirm).DisableAntiforgery();
             return endpoints;
         }
     }

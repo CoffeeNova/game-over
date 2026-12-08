@@ -52,22 +52,24 @@ public sealed class IdentityCleanupJobTests
     public async Task Cleanup_DeletesUnverifiedAccount_WhenOlderThanLifetimeAndNoValidLink()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromDays(7) + TimeSpan.FromMinutes(1));
 
         // Act
         await RunCleanup();
 
         // Assert
-        (await _database.CountUsers()).ShouldBe(0);
-        (await _database.CountPendingRegistrations()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(0);
     }
 
     [Test]
     public async Task Cleanup_KeepsUnverifiedAccount_WhenLinkStillValid()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         await Execute(SetUserCreatedAt, ("at", _host.Time.GetUtcNow() - TimeSpan.FromDays(7.1)), ("email", Email));
         await Execute(SetLinkExpiry, ("at", _host.Time.GetUtcNow() + TimeSpan.FromDays(0.5)), ("email", Email));
 
@@ -75,47 +77,53 @@ public sealed class IdentityCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await _database.CountUsers()).ShouldBe(1);
-        (await _database.CountPendingRegistrations()).ShouldBe(1);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(1);
     }
 
     [Test]
     public async Task Cleanup_KeepsVerifiedAccount_WhenOld()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
-        (await Post(_host.Client, LastToken(_host))).Dispose();
+        using var registration = await _host.Register(Email, Password);
+        using var confirmation = await Post(_host.Client, LastToken(_host));
         _host.Time.Advance(TimeSpan.FromDays(30));
 
         // Act
         await RunCleanup();
 
         // Assert
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
     }
 
     [Test]
     public async Task Cleanup_DeletesExpiredPendingRegistrations_AndOldSendLogRows()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var firstRegistration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromDays(2));
-        (await _host.Register("another@example.com", Password)).Dispose();
+        using var secondRegistration = await _host.Register("another@example.com", Password);
 
         // Act
         await RunCleanup();
 
         // Assert
-        (await _database.CountUsers()).ShouldBe(2);
-        (await _database.CountPendingRegistrations()).ShouldBe(1);
-        (await _database.CountSentEmails()).ShouldBe(1);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(2);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(1);
+        var sentCount = await _database.CountSentEmails();
+        sentCount.ShouldBe(1);
     }
 
     [Test]
     public async Task Cleanup_DeletesLegacyUnverifiedAccount_WhenOlderThanLifetime()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         await Execute(SetLegacyUser, ("email", Email));
         await Execute(DeletePending);
         _host.Time.SetUtcNow(new DateTimeOffset(2026, 12, 15, 0, 1, 0, TimeSpan.Zero));
@@ -124,16 +132,17 @@ public sealed class IdentityCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
     public async Task Cleanup_DeletesNothing_WhenRunTwice()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var firstRegistration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromDays(8));
-        (await _host.Register("another@example.com", Password)).Dispose();
+        using var secondRegistration = await _host.Register("another@example.com", Password);
         await RunCleanup();
         var afterFirst = await RowCounts();
 
@@ -142,14 +151,15 @@ public sealed class IdentityCleanupJobTests
 
         // Assert
         afterFirst.ShouldBe((1L, 1L, 1L));
-        (await RowCounts()).ShouldBe(afterFirst);
+        var afterSecond = await RowCounts();
+        afterSecond.ShouldBe(afterFirst);
     }
 
     [Test]
     public async Task Cleanup_KeepsExpiredAccount_WhenAccountLockIsHeld()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromDays(8));
         await using var holder = await Open();
         await using var transaction = await holder.BeginTransactionAsync(Cancellation);
@@ -165,7 +175,8 @@ public sealed class IdentityCleanupJobTests
 
         // Assert
         whileHeld.ShouldBe(1);
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
@@ -184,7 +195,10 @@ public sealed class IdentityCleanupJobTests
         // Assert
         statuses.ShouldAllBe(status => status == HttpStatusCode.Accepted);
         foreach (var email in emails)
-            (await PendingRegistrationsOf(email)).ShouldBe(1, email);
+        {
+            var pendingCount = await PendingRegistrationsOf(email);
+            pendingCount.ShouldBe(1, email);
+        }
     }
 
     [Test]
@@ -208,13 +222,14 @@ public sealed class IdentityCleanupJobTests
         {
             verified.ShouldBe(race.LinkIsValid, race.Address);
             invalid.ShouldBe(!race.LinkIsValid, race.Address);
-            (await Exists(race.Address)).ShouldBe(race.LinkIsValid, race.Address);
+            var exists = await Exists(race.Address);
+            exists.ShouldBe(race.LinkIsValid, race.Address);
         }
     }
 
     private async Task RegisterExpiredLinklessAccount(string email)
     {
-        (await _host.Register(email, Password)).Dispose();
+        using var registration = await _host.Register(email, Password);
         await Execute(SetUserCreatedAt, ("at", _host.Time.GetUtcNow() - TimeSpan.FromDays(8)), ("email", email));
         await Execute(DeletePendingOf, ("email", email));
     }
@@ -253,7 +268,7 @@ public sealed class IdentityCleanupJobTests
     // Older than the account lifetime; the link either still has time left or ran out an hour ago.
     private async Task RegisterOldAccount(Race race)
     {
-        (await _host.Register(race.Address, Password)).Dispose();
+        using var registration = await _host.Register(race.Address, Password);
         await Execute(SetUserCreatedAt, ("at", _host.Time.GetUtcNow() - TimeSpan.FromDays(8)), ("email", race.Address));
         var expiry = _host.Time.GetUtcNow() + TimeSpan.FromHours(race.LinkIsValid ? 1 : -1);
         await Execute(SetLinkExpiry, ("at", expiry), ("email", race.Address));

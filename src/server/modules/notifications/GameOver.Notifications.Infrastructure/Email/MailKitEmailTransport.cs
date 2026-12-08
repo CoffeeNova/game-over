@@ -9,8 +9,6 @@ namespace GameOver.Notifications.Infrastructure.Email;
 
 internal sealed class MailKitEmailTransport : IEmailTransport
 {
-    private const int TimeoutMilliseconds = 30_000;
-
     private readonly SmtpOptions _options;
 
     public MailKitEmailTransport(IOptions<SmtpOptions> options)
@@ -26,7 +24,7 @@ internal sealed class MailKitEmailTransport : IEmailTransport
         try
         {
             using var client = new SmtpClient();
-            client.Timeout = TimeoutMilliseconds;
+            client.Timeout = (int)_options.Timeout.TotalMilliseconds;
             await client.ConnectAsync(_options.Host, _options.Port, SocketOptions(), cancellationToken);
             if (!string.IsNullOrEmpty(_options.UserName))
                 await client.AuthenticateAsync(_options.UserName, _options.Password, cancellationToken);

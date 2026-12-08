@@ -20,7 +20,8 @@ public sealed class RegistrationValidationTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
-        (await ReadErrorKeys(response)).ShouldContain("email", StringComparer.OrdinalIgnoreCase);
+        var errorKeys = await ReadErrorKeys(response);
+        errorKeys.ShouldContain("email", StringComparer.OrdinalIgnoreCase);
     }
 
     [Test]
@@ -65,7 +66,8 @@ public sealed class RegistrationValidationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ReadErrorKeys(response)).ShouldContain("password", StringComparer.OrdinalIgnoreCase);
+        var errorKeys = await ReadErrorKeys(response);
+        errorKeys.ShouldContain("password", StringComparer.OrdinalIgnoreCase);
     }
 
     [Test]
@@ -81,7 +83,8 @@ public sealed class RegistrationValidationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ReadErrorKeys(response)).ShouldContain("password", StringComparer.OrdinalIgnoreCase);
+        var errorKeys = await ReadErrorKeys(response);
+        errorKeys.ShouldContain("password", StringComparer.OrdinalIgnoreCase);
     }
 
     [Test]

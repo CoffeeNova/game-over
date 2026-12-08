@@ -27,4 +27,12 @@ internal sealed class SmtpOptions
     public required string SenderAddress { get; init; }
 
     public string SenderName { get; init; } = "Game Over";
+
+    [Range(
+        typeof(TimeSpan),
+        "00:00:01",
+        "00:10:00",
+        ErrorMessage = "Environment variable Notifications__Smtp__Timeout must be between 00:00:01 and 00:10:00."
+    )]
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
 }

@@ -52,7 +52,6 @@ public sealed class RegisterParentHandler : ICommandHandler<RegisterParentComman
         return new RegistrationAccepted();
     }
 
-    // Over a limit nothing is stored and nothing is sent, so the stored rows stay bounded.
     private async Task Register(Attempt attempt, CancellationToken cancellationToken)
     {
         var account = await _accounts.Find(attempt.Email, cancellationToken);

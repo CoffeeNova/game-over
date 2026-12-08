@@ -48,6 +48,22 @@ public sealed class EmailQueueTests
     }
 
     [Test]
+    public void Queue_LogsWarningWithoutAddress_WhenQueueIsCompleted()
+    {
+        // Arrange
+        var queue = new EmailQueue(_logger);
+        queue.Complete();
+
+        // Act
+        queue.QueueAccountExistsNotice(new AccountExistsNotice(Address, Locale.Default));
+
+        // Assert
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Level.ShouldBe(LogLevel.Warning);
+        record.Message.ShouldMatch(@"^Email queue is closed; dropped a AccountExists email with ID [0-9a-f-]{36}\.$");
+    }
+
+    [Test]
     public void Queue_RendersVerificationEmail_WhenQueued()
     {
         // Arrange

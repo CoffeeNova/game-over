@@ -3,6 +3,8 @@ using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Identity.Application.Accounts;
 using GameOver.Identity.Application.Verification.ConfirmEmail;
 using GameOver.Identity.Domain.Verification;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Identity.UnitTests.Verification;
@@ -21,6 +23,7 @@ public class ConfirmEmailHandlerTests
     private IAccountLock _accountLock = null!;
     private IRepository<PendingRegistration> _pending = null!;
     private FakeTimeProvider _time = null!;
+    private FakeLogger<ConfirmEmailHandler> _logger = null!;
     private ConfirmEmailHandler _handler = null!;
 
     [SetUp]
@@ -35,7 +38,8 @@ public class ConfirmEmailHandlerTests
         _accountLock = Substitute.For<IAccountLock>();
         _time = new FakeTimeProvider(_now);
         _pending = TrackedRepository();
-        _handler = new ConfirmEmailHandler(ReadRepository(), _pending, _accounts, _accountLock, _time);
+        _logger = new FakeLogger<ConfirmEmailHandler>();
+        _handler = new ConfirmEmailHandler(ReadRepository(), _pending, _accounts, _accountLock, _time, _logger);
     }
 
     [Test]
@@ -80,7 +84,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.UnknownToken);
         await _accountLock.DidNotReceive().Acquire(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -95,7 +99,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.MissingToken);
     }
 
     [Test]
@@ -109,7 +113,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.Expired);
     }
 
     [Test]
@@ -125,7 +129,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.AlreadyVerified);
     }
 
     [Test]
@@ -139,7 +143,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.AccountNotFound);
     }
 
     [Test]
@@ -155,7 +159,7 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.UnknownToken);
         await _accountLock.Received(1).Acquire(Email, Arg.Any<CancellationToken>());
     }
 
@@ -172,7 +176,23 @@ public class ConfirmEmailHandlerTests
         var result = await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
 
         // Assert
-        AssertNothingChanged(result);
+        AssertNothingChanged(result, VerificationLinkProblem.Expired);
+    }
+
+    [Test]
+    public async Task Handle_LogsProblemWithoutToken_WhenLinkIsInvalid()
+    {
+        // Arrange
+        Store("hash", "en-US", Token);
+        _time.Advance(PendingRegistration.LinkLifetime);
+
+        // Act
+        await _handler.Handle(new ConfirmEmailCommand(Token), CancellationToken.None);
+
+        // Assert
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Level.ShouldBe(LogLevel.Information);
+        record.Message.ShouldBe("Verification link rejected: Expired.");
     }
 
     [Test]
@@ -199,9 +219,9 @@ public class ConfirmEmailHandlerTests
         text.ShouldBe(nameof(ConfirmEmailCommand));
     }
 
-    private void AssertNothingChanged(ConfirmEmailResult result)
+    private void AssertNothingChanged(ConfirmEmailResult result, VerificationLinkProblem expectedProblem)
     {
-        result.Value.ShouldBeOfType<VerificationLinkInvalidError>();
+        result.Value.ShouldBeOfType<VerificationLinkInvalidError>().Problem.ShouldBe(expectedProblem);
         _accounts
             .DidNotReceive()
             .Activate(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());

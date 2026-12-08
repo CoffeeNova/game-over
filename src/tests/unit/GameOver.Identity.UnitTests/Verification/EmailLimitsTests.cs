@@ -46,7 +46,7 @@ public class EmailLimitsTests
     public async Task Allows_IsTrue_WhenOldestIsExactlyTenMinutesOld()
     {
         // Arrange
-        AddEmails(_userId, 1, _now - EmailLimits.PerAccountWindow);
+        AddEmails(_userId, 1, _now - TimeSpan.FromMinutes(10));
         AddEmails(_userId, 2, _now - TimeSpan.FromMinutes(5));
 
         // Act
@@ -54,6 +54,21 @@ public class EmailLimitsTests
 
         // Assert
         allowed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Allows_IsFalse_WhenConfiguredPerAccountCapReachedInConfiguredWindow()
+    {
+        // Arrange
+        _options.PerAccountCap = 1;
+        _options.PerAccountWindow = TimeSpan.FromHours(1);
+        AddEmails(_userId, 1, _now - TimeSpan.FromMinutes(30));
+
+        // Act
+        var allowed = await _limits.Allows(_userId, _now, CancellationToken.None);
+
+        // Assert
+        allowed.ShouldBeFalse();
     }
 
     [Test]

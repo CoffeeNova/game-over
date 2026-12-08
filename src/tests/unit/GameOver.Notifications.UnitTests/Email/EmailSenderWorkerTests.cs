@@ -133,6 +133,35 @@ public sealed class EmailSenderWorkerTests
     }
 
     [Test]
+    public async Task StopAsync_LogsQueuedCount_WhenShutdownTimesOutBeforeQueueIsEmpty()
+    {
+        // Arrange
+        var sendStarted = new TaskCompletionSource();
+        _transport
+            .Send(default!, default!, default)
+            .ReturnsForAnyArgs(_ =>
+            {
+                sendStarted.TrySetResult();
+                return new TaskCompletionSource().Task;
+            });
+        QueueNotice();
+        QueueNotice();
+        QueueNotice();
+        await _worker.StartAsync(CancellationToken.None);
+        await sendStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        using var expiredShutdown = new CancellationTokenSource();
+        await expiredShutdown.CancelAsync();
+
+        // Act
+        await _worker.StopAsync(expiredShutdown.Token);
+
+        // Assert
+        var record = _workerLogger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Level.ShouldBe(LogLevel.Warning);
+        record.Message.ShouldBe("Email sender stopped before the queue was empty; 2 queued emails were not sent.");
+    }
+
+    [Test]
     public async Task Worker_DrainsQueue_WhenStopping()
     {
         // Arrange

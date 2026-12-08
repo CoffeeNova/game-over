@@ -8,9 +8,6 @@ namespace GameOver.Identity.Application.Verification;
 
 internal sealed class EmailLimits : IEmailLimits
 {
-    public const int PerAccount = 3;
-    public static readonly TimeSpan PerAccountWindow = TimeSpan.FromMinutes(10);
-
     private readonly IReadRepository<SentEmail> _sentEmails;
     private readonly EmailVerificationOptions _options;
     private readonly ILogger<EmailLimits> _logger;
@@ -39,8 +36,9 @@ internal sealed class EmailLimits : IEmailLimits
 
     private async Task<bool> IsAccountLimitReached(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var sent = await _sentEmails.Count(new SentEmailsSince(now - PerAccountWindow, userId), cancellationToken);
-        return sent >= PerAccount;
+        var since = now - _options.PerAccountWindow;
+        var sent = await _sentEmails.Count(new SentEmailsSince(since, userId), cancellationToken);
+        return sent >= _options.PerAccountCap;
     }
 
     private async Task<bool> IsBelowCap(

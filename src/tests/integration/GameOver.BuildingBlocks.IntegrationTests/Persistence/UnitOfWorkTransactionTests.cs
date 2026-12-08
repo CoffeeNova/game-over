@@ -17,7 +17,8 @@ public sealed class UnitOfWorkTransactionTests : PersistenceTestBase
         await SaveInsideTransaction(item);
 
         // Assert
-        (await Exists(item.Id)).ShouldBeTrue();
+        var exists = await Exists(item.Id);
+        exists.ShouldBeTrue();
     }
 
     [Test]
@@ -49,7 +50,8 @@ public sealed class UnitOfWorkTransactionTests : PersistenceTestBase
         }
 
         // Assert
-        (await Exists(item.Id)).ShouldBeFalse();
+        var exists = await Exists(item.Id);
+        exists.ShouldBeFalse();
     }
 
     private async Task SaveInsideTransaction(TestItem item)

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Net;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Notifications.Application.Email;
-using GameOver.Notifications.Contracts.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -34,10 +33,8 @@ public sealed class EmailVerificationLoggingTests
     {
         // Arrange
         var database = await RegistrationDatabase.Create();
-        var time = new FakeTimeProvider(EmailVerificationTestHost.Start);
-        var emails = new EmailVerificationTestHost.CapturingEmailNotifications();
-        await using var factory = CreateFactory(database, environmentName, time, emails);
-        using var client = factory.CreateClient();
+        await using var host = CreateHost(database, environmentName);
+        var (client, time, emails, factory) = (host.Client, host.Time, host.Emails, host.Factory);
         List<string> tokens = [];
 
         // Act
@@ -60,7 +57,8 @@ public sealed class EmailVerificationLoggingTests
         // Assert
         emails.Verifications.Count.ShouldBe(3);
         emails.Notices.Count.ShouldBe(1, "the verified account gets one notice and the over-limit request sends none");
-        (await database.CountUsers()).ShouldBe(1, "cleanup deleted the old unverified account");
+        var users = await database.CountUsers();
+        users.ShouldBe(1, "cleanup deleted the old unverified account");
         var records = factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot();
         ShouldCoverTheInterestingRecords(records);
         var texts = records.SelectMany(LogCapture.Texts).ToList();
@@ -97,7 +95,7 @@ public sealed class EmailVerificationLoggingTests
         using var client = factory.CreateClient();
 
         // Act
-        (await Get(client, "probe-token-value")).Dispose();
+        using var response = await Get(client, "probe-token-value");
 
         // Assert
         var records = factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot();
@@ -117,7 +115,7 @@ public sealed class EmailVerificationLoggingTests
         using var client = factory.CreateClient();
 
         // Act
-        (await Get(client, "probe-token-value")).Dispose();
+        using var response = await Get(client, "probe-token-value");
 
         // Assert
         var records = factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot();
@@ -146,7 +144,7 @@ public sealed class EmailVerificationLoggingTests
         using var client = factory.CreateClient();
 
         // Act
-        (await Get(client, "probe-token-value")).Dispose();
+        using var response = await Get(client, "probe-token-value");
 
         // Assert
         var entries = probe.Entries;
@@ -169,40 +167,20 @@ public sealed class EmailVerificationLoggingTests
         ).SetName("Console Hosting.Diagnostics Information");
     }
 
-    private static GameOverFactory CreateFactory(
-        RegistrationDatabase database,
-        string environmentName,
-        FakeTimeProvider time,
-        EmailVerificationTestHost.CapturingEmailNotifications emails
-    ) =>
-        new(
-            database.ConnectionString,
-            services =>
+    private static EmailVerificationTestHost CreateHost(RegistrationDatabase database, string environmentName) =>
+        EmailVerificationTestHost.Create(
+            database,
+            environmentName: environmentName,
+            configureServices: services =>
             {
                 // Like production, only the level that lets everything through is raised: a provider-specific rule
                 // here would re-enable the Hosting lines.
                 services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
-                services.AddSingleton<TimeProvider>(time);
-                CaptureAndForward(services, emails);
                 services.RemoveAll<IEmailTransport>();
                 services.AddSingleton<IEmailTransport, AddressLeakingTransport>();
             },
-            environmentName: environmentName
+            sendThroughQueue: true
         );
-
-    // The real queue stays in place; the decorator only remembers what was handed over.
-    private static void CaptureAndForward(
-        IServiceCollection services,
-        EmailVerificationTestHost.CapturingEmailNotifications emails
-    )
-    {
-        var original = services.Last(descriptor => descriptor.ServiceType == typeof(IEmailNotifications));
-        services.Remove(original);
-        services.AddSingleton<IEmailNotifications>(serviceProvider => new ForwardingNotifications(
-            emails,
-            (IEmailNotifications)original.ImplementationFactory!(serviceProvider)
-        ));
-    }
 
     private static async Task Register(HttpClient client, string email)
     {
@@ -218,8 +196,8 @@ public sealed class EmailVerificationLoggingTests
 
     private static async Task OpenAndConfirmPage(HttpClient client, string token)
     {
-        (await Get(client, token)).Dispose();
-        (await Post(client, token)).Dispose();
+        using var page = await Get(client, token);
+        using var confirmation = await Post(client, token);
     }
 
     private static async Task RunCleanup(GameOverFactory factory)
@@ -259,30 +237,6 @@ public sealed class EmailVerificationLoggingTests
             record.Level <= LogLevel.Debug && LogCapture.IsFrom(record, "Microsoft.EntityFramework")
         );
         records.ShouldContain(record => LogCapture.IsFrom(record, "GameOver.Notifications"));
-    }
-
-    private sealed class ForwardingNotifications : IEmailNotifications
-    {
-        private readonly IEmailNotifications _capture;
-        private readonly IEmailNotifications _real;
-
-        public ForwardingNotifications(IEmailNotifications capture, IEmailNotifications real)
-        {
-            _capture = capture;
-            _real = real;
-        }
-
-        public void QueueVerificationEmail(VerificationEmail email)
-        {
-            _capture.QueueVerificationEmail(email);
-            _real.QueueVerificationEmail(email);
-        }
-
-        public void QueueAccountExistsNotice(AccountExistsNotice notice)
-        {
-            _capture.QueueAccountExistsNotice(notice);
-            _real.QueueAccountExistsNotice(notice);
-        }
     }
 
     [ProviderAlias("Console")]

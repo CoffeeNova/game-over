@@ -94,7 +94,8 @@ public sealed class IdentitySchemaTests
         await RegistrationDatabase.Migrate(factory);
 
         // Assert
-        (await Count(connectionString, UsersTables)).ShouldBe(1);
+        var usersTables = await Count(connectionString, UsersTables);
+        usersTables.ShouldBe(1);
     }
 
     [Test]
@@ -108,7 +109,8 @@ public sealed class IdentitySchemaTests
         await RegistrationDatabase.Migrate(factory);
 
         // Assert
-        (await Count(connectionString, UniqueEmailIndexes)).ShouldBe(1);
+        var uniqueEmailIndexes = await Count(connectionString, UniqueEmailIndexes);
+        uniqueEmailIndexes.ShouldBe(1);
     }
 
     [Test]
@@ -128,7 +130,8 @@ public sealed class IdentitySchemaTests
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join(", ", result.Errors.Select(error => error.Code)));
         rowsBeforeSave.ShouldBe(0);
-        (await Count(connectionString, UserRows)).ShouldBe(1);
+        var userRows = await Count(connectionString, UserRows);
+        userRows.ShouldBe(1);
     }
 
     [Test]
@@ -142,13 +145,20 @@ public sealed class IdentitySchemaTests
         await RegistrationDatabase.Migrate(factory);
 
         // Assert
-        (await Count(connectionString, NewTables)).ShouldBe(2);
-        (await Count(connectionString, UniqueTokenHashIndexes)).ShouldBe(1);
-        (await Count(connectionString, PendingRegistrationUserIdIndexes)).ShouldBe(1);
-        (await Count(connectionString, CascadingUserForeignKeys)).ShouldBe(1);
-        (await Count(connectionString, SentEmailsForeignKeys)).ShouldBe(0);
-        (await Count(connectionString, SentEmailsIndexes)).ShouldBe(2);
-        (await Count(connectionString, UsersLocaleColumns)).ShouldBe(1);
+        var newTables = await Count(connectionString, NewTables);
+        newTables.ShouldBe(2);
+        var uniqueTokenHashIndexes = await Count(connectionString, UniqueTokenHashIndexes);
+        uniqueTokenHashIndexes.ShouldBe(1);
+        var pendingRegistrationUserIdIndexes = await Count(connectionString, PendingRegistrationUserIdIndexes);
+        pendingRegistrationUserIdIndexes.ShouldBe(1);
+        var cascadingUserForeignKeys = await Count(connectionString, CascadingUserForeignKeys);
+        cascadingUserForeignKeys.ShouldBe(1);
+        var sentEmailsForeignKeys = await Count(connectionString, SentEmailsForeignKeys);
+        sentEmailsForeignKeys.ShouldBe(0);
+        var sentEmailsIndexes = await Count(connectionString, SentEmailsIndexes);
+        sentEmailsIndexes.ShouldBe(2);
+        var usersLocaleColumns = await Count(connectionString, UsersLocaleColumns);
+        usersLocaleColumns.ShouldBe(1);
     }
 
     [Test]
@@ -169,8 +179,10 @@ public sealed class IdentitySchemaTests
         // Assert
         var existingCreatedAt = await ReadCreatedAt(connectionString, existing);
         existingCreatedAt.ShouldBeLessThan(DateTimeOffset.UtcNow);
-        (await ReadCreatedAt(connectionString, later)).ShouldBe(existingCreatedAt);
-        ((string)(await Scalar(connectionString, CreatedAtColumnDefault, null))!).ShouldNotContain("now");
+        var laterCreatedAt = await ReadCreatedAt(connectionString, later);
+        laterCreatedAt.ShouldBe(existingCreatedAt);
+        var columnDefault = (string)(await Scalar(connectionString, CreatedAtColumnDefault, null))!;
+        columnDefault.ShouldNotContain("now");
     }
 
     [Test]

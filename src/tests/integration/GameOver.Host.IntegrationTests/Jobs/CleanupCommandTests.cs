@@ -30,7 +30,8 @@ public sealed class CleanupCommandTests
 
         // Assert
         result.ExitCode.ShouldBe(0, result.Output);
-        (await Emails(database)).ShouldBe(["new@example.com"]);
+        var emails = await Emails(database);
+        emails.ShouldBe(["new@example.com"]);
         result.Output.ShouldNotContain("example.com");
     }
 

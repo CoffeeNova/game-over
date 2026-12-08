@@ -37,7 +37,8 @@ public sealed class RegistrationEmailTests
         email.To.ShouldBe(Email);
         email.Locale.Tag.ShouldBe("pt-BR");
         email.Link.AbsoluteUri.ShouldStartWith("http://localhost/verify-email?token=");
-        (await _database.ListPendingRegistrations()).ShouldHaveSingleItem().Locale.ShouldBe("pt-BR");
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        pendingRegistrations.ShouldHaveSingleItem().Locale.ShouldBe("pt-BR");
     }
 
     [Test]
@@ -59,7 +60,8 @@ public sealed class RegistrationEmailTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         _host.Emails.Verifications.ShouldHaveSingleItem().Locale.Tag.ShouldBe("en-US");
-        (await _database.ListPendingRegistrations()).ShouldHaveSingleItem().Locale.ShouldBe("en-US");
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        pendingRegistrations.ShouldHaveSingleItem().Locale.ShouldBe("en-US");
     }
 
     [Test]
@@ -67,7 +69,8 @@ public sealed class RegistrationEmailTests
     {
         // Arrange
         using var first = await _host.Register(Email, Password);
-        var passwordHash = (await _database.ListPendingRegistrations()).Single().PasswordHash;
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        var passwordHash = pendingRegistrations.Single().PasswordHash;
         await _host.Activate(await _host.UserId(Email), passwordHash, "it-IT");
 
         // Act
@@ -78,8 +81,10 @@ public sealed class RegistrationEmailTests
         var notice = _host.Emails.Notices.ShouldHaveSingleItem();
         (notice.To, notice.Locale.Tag).ShouldBe((Email, "it-IT"));
         _host.Emails.Verifications.Count.ShouldBe(1);
-        (await _database.CountPendingRegistrations()).ShouldBe(1);
-        (await StoredPasswordHash()).ShouldBe(passwordHash);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(1);
+        var storedHash = await StoredPasswordHash();
+        storedHash.ShouldBe(passwordHash);
     }
 
     [Test]
@@ -87,7 +92,9 @@ public sealed class RegistrationEmailTests
     {
         // Arrange
         for (var attempt = 0; attempt < 3; attempt++)
-            (await _host.Register(Email, Password)).Dispose();
+        {
+            using var registration = await _host.Register(Email, Password);
+        }
 
         // Act
         using var blocked = await _host.Register(Email, Password);
@@ -100,8 +107,10 @@ public sealed class RegistrationEmailTests
         sentWhileBlocked.ShouldBe(3);
         allowed.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         _host.Emails.Verifications.Count.ShouldBe(4);
-        (await _database.CountPendingRegistrations()).ShouldBe(4);
-        (await _database.CountSentEmails()).ShouldBe(4);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(4);
+        var sentCount = await _database.CountSentEmails();
+        sentCount.ShouldBe(4);
     }
 
     [Test]
@@ -109,14 +118,18 @@ public sealed class RegistrationEmailTests
     {
         // Arrange
         using var first = await _host.Register(Email, Password);
-        var hash = (await _database.ListPendingRegistrations()).Single().PasswordHash;
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        var hash = pendingRegistrations.Single().PasswordHash;
         await _host.Activate(await _host.UserId(Email), hash, "en-US");
         for (var attempt = 0; attempt < 5; attempt++)
-            (await _host.Register(Email, Password)).Dispose();
+        {
+            using var registration = await _host.Register(Email, Password);
+        }
 
         // Assert
         _host.Emails.Notices.Count.ShouldBe(2);
-        (await _database.CountSentEmails()).ShouldBe(3);
+        var sentCount = await _database.CountSentEmails();
+        sentCount.ShouldBe(3);
     }
 
     [Test]
@@ -130,8 +143,10 @@ public sealed class RegistrationEmailTests
 
         // Assert
         statuses.ShouldAllBe(status => status == HttpStatusCode.Accepted);
-        (await _database.CountUsers()).ShouldBe(1);
-        (await _database.CountPendingRegistrations()).ShouldBe(3);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(3);
         _host.Emails.Verifications.Count.ShouldBe(3);
     }
 
@@ -139,7 +154,7 @@ public sealed class RegistrationEmailTests
     public async Task Register_NeverExceedsLimit_WhenConcurrentOnExistingAccount()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var body = new { email = Email, password = Password };
 
         // Act
@@ -147,7 +162,8 @@ public sealed class RegistrationEmailTests
 
         // Assert
         statuses.ShouldAllBe(status => status == HttpStatusCode.Accepted);
-        (await _database.CountSentEmails()).ShouldBe(3);
+        var sentCount = await _database.CountSentEmails();
+        sentCount.ShouldBe(3);
         _host.Emails.Verifications.Count.ShouldBe(3);
     }
 
@@ -159,16 +175,18 @@ public sealed class RegistrationEmailTests
             _database,
             new Dictionary<string, string?> { ["Identity:EmailVerification:GlobalHourlyCap"] = "2" }
         );
-        (await host.Register("one@example.com", Password)).Dispose();
-        (await host.Register("two@example.com", Password)).Dispose();
+        using var firstRegistration = await host.Register("one@example.com", Password);
+        using var secondRegistration = await host.Register("two@example.com", Password);
 
         // Act
         using var response = await host.Register("three@example.com", Password);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await _database.CountUsers()).ShouldBe(2);
-        (await _database.CountSentEmails()).ShouldBe(2);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(2);
+        var sentCount = await _database.CountSentEmails();
+        sentCount.ShouldBe(2);
         host.Emails.Verifications.Count.ShouldBe(2);
     }
 
@@ -186,7 +204,8 @@ public sealed class RegistrationEmailTests
             await RaceConfirmWithRegistration(host, $"race{index}@example.com");
 
         // Assert
-        (await _database.CountPendingRegistrationsOfVerifiedAccounts()).ShouldBe(0);
+        var pendingCount = await _database.CountPendingRegistrationsOfVerifiedAccounts();
+        pendingCount.ShouldBe(0);
     }
 
     [TestCase("/x", "Testing")]
@@ -214,18 +233,20 @@ public sealed class RegistrationEmailTests
         start.ShouldThrow<OptionsValidationException>().Message.ShouldContain(BaseUrlVariable);
     }
 
-    [Test]
-    public async Task Startup_Fails_WhenGlobalCapIsNegative()
+    [TestCase("GlobalDailyCap", "-1")]
+    [TestCase("PerAccountCap", "-1")]
+    [TestCase("PerAccountWindow", "00:00:00")]
+    public async Task Startup_Fails_WhenEmailLimitIsInvalid(string name, string value)
     {
         // Arrange
-        var settings = new Dictionary<string, string?> { ["Identity:EmailVerification:GlobalDailyCap"] = "-1" };
+        var settings = new Dictionary<string, string?> { [$"Identity:EmailVerification:{name}"] = value };
         await using var factory = new GameOverFactory(_database.ConnectionString, settings: settings);
 
         // Act
         Func<HttpClient> start = factory.CreateClient;
 
         // Assert
-        start.ShouldThrow<OptionsValidationException>().Message.ShouldContain("GlobalDailyCap");
+        start.ShouldThrow<OptionsValidationException>().Message.ShouldContain($"Identity__EmailVerification__{name}");
     }
 
     [Test]
@@ -248,13 +269,13 @@ public sealed class RegistrationEmailTests
 
     private static async Task RaceConfirmWithRegistration(EmailVerificationTestHost host, string email)
     {
-        (await host.Register(email, Password)).Dispose();
+        using var registration = await host.Register(email, Password);
         var token = QueryToken(host.Emails.Verifications[^1].Link);
 
         var confirm = ConfirmPage(host, token);
         var register = host.Register(email, Password);
-        (await register).Dispose();
-        (await confirm).Dispose();
+        using var racedRegistration = await register;
+        using var confirmation = await confirm;
     }
 
     private static async Task<HttpResponseMessage> ConfirmPage(EmailVerificationTestHost host, string token)
@@ -269,6 +290,7 @@ public sealed class RegistrationEmailTests
     {
         await using var scope = _host.Factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ParentUser>>();
-        return (await users.FindByEmailAsync(Email))!.PasswordHash!;
+        var user = await users.FindByEmailAsync(Email);
+        return user!.PasswordHash!;
     }
 }

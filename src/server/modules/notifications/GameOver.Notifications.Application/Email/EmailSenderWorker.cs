@@ -36,7 +36,10 @@ internal sealed class EmailSenderWorker : BackgroundService
             if (ExecuteTask is not null)
                 await ExecuteTask.WaitAsync(cancellationToken);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            LogUndelivered();
+        }
 
         await base.StopAsync(cancellationToken);
     }
@@ -48,7 +51,11 @@ internal sealed class EmailSenderWorker : BackgroundService
             await foreach (var email in _queue.Reader.ReadAllAsync(stoppingToken))
                 await Send(email, stoppingToken);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Not logged: the stopping token fires only after StopAsync gave up waiting, and StopAsync has already
+            // logged what was left. Rethrowing would end the worker as canceled instead of completed.
+        }
     }
 
     // A failed send must never end the worker, and no exception may escape: the host would log its message, which can
@@ -83,6 +90,12 @@ internal sealed class EmailSenderWorker : BackgroundService
     // SMTP replies 5xx for permanent failures (RFC 5321, section 4.2.1); sending the same message again gets the same
     // reply. 4xx replies and connection failures are transient and retried.
     private static bool IsPermanent(Exception exception) => exception is EmailTransportException { StatusCode: >= 500 };
+
+    private void LogUndelivered() =>
+        _logger.LogWarning(
+            "Email sender stopped before the queue was empty; {QueuedCount} queued emails were not sent.",
+            _queue.Reader.Count
+        );
 
     private void LogFailure(QueuedEmail email, Exception exception)
     {

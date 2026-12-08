@@ -63,7 +63,8 @@ internal sealed class RegistrationDatabase
         await using var connection = await Open();
         await using var command = new NpgsqlCommand(Users, connection);
         await using var reader = await command.ExecuteReaderAsync(CancellationToken);
-        (await reader.ReadAsync(CancellationToken)).ShouldBeTrue("no user row");
+        var hasRow = await reader.ReadAsync(CancellationToken);
+        hasRow.ShouldBeTrue("no user row");
         var row = new ParentRow(
             reader.GetGuid(0),
             reader.GetString(1),
@@ -71,7 +72,8 @@ internal sealed class RegistrationDatabase
             reader.GetBoolean(3),
             reader.GetFieldValue<DateTimeOffset>(4)
         );
-        (await reader.ReadAsync(CancellationToken)).ShouldBeFalse("more than one user row");
+        var hasMoreRows = await reader.ReadAsync(CancellationToken);
+        hasMoreRows.ShouldBeFalse("more than one user row");
         return row;
     }
 

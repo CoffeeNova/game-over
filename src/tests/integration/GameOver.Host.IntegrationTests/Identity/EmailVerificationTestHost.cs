@@ -39,10 +39,13 @@ internal sealed class EmailVerificationTestHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
+    // sendThroughQueue keeps the real queue and worker behind the capture, for tests that need the send path.
     public static EmailVerificationTestHost Create(
         RegistrationDatabase database,
         IReadOnlyDictionary<string, string?>? settings = null,
-        string environmentName = "Testing"
+        string environmentName = "Testing",
+        Action<IServiceCollection>? configureServices = null,
+        bool sendThroughQueue = false
     )
     {
         var time = new FakeTimeProvider(Start);
@@ -51,8 +54,13 @@ internal sealed class EmailVerificationTestHost : IAsyncDisposable
             database.ConnectionString,
             services =>
             {
-                CaptureEmails(services, emails);
+                if (sendThroughQueue)
+                    CaptureAndForwardEmails(services, emails);
+                else
+                    CaptureEmails(services, emails);
+
                 services.AddSingleton<TimeProvider>(time);
+                configureServices?.Invoke(services);
             },
             settings,
             environmentName
@@ -93,7 +101,8 @@ internal sealed class EmailVerificationTestHost : IAsyncDisposable
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IParentAccounts>();
-        return (await accounts.Find(normalizedEmail, CancellationToken.None))!.Id;
+        var account = await accounts.Find(normalizedEmail, CancellationToken.None);
+        return account!.Id;
     }
 
     public string HashPassword(string password)
@@ -130,6 +139,40 @@ internal sealed class EmailVerificationTestHost : IAsyncDisposable
     {
         services.RemoveAll<IEmailNotifications>();
         services.AddSingleton<IEmailNotifications, FailingEmailNotifications>();
+    }
+
+    private static void CaptureAndForwardEmails(IServiceCollection services, CapturingEmailNotifications emails)
+    {
+        var original = services.Last(descriptor => descriptor.ServiceType == typeof(IEmailNotifications));
+        services.Remove(original);
+        services.AddSingleton<IEmailNotifications>(serviceProvider => new ForwardingEmailNotifications(
+            emails,
+            (IEmailNotifications)original.ImplementationFactory!(serviceProvider)
+        ));
+    }
+
+    private sealed class ForwardingEmailNotifications : IEmailNotifications
+    {
+        private readonly IEmailNotifications _capture;
+        private readonly IEmailNotifications _real;
+
+        public ForwardingEmailNotifications(IEmailNotifications capture, IEmailNotifications real)
+        {
+            _capture = capture;
+            _real = real;
+        }
+
+        public void QueueVerificationEmail(VerificationEmail email)
+        {
+            _capture.QueueVerificationEmail(email);
+            _real.QueueVerificationEmail(email);
+        }
+
+        public void QueueAccountExistsNotice(AccountExistsNotice notice)
+        {
+            _capture.QueueAccountExistsNotice(notice);
+            _real.QueueAccountExistsNotice(notice);
+        }
     }
 
     private sealed class FailingEmailNotifications : IEmailNotifications

@@ -45,14 +45,17 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await response.Content.ReadAsByteArrayAsync()).ShouldBeEmpty();
+        var body = await response.Content.ReadAsByteArrayAsync();
+        body.ShouldBeEmpty();
         var row = await _database.SingleUser();
         row.Email.ShouldBe("parent+kids@example.com");
         row.UserName.ShouldBe("parent+kids@example.com");
         row.EmailConfirmed.ShouldBeFalse();
         row.Id.Version.ShouldBe(7);
-        (await HasPassword("parent+kids@example.com")).ShouldBeFalse();
-        (await PendingPasswordMatches(SpacedPassword)).ShouldBeTrue();
+        var hasPassword = await HasPassword("parent+kids@example.com");
+        hasPassword.ShouldBeFalse();
+        var pendingPasswordMatches = await PendingPasswordMatches(SpacedPassword);
+        pendingPasswordMatches.ShouldBeTrue();
     }
 
     [Test]
@@ -65,7 +68,8 @@ public sealed class RegistrationTests
         using var response = await Post(Email, Password);
 
         // Assert
-        (await _database.SingleUser()).CreatedAt.ShouldBe(EmailVerificationTestHost.Start + TimeSpan.FromHours(5));
+        var user = await _database.SingleUser();
+        user.CreatedAt.ShouldBe(EmailVerificationTestHost.Start + TimeSpan.FromHours(5));
     }
 
     [Test]
@@ -80,8 +84,10 @@ public sealed class RegistrationTests
         // Assert
         second.StatusCode.ShouldBe(first.StatusCode);
         HeadersExceptDate(second).ShouldBe(HeadersExceptDate(first));
-        (await second.Content.ReadAsByteArrayAsync()).ShouldBe(await first.Content.ReadAsByteArrayAsync());
-        (await _database.CountUsers()).ShouldBe(1);
+        var secondBody = await second.Content.ReadAsByteArrayAsync();
+        secondBody.ShouldBe(await first.Content.ReadAsByteArrayAsync());
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
     }
 
     [TestCase("abcdef1", "PasswordTooShort")]
@@ -98,8 +104,10 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PasswordErrors(response)).ShouldContain(code);
-        (await _database.CountUsers()).ShouldBe(0);
+        var passwordErrors = await PasswordErrors(response);
+        passwordErrors.ShouldContain(code);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [TestCase("abcdef1", "PasswordTooShort")]
@@ -116,7 +124,8 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PasswordErrors(response)).ShouldContain(code);
+        var passwordErrors = await PasswordErrors(response);
+        passwordErrors.ShouldContain(code);
     }
 
     [TestCase("{", "application/json", HttpStatusCode.BadRequest)]
@@ -132,7 +141,8 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(status);
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
@@ -147,7 +157,8 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
@@ -161,7 +172,8 @@ public sealed class RegistrationTests
 
         // Assert
         statuses.ShouldAllBe(status => status == HttpStatusCode.Accepted);
-        (await _database.CountUsers()).ShouldBe(1);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
     }
 
     [Test]
@@ -282,7 +294,8 @@ public sealed class RegistrationTests
     {
         actual.StatusCode.ShouldBe(expected.StatusCode);
         HeadersExceptDate(actual).ShouldBe(HeadersExceptDate(expected));
-        (await actual.Content.ReadAsByteArrayAsync()).ShouldBe(await expected.Content.ReadAsByteArrayAsync());
+        var actualBody = await actual.Content.ReadAsByteArrayAsync();
+        actualBody.ShouldBe(await expected.Content.ReadAsByteArrayAsync());
     }
 
     private async Task<bool> HasPassword(string email)
@@ -294,7 +307,8 @@ public sealed class RegistrationTests
 
     private async Task<bool> PendingPasswordMatches(string password)
     {
-        var pending = (await _database.ListPendingRegistrations()).ShouldHaveSingleItem();
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        var pending = pendingRegistrations.ShouldHaveSingleItem();
         return _host.PasswordMatches(pending.PasswordHash, password);
     }
 

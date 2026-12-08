@@ -28,7 +28,7 @@ public sealed class VerifyEmailPageTests
     public async Task Get_ShowsConfirmForm_AndDoesNotConsumeToken()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var token = LastToken(_host);
 
         // Act
@@ -45,23 +45,27 @@ public sealed class VerifyEmailPageTests
             html.ShouldContain($"""<input type="hidden" name="token" value="{token}" />""");
         }
 
-        (await IsVerified(post)).ShouldBeTrue();
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeTrue();
+        var verified = await IsVerified(post);
+        verified.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
     }
 
     [Test]
     public async Task Get_ChangesNothing_WhenTokenIsUnknown()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
 
         // Act
         using var response = await Get(_host.Client, "not-a-token");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeFalse();
-        (await _database.CountPendingRegistrations()).ShouldBe(1);
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeFalse();
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(1);
     }
 
     [Test]
@@ -83,30 +87,33 @@ public sealed class VerifyEmailPageTests
     public async Task Post_VerifiesAccountWithRegistrationPasswordAndLocale()
     {
         // Arrange
-        (await _host.Register(Email, Password, locale: "fr")).Dispose();
+        using var registration = await _host.Register(Email, Password, locale: "fr");
 
         // Act
         using var response = await Post(_host.Client, LastToken(_host));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await IsVerified(response)).ShouldBeTrue("the page follows the browser language, which is not set here");
+        var verified = await IsVerified(response);
+        verified.ShouldBeTrue("the page follows the browser language, which is not set here");
         var user = await FindUser();
         user.EmailConfirmed.ShouldBeTrue();
         user.Locale.ShouldBe("fr-FR");
-        (await CheckPassword(Password)).ShouldBeTrue();
-        (await _database.CountPendingRegistrations()).ShouldBe(0);
+        var passwordMatches = await CheckPassword(Password);
+        passwordMatches.ShouldBeTrue();
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(0);
     }
 
     [Test]
     public async Task Post_ActivatesOwnPassword_WhenStrangerRegisteredBeforeAndAfter()
     {
         // Arrange
-        (await _host.Register(Email, "stranger-pass-1")).Dispose();
+        using var strangerFirstRegistration = await _host.Register(Email, "stranger-pass-1");
         var strangerFirst = LastToken(_host);
-        (await _host.Register(Email, "owner-pass-22")).Dispose();
+        using var ownerRegistration = await _host.Register(Email, "owner-pass-22");
         var owner = LastToken(_host);
-        (await _host.Register(Email, "stranger-pass-3")).Dispose();
+        using var strangerLastRegistration = await _host.Register(Email, "stranger-pass-3");
         var strangerLast = LastToken(_host);
 
         // Act
@@ -115,58 +122,69 @@ public sealed class VerifyEmailPageTests
         using var last = await Post(_host.Client, strangerLast);
 
         // Assert
-        (await IsVerified(confirmed)).ShouldBeTrue();
-        (await IsInvalid(first)).ShouldBeTrue();
-        (await IsInvalid(last)).ShouldBeTrue();
-        (await CheckPassword("owner-pass-22")).ShouldBeTrue();
-        (await CheckPassword("stranger-pass-1")).ShouldBeFalse();
-        (await CheckPassword("stranger-pass-3")).ShouldBeFalse();
+        var verified = await IsVerified(confirmed);
+        verified.ShouldBeTrue();
+        var firstInvalid = await IsInvalid(first);
+        firstInvalid.ShouldBeTrue();
+        var lastInvalid = await IsInvalid(last);
+        lastInvalid.ShouldBeTrue();
+        var ownerPasswordMatches = await CheckPassword("owner-pass-22");
+        ownerPasswordMatches.ShouldBeTrue();
+        var strangerFirstPasswordMatches = await CheckPassword("stranger-pass-1");
+        strangerFirstPasswordMatches.ShouldBeFalse();
+        var strangerLastPasswordMatches = await CheckPassword("stranger-pass-3");
+        strangerLastPasswordMatches.ShouldBeFalse();
     }
 
     [Test]
     public async Task Post_ShowsInvalid_WhenReused()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var token = LastToken(_host);
-        (await Post(_host.Client, token)).Dispose();
+        using var confirmation = await Post(_host.Client, token);
 
         // Act
         using var response = await Post(_host.Client, token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await IsInvalid(response)).ShouldBeTrue();
+        var invalid = await IsInvalid(response);
+        invalid.ShouldBeTrue();
     }
 
     [Test]
     public async Task Post_ShowsInvalid_WhenExpired()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromHours(24));
 
         // Act
         using var response = await Post(_host.Client, LastToken(_host));
 
         // Assert
-        (await IsInvalid(response)).ShouldBeTrue();
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeFalse();
-        (await FindUser()).PasswordHash.ShouldBeNull();
+        var invalid = await IsInvalid(response);
+        invalid.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeFalse();
+        var parentUser = await FindUser();
+        parentUser.PasswordHash.ShouldBeNull();
     }
 
     [Test]
     public async Task Post_Verifies_JustBeforeExpiry()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         _host.Time.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
 
         // Act
         using var response = await Post(_host.Client, LastToken(_host));
 
         // Assert
-        (await IsVerified(response)).ShouldBeTrue();
+        var verified = await IsVerified(response);
+        verified.ShouldBeTrue();
     }
 
     [TestCase("")]
@@ -176,23 +194,26 @@ public sealed class VerifyEmailPageTests
     public async Task Post_ShowsInvalidAndChangesNothing_WhenTokenIsNotValid(string token)
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
 
         // Act
         using var response = await Post(_host.Client, token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await IsInvalid(response)).ShouldBeTrue();
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeFalse();
-        (await _database.CountPendingRegistrations()).ShouldBe(1);
+        var invalid = await IsInvalid(response);
+        invalid.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeFalse();
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(1);
     }
 
     [Test]
     public async Task Post_ShowsInvalid_WhenTokenIsMissing()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         using var form = new FormUrlEncodedContent([new("other", LastToken(_host))]);
 
         // Act
@@ -200,8 +221,10 @@ public sealed class VerifyEmailPageTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await IsInvalid(response)).ShouldBeTrue();
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeFalse();
+        var invalid = await IsInvalid(response);
+        invalid.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeFalse();
     }
 
     [Test]
@@ -221,7 +244,7 @@ public sealed class VerifyEmailPageTests
     public async Task Post_IsRejected_WhenBodyIsNotAForm()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         using var json = JsonContent.Create(new { token = LastToken(_host) });
 
         // Act
@@ -229,14 +252,15 @@ public sealed class VerifyEmailPageTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.UnsupportedMediaType);
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeFalse();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeFalse();
     }
 
     [Test]
     public async Task Post_Verifies_WithoutAntiforgeryToken()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         using var form = new FormUrlEncodedContent([new("token", LastToken(_host))]);
 
         // Act
@@ -244,27 +268,29 @@ public sealed class VerifyEmailPageTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await IsVerified(response)).ShouldBeTrue();
+        var verified = await IsVerified(response);
+        verified.ShouldBeTrue();
     }
 
     [Test]
     public async Task Confirm_Verifies_WhenTokenHasSurroundingWhitespace()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
 
         // Act
         using var response = await Post(_host.Client, $"  {LastToken(_host)}\r\n");
 
         // Assert
-        (await IsVerified(response)).ShouldBeTrue();
+        var verified = await IsVerified(response);
+        verified.ShouldBeTrue();
     }
 
     [Test]
     public async Task Confirm_Verifies_WhenTokenIsPercentEncodedInQuery()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var token = LastToken(_host);
         var encoded = string.Concat(token.Select(character => $"%{(int)character:X2}"));
 
@@ -276,8 +302,10 @@ public sealed class VerifyEmailPageTests
 
         // Assert
         rendered.ShouldBe(token);
-        (await IsVerified(response)).ShouldBeTrue();
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeTrue();
+        var verified = await IsVerified(response);
+        verified.ShouldBeTrue();
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
     }
 
     [TestCase("GET", HttpStatusCode.OK)]
@@ -287,7 +315,7 @@ public sealed class VerifyEmailPageTests
     public async Task Page_SendsSecurityHeaders(string method, HttpStatusCode expectedStatus)
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var token = LastToken(_host);
 
         // Act
@@ -357,7 +385,8 @@ public sealed class VerifyEmailPageTests
         using var response = await _host.Client.SendAsync(request);
 
         // Assert
-        (await response.Content.ReadAsStringAsync()).ShouldNotContain("evil.test");
+        var html = await response.Content.ReadAsStringAsync();
+        html.ShouldNotContain("evil.test");
     }
 
     [TestCase("ru", "ru-RU", "Подтвердить почту")]
@@ -396,7 +425,8 @@ public sealed class VerifyEmailPageTests
         {
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/css");
-            (await response.Content.ReadAsStringAsync()).ShouldNotBeEmpty();
+            var css = await response.Content.ReadAsStringAsync();
+            css.ShouldNotBeEmpty();
             response.Dispose();
         }
     }

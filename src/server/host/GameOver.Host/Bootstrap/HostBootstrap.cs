@@ -38,11 +38,9 @@ internal static class HostBootstrap
             return builder;
         }
 
-        // The "Request starting" line of this category prints the full URL with its query string, which for the email
-        // confirm page is the verification token (GET /verify-email?token=...). Set in code, in every environment;
-        // warnings and errors of the category still pass. Provider-specific rules outrank provider-less ones, so a
-        // setting such as Logging__Console__LogLevel__Default=Information would bring the line back; the rule is
-        // therefore repeated for every provider that configuration names. Added last, so it wins ties.
+        // Provider-specific rules outrank provider-less ones, so a setting such as
+        // Logging__Console__LogLevel__Default=Information would re-enable the category; the rule is therefore repeated
+        // for every provider that configuration names. Added last, so it wins ties.
         public WebApplicationBuilder UseLoggingFilters()
         {
             builder.Logging.AddFilter(HostingDiagnosticsCategory, LogLevel.Warning);
@@ -92,7 +90,6 @@ internal static class HostBootstrap
                 .AddNotificationsModule()
                 .AddRealtimeModule();
 
-            // Server-rendered pages: static rendering only, no interactivity (ADR-0023).
             services.AddRazorComponents();
             services.AddLocalization();
             services.AddProblemDetails();
@@ -100,6 +97,16 @@ internal static class HostBootstrap
             services.AddGameOverOpenApi();
             services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
             return services;
+        }
+    }
+
+    extension(IServiceProvider services)
+    {
+        public async Task ValidateStartupOptions(CancellationToken cancellationToken)
+        {
+            var validator = services.GetService<IAsyncStartupValidator>();
+            if (validator is not null)
+                await validator.ValidateAsync(cancellationToken);
         }
     }
 

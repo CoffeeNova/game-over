@@ -2,5 +2,5 @@ using GameOver.BuildingBlocks.Domain.Errors;
 
 namespace GameOver.Identity.Application.Verification.ConfirmEmail;
 
-// One error for an unknown, expired, and used link, so a response never tells which it was.
-public sealed record VerificationLinkInvalidError : IError;
+// One error for every bad link, so a response never tells which it was; Problem is for logs only.
+public sealed record VerificationLinkInvalidError(VerificationLinkProblem Problem) : IError;

@@ -31,7 +31,7 @@ public sealed class ConfirmEmailConcurrencyTests
     public async Task Confirm_SucceedsOnce_WhenSameTokenPostedConcurrently()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var registration = await _host.Register(Email, Password);
         var token = LastToken(_host);
 
         // Act
@@ -40,17 +40,19 @@ public sealed class ConfirmEmailConcurrencyTests
         // Assert
         bodies.Count(body => body.Contains(VerifiedText, StringComparison.Ordinal)).ShouldBe(1);
         bodies.Count(body => body.Contains(InvalidText, StringComparison.Ordinal)).ShouldBe(9);
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeTrue();
-        (await _database.CountPendingRegistrations()).ShouldBe(0);
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(0);
     }
 
     [Test]
     public async Task Confirm_SucceedsOnce_WhenTwoLinksPostedConcurrently()
     {
         // Arrange
-        (await _host.Register(Email, Password)).Dispose();
+        using var firstRegistration = await _host.Register(Email, Password);
         var first = LastToken(_host);
-        (await _host.Register(Email, "another-pass-2")).Dispose();
+        using var secondRegistration = await _host.Register(Email, "another-pass-2");
         var second = LastToken(_host);
 
         // Act
@@ -59,8 +61,10 @@ public sealed class ConfirmEmailConcurrencyTests
         // Assert
         bodies.Count(body => body.Contains(VerifiedText, StringComparison.Ordinal)).ShouldBe(1);
         bodies.Count(body => body.Contains(InvalidText, StringComparison.Ordinal)).ShouldBe(1);
-        (await _database.CountPendingRegistrations()).ShouldBe(0);
-        (await _database.SingleUser()).EmailConfirmed.ShouldBeTrue();
+        var pendingCount = await _database.CountPendingRegistrations();
+        pendingCount.ShouldBe(0);
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
     }
 
     // Holds the account lock until every request waits for it, so the confirms always race inside the handler.

@@ -5,7 +5,6 @@
     <!-- Every build writes the committed API contract (ADR-0017): src/server/host/openapi/gameover-api-v1.json. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name gameover-api-v1</OpenApiGenerateDocumentsOptions>
-    <!-- The server-rendered Identity pages link themes/light.css; the host serves it (ADR-0009). -->
     <GenerateThemeCss>true</GenerateThemeCss>
   </PropertyGroup>
   <!--
@@ -36,7 +35,6 @@
     <ProjectReference Include="..\..\modules\security\GameOver.Security.Infrastructure\GameOver.Security.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\notifications\GameOver.Notifications.Infrastructure\GameOver.Notifications.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\realtime\GameOver.Realtime.Api\GameOver.Realtime.Api.csproj" />
-    <!-- Theme generator: built before this project, run by the imported targets, not referenced as an assembly. -->
     <ProjectReference
       Include="..\..\..\shared\theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj"
       ReferenceOutputAssembly="false"

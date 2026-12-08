@@ -54,6 +54,12 @@ internal sealed class EmailVerificationOptionsValidator : IValidateOptions<Email
 
     private static IEnumerable<string> CheckCaps(EmailVerificationOptions options)
     {
+        if (options.PerAccountCap < 0)
+            yield return $"Environment variable {Variable}{nameof(options.PerAccountCap)} must not be negative.";
+
+        if (options.PerAccountWindow <= TimeSpan.Zero)
+            yield return $"Environment variable {Variable}{nameof(options.PerAccountWindow)} must be positive.";
+
         if (options.GlobalHourlyCap < 0)
             yield return $"Environment variable {Variable}{nameof(options.GlobalHourlyCap)} must not be negative.";
 

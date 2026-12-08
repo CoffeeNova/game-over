@@ -33,11 +33,17 @@ internal static partial class VerifyEmailRequests
         return await client.SendAsync(request);
     }
 
-    public static async Task<bool> IsVerified(HttpResponseMessage response) =>
-        (await DecodedBody(response)).Contains(VerifiedText, StringComparison.Ordinal);
+    public static async Task<bool> IsVerified(HttpResponseMessage response)
+    {
+        var body = await DecodedBody(response);
+        return body.Contains(VerifiedText, StringComparison.Ordinal);
+    }
 
-    public static async Task<bool> IsInvalid(HttpResponseMessage response) =>
-        (await DecodedBody(response)).Contains(InvalidText, StringComparison.Ordinal);
+    public static async Task<bool> IsInvalid(HttpResponseMessage response)
+    {
+        var body = await DecodedBody(response);
+        return body.Contains(InvalidText, StringComparison.Ordinal);
+    }
 
     // The renderer writes characters outside Basic Latin as references; a browser decodes them.
     private static async Task<string> DecodedBody(HttpResponseMessage response) =>
