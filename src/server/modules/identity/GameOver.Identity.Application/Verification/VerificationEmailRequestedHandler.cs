@@ -24,7 +24,7 @@ internal sealed class VerificationEmailRequestedHandler : IDomainEventHandler<Ve
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var locale = Locale.Match(domainEvent.Locale) ?? Locale.Default;
-        var link = VerificationLink.For(_options.PublicBaseUrl, domainEvent.Token);
+        var link = VerificationLink.For(_options.PublicBaseUrl, domainEvent.Token, locale);
         _notifications.QueueVerificationEmail(new VerificationEmail(domainEvent.Email, locale, link));
         return Task.CompletedTask;
     }

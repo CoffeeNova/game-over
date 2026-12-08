@@ -1,3 +1,4 @@
+@using System.Globalization
 @inject IStringLocalizer<VerifyEmailText> Text
 
 <PageLayout Title="@Heading">
@@ -14,8 +15,10 @@
 
 @code {
     // Root-relative: the target never depends on the Host header, and it stays /verify-email when the page was opened
-    // as /verify-email/ (routing matches the trailing slash too).
-    private const string FormAction = "/verify-email";
+    // as /verify-email/ (routing matches the trailing slash too). The locale keeps the result page in the language of
+    // this page; the culture name is one of the fixed seven, so it needs no escaping.
+    private static string FormAction =>
+        $"/verify-email?{PageLocalization.LocaleParameter}={CultureInfo.CurrentUICulture.Name}";
 
     [Parameter]
     public VerifyEmailState State { get; set; }

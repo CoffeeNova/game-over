@@ -89,7 +89,7 @@ Resend (owner decision): there is no separate resend endpoint. Resending means r
 - Registration takes an optional `locale`. Without it, or when it is not supported, the language comes from `Accept-Language`; when nothing matches, `en-US`.
 - `locale` and `Accept-Language` are matched against the fixed list of seven before any use (resource lookup, storage). The `Accept-Language` value is read only up to a fixed length cap. Partial tags map to the list: `en` to `en-US`, `pt` to `pt-BR`, `es` to `es-ES`, `zh`, `zh-CN`, `zh-SG`, `zh-Hans` to `zh-Hans`. Traditional Chinese (`zh-TW`, `zh-HK`, `zh-Hant`) falls back to `en-US` (agent's call).
 - The locale is stored on the pending registration and copied to the account on verification. Verification emails use their registration's locale; the "account already exists" email uses the account's stored locale (`en-US` when it has none).
-- The confirm page uses the browser's `Accept-Language` with the same matching.
+- The confirm page uses the `locale` query parameter, then the browser's `Accept-Language`, both with the same matching. The verification link carries its registration's locale (`/verify-email?token=<token>&locale=<locale>`), and the page's form posts to `/verify-email?locale=<page locale>`, so the confirm and result pages are in the language of the email even when the browser prefers another one. (Changed during testing: with `Accept-Language` alone, a Russian email opened an English page.) The locale is not secret.
 
 ### Rate limits
 

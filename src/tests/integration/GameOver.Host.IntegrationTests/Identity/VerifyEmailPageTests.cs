@@ -41,7 +41,7 @@ public sealed class VerifyEmailPageTests
         {
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             var html = await response.Content.ReadAsStringAsync();
-            html.ShouldContain("""<form method="post" action="/verify-email">""");
+            html.ShouldContain("""<form method="post" action="/verify-email?locale=en-US">""");
             html.ShouldContain($"""<input type="hidden" name="token" value="{token}" />""");
         }
 
@@ -389,12 +389,12 @@ public sealed class VerifyEmailPageTests
         html.ShouldNotContain("evil.test");
     }
 
-    [TestCase("ru", "ru-RU", "Подтвердить почту")]
-    [TestCase("zh-CN,zh;q=0.9", "zh-Hans", "验证邮箱")]
-    [TestCase("fr-CA", "fr-FR", "Confirmer mon adresse e-mail")]
-    [TestCase("zh-TW", "en-US", "Confirm email")]
-    [TestCase("../en-US", "en-US", "Confirm email")]
-    [TestCase(null, "en-US", "Confirm email")]
+    [TestCase("ru", "ru-RU", "Да, подтвердить")]
+    [TestCase("zh-CN,zh;q=0.9", "zh-Hans", "是的，验证邮箱")]
+    [TestCase("fr-CA", "fr-FR", "Oui, confirmer")]
+    [TestCase("zh-TW", "en-US", "Yes, confirm")]
+    [TestCase("../en-US", "en-US", "Yes, confirm")]
+    [TestCase(null, "en-US", "Yes, confirm")]
     public async Task Page_UsesAcceptLanguage(string? acceptLanguage, string expectedLanguage, string expectedButton)
     {
         // Act
@@ -405,6 +405,63 @@ public sealed class VerifyEmailPageTests
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         html.ShouldContain($"<html lang=\"{expectedLanguage}\"");
         html.ShouldContain($">{expectedButton}</button>");
+    }
+
+    [TestCase("ru-RU", "en", "ru-RU", "Да, подтвердить")]
+    [TestCase("ru", "en", "ru-RU", "Да, подтвердить")]
+    [TestCase("xx", "fr", "fr-FR", "Oui, confirmer")]
+    [TestCase("../ru-RU", "it", "it-IT", "Sì, conferma")]
+    [TestCase("", null, "en-US", "Yes, confirm")]
+    public async Task Get_UsesLocaleFromQuery_BeforeAcceptLanguage(
+        string locale,
+        string? acceptLanguage,
+        string expectedLanguage,
+        string expectedButton
+    )
+    {
+        // Act
+        using var response = await Get(_host.Client, "abc", acceptLanguage, locale);
+
+        // Assert
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        html.ShouldContain($"<html lang=\"{expectedLanguage}\"");
+        html.ShouldContain($">{expectedButton}</button>");
+        RenderedFormAction(html).ShouldBe($"/verify-email?locale={expectedLanguage}");
+    }
+
+    [Test]
+    public async Task Post_UsesLocaleFromQuery_BeforeAcceptLanguage()
+    {
+        // Arrange
+        using var registration = await _host.Register(Email, Password, locale: "ru");
+
+        // Act
+        using var response = await Post(_host.Client, LastToken(_host), acceptLanguage: "en", locale: "ru-RU");
+
+        // Assert
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        html.ShouldContain("<html lang=\"ru-RU\"");
+        html.ShouldContain("Ваш аккаунт Game Over готов.");
+        var user = await _database.SingleUser();
+        user.EmailConfirmed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Link_OpensPageInRegistrationLocale_WhenBrowserLanguageDiffers()
+    {
+        // Arrange
+        using var registration = await _host.Register(Email, Password, locale: "ru");
+        var link = _host.Emails.Verifications[^1].Link;
+        using var request = new HttpRequestMessage(HttpMethod.Get, link.PathAndQuery);
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en");
+
+        // Act
+        using var response = await _host.Client.SendAsync(request);
+
+        // Assert
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        html.ShouldContain("<html lang=\"ru-RU\"");
+        RenderedFormAction(html).ShouldBe("/verify-email?locale=ru-RU");
     }
 
     [Test]

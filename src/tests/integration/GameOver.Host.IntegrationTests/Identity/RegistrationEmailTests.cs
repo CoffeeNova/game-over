@@ -37,6 +37,7 @@ public sealed class RegistrationEmailTests
         email.To.ShouldBe(Email);
         email.Locale.Tag.ShouldBe("pt-BR");
         email.Link.AbsoluteUri.ShouldStartWith("http://localhost/verify-email?token=");
+        VerifyEmailRequests.LocaleOf(email.Link).ShouldBe("pt-BR");
         var pendingRegistrations = await _database.ListPendingRegistrations();
         pendingRegistrations.ShouldHaveSingleItem().Locale.ShouldBe("pt-BR");
     }
@@ -270,7 +271,7 @@ public sealed class RegistrationEmailTests
     private static async Task RaceConfirmWithRegistration(EmailVerificationTestHost host, string email)
     {
         using var registration = await host.Register(email, Password);
-        var token = QueryToken(host.Emails.Verifications[^1].Link);
+        var token = VerifyEmailRequests.TokenOf(host.Emails.Verifications[^1].Link);
 
         var confirm = ConfirmPage(host, token);
         var register = host.Register(email, Password);
@@ -283,8 +284,6 @@ public sealed class RegistrationEmailTests
         using var form = new FormUrlEncodedContent([new("token", token)]);
         return await host.Client.PostAsync("/verify-email", form);
     }
-
-    private static string QueryToken(Uri link) => Uri.UnescapeDataString(link.Query["?token=".Length..]);
 
     private async Task<string> StoredPasswordHash()
     {

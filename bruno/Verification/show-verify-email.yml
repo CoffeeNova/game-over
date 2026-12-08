@@ -5,10 +5,13 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/verify-email?token=token-from-email"
+  url: "{{baseUrl}}/verify-email?token=token-from-email&locale=en-US"
   params:
     - name: token
       value: token-from-email
+      type: query
+    - name: locale
+      value: en-US
       type: query
   auth: inherit
 
@@ -16,7 +19,7 @@ settings:
   encodeUrl: true
 
 docs: |-
-  The page behind the link in the verification email. Replace `token` with the value from the link.
+  The page behind the link in the verification email. Replace `token` with the value from the link. `locale` is the registration's language from the link; the page uses it before `Accept-Language`, and an unsupported value falls back to `Accept-Language`.
 
   - 200: HTML page with a confirm button. Changes nothing and does not check the token, so a mail scanner that opens the link cannot use it up.
 

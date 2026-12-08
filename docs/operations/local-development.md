@@ -126,7 +126,7 @@ Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionStr
 With the dev stack running and the API configured as above, every email the API sends lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered.
 
 1. Register: `POST http://localhost:5080/api/v1/registrations` with a new email (the Bruno request `Registration/register-parent` does it).
-2. Open the newest message in Mailpit. The verification link looks like `http://localhost:5080/verify-email?token=...`; its base is `Identity__EmailVerification__PublicBaseUrl`. The `api` service of the compose file sets it to `http://localhost:5081`, so links from that container point there.
+2. Open the newest message in Mailpit. The verification link looks like `http://localhost:5080/verify-email?token=...&locale=en-US` (`locale` is the registration's language, which the page uses before the browser's); its base is `Identity__EmailVerification__PublicBaseUrl`. The `api` service of the compose file sets it to `http://localhost:5081`, so links from that container point there.
 3. Open the link in a browser and press Confirm. Opening it alone changes nothing; the first Confirm shows the success page, and a second Confirm for the same link shows the invalid-link page.
 
 The language of the email and the page follows the registration's `locale` or the request's `Accept-Language`; the page uses the browser's language. Scenarios: [email-verification.md](test-scenarios/e2e/server/email-verification.md).

@@ -5,7 +5,11 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/verify-email"
+  url: "{{baseUrl}}/verify-email?locale=en-US"
+  params:
+    - name: locale
+      value: en-US
+      type: query
   body:
     type: form-urlencoded
     data:
@@ -17,7 +21,7 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Confirms the email address. This is the form the confirm button on the verify email page submits. Replace `token` with the value from the link in the email.
+  Confirms the email address. This is the form the confirm button on the verify email page submits. Replace `token` with the value from the link in the email. `locale` sets the language of the result page, as on the verify email page.
 
   - 200: HTML page saying the email is verified, or that the link is invalid or expired. Both outcomes are 200 with a different page.
 

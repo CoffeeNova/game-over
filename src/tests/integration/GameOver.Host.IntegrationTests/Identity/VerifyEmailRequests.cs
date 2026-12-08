@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace GameOver.Host.IntegrationTests.Identity;
 
@@ -10,27 +11,49 @@ internal static partial class VerifyEmailRequests
     public const string VerifiedText = "Your Game Over account is ready.";
     public const string InvalidText = "This link has expired or was already used. Sign up again to get a new link.";
 
-    public static string TokenOf(Uri link) => Uri.UnescapeDataString(link.Query["?token=".Length..]);
+    public static string TokenOf(Uri link) => QueryHelpers.ParseQuery(link.Query)["token"].ToString();
+
+    public static string LocaleOf(Uri link) => QueryHelpers.ParseQuery(link.Query)["locale"].ToString();
 
     public static string LastToken(EmailVerificationTestHost host) => TokenOf(host.Emails.Verifications[^1].Link);
 
-    public static async Task<HttpResponseMessage> Get(HttpClient client, string token, string? acceptLanguage = null)
+    public static async Task<HttpResponseMessage> Get(
+        HttpClient client,
+        string token,
+        string? acceptLanguage = null,
+        string? locale = null
+    )
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Route}?token={Uri.EscapeDataString(token)}");
-        if (acceptLanguage is not null)
-            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
-
+        var url = WithLocale($"{Route}?token={Uri.EscapeDataString(token)}", '&', locale);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        AddAcceptLanguage(request, acceptLanguage);
         return await client.SendAsync(request);
     }
 
-    public static async Task<HttpResponseMessage> Post(HttpClient client, string token, string? acceptLanguage = null)
+    public static async Task<HttpResponseMessage> Post(
+        HttpClient client,
+        string token,
+        string? acceptLanguage = null,
+        string? locale = null
+    )
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Route);
+        using var request = new HttpRequestMessage(HttpMethod.Post, WithLocale(Route, '?', locale));
         request.Content = new FormUrlEncodedContent([new("token", token)]);
+        AddAcceptLanguage(request, acceptLanguage);
+        return await client.SendAsync(request);
+    }
+
+    // The value of the form action, as the browser would post to it.
+    public static string RenderedFormAction(string html) =>
+        WebUtility.HtmlDecode(FormAction().Match(html).Groups["action"].Value);
+
+    private static string WithLocale(string url, char separator, string? locale) =>
+        locale is null ? url : $"{url}{separator}locale={Uri.EscapeDataString(locale)}";
+
+    private static void AddAcceptLanguage(HttpRequestMessage request, string? acceptLanguage)
+    {
         if (acceptLanguage is not null)
             request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
-
-        return await client.SendAsync(request);
     }
 
     public static async Task<bool> IsVerified(HttpResponseMessage response)
@@ -61,4 +84,7 @@ internal static partial class VerifyEmailRequests
 
     [GeneratedRegex("""<link[^>]*rel="stylesheet"[^>]*href="(?<href>[^"]+)"[^>]*>""", RegexOptions.None, 1000)]
     private static partial Regex StylesheetLink();
+
+    [GeneratedRegex("""<form method="post" action="(?<action>[^"]*)">""", RegexOptions.None, 1000)]
+    private static partial Regex FormAction();
 }

@@ -13,13 +13,13 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="PageTitle" xml:space="preserve">
-    <value>Confirm your email</value>
+    <value>Did you sign up for Game Over?</value>
   </data>
   <data name="ConfirmText" xml:space="preserve">
-    <value>Confirm your email address to finish creating your Game Over account.</value>
+    <value>If so, confirm your email address with the button below. If not, just close this page.</value>
   </data>
   <data name="ConfirmButton" xml:space="preserve">
-    <value>Confirm email</value>
+    <value>Yes, confirm</value>
   </data>
   <data name="VerifiedHeading" xml:space="preserve">
     <value>Email confirmed</value>

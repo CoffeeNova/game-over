@@ -13,13 +13,13 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="PageTitle" xml:space="preserve">
-    <value>验证您的邮箱</value>
+    <value>是您注册了 Game Over 吗？</value>
   </data>
   <data name="ConfirmText" xml:space="preserve">
-    <value>请验证您的邮箱地址，以完成 Game Over 账号的创建。</value>
+    <value>如果是，请点击下方按钮验证您的邮箱地址。如果不是，关闭此页面即可。</value>
   </data>
   <data name="ConfirmButton" xml:space="preserve">
-    <value>验证邮箱</value>
+    <value>是的，验证邮箱</value>
   </data>
   <data name="VerifiedHeading" xml:space="preserve">
     <value>邮箱已验证</value>
