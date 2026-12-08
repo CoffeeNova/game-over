@@ -1,9 +1,12 @@
 using GameOver.Identity.Api.Registration;
+using GameOver.Identity.Api.Verification;
 using GameOver.Identity.Application.Bootstrap;
+using GameOver.Identity.Application.Verification;
 using GameOver.Identity.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Api.Bootstrap;
 
@@ -19,7 +22,22 @@ public static class IdentityModuleBootstrap
     extension(IServiceCollection services)
     {
         public IServiceCollection AddIdentityModule() =>
-            services.AddValidation().AddRegistrationOptions().AddIdentityApplication().AddIdentityInfrastructure();
+            services
+                .AddValidation()
+                .AddRegistrationOptions()
+                .AddEmailVerificationOptions()
+                .AddIdentityApplication()
+                .AddIdentityInfrastructure();
+
+        private IServiceCollection AddEmailVerificationOptions()
+        {
+            services
+                .AddOptions<EmailVerificationOptions>()
+                .BindConfiguration(EmailVerificationOptions.SectionName)
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>();
+            return services;
+        }
 
         private IServiceCollection AddRegistrationOptions()
         {
@@ -41,8 +59,24 @@ public static class IdentityModuleBootstrap
         public IEndpointRouteBuilder MapIdentityEndpoints()
         {
             endpoints.MapGroup(ApiRoutePrefix).MapRegistrationEndpoints();
+            endpoints.MapVerifyEmailEndpoints();
             return endpoints;
         }
+    }
+
+    extension(IApplicationBuilder app)
+    {
+        // Sets the security headers and the page culture before the endpoint renders; the culture is async-local, so an
+        // endpoint or an endpoint filter could not pass it on to the result execution.
+        public IApplicationBuilder UseIdentityPages() =>
+            app.UseWhen(
+                context => context.Request.Path.StartsWithSegments(VerifyEmailEndpoints.Route),
+                pages =>
+                {
+                    pages.UseMiddleware<SecurityHeadersMiddleware>();
+                    pages.UseRequestLocalization(PageLocalization.Options);
+                }
+            );
     }
 
     private static bool IsInRange(TimeSpan minimumResponseTime) =>

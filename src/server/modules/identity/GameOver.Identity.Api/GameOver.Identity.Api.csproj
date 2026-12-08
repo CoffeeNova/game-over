@@ -1,7 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <NeutralLanguage>en-US</NeutralLanguage>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Identity.Application\GameOver.Identity.Application.csproj" />
     <ProjectReference Include="..\GameOver.Identity.Infrastructure\GameOver.Identity.Infrastructure.csproj" />

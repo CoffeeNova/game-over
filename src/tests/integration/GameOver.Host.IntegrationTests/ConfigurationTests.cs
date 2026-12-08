@@ -22,6 +22,20 @@ public sealed class ConfigurationTests
     }
 
     [Test]
+    public async Task Startup_Fails_WhenSmtpHostIsMissing()
+    {
+        // Arrange
+        var settings = new Dictionary<string, string?> { ["Notifications:Smtp:Host"] = string.Empty };
+        await using var factory = new GameOverFactory(PostgresFixture.ConnectionString, settings: settings);
+
+        // Act
+        var exception = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        // Assert
+        exception.Message.ShouldContain("Notifications__Smtp__Host");
+    }
+
+    [Test]
     public async Task Startup_BindsConnectionString_FromEnvironmentVariable()
     {
         // Arrange

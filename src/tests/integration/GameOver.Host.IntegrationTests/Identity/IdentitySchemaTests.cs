@@ -1,8 +1,12 @@
 using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Identity.Application;
+using GameOver.Identity.Domain.Verification;
 using GameOver.Identity.Infrastructure.Accounts;
+using GameOver.Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -22,6 +26,60 @@ public sealed class IdentitySchemaTests
         """;
 
     private const string UserRows = "SELECT count(*) FROM identity.users";
+
+    private const string InitialMigration = "20261206183048_Initial";
+
+    private const string InsertUserWithoutCreatedAt = """
+        INSERT INTO identity.users (id, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled,
+            access_failed_count)
+        VALUES (@id, false, false, false, false, 0)
+        """;
+
+    private const string ReadUserCreatedAt = "SELECT created_at FROM identity.users WHERE id = @id";
+
+    private const string CreatedAtColumnDefault = """
+        SELECT column_default FROM information_schema.columns
+        WHERE table_schema = 'identity' AND table_name = 'users' AND column_name = 'created_at'
+        """;
+
+    private const string NewTables = """
+        SELECT count(*) FROM pg_tables
+        WHERE schemaname = 'identity' AND tablename IN ('pending_registrations', 'sent_emails')
+        """;
+
+    private const string UniqueTokenHashIndexes = """
+        SELECT count(*) FROM pg_indexes
+        WHERE schemaname = 'identity' AND tablename = 'pending_registrations'
+            AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%(token_hash)%'
+        """;
+
+    private const string PendingRegistrationUserIdIndexes = """
+        SELECT count(*) FROM pg_indexes
+        WHERE schemaname = 'identity' AND tablename = 'pending_registrations' AND indexdef LIKE '%(user_id)%'
+            AND indexdef NOT LIKE '%UNIQUE%'
+        """;
+
+    private const string CascadingUserForeignKeys = """
+        SELECT count(*) FROM pg_constraint
+        WHERE contype = 'f' AND conrelid = 'identity.pending_registrations'::regclass
+            AND confrelid = 'identity.users'::regclass AND confdeltype = 'c'
+        """;
+
+    private const string SentEmailsForeignKeys = """
+        SELECT count(*) FROM pg_constraint WHERE contype = 'f' AND conrelid = 'identity.sent_emails'::regclass
+        """;
+
+    private const string SentEmailsIndexes = """
+        SELECT count(*) FROM pg_indexes
+        WHERE schemaname = 'identity' AND tablename = 'sent_emails'
+            AND (indexdef LIKE '%(user_id, sent_at)%' OR indexdef LIKE '%(sent_at)%')
+        """;
+
+    private const string UsersLocaleColumns = """
+        SELECT count(*) FROM information_schema.columns
+        WHERE table_schema = 'identity' AND table_name = 'users' AND column_name = 'locale'
+            AND is_nullable = 'YES' AND character_maximum_length = 16
+        """;
 
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
@@ -71,6 +129,113 @@ public sealed class IdentitySchemaTests
         result.Succeeded.ShouldBeTrue(string.Join(", ", result.Errors.Select(error => error.Code)));
         rowsBeforeSave.ShouldBe(0);
         (await Count(connectionString, UserRows)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Schema_HasPendingRegistrationsAndSentEmails()
+    {
+        // Arrange
+        var connectionString = await DatabaseInspector.CreateDatabase(CancellationToken);
+        await using var factory = new GameOverFactory(connectionString);
+
+        // Act
+        await RegistrationDatabase.Migrate(factory);
+
+        // Assert
+        (await Count(connectionString, NewTables)).ShouldBe(2);
+        (await Count(connectionString, UniqueTokenHashIndexes)).ShouldBe(1);
+        (await Count(connectionString, PendingRegistrationUserIdIndexes)).ShouldBe(1);
+        (await Count(connectionString, CascadingUserForeignKeys)).ShouldBe(1);
+        (await Count(connectionString, SentEmailsForeignKeys)).ShouldBe(0);
+        (await Count(connectionString, SentEmailsIndexes)).ShouldBe(2);
+        (await Count(connectionString, UsersLocaleColumns)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Users_CreatedAtHasDefault_ForExistingRows()
+    {
+        // Arrange
+        var connectionString = await DatabaseInspector.CreateDatabase(CancellationToken);
+        await using var factory = new GameOverFactory(connectionString);
+        var existing = Guid.NewGuid();
+        var later = Guid.NewGuid();
+        await MigrateIdentityTo(factory, InitialMigration);
+        await Execute(connectionString, InsertUserWithoutCreatedAt, existing);
+
+        // Act
+        await RegistrationDatabase.Migrate(factory);
+        await Execute(connectionString, InsertUserWithoutCreatedAt, later);
+
+        // Assert
+        var existingCreatedAt = await ReadCreatedAt(connectionString, existing);
+        existingCreatedAt.ShouldBeLessThan(DateTimeOffset.UtcNow);
+        (await ReadCreatedAt(connectionString, later)).ShouldBe(existingCreatedAt);
+        ((string)(await Scalar(connectionString, CreatedAtColumnDefault, null))!).ShouldNotContain("now");
+    }
+
+    [Test]
+    public async Task Repositories_PersistAndReadBack_PendingRegistrationAndSentEmail()
+    {
+        // Arrange
+        var connectionString = await DatabaseInspector.CreateDatabase(CancellationToken);
+        await using var factory = new GameOverFactory(connectionString);
+        await RegistrationDatabase.Migrate(factory);
+        var now = new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+        Guid pendingId;
+
+        // Act
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var user = new ParentUser
+            {
+                Email = "y@example.com",
+                UserName = "y@example.com",
+                Locale = "fr-FR",
+            };
+            await scope.ServiceProvider.GetRequiredService<UserManager<ParentUser>>().CreateAsync(user);
+            var pending = PendingRegistration.Start(user.Id, "password-hash", "fr-FR", "token-hash", now);
+            scope.ServiceProvider.GetRequiredService<IRepository<PendingRegistration>>().Add(pending);
+            pendingId = pending.Id;
+            await SaveIdentityChanges(scope.ServiceProvider);
+        }
+
+        // Assert
+        await using var readScope = factory.Services.CreateAsyncScope();
+        var stored = await readScope
+            .ServiceProvider.GetRequiredService<IReadRepository<PendingRegistration>>()
+            .GetById(pendingId, CancellationToken);
+        stored.ShouldNotBeNull();
+        stored.TokenHash.ShouldBe("token-hash");
+        stored.ExpiresAt.ShouldBe(now.AddHours(24));
+    }
+
+    private static async Task MigrateIdentityTo(GameOverFactory factory, string migration)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        await context.Database.GetService<IMigrator>().MigrateAsync(migration, CancellationToken);
+    }
+
+    private static async Task<DateTimeOffset> ReadCreatedAt(string connectionString, Guid id) =>
+        new((DateTime)(await Scalar(connectionString, ReadUserCreatedAt, id))!);
+
+    private static async Task Execute(string connectionString, string sql, Guid id)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("id", id);
+        await command.ExecuteNonQueryAsync(CancellationToken);
+    }
+
+    private static async Task<object?> Scalar(string connectionString, string sql, Guid? id)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        if (id is not null)
+            command.Parameters.AddWithValue("id", id.Value);
+        return await command.ExecuteScalarAsync(CancellationToken);
     }
 
     private static Task<IdentityResult> CreateUser(IServiceProvider services)

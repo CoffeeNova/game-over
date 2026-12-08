@@ -1,6 +1,6 @@
 # Registration (server)
 
-Endpoint: `POST /api/v1/registrations`, anonymous, JSON body `{ "email": "...", "password": "..." }`. Source story: [E02-F01-S01](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md).
+Endpoint: `POST /api/v1/registrations`, anonymous, JSON body `{ "email": "...", "password": "...", "locale": "..." }` (`locale` is optional and ignored when unsupported). Source story: [E02-F01-S01](../../../../backlog/epics/E02-identity.md); the email flow is in [E02-F01-S02](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Verification scenarios: [email-verification.md](email-verification.md).
 
 Each scenario uses a fresh, unique email (for example `e2e-<random>@example.com`) so runs do not depend on each other.
 
@@ -17,8 +17,9 @@ Steps:
 - When the client posts the registration
 - Then the response is `202 Accepted` with an empty body
 - And one unverified account exists for the email
+- And Mailpit holds one message to the email with a verification link (see SRV-VER-01)
 
-Observation: the account cannot be seen through the API yet. Until E02-F01-S02 sends a verification email (visible in Mailpit), a read-only database query checks that exactly one account with the normalized email exists and that its email is not confirmed.
+Observation: the verification email in Mailpit shows that the registration created a pending account (E02-F01-S02). Whether exactly one account exists and its email is not confirmed cannot be seen through the API yet, so a read-only database query checks it, until sign-in exists (E02-F02-S01: signing in before verification is refused).
 
 ### SRV-REG-02 Existing email gets the same response
 
@@ -33,9 +34,9 @@ Steps:
 - When the client posts the registration
 - Then the response is `202 Accepted` with an empty body
 - And status, headers (except `Date`), and body equal those of the first registration
-- And the account still uses the first password
+- And the account still uses the first password if it was verified; if it was not verified yet, the second password is stored as its own pending registration, and each link activates only its own password
 
-Observation: response comparison through the API. The kept password becomes observable when sign-in exists (E02-F02-S01: signing in with `maple7tree` works, with `birch4leaf` fails); until then it is not checked end to end; the nearest check is the unit test `RegisterParentHandlerTests.Handle_HashesAndDoesNotCreate_WhenEmailExists` (no account is created or changed for an existing email).
+Observation: response comparison through the API, and Mailpit: a verified account gets the "account already exists" notice (SRV-VER-03), an unverified one gets a second verification link (SRV-VER-05). The kept password becomes observable when sign-in exists (E02-F02-S01: signing in with `maple7tree` works, with `birch4leaf` fails); until then it is not checked end to end; the nearest check is the unit test `RegisterParentHandlerTests.Handle_HashesAndDoesNotCreate_WhenEmailExists` (no account is created or changed for an existing email).
 
 ### SRV-REG-03 Password policy rejects weak passwords
 

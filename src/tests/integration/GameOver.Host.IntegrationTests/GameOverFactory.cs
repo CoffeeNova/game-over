@@ -10,6 +10,16 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
 {
     // WebApplicationFactory defaults to Development, where the host reads the developer's user secrets (ADR-0019).
     private const string DefaultEnvironment = "Testing";
+    private const string PublicBaseUrlKey = "Identity:EmailVerification:PublicBaseUrl";
+
+    // Valid SMTP settings so the host starts; the port is unused, so a send in a test fails and only logs.
+    private static readonly Dictionary<string, string?> _defaultSettings = new()
+    {
+        ["Notifications:Smtp:Host"] = "localhost",
+        ["Notifications:Smtp:Port"] = "1",
+        ["Notifications:Smtp:Security"] = "None",
+        ["Notifications:Smtp:SenderAddress"] = "no-reply@gameover.test",
+    };
 
     private readonly string? _connectionString;
     private readonly Action<IServiceCollection>? _configureServices;
@@ -33,6 +43,12 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
         ConfigureEnvironment(builder);
+        // Static web assets (the theme CSS) are served from the build output only in Development or a published app.
+        builder.UseStaticWebAssets();
+        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(_defaultSettings));
+        builder.ConfigureAppConfiguration(configuration =>
+            configuration.AddInMemoryCollection([new(PublicBaseUrlKey, PublicBaseUrl)])
+        );
         if (_connectionString is not null)
         {
             builder.ConfigureAppConfiguration(configuration =>
@@ -46,6 +62,10 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
         if (_configureServices is not null)
             builder.ConfigureTestServices(_configureServices);
     }
+
+    // The link base must be https outside Development and Testing.
+    private string PublicBaseUrl =>
+        _environmentName is "Development" or "Testing" ? "http://localhost" : "https://localhost";
 
     private void ConfigureEnvironment(IWebHostBuilder builder)
     {

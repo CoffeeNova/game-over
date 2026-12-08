@@ -2,10 +2,15 @@ namespace GameOver.Identity.Application.Accounts;
 
 public interface IParentAccounts
 {
-    Task<bool> Exists(string normalizedEmail, CancellationToken cancellationToken);
+    Task<ParentAccount?> Find(string normalizedEmail, CancellationToken cancellationToken);
 
-    Task Create(string normalizedEmail, string password, CancellationToken cancellationToken);
+    Task<ParentAccount?> FindById(Guid id, CancellationToken cancellationToken);
 
-    // Costs as much as the hashing in Create, so response time does not reveal that an account exists.
-    void HashAndDiscard(string password);
+    // The account holds no password until its email is verified.
+    Task<Guid> CreateUnverified(string normalizedEmail, DateTimeOffset createdAt, CancellationToken cancellationToken);
+
+    // Costs the same on every registration path, so response time does not reveal whether an account exists.
+    string HashPassword(string password);
+
+    Task Activate(Guid userId, string passwordHash, string locale, CancellationToken cancellationToken);
 }

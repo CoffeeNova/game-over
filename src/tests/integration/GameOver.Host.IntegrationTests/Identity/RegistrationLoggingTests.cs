@@ -11,7 +11,6 @@ public sealed class RegistrationLoggingTests
     private const string Registrations = "/api/v1/registrations";
     private const string Email = "log-probe+x@example.com";
     private const string TypedEmail = "  Log-Probe+X@Example.COM ";
-    private const string RacedEmail = "log-probe+race@example.com";
     private const string Password = "Pr0be-secret-value";
 
     // Part of every form of the probe addresses, including JSON-escaped and URL-encoded ones.
@@ -28,10 +27,8 @@ public sealed class RegistrationLoggingTests
 
         // Act
         await RegisterNewDuplicateAndInvalid(client);
-        var raced = await database.RaceRegistrations(client, new { email = RacedEmail, password = Password }, 5);
 
         // Assert
-        raced.ShouldContain(HttpStatusCode.InternalServerError);
         var texts = CapturedTexts(factory);
         texts.ShouldNotContain(text => text.Contains(EmailFragment, StringComparison.OrdinalIgnoreCase));
         texts.ShouldNotContain(text => text.Contains(Password, StringComparison.OrdinalIgnoreCase));
@@ -40,7 +37,12 @@ public sealed class RegistrationLoggingTests
     private static GameOverFactory CreateFactory(RegistrationDatabase database, string environmentName) =>
         new(
             database.ConnectionString,
-            services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging()),
+            services =>
+            {
+                services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
+                // A failing hand-over is logged by the domain event dispatch, with the event and its exception.
+                EmailVerificationTestHost.FailEmails(services);
+            },
             environmentName: environmentName
         );
 
@@ -72,31 +74,19 @@ public sealed class RegistrationLoggingTests
     {
         var records = factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot();
         ShouldCoverTheInterestingRecords(records);
-        return [.. records.SelectMany(Texts)];
+        return [.. records.SelectMany(LogCapture.Texts)];
     }
 
     // Without these the test could pass only because nothing relevant was captured.
     private static void ShouldCoverTheInterestingRecords(IReadOnlyList<FakeLogRecord> records)
     {
-        records.ShouldContain(record => record.Level <= LogLevel.Debug && IsFrom(record, "Microsoft.AspNetCore"));
-        records.ShouldContain(record => record.Level <= LogLevel.Debug && IsFrom(record, "Microsoft.EntityFramework"));
+        records.ShouldContain(record =>
+            record.Level <= LogLevel.Debug && LogCapture.IsFrom(record, "Microsoft.AspNetCore")
+        );
+        records.ShouldContain(record =>
+            record.Level <= LogLevel.Debug && LogCapture.IsFrom(record, "Microsoft.EntityFramework")
+        );
         records.ShouldContain(record => record.Level == LogLevel.Error && record.Exception != null);
         records.ShouldContain(record => record.Message.Contains("RegisterParentCommand", StringComparison.Ordinal));
     }
-
-    private static bool IsFrom(FakeLogRecord record, string category) =>
-        record.Category?.StartsWith(category, StringComparison.Ordinal) == true;
-
-    private static IEnumerable<string> Texts(FakeLogRecord record) =>
-        [
-            record.Message,
-            record.Exception?.ToString() ?? string.Empty,
-            .. (record.StructuredState ?? []).Select(pair => pair.Value ?? string.Empty),
-            .. record.Scopes.SelectMany(ScopeTexts),
-        ];
-
-    private static IEnumerable<string> ScopeTexts(object? scope) =>
-        scope is IEnumerable<KeyValuePair<string, object?>> pairs
-            ? [scope.ToString() ?? string.Empty, .. pairs.Select(pair => pair.Value?.ToString() ?? string.Empty)]
-            : [scope?.ToString() ?? string.Empty];
 }

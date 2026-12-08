@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="VerificationSubject" xml:space="preserve">
+    <value>Conferma la tua email per Game Over</value>
+  </data>
+  <data name="Greeting" xml:space="preserve">
+    <value>Ciao,</value>
+  </data>
+  <data name="VerificationIntro" xml:space="preserve">
+    <value>Grazie per l'iscrizione a Game Over. Conferma il tuo indirizzo email per completare la creazione dell'account.</value>
+  </data>
+  <data name="VerificationButton" xml:space="preserve">
+    <value>Conferma email</value>
+  </data>
+  <data name="VerificationLinkLine" xml:space="preserve">
+    <value>Apri questo link per confermare la tua email:</value>
+  </data>
+  <data name="VerificationExpiry" xml:space="preserve">
+    <value>Il link funziona una sola volta e scade dopo 24 ore.</value>
+  </data>
+  <data name="VerificationIgnore" xml:space="preserve">
+    <value>Se non hai creato tu l'account, puoi ignorare questa email.</value>
+  </data>
+  <data name="AccountExistsSubject" xml:space="preserve">
+    <value>Qualcuno ha provato a registrarsi con la tua email</value>
+  </data>
+  <data name="AccountExistsIntro" xml:space="preserve">
+    <value>Qualcuno ha appena provato a creare un account Game Over con questo indirizzo email. Hai già un account con questo indirizzo.</value>
+  </data>
+  <data name="AccountExistsAction" xml:space="preserve">
+    <value>Se eri tu, accedi.</value>
+  </data>
+  <data name="AccountExistsIgnore" xml:space="preserve">
+    <value>Se non eri tu, puoi ignorare questa email. Il tuo account non è stato modificato.</value>
+  </data>
+  <data name="SignOff" xml:space="preserve">
+    <value>Game Over</value>
+  </data>
+</root>

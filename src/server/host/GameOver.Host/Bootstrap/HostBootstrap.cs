@@ -20,6 +20,7 @@ namespace GameOver.Host.Bootstrap;
 internal static class HostBootstrap
 {
     private const string ReadyTag = "ready";
+    private const string HostingDiagnosticsCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
 
     extension(WebApplicationBuilder builder)
     {
@@ -34,6 +35,27 @@ internal static class HostBootstrap
             builder.Configuration.AddEnvironmentVariables("ASPNETCORE_");
             builder.Configuration.AddEnvironmentVariables("DOTNET_");
             builder.Configuration.AddEnvironmentVariables();
+            return builder;
+        }
+
+        // The "Request starting" line of this category prints the full URL with its query string, which for the email
+        // confirm page is the verification token (GET /verify-email?token=...). Set in code, in every environment;
+        // warnings and errors of the category still pass. Provider-specific rules outrank provider-less ones, so a
+        // setting such as Logging__Console__LogLevel__Default=Information would bring the line back; the rule is
+        // therefore repeated for every provider that configuration names. Added last, so it wins ties.
+        public WebApplicationBuilder UseLoggingFilters()
+        {
+            builder.Logging.AddFilter(HostingDiagnosticsCategory, LogLevel.Warning);
+            builder.Services.PostConfigure<LoggerFilterOptions>(options =>
+            {
+                var providers = options
+                    .Rules.Select(rule => rule.ProviderName)
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                foreach (var provider in providers)
+                    options.Rules.Add(new(provider, HostingDiagnosticsCategory, LogLevel.Warning, null));
+            });
             return builder;
         }
     }
@@ -70,6 +92,9 @@ internal static class HostBootstrap
                 .AddNotificationsModule()
                 .AddRealtimeModule();
 
+            // Server-rendered pages: static rendering only, no interactivity (ADR-0023).
+            services.AddRazorComponents();
+            services.AddLocalization();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();
             services.AddGameOverOpenApi();

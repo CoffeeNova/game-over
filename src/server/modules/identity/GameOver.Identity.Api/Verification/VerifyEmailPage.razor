@@ -1,0 +1,38 @@
+@inject IStringLocalizer<VerifyEmailText> Text
+
+<PageLayout Title="@Heading">
+    <h1>@Heading</h1>
+    <p>@Message</p>
+    @if (State == VerifyEmailState.Confirm)
+    {
+        <form method="post" action="@FormAction">
+            <input type="hidden" name="token" value="@Token" />
+            <button type="submit">@Text["ConfirmButton"]</button>
+        </form>
+    }
+</PageLayout>
+
+@code {
+    // Relative, so the target never depends on the Host header of the request.
+    private const string FormAction = "verify-email";
+
+    [Parameter]
+    public VerifyEmailState State { get; set; }
+
+    [Parameter]
+    public string? Token { get; set; }
+
+    private string Heading => State switch
+    {
+        VerifyEmailState.Verified => Text["VerifiedHeading"],
+        VerifyEmailState.Invalid => Text["InvalidHeading"],
+        _ => Text["PageTitle"],
+    };
+
+    private string Message => State switch
+    {
+        VerifyEmailState.Verified => Text["VerifiedText"],
+        VerifyEmailState.Invalid => Text["InvalidText"],
+        _ => Text["ConfirmText"],
+    };
+}

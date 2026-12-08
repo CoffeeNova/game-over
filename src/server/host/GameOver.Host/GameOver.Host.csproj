@@ -5,6 +5,8 @@
     <!-- Every build writes the committed API contract (ADR-0017): src/server/host/openapi/gameover-api-v1.json. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name gameover-api-v1</OpenApiGenerateDocumentsOptions>
+    <!-- The server-rendered Identity pages link themes/light.css; the host serves it (ADR-0009). -->
+    <GenerateThemeCss>true</GenerateThemeCss>
   </PropertyGroup>
   <!--
     The generator target is incremental on the host assembly only, so a change inside a module or a deleted document
@@ -34,6 +36,13 @@
     <ProjectReference Include="..\..\modules\security\GameOver.Security.Infrastructure\GameOver.Security.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\notifications\GameOver.Notifications.Infrastructure\GameOver.Notifications.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\realtime\GameOver.Realtime.Api\GameOver.Realtime.Api.csproj" />
+    <!-- Theme generator: built before this project, run by the imported targets, not referenced as an assembly. -->
+    <ProjectReference
+      Include="..\..\..\shared\theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false"
+      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
+    />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Mediator.Abstractions" />
@@ -51,4 +60,5 @@
       IncludeAssets="runtime; build; native; contentfiles; analyzers"
     />
   </ItemGroup>
+  <Import Project="..\..\..\shared\theming\GameOver.Shared.Theming\build\GameOver.Shared.Theming.targets" />
 </Project>

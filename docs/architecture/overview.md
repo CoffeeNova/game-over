@@ -74,6 +74,7 @@ flowchart LR
         Web[web app<br/>panel host: SPA files + BFF]
         Api[api app<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
         Backup[backup job, prod]
+        Cleanup[cleanup job, hourly]
         Web --> Api
     end
     subgraph VM[Owner's VM]
@@ -81,6 +82,7 @@ flowchart LR
     end
     Api -->|TLS + client cert| Db
     Backup --> Db
+    Cleanup --> Db
     Backup -->|nightly encrypted dump| Blob[(Azure Blob Storage)]
     Api -->|SMTP| Mail[Transactional email provider]
     Api -.-> Obs[Application Insights]
@@ -109,10 +111,12 @@ One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15
 | Policies | Screen time rules per child, versioning, extra time grants, time requests |
 | Usage | Ingestion of usage intervals from devices, daily aggregates, reports, retention |
 | Security | Tamper events, audit log |
-| Notifications | Email and in-app notifications to parents |
+| Notifications | Email (templates, bounded in-memory queue, SMTP sender; other modules call it only through `GameOver.Notifications.Contracts`) and in-app notifications to parents |
 | Realtime | SignalR hub, connection groups per family and per device ([ADR-0004](decisions/0004-self-hosted-signalr.md)) |
 
 Cross-module communication is in-process: synchronous calls through interfaces in each module's `Contracts` project, and in-memory integration events. Domain events stay inside their module. The Realtime module subscribes to integration events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
+
+Scheduled work (deleting unverified accounts, later retention jobs) runs as host commands in container jobs, not inside the API process ([ADR-0022](decisions/0022-scheduled-jobs-as-container-jobs.md)). Pages that belong to the authorization server (email confirmation, later sign-in and password reset) are server-rendered by the Identity module on the API, outside `/api/v1`, so clients never collect passwords ([ADR-0023](decisions/0023-identity-pages-on-api.md)).
 
 Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and integration events, an own dispatcher for domain events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
 

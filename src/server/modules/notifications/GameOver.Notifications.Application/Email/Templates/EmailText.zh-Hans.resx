@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="VerificationSubject" xml:space="preserve">
+    <value>请验证您的 Game Over 邮箱</value>
+  </data>
+  <data name="Greeting" xml:space="preserve">
+    <value>您好，</value>
+  </data>
+  <data name="VerificationIntro" xml:space="preserve">
+    <value>感谢您注册 Game Over。请验证您的电子邮箱地址，以完成账号创建。</value>
+  </data>
+  <data name="VerificationButton" xml:space="preserve">
+    <value>验证邮箱</value>
+  </data>
+  <data name="VerificationLinkLine" xml:space="preserve">
+    <value>请打开此链接验证您的邮箱：</value>
+  </data>
+  <data name="VerificationExpiry" xml:space="preserve">
+    <value>此链接只能使用一次，24 小时后失效。</value>
+  </data>
+  <data name="VerificationIgnore" xml:space="preserve">
+    <value>如果您没有注册，可以忽略这封邮件。</value>
+  </data>
+  <data name="AccountExistsSubject" xml:space="preserve">
+    <value>有人尝试使用您的邮箱注册</value>
+  </data>
+  <data name="AccountExistsIntro" xml:space="preserve">
+    <value>刚刚有人尝试使用此电子邮箱地址创建 Game Over 账号。该邮箱已注册过账号。</value>
+  </data>
+  <data name="AccountExistsAction" xml:space="preserve">
+    <value>如果是您本人，请直接登录。</value>
+  </data>
+  <data name="AccountExistsIgnore" xml:space="preserve">
+    <value>如果不是您本人，可以忽略这封邮件。您的账号没有任何变化。</value>
+  </data>
+  <data name="SignOff" xml:space="preserve">
+    <value>Game Over</value>
+  </data>
+</root>

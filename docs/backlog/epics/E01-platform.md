@@ -16,6 +16,8 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F08 | Observability | OpenTelemetry SDK with the exporter chosen in the host composition, Application Insights with daily caps, structured logs without personal data, health probes, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
 | E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets and certificates, VM-side and `proxy_group` setup, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
 
+Notes on E01-F05 (from E02-F01-S02, [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)): the `migrate` and `cleanup` jobs run the API image and validate all start-validated options, so each needs the API's settings without defaults too: `Identity__EmailVerification__PublicBaseUrl`, `Notifications__Smtp__Host`, `Notifications__Smtp__SenderAddress` (and the SMTP password from Key Vault). Set `Notifications__Smtp__Port` and `Notifications__Smtp__Security` explicitly in production: the defaults are the Mailpit port 1025 with StartTls. Choose the database role of `cleanup`: it deletes rows in the `identity` schema. After dev exists, check once whether Container Apps ingress logs full request URLs (`GET /verify-email?token=...`, hypothesis in [security](../../architecture/security-and-privacy.md) section 4).
+
 ## Stories
 
 ### E01-F01-S01 Repository basics

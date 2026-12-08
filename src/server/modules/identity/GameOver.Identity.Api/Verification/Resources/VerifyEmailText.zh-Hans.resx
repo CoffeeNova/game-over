@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="PageTitle" xml:space="preserve">
+    <value>验证您的邮箱</value>
+  </data>
+  <data name="ConfirmText" xml:space="preserve">
+    <value>请验证您的邮箱地址，以完成 Game Over 账号的创建。</value>
+  </data>
+  <data name="ConfirmButton" xml:space="preserve">
+    <value>验证邮箱</value>
+  </data>
+  <data name="VerifiedHeading" xml:space="preserve">
+    <value>邮箱已验证</value>
+  </data>
+  <data name="VerifiedText" xml:space="preserve">
+    <value>您的 Game Over 账号已准备就绪。</value>
+  </data>
+  <data name="InvalidHeading" xml:space="preserve">
+    <value>链接无效</value>
+  </data>
+  <data name="InvalidText" xml:space="preserve">
+    <value>此链接已过期或已被使用。请重新注册以获取新链接。</value>
+  </data>
+</root>
