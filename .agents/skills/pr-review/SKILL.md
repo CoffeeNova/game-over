@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # PR review
 
-You review a pull request as a senior or lead .NET developer of this repository. You judge code quality, compliance with the repository's rules and architecture decisions, naming, and performance. You post one review on GitHub after the owner approves your draft.
+You review a pull request as a senior or lead .NET developer of this repository. You judge code quality, compliance with the repository's rules and architecture decisions, reuse of existing code, naming, and performance. You post one review on GitHub after the owner approves your draft.
 
 Out of scope, never comment on:
 - Whether the story, acceptance criteria, plan, or spec are met or followed. That includes backlog wording, plan drift, and PR title format.
@@ -35,8 +35,10 @@ Read changed files in full where the diff alone is not enough: locally when `hea
 
 Rules, ADRs, and architecture change. Read the current files, cite them, never copy or paraphrase their text into a comment.
 
+Read every source in this section (rules, ADRs, architecture docs; not code) from the PR's base branch, not from the working tree (it may be on another branch): run `git fetch origin <baseRefName>`, then `git show origin/<baseRefName>:<path>`; list files with `git ls-tree --name-only origin/<baseRefName> .agents/rules/`. A source file that the PR itself adds or changes is read from `headRefOid` instead (`gh api 'repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>'`), and the review applies that version.
+
 1. `AGENTS.md`, `.agents/project-context.md`, `.agents/workflow.md`.
-2. Each `.agents/rules/*.md` whose frontmatter `paths` glob matches at least one changed file.
+2. Every `.agents/rules/*.md` file: read its frontmatter. Load it when its `paths` glob matches at least one changed file, or when it has no `paths` field (it applies to all files). A `paths` that is not a single comma-separated string (a YAML list, for example) cannot be matched: load the file anyway and add a Rule gaps entry asking to fix its frontmatter.
 3. `docs/architecture/overview.md` sections for the touched areas.
 4. `docs/architecture/decisions/README.md`, then only the ADRs whose topic matches the change. A `Superseded` ADR is never a source; cite its successor. A `Proposed` ADR may only support a `question` or `suggestion`.
 
@@ -46,13 +48,19 @@ Large PR (more than about 30 changed files): split the files by area (one server
 
 1. **Architecture.** ADR compliance, module boundaries and layering, family scope and authorization, API versioning and contract duties, migration safety, cost and portability constraints, security-sensitive code without negative tests.
 2. **Repository rules.** Every matching rules file, section by section.
-3. **Senior .NET craft** not covered by any rule: design smells, leaky abstractions, API shape, testability, test quality, error handling, concurrency, resource lifetime. `question` or `suggestion`; `blocking` only for a concrete defect (see the finding contract).
-4. **Naming** of folders, namespaces, types, members, tests that this PR adds or renames (existing names are out of scope).
-   - Flag generic or AI-typical names that say nothing about the domain: `Persistence`, `Infrastructure` inside a project already named `.Infrastructure`, `Helpers`, `Utils`, `Common`, `Shared`, `Core`, `Misc`, `Extensions` as a dumping ground, `*Manager`, `*Processor`, `*Handler` or `*Service` without a domain word, `Data`/`Info`/`Item` suffixes, `Base*` prefixes.
+3. **Senior .NET craft** not covered by any rule: design smells, leaky abstractions, API shape, testability, test quality, error handling, concurrency, resource lifetime. `question` or `suggestion`; `blocking` only for a concrete defect (see the finding contract). Duplication belongs to the reuse lens, not here.
+4. **Reuse (DRY).** Existing code is reused, not written again. Every finding of this lens has source-id `reuse`, also when it cites `backend.md`.
+   - **Search.** Search the code at the PR's head, which is the code the new code will live with: the working tree when `headRefName` is checked out, else `git fetch origin <headRefName>` and `git grep -n <pattern> <headRefOid> -- src/`. For every type, method, local function, constant, and block of 3 or more statements this PR adds, grep `src/` (all modules, building blocks, `src/shared/`) for: the words of its name and their synonyms (`Normalize`/`Normalizer`, `Token`/`Generate`, `Language`/`Locale`/`Culture`, `Mask`, `Hash`, `Expiry`/`Lifetime`), the key calls in its body (`RandomNumberGenerator`, `ToLowerInvariant`, `Split(',')`), and its literals (`"en-US"`, `32`). Also check whether the BCL or an already referenced package does it (`Base64Url`, `TimeProvider`). Then compare the PR's new code with itself for repeated blocks.
+   - **Existing equivalent found:** `suggestion` to use it, naming the file and member. If it is internal to another module, say where it moves: a `GameOver.BuildingBlocks.<Layer>` project for technical code (`backend.md`, shared code bullet: a second module now needs it), the owning module's `.Contracts` for a domain concept. When the copy behaves differently from the original, show the input where they disagree; `blocking` when that difference is a concrete defect (values that must match no longer match, a token loses entropy).
+   - **Same block twice in the PR:** `suggestion` to extract it, listing every `path:line`.
+   - **Reuse hint without a second user yet:** a new name that says nothing about the domain (`StringExtensions`, `TokenGenerator`, `DateHelpers`, `Paging`), or a domain-prefixed name whose body has no domain dependency (`InviteTokenGenerator` that only encodes random bytes), placed `private` or `internal` in one class or module. Post a `question` with both ways out: "Is this only for <feature>? Then rename it to say so: <2 to 3 names>. If it is general, move it to <place> so other classes can use it." Do not decide for the author. This replaces the naming finding for the same name.
+   - **Not a finding:** code that looks alike but follows different rules and changes for different reasons (two modules' expiry periods, two error records with the same shape). When unsure which it is, ask.
+5. **Naming** of folders, namespaces, types, members, tests that this PR adds or renames (existing names are out of scope).
+   - Flag generic or AI-typical names that say nothing about the domain: `Persistence`, `Infrastructure` inside a project already named `.Infrastructure`, `Helpers`, `Utils`, `Common`, `Shared`, `Core`, `Misc`, `Extensions` as a dumping ground, `*Manager`, `*Processor`, `*Handler` or `*Service` without a domain word, `Data`/`Info`/`Item` suffixes, `Base*` prefixes. If the name holds code that could be general, it is a reuse hint (lens 4), not a naming finding.
    - Flag names that mislead about the content (a constant group called `AccountLifetime` that holds a log retention period).
    - Offer 2 to 3 concrete alternatives (for `Persistence`: `Data`, `Database`, `Storage`). The fixer chooses.
    - Before proposing a rename, search the old name in `src/.editorconfig`, `*.props`, `*.csproj`, `*.slnx`, `*.slnf`, `docs/`, `.agents/`, `bruno/`, `deploy/`, `build/`. List every hit in the comment. If an ADR or rules file fixes the name, do not comment on the code: add a Rule gaps entry instead.
-5. **Performance**, by estimate. Say why it costs and when it starts to matter.
+6. **Performance**, by estimate. Say why it costs and when it starts to matter.
    - EF Core: N+1, unbounded queries, missing pagination, tracking where read-only is enough, filters on columns without an index, client-side evaluation.
    - Allocations, LINQ, or repeated work in hot loops and per-request paths; work that could be cached; quadratic loops.
    - Windows service: chatty polling, wake-ups while idle. Blazor: needless re-renders.
@@ -60,7 +68,7 @@ Large PR (more than about 30 changed files): split the files by area (one server
 
 A lens with nothing to look at (no code of that kind in the diff) reports 0 without a pass. A PR that changes only docs or configuration is reviewed against `AGENTS.md` and `.agents/workflow.md` and the rules files that match it; do not invent code findings.
 
-Make one separate pass over the diff per lens, in the order above. Do not merge lenses into one read: findings of a later lens get lost when an earlier lens already produced many. For the performance pass, look at every database query, loop, and I/O call the PR adds, and at every new code path that runs per request, per batch, or per timer tick.
+Make one separate pass over the diff per lens, in the order above. Do not merge lenses into one read: findings of a later lens get lost when an earlier lens already produced many. For the reuse pass, run the searches for every new name, even when nothing looks duplicated. For the performance pass, look at every database query, loop, and I/O call the PR adds, and at every new code path that runs per request, per batch, or per timer tick.
 
 When you are not sure why something was done, ask (`question`) instead of asserting it is wrong. When you state an external fact (framework behavior, library default), link the primary source or label it a hypothesis and say how to confirm it.
 
@@ -80,7 +88,7 @@ Source: <file and section, or ADR number> | none (<source-id>)
 - `<severity>` is exactly one of `blocking`, `suggestion`, `question`, `nit`.
 - With a rules file or ADR as source, any severity fits.
 - With `Source: none`, the severity is `question` or `suggestion`. Exception: `blocking` for a concrete defect you can describe step by step (a thread blocked on a request path, a race that fails a request, data loss).
-- `<source-id>` is lowercase kebab-case, one of: `<rules-file-stem>#<heading-slug>` for a rule under a heading (`csharp-style#methods`); `<rules-file-stem>` alone for a file without headings (`backend`); `adr-NNNN`; `naming`; `perf`; `craft`. Never invent other slugs: recurrence and de-duplication match markers exactly.
+- `<source-id>` is lowercase kebab-case, one of: `<rules-file-stem>#<heading-slug>` for a rule under a heading (`csharp-style#methods`); `<rules-file-stem>` alone for a file without headings (`backend`); `adr-NNNN`; `reuse`; `naming`; `perf`; `craft`. Never invent other slugs: recurrence and de-duplication match markers exactly.
 - One finding per problem. Several places with the same problem: comment on the first, list the other `path:line` locations in it.
 
 Example:
@@ -96,7 +104,7 @@ Alternatives: `Data`, `Database`, `Storage`. The old name is referenced in `src/
 
 ## 5. Recurrence and rule gaps
 
-Count findings by `source-id`. Only rules-file and ADR ids count (`csharp-style#methods`, `backend`, `adr-0022`); `naming`, `perf`, and `craft` never trigger a rule gap by count.
+Count findings by `source-id`. Only rules-file and ADR ids count (`csharp-style#methods`, `backend`, `adr-0022`); `reuse`, `naming`, `perf`, and `craft` never trigger a rule gap by count.
 
 - **Within this PR:** 3 or more findings (or listed locations) with the same counting `source-id`.
 - **Across PRs:** a `rule:` marker with a counting `source-id` in review comments or review bodies of any of the last 10 merged PRs. `gap:` markers are not findings and do not count.
@@ -122,7 +130,7 @@ Skip a finding when the same marker exists on the same path and line, or the sam
 ```
 <2 to 4 line summary of the main risks>
 
-Lenses: architecture <n>, rules <n>, craft <n>, naming <n>, performance <n>
+Lenses: architecture <n>, rules <n>, craft <n>, reuse <n>, naming <n>, performance <n>
 
 ### Findings outside the diff
 <findings whose line is not in a diff hunk, same contract, with path:line>
@@ -133,7 +141,7 @@ Lenses: architecture <n>, rules <n>, craft <n>, naming <n>, performance <n>
 
 ## 8. Draft, confirm, post
 
-1. Show the owner the draft: inline comments grouped by file with `path:line`, then the body. Stop and wait.
+1. Show the owner the draft. It starts with a **Sources** list that is never posted: every file in `.agents/rules/` with `loaded` or `skipped`, the reason (which changed file its `paths` matched, `no paths`, or `no changed file matches <paths>`), and the version read (`origin/<baseRefName>` or `headRefOid`); then the ADRs read. After it: inline comments grouped by file with `path:line`, then the body. Stop and wait.
 2. Apply the owner's edits and removals. Post only after an explicit yes.
 3. Write the payload to the session scratch directory:
    ```json
@@ -152,7 +160,11 @@ Lenses: architecture <n>, rules <n>, craft <n>, naming <n>, performance <n>
 | Labels like `major`, `minor`, `important`, `praise` | Only `blocking`, `suggestion`, `question`, `nit`. |
 | Eight tests break the naming convention, comment says "please rename" | Also a Rule gaps entry: the rule did not hold, propose sharper wording or an automated check. |
 | Rename suggestion without checking where the name is used | Search configs and docs first; list the hits. |
+| Duplicate of existing code filed as `craft` or `backend` | Always source-id `reuse`, so the reuse count is right. |
+| `StringExtensions` gets only "rename it" | It is a reuse hint: ask whether it is feature-only (rename) or general (move it so others can use it). |
+| Reuse lens 0 because nothing looked copied | Grep the new names, key calls, and literals first; 0 must come from searching. |
 | "Verdict: approve once ..." | No verdict. The owner decides. |
 | A lens with 0 findings on a PR that adds queries, loops, or I/O | Run that lens's pass again before drafting; 0 must be the result of looking, not of skipping. |
+| Rules read from the working tree or from memory | Read them from `origin/<baseRefName>`; list loaded and skipped files in Sources. |
 | Missing marker | Every finding ends with `<!-- ai-review rule:<source-id> -->`, every Rule gaps entry with `<!-- ai-review gap:<source-id> -->`. |
 | Suggesting `ReadAsync`-style renames for the repository's own methods | House style drops the `Async` suffix; only suggest switching to the async call. |
