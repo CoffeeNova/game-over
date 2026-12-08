@@ -59,10 +59,11 @@ internal sealed class IdentityCleanupJob : ICleanupJob
     // A registration or confirm holds the advisory lock of its email until its transaction commits (AdvisoryAccountLock,
     // same key expression), and it must never see its account deleted meanwhile: the pending_registrations foreign key
     // would fail or the link it just sent would be dead. So the first statement try-locks each candidate and skips
-    // accounts whose lock is held. The planner may evaluate the try-lock before the other conditions, which only locks
-    // extra candidates until the commit and is harmless. The locks stay until the commit, so the second statement
-    // decides with a snapshot taken after them: a registration that committed after the first statement began shows its
-    // new link, and the account is kept. One transaction per batch keeps the number of held locks bounded.
+    // accounts whose lock is held. The candidates are picked in a MATERIALIZED CTE and locked outside it, so no query
+    // plan can try-lock rows that fail the filters; at most one batch of locks is held, which keeps the transaction
+    // within the server's lock table. A batch with skipped accounts ends the loop; they are retried on the next run.
+    // The locks stay until the commit, so the second statement decides with a snapshot taken after them: a
+    // registration that committed after the first statement began shows its new link, and the account is kept.
     private async Task<int> DeleteBatchOfUnverifiedAccounts(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var createdBefore = now - AccountLifetime.Unverified;
@@ -70,12 +71,14 @@ internal sealed class IdentityCleanupJob : ICleanupJob
         var locked = await _context
             .Database.SqlQuery<Guid>(
                 $"""
-                SELECT u.id AS "Value" FROM identity.users AS u
-                WHERE NOT u.email_confirmed AND u.created_at < {createdBefore}
-                  AND NOT EXISTS (
-                      SELECT 1 FROM identity.pending_registrations AS p WHERE p.user_id = u.id AND p.expires_at > {now})
-                  AND pg_try_advisory_xact_lock(hashtextextended(u.email, 0))
-                LIMIT {BatchSize}
+                WITH candidates AS MATERIALIZED (
+                    SELECT u.id, u.email FROM identity.users AS u
+                    WHERE NOT u.email_confirmed AND u.created_at < {createdBefore}
+                      AND NOT EXISTS (
+                          SELECT 1 FROM identity.pending_registrations AS p WHERE p.user_id = u.id AND p.expires_at > {now})
+                    LIMIT {BatchSize})
+                SELECT c.id AS "Value" FROM candidates AS c
+                WHERE pg_try_advisory_xact_lock(hashtextextended(c.email, 0))
                 """
             )
             .ToArrayAsync(cancellationToken);

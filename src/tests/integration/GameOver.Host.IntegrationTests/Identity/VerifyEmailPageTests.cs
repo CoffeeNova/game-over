@@ -41,7 +41,7 @@ public sealed class VerifyEmailPageTests
         {
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             var html = await response.Content.ReadAsStringAsync();
-            html.ShouldContain("""<form method="post" action="verify-email">""");
+            html.ShouldContain("""<form method="post" action="/verify-email">""");
             html.ShouldContain($"""<input type="hidden" name="token" value="{token}" />""");
         }
 

@@ -1,5 +1,6 @@
 using GameOver.Identity.Application.Accounts;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.Identity.Infrastructure.Accounts;
 
@@ -23,7 +24,11 @@ internal sealed class ParentAccounts : IParentAccounts
     public async Task<ParentAccount?> FindById(Guid id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ToAccount(await _users.FindByIdAsync(id.ToString()));
+        // Not tracked: callers may read an account before taking its lock, and a tracked copy would make the update in
+        // Activate work on that earlier read instead of loading the row again under the lock.
+        return ToAccount(
+            await _users.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == id, cancellationToken)
+        );
     }
 
     public async Task<Guid> CreateUnverified(

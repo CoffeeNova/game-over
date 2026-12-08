@@ -13,8 +13,9 @@
 </PageLayout>
 
 @code {
-    // Relative, so the target never depends on the Host header of the request.
-    private const string FormAction = "verify-email";
+    // Root-relative: the target never depends on the Host header, and it stays /verify-email when the page was opened
+    // as /verify-email/ (routing matches the trailing slash too).
+    private const string FormAction = "/verify-email";
 
     [Parameter]
     public VerifyEmailState State { get; set; }

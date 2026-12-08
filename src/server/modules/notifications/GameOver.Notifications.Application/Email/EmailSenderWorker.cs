@@ -69,7 +69,7 @@ internal sealed class EmailSenderWorker : BackgroundService
             }
             catch (Exception exception)
             {
-                if (attempt == _retryDelays.Length)
+                if (attempt == _retryDelays.Length || IsPermanent(exception))
                 {
                     LogFailure(email, exception);
                     return;
@@ -79,6 +79,10 @@ internal sealed class EmailSenderWorker : BackgroundService
             await Task.Delay(_retryDelays[attempt], _timeProvider, cancellationToken);
         }
     }
+
+    // SMTP replies 5xx for permanent failures (RFC 5321, section 4.2.1); sending the same message again gets the same
+    // reply. 4xx replies and connection failures are transient and retried.
+    private static bool IsPermanent(Exception exception) => exception is EmailTransportException { StatusCode: >= 500 };
 
     private void LogFailure(QueuedEmail email, Exception exception)
     {

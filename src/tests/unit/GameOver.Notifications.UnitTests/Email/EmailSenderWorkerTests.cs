@@ -62,7 +62,7 @@ public sealed class EmailSenderWorkerTests
     public async Task Worker_LogsKindAndStatusOnly_WhenAllRetriesFail()
     {
         // Arrange
-        ReturnOutcomes(Task.FromException(new EmailTransportException(550)));
+        ReturnOutcomes(Task.FromException(new EmailTransportException(451)));
         QueueNotice();
 
         // Act
@@ -73,8 +73,24 @@ public sealed class EmailSenderWorkerTests
         var record = _workerLogger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Error);
         record.Message.ShouldMatch(
-            @"^Sending a AccountExists email with ID [0-9a-f-]{36} failed with SMTP status 550\.$"
+            @"^Sending a AccountExists email with ID [0-9a-f-]{36} failed with SMTP status 451\.$"
         );
+    }
+
+    [Test]
+    public async Task Worker_DoesNotRetry_WhenServerRejectsPermanently()
+    {
+        // Arrange
+        ReturnOutcomes(Task.FromException(new EmailTransportException(550)), Task.CompletedTask);
+        QueueNotice();
+
+        // Act
+        await RunUntilDrained();
+
+        // Assert
+        await _transport.Received(1).Send(Address, Arg.Any<RenderedEmail>(), Arg.Any<CancellationToken>());
+        var record = _workerLogger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Message.ShouldEndWith("failed with SMTP status 550.");
     }
 
     [Test]
