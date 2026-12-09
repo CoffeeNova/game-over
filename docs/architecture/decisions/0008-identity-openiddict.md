@@ -1,6 +1,8 @@
 # ADR-0008: ASP.NET Core Identity and OpenIddict
 
-Status: Accepted
+Status: Accepted, partly superseded by [ADR-0024](0024-external-parent-identity-provider.md)
+
+Since 2026-12-09 parents sign in with an external OpenID Connect provider (Zitadel, ADR-0024). OpenIddict stays in the API for device credentials (device authorization grant, rotating device refresh tokens). The parent parts below (Identity pages and sign-in, authorization code flow for the panel, parent refresh tokens) are the plan for a built-in provider, which stays the fallback.
 
 ## Context
 

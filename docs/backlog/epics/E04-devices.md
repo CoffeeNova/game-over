@@ -2,7 +2,7 @@
 
 Goal: parents pair Windows PCs with the family and map each Windows account to a child.
 
-Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md).
+Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md), [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md) (device credentials stay on OpenIddict in the API, independent of the parent identity provider).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|

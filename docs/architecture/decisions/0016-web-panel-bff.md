@@ -11,13 +11,13 @@ The owner wants a stateless backend and the freedom to replace the web UI later,
 ## Decision
 
 - The web panel is its own application: the Blazor WebAssembly SPA plus a small ASP.NET Core **panel host** that serves the SPA files and acts as a backend for frontend (BFF). The panel host is not part of the API process and runs in its own container (`web`).
-- The panel host signs parents in as an OAuth client of the API (`web-panel`, confidential client, authorization code with PKCE) through the ASP.NET Core `OpenIdConnect` and `Cookie` handlers.
+- The panel host signs parents in as an OAuth client of the parent identity provider (`web-panel`, confidential client, authorization code with PKCE, [ADR-0024](0024-external-parent-identity-provider.md)) through the ASP.NET Core `OpenIdConnect` and `Cookie` handlers.
 - Tokens never reach the browser. The panel host keeps the access, refresh, and ID token inside its own authentication cookie, encrypted with ASP.NET Core Data Protection: HttpOnly, Secure, SameSite=Strict, host-only. No server-side session store: the panel host stays stateless; instances share only the Data Protection keys.
 - The panel host refreshes the access token with the refresh token when it is about to expire and writes the rotated refresh token back into the cookie.
 - The SPA calls `/api/*` and `/hubs/*` on its own origin. The panel host forwards them to the API with YARP (MIT) and adds the access token as a bearer header. The API stays a pure resource server: it validates bearer tokens and knows nothing about cookies or the panel.
 - CSRF protection on the panel host: SameSite=Strict cookie plus a required custom header (for example `X-CSRF: 1`) on every forwarded and BFF request; requests without it are rejected.
 - Libraries: only ASP.NET Core and YARP (MIT). Commercial BFF libraries are not used unless their license passes [ADR-0011](0011-license-agpl.md).
-- Other clients are not affected: the Windows service keeps the device grant, and a future mobile app uses authorization code with PKCE directly against the API with the platform's secure storage.
+- Other clients are not affected: the Windows service keeps the device grant at the API, and a future mobile app uses authorization code with PKCE directly against the parent identity provider with the platform's secure storage.
 
 ## Alternatives
 
