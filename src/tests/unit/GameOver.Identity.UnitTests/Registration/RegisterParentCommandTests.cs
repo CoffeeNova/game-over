@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Contracts.Localization;
 using GameOver.Identity.Application.Registration.RegisterParent;
 
 namespace GameOver.Identity.UnitTests.Registration;
@@ -8,7 +9,7 @@ public class RegisterParentCommandTests
     public void ToString_OmitsEmailAndPassword_WhenRecordHasValues()
     {
         // Arrange
-        var command = new RegisterParentCommand("parent@example.com", "secret-value-1");
+        var command = new RegisterParentCommand("parent@example.com", "secret-value-1", Locale.Default);
 
         // Act
         var text = command.ToString();

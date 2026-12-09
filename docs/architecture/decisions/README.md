@@ -25,5 +25,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0019](0019-local-development-configuration.md) | Local development configuration | Accepted |
 | [0020](0020-snake-case-database-naming.md) | snake_case database naming | Accepted |
 | [0021](0021-repository-layout.md) | Repository layout: .NET workspace in src/, tests by category | Accepted |
+| [0022](0022-scheduled-jobs-as-container-jobs.md) | Scheduled work runs as container jobs | Accepted |
+| [0023](0023-identity-pages-on-api.md) | Identity pages rendered on the API | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

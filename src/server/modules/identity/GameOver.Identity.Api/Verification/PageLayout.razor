@@ -1,0 +1,29 @@
+@using System.Globalization
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentUICulture.Name" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@Title</title>
+    <link rel="stylesheet" href="@ThemeStylesheet" />
+    <link rel="stylesheet" href="@PageStylesheet" />
+</head>
+<body>
+    <main>
+        @ChildContent
+    </main>
+</body>
+</html>
+
+@code {
+    // The host serves the generated theme CSS at the root; this project's own file sits under _content.
+    private const string ThemeStylesheet = "/themes/light.css";
+    private const string PageStylesheet = "/_content/GameOver.Identity.Api/verify-email.css";
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

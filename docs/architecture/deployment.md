@@ -14,12 +14,14 @@ flowchart LR
         WebP[web, min 0, max 1]
         ApiP[api, min 1, max 1]
         MigP[migrate job]
+        ClnP[cleanup job, hourly]
         BakP[backup job, nightly]
     end
     subgraph EnvD[Container Apps environment dev]
         WebD[web, min 0]
         ApiD[api, min 0]
         MigD[migrate job]
+        ClnD[cleanup job, hourly]
     end
     subgraph VM[VM Vpn, public IP]
         Pg[(PostgreSQL container<br/>gameover_prod, gameover_dev)]
@@ -31,6 +33,8 @@ flowchart LR
     ApiD -->|TLS + client cert| Pg
     MigP --> Pg
     MigD --> Pg
+    ClnP --> Pg
+    ClnD --> Pg
     BakP --> Pg
     BakP -->|encrypted dump| Blob[(Blob Storage, prod backups)]
     ApiP -.->|OpenTelemetry| AI[Application Insights + Log Analytics]
@@ -43,8 +47,8 @@ Resource groups (dev and prod share nothing; the VM stays in its own group and s
 
 | Resource group | Resources |
 |---|---|
-| `gameover-prod` | Container Apps environment (workload profiles type, Consumption profile only, no own VNet), apps `api` and `web`, jobs `migrate` and `backup`, Key Vault, user-assigned managed identity, Log Analytics workspace, Application Insights (workspace-based), storage account for backups |
-| `gameover-dev` | Container Apps environment, apps `api` and `web`, job `migrate`, Key Vault, user-assigned managed identity, Log Analytics workspace, Application Insights (workspace-based) |
+| `gameover-prod` | Container Apps environment (workload profiles type, Consumption profile only, no own VNet), apps `api` and `web`, jobs `migrate`, `cleanup`, and `backup`, Key Vault, user-assigned managed identity, Log Analytics workspace, Application Insights (workspace-based), storage account for backups |
+| `gameover-dev` | Container Apps environment, apps `api` and `web`, jobs `migrate` and `cleanup`, Key Vault, user-assigned managed identity, Log Analytics workspace, Application Insights (workspace-based) |
 | `proxy_group` (owner's) | VM `Vpn` with the PostgreSQL container. Game Over adds two NSG inbound rules and a DNS name label on the public IP |
 
 Container Apps:
@@ -54,8 +58,11 @@ Container Apps:
 | `api` | 0.25 vCPU / 0.5 GiB, min 1, max 1 replica, single revision mode, external ingress with WebSocket, health probes on `/health/live` and `/health/ready` | same size, min 0, max 1 |
 | `web` (panel host, BFF) | 0.25 vCPU / 0.5 GiB, min 0, max 1, external ingress; calls `api` over the environment's internal address | same |
 | `migrate` (job, manual trigger) | API image with `migrate`, owner role | same |
+| `cleanup` (job, cron hourly) | API image with `cleanup` | same |
 | `backup` (job, cron nightly) | see section 4 | none |
 
+- Scheduled work runs as container jobs, not inside `api` ([ADR-0022](decisions/0022-scheduled-jobs-as-container-jobs.md)). `cleanup` deletes unverified accounts older than 7 days (when no valid verification link exists), expired pending registrations, and send-log rows older than one day. It is idempotent, so a repeated or overlapping run is harmless. The database role of the job is chosen in E01-F05 (it deletes rows in the `identity` schema).
+- `migrate` and `cleanup` build the same host as `api` and validate all start-validated options, including ones they do not use. Both jobs therefore need the `api` settings that have no default: `Identity__EmailVerification__PublicBaseUrl` (absolute origin only: scheme, host, optional port, with no path, query, fragment, or user info; `https` outside Development and Testing) and `Notifications__Smtp__Host` and `Notifications__Smtp__SenderAddress`. The SMTP password comes from Key Vault like the other secrets. E01-F05 sets them on the jobs.
 - Max 1 API replica keeps SignalR on one instance, so no backplane is needed ([ADR-0004](decisions/0004-self-hosted-signalr.md)). During a revision switch WebSocket clients reconnect; nudges are not the source of truth.
 - The panel and dev scale to zero; the first request after idle waits for a cold start (measured by E01-F02-S01).
 - Domains: dev runs on the default `*.azurecontainerapps.io` names. Prod gets custom domains with free managed certificates (panel and an API host name for the client); the domain is bought before prod is created. No Windows client given to a family points at a default name.

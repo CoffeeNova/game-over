@@ -9,9 +9,20 @@ namespace GameOver.Host.IntegrationTests.Identity;
 internal sealed class RegistrationDatabase
 {
     private const string Registrations = "/api/v1/registrations";
+    public const string UsersTable = "identity.users";
+    public const string SentEmailsTable = "identity.sent_emails";
+
     private const string UserRows = "SELECT count(*) FROM identity.users";
-    private const string Users = "SELECT id, email, user_name, email_confirmed FROM identity.users";
-    private const string BlockInserts = "LOCK TABLE identity.users IN SHARE MODE";
+    private const string Users = "SELECT id, email, user_name, email_confirmed, created_at FROM identity.users";
+    private const string PendingRows = "SELECT count(*) FROM identity.pending_registrations";
+    private const string PendingOfVerified = """
+        SELECT count(*) FROM identity.pending_registrations pending
+        JOIN identity.users users ON users.id = pending.user_id
+        WHERE users.email_confirmed
+        """;
+    private const string SentRows = "SELECT count(*) FROM identity.sent_emails";
+    private const string PendingRegistrations =
+        "SELECT locale, password_hash FROM identity.pending_registrations ORDER BY created_at";
     private const string BlockedBackends = """
         SELECT count(*) FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'
@@ -52,18 +63,62 @@ internal sealed class RegistrationDatabase
         await using var connection = await Open();
         await using var command = new NpgsqlCommand(Users, connection);
         await using var reader = await command.ExecuteReaderAsync(CancellationToken);
-        (await reader.ReadAsync(CancellationToken)).ShouldBeTrue("no user row");
-        var row = new ParentRow(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetBoolean(3));
-        (await reader.ReadAsync(CancellationToken)).ShouldBeFalse("more than one user row");
+        var hasRow = await reader.ReadAsync(CancellationToken);
+        hasRow.ShouldBeTrue("no user row");
+        var row = new ParentRow(
+            reader.GetGuid(0),
+            reader.GetString(1),
+            reader.GetString(2),
+            reader.GetBoolean(3),
+            reader.GetFieldValue<DateTimeOffset>(4)
+        );
+        var hasMoreRows = await reader.ReadAsync(CancellationToken);
+        hasMoreRows.ShouldBeFalse("more than one user row");
         return row;
     }
 
-    // Holds back every INSERT until all requests have passed the existence check, so the race always happens.
-    public async Task<HttpStatusCode[]> RaceRegistrations(HttpClient client, object body, int count)
+    public async Task<long> CountPendingRegistrations()
+    {
+        await using var connection = await Open();
+        return await Count(connection, PendingRows);
+    }
+
+    public async Task<long> CountSentEmails()
+    {
+        await using var connection = await Open();
+        return await Count(connection, SentRows);
+    }
+
+    public async Task<long> CountPendingRegistrationsOfVerifiedAccounts()
+    {
+        await using var connection = await Open();
+        return await Count(connection, PendingOfVerified);
+    }
+
+    public async Task<IReadOnlyList<PendingRow>> ListPendingRegistrations()
+    {
+        await using var connection = await Open();
+        await using var command = new NpgsqlCommand(PendingRegistrations, connection);
+        await using var reader = await command.ExecuteReaderAsync(CancellationToken);
+        var rows = new List<PendingRow>();
+        while (await reader.ReadAsync(CancellationToken))
+            rows.Add(new PendingRow(reader.GetString(0), reader.GetString(1)));
+
+        return rows;
+    }
+
+    // Holds back every INSERT into the table until all requests have reached the database, so the race always
+    // happens. Requests that wait for the advisory lock count as blocked too.
+    public async Task<HttpStatusCode[]> RaceRegistrations(
+        HttpClient client,
+        object body,
+        int count,
+        string lockedTable = UsersTable
+    )
     {
         await using var blocker = await Open();
         await using var transaction = await blocker.BeginTransactionAsync(CancellationToken);
-        await using var block = new NpgsqlCommand(BlockInserts, blocker, transaction);
+        await using var block = new NpgsqlCommand($"LOCK TABLE {lockedTable} IN SHARE MODE", blocker, transaction);
         await block.ExecuteNonQueryAsync(CancellationToken);
 
         var statuses = Enumerable
@@ -104,5 +159,13 @@ internal sealed class RegistrationDatabase
         return (long)(await command.ExecuteScalarAsync(CancellationToken))!;
     }
 
-    internal sealed record ParentRow(Guid Id, string Email, string UserName, bool EmailConfirmed);
+    internal sealed record ParentRow(
+        Guid Id,
+        string Email,
+        string UserName,
+        bool EmailConfirmed,
+        DateTimeOffset CreatedAt
+    );
+
+    internal sealed record PendingRow(string Locale, string PasswordHash);
 }

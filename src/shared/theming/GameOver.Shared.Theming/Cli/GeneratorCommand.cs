@@ -76,7 +76,7 @@ internal static class GeneratorCommand
     {
         foreach (var issue in invalid.Issues)
         {
-            var token = issue.Token is null ? "" : $"{issue.Token}: ";
+            var token = issue.Token is null ? string.Empty : $"{issue.Token}: ";
             // MSBuild canonical format ("origin: error CODE: text"): any other shape is not shown as a build error.
             error.WriteLine($"{file}: error {issue.Code}: {token}{issue.Message}");
         }

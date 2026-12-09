@@ -1,0 +1,42 @@
+@using System.Globalization
+@inject IStringLocalizer<VerifyEmailText> Text
+
+<PageLayout Title="@Heading">
+    <h1>@Heading</h1>
+    <p>@Message</p>
+    @if (State == VerifyEmailState.Confirm)
+    {
+        <form method="post" action="@FormAction">
+            <input type="hidden" name="token" value="@Token" />
+            <button type="submit">@Text["ConfirmButton"]</button>
+        </form>
+    }
+</PageLayout>
+
+@code {
+    // Root-relative: the target never depends on the Host header, and it stays /verify-email when the page was opened
+    // as /verify-email/ (routing matches the trailing slash too). The locale keeps the result page in the language of
+    // this page; the culture name is one of the fixed seven, so it needs no escaping.
+    private static string FormAction =>
+        $"/verify-email?{PageLocalization.LocaleParameter}={CultureInfo.CurrentUICulture.Name}";
+
+    [Parameter]
+    public VerifyEmailState State { get; set; }
+
+    [Parameter]
+    public string? Token { get; set; }
+
+    private string Heading => State switch
+    {
+        VerifyEmailState.Verified => Text["VerifiedHeading"],
+        VerifyEmailState.Invalid => Text["InvalidHeading"],
+        _ => Text["PageTitle"],
+    };
+
+    private string Message => State switch
+    {
+        VerifyEmailState.Verified => Text["VerifiedText"],
+        VerifyEmailState.Invalid => Text["InvalidText"],
+        _ => Text["ConfirmText"],
+    };
+}

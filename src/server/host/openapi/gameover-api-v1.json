@@ -101,6 +101,13 @@
           "password": {
             "maxLength": 1024,
             "type": "string"
+          },
+          "locale": {
+            "maxLength": 35,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

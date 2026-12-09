@@ -1,8 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NeutralLanguage>en-US</NeutralLanguage>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Notifications.Domain\GameOver.Notifications.Domain.csproj" />
     <ProjectReference Include="..\GameOver.Notifications.Contracts\GameOver.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Email\Templates\layout.html" />
+    <EmbeddedResource Include="Email\Templates\layout.txt" />
+    <InternalsVisibleTo Include="GameOver.Notifications.UnitTests" />
+    <InternalsVisibleTo Include="GameOver.Notifications.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
   </ItemGroup>
 </Project>

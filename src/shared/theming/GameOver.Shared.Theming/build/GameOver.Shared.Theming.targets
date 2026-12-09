@@ -40,7 +40,8 @@
       <Output TaskParameter="TargetOutputs" PropertyName="_GameOverThemeGenerator" />
     </MSBuild>
     <PropertyGroup>
-      <_GameOverThemeOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'themes'))</_GameOverThemeOutputDirectory>
+      <_GameOverThemeContentRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))</_GameOverThemeContentRoot>
+      <_GameOverThemeOutputDirectory>$([MSBuild]::NormalizeDirectory('$(_GameOverThemeContentRoot)', 'themes'))</_GameOverThemeOutputDirectory>
       <_GameOverThemeGeneratorCommand>&quot;$(_GameOverThemeHost)&quot; &quot;$(_GameOverThemeGenerator)&quot; --themes &quot;$(_GameOverThemesDirectory.TrimEnd('\/'))&quot; --out &quot;$(_GameOverThemeOutputDirectory.TrimEnd('\/'))&quot; --format</_GameOverThemeGeneratorCommand>
       <!-- IDE design-time builds do not build references; skip generation until the generator exists. -->
       <_GameOverRunThemeGenerator>true</_GameOverRunThemeGenerator>
@@ -58,7 +59,12 @@
     <Exec Condition="'$(_GameOverRunThemeGenerator)' == 'true'" Command="$(_GameOverThemeGeneratorCommand) css" />
   </Target>
 
-  <!-- Static web assets are discovered from @(Content) under wwwroot/; the link places the generated file at themes/<id>.css. -->
+  <!--
+    Static web assets are discovered from @(Content) under wwwroot/; the link places the generated file at themes/<id>.css.
+    ContentRoot and RelativePath point the runtime manifest at the generated file in obj/. Without them it looks for
+    wwwroot/themes/<id>.css, which does not exist, so a host running from the build output (Development, tests) serves
+    an empty file.
+  -->
   <Target
     Name="GameOverAddThemeCss"
     Condition="'$(GenerateThemeCss)' == 'true'"
@@ -67,7 +73,13 @@
   >
     <ItemGroup>
       <_GameOverThemeCss Include="@(_GameOverThemeFile->'$(_GameOverThemeOutputDirectory)%(Filename).css')" />
-      <Content Include="@(_GameOverThemeCss)" Condition="Exists('%(FullPath)')" Link="wwwroot/themes/%(Filename).css" />
+      <Content
+        Include="@(_GameOverThemeCss)"
+        Condition="Exists('%(FullPath)')"
+        Link="wwwroot/themes/%(Filename).css"
+        ContentRoot="$(_GameOverThemeContentRoot)"
+        RelativePath="themes/%(Filename).css"
+      />
       <FileWrites Include="@(_GameOverThemeCss)" />
     </ItemGroup>
   </Target>

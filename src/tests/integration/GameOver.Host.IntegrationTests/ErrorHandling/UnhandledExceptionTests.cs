@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using GameOver.Identity.Application.Accounts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute.Core;
@@ -78,7 +79,11 @@ public sealed class UnhandledExceptionTests
     {
         // Arrange
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var factory = ThrowingAccounts.CreateFactory("Testing", call => WaitForAbort(call, started));
+        await using var factory = ThrowingAccounts.CreateFactory(
+            "Testing",
+            call => WaitForAbort(call, started),
+            logRequestLines: true
+        );
         using var client = factory.CreateClient();
         using var disconnect = new CancellationTokenSource();
 
@@ -93,13 +98,13 @@ public sealed class UnhandledExceptionTests
         ThrowingAccounts.Logs(factory).ShouldNotContain(record => record.Level >= LogLevel.Error);
     }
 
-    private static Task<bool> Throw(CallInfo call) => throw new InvalidOperationException(Sentinel);
+    private static Task<ParentAccount?> Throw(CallInfo call) => throw new InvalidOperationException(Sentinel);
 
-    private static async Task<bool> WaitForAbort(CallInfo call, TaskCompletionSource started)
+    private static async Task<ParentAccount?> WaitForAbort(CallInfo call, TaskCompletionSource started)
     {
         started.SetResult();
         await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
-        return false;
+        return null;
     }
 
     // The client sees the cancellation before the server pipeline has finished; hosting logs this record last.

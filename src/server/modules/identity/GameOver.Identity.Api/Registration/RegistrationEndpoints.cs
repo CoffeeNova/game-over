@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameOver.BuildingBlocks.Contracts.Localization;
 using GameOver.Identity.Application.Registration.RegisterParent;
 using GameOver.Shared.Contracts.Identity.Registration;
 using Mediator;
@@ -29,11 +30,14 @@ internal static class RegistrationEndpoints
         IMediator mediator,
         TimeProvider timeProvider,
         IOptions<RegistrationOptions> options,
+        HttpContext httpContext,
         CancellationToken cancellationToken
     )
     {
         var start = timeProvider.GetTimestamp();
-        var command = new RegisterParentCommand(request.Email, request.Password);
+        var acceptLanguage = httpContext.Request.Headers.AcceptLanguage.ToString();
+        var locale = Locale.FromRequest(request.Locale, acceptLanguage);
+        var command = new RegisterParentCommand(request.Email, request.Password, locale);
         var result = await mediator.Send(command, cancellationToken);
         return result switch
         {

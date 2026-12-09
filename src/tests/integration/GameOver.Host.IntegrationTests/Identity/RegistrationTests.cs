@@ -18,6 +18,7 @@ public sealed class RegistrationTests
     private const string FloorSetting = "Identity:Registration:MinimumResponseTime";
 
     private RegistrationDatabase _database = null!;
+    private EmailVerificationTestHost _host = null!;
     private GameOverFactory _factory = null!;
     private HttpClient _client = null!;
 
@@ -25,19 +26,16 @@ public sealed class RegistrationTests
     public async Task SetUp()
     {
         _database = await RegistrationDatabase.Create();
-        _factory = new GameOverFactory(_database.ConnectionString);
-        _client = _factory.CreateClient();
+        _host = EmailVerificationTestHost.Create(_database);
+        _factory = _host.Factory;
+        _client = _host.Client;
     }
 
     [TearDown]
-    public async Task TearDown()
-    {
-        _client.Dispose();
-        await _factory.DisposeAsync();
-    }
+    public async Task TearDown() => await _host.DisposeAsync();
 
     [Test]
-    public async Task Register_Returns202AndStoresUnverifiedAccount_WhenEmailIsNew()
+    public async Task Register_Returns202AndStoresUnverifiedAccountWithoutPassword_WhenEmailIsNew()
     {
         // Arrange
         const string SpacedPassword = " abcdefgh1 ";
@@ -47,13 +45,31 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await response.Content.ReadAsByteArrayAsync()).ShouldBeEmpty();
+        var body = await response.Content.ReadAsByteArrayAsync();
+        body.ShouldBeEmpty();
         var row = await _database.SingleUser();
         row.Email.ShouldBe("parent+kids@example.com");
         row.UserName.ShouldBe("parent+kids@example.com");
         row.EmailConfirmed.ShouldBeFalse();
         row.Id.Version.ShouldBe(7);
-        (await CheckPassword("parent+kids@example.com", SpacedPassword)).ShouldBeTrue();
+        var hasPassword = await HasPassword("parent+kids@example.com");
+        hasPassword.ShouldBeFalse();
+        var pendingPasswordMatches = await PendingPasswordMatches(SpacedPassword);
+        pendingPasswordMatches.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Register_SetsCreatedAtFromClock_WhenEmailIsNew()
+    {
+        // Arrange
+        _host.Time.Advance(TimeSpan.FromHours(5));
+
+        // Act
+        using var response = await Post(Email, Password);
+
+        // Assert
+        var user = await _database.SingleUser();
+        user.CreatedAt.ShouldBe(EmailVerificationTestHost.Start + TimeSpan.FromHours(5));
     }
 
     [Test]
@@ -68,8 +84,10 @@ public sealed class RegistrationTests
         // Assert
         second.StatusCode.ShouldBe(first.StatusCode);
         HeadersExceptDate(second).ShouldBe(HeadersExceptDate(first));
-        (await second.Content.ReadAsByteArrayAsync()).ShouldBe(await first.Content.ReadAsByteArrayAsync());
-        (await _database.CountUsers()).ShouldBe(1);
+        var secondBody = await second.Content.ReadAsByteArrayAsync();
+        secondBody.ShouldBe(await first.Content.ReadAsByteArrayAsync());
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
     }
 
     [TestCase("abcdef1", "PasswordTooShort")]
@@ -86,8 +104,10 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PasswordErrors(response)).ShouldContain(code);
-        (await _database.CountUsers()).ShouldBe(0);
+        var passwordErrors = await PasswordErrors(response);
+        passwordErrors.ShouldContain(code);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [TestCase("abcdef1", "PasswordTooShort")]
@@ -104,7 +124,8 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PasswordErrors(response)).ShouldContain(code);
+        var passwordErrors = await PasswordErrors(response);
+        passwordErrors.ShouldContain(code);
     }
 
     [TestCase("{", "application/json", HttpStatusCode.BadRequest)]
@@ -120,7 +141,8 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(status);
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
@@ -135,11 +157,12 @@ public sealed class RegistrationTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await _database.CountUsers()).ShouldBe(0);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(0);
     }
 
     [Test]
-    public async Task Register_LeavesOneRow_WhenSameNewEmailRegistersConcurrently()
+    public async Task Register_LeavesOneAccount_WhenSameNewEmailRegistersConcurrently()
     {
         // Arrange
         var body = new { email = Email, password = Password };
@@ -148,15 +171,34 @@ public sealed class RegistrationTests
         var statuses = await _database.RaceRegistrations(_client, body, 5);
 
         // Assert
-        statuses.ShouldAllBe(status =>
-            status == HttpStatusCode.Accepted || status == HttpStatusCode.InternalServerError
-        );
-        statuses.Count(status => status == HttpStatusCode.Accepted).ShouldBe(1);
-        (await _database.CountUsers()).ShouldBe(1);
+        statuses.ShouldAllBe(status => status == HttpStatusCode.Accepted);
+        var userCount = await _database.CountUsers();
+        userCount.ShouldBe(1);
     }
 
     [Test]
-    public async Task Create_ThrowsWithErrorCodesOnly_WhenAccountAlreadyExists()
+    public async Task Register_ReturnsIdenticalResponse_ForNewUnverifiedVerifiedAndOverLimitEmails()
+    {
+        // Arrange
+        using var created = await Post(Email, Password);
+        using var unverified = await Post(Email, Password);
+        await ActivateAccount(Email);
+        using var verified = await Post(Email, Password);
+        using var other = await Post("other@example.com", Password);
+        await Post("other@example.com", Password);
+        await Post("other@example.com", Password);
+
+        // Act
+        using var overLimit = await Post("other@example.com", Password);
+
+        // Assert
+        _host.Emails.Verifications.Count.ShouldBe(5);
+        foreach (var response in new[] { unverified, verified, other, overLimit })
+            await ShouldBeIndistinguishable(response, created);
+    }
+
+    [Test]
+    public async Task CreateUnverified_ThrowsWithErrorCodesOnly_WhenAccountAlreadyExists()
     {
         // Arrange
         using var registered = await Post(Email, Password);
@@ -165,7 +207,7 @@ public sealed class RegistrationTests
 
         // Act
         var exception = await Should.ThrowAsync<InvalidOperationException>(() =>
-            accounts.Create(Email, Password, CancellationToken.None)
+            accounts.CreateUnverified(Email, EmailVerificationTestHost.Start, CancellationToken.None)
         );
 
         // Assert
@@ -200,7 +242,11 @@ public sealed class RegistrationTests
         // Arrange
         await using var factory = new GameOverFactory(
             _database.ConnectionString,
-            services => services.AddSingleton<TimeProvider>(new FrozenTimeProvider()),
+            services =>
+            {
+                EmailVerificationTestHost.CaptureEmails(services, new());
+                services.AddSingleton<TimeProvider>(new FrozenTimeProvider());
+            },
             value is null ? null : new Dictionary<string, string?> { [FloorSetting] = value }
         );
         using var client = factory.CreateClient();
@@ -229,17 +275,41 @@ public sealed class RegistrationTests
     }
 
     private GameOverFactory CreateFactoryWithFloor(string value) =>
-        new(_database.ConnectionString, settings: new Dictionary<string, string?> { [FloorSetting] = value });
+        new(
+            _database.ConnectionString,
+            services => EmailVerificationTestHost.CaptureEmails(services, new()),
+            new Dictionary<string, string?> { [FloorSetting] = value }
+        );
 
     private Task<HttpResponseMessage> Post(string email, string password) =>
         _client.PostAsJsonAsync(Registrations, new { email, password });
 
-    private async Task<bool> CheckPassword(string email, string password)
+    private async Task ActivateAccount(string email)
+    {
+        var userId = await _host.UserId(email);
+        await _host.Activate(userId, _host.HashPassword(Password), "en-US");
+    }
+
+    private static async Task ShouldBeIndistinguishable(HttpResponseMessage actual, HttpResponseMessage expected)
+    {
+        actual.StatusCode.ShouldBe(expected.StatusCode);
+        HeadersExceptDate(actual).ShouldBe(HeadersExceptDate(expected));
+        var actualBody = await actual.Content.ReadAsByteArrayAsync();
+        actualBody.ShouldBe(await expected.Content.ReadAsByteArrayAsync());
+    }
+
+    private async Task<bool> HasPassword(string email)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ParentUser>>();
-        var user = await users.FindByEmailAsync(email);
-        return user is not null && await users.CheckPasswordAsync(user, password);
+        return await users.HasPasswordAsync((await users.FindByEmailAsync(email))!);
+    }
+
+    private async Task<bool> PendingPasswordMatches(string password)
+    {
+        var pendingRegistrations = await _database.ListPendingRegistrations();
+        var pending = pendingRegistrations.ShouldHaveSingleItem();
+        return _host.PasswordMatches(pending.PasswordHash, password);
     }
 
     private static async Task<TimeSpan> Measure(HttpClient client, string password)

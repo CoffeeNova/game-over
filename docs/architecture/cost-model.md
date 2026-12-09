@@ -13,7 +13,7 @@ Prices are pay-as-you-go list prices, region North Europe, retrieved 2026-12-05 
 | prod `api`, always active | (657,000 vCPU-s minus 180,000 free) x $0.000024 + (1,314,000 GiB-s minus 360,000 free) x $0.000003 | 14.31 |
 | prod `web`, scale to zero | about 50 active hours: 45,000 vCPU-s x $0.000024 + 90,000 GiB-s x $0.000003 | ~1.4 |
 | dev `api` and `web` | about 40 active hours each | ~2.2 |
-| Jobs (`migrate`, `backup`) | minutes per month | <0.05 |
+| Jobs (`migrate`, `backup`, `cleanup`) | `migrate` and `backup`: minutes per month. `cleanup` runs hourly in both environments: 730 runs x 2 x 30 s (assumed, not measured) at 0.25 vCPU / 0.5 GiB with the `api` rates above (assumes jobs bill like apps, not verified): about $0.33 | ~0.4 (not verified) |
 | HTTP requests | under 2 million free per month | 0 |
 | Key Vault (2) | a few thousand operations at $0.03 per 10,000 | <0.05 |
 | Log Analytics and Application Insights | ingestion free up to 5 GB/month per billing account, then $2.76/GB; daily caps keep Game Over below it. The existing workspace `DefaultWorkspace-...-NEU` in the subscription shares the same allowance; its usage is checked in E01-F05 | 0 |

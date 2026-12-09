@@ -1,0 +1,163 @@
+using System.Globalization;
+using GameOver.BuildingBlocks.Contracts.Localization;
+using GameOver.Notifications.Application.Email;
+
+namespace GameOver.Notifications.UnitTests.Email;
+
+internal sealed class EmailRendererTests
+{
+    private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
+
+    private static IEnumerable<TestCaseData> KindsAndLocales =>
+        Enum.GetValues<EmailKind>()
+            .SelectMany(kind =>
+                Locale.All.Select(locale => new TestCaseData(kind, locale).SetArgDisplayNames($"{kind}", locale.Tag))
+            );
+
+    private static IEnumerable<TestCaseData> Kinds =>
+        Enum.GetValues<EmailKind>().Select(kind => new TestCaseData(kind));
+
+    [TestCaseSource(nameof(KindsAndLocales))]
+    public void Render_ProducesSubjectAndBothBodies_ForEveryKindAndLocale(EmailKind kind, Locale locale)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, locale, _link);
+
+        // Assert
+        email.Subject.ShouldNotBeNullOrWhiteSpace();
+        email.Subject.ShouldNotContain("\n");
+        email.Subject.ShouldNotContain("\r");
+        email.TextBody.ShouldNotContain("{");
+        email.HtmlBody.ShouldNotContain("{");
+    }
+
+    [Test]
+    public void Render_PutsLinkInHrefAndText_WhenVerification()
+    {
+        // Arrange
+        var link = new Uri("https://example.test/verify-email?token=a&b");
+
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, link);
+
+        // Assert
+        email.HtmlBody.ShouldContain("href=\"https://example.test/verify-email?token=a&amp;b\"");
+        email.TextBody.ShouldContain("https://example.test/verify-email?token=a&b");
+    }
+
+    [Test]
+    public void Render_ShowsLinkAsPlainTextInHtml_WhenVerification()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain(">https://example.test/verify-email?token=abc</a>");
+    }
+
+    [Test]
+    public void Render_DoesNotExpandPlaceholderInsideValue()
+    {
+        // Arrange
+        var link = new Uri("https://example.test/verify-email?token={link}");
+
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, link);
+
+        // Assert
+        email.TextBody.Split(link.AbsoluteUri).Length.ShouldBe(2);
+        email.HtmlBody.Split(link.AbsoluteUri).Length.ShouldBe(4);
+    }
+
+    [Test]
+    public void Fill_KeepsPlaceholderLiteral_WhenValueContainsIt()
+    {
+        // Arrange
+        var slots = new Dictionary<string, string> { ["a"] = "{b}", ["b"] = "expanded" };
+
+        // Act
+        var result = EmailRenderer.Fill("{a} and {b}", slots);
+
+        // Assert
+        result.ShouldBe("{b} and expanded");
+    }
+
+    [Test]
+    public void Render_UsesLocaleText()
+    {
+        // Arrange
+        var russian = Locale.Match("ru-RU").ShouldNotBeNull();
+
+        // Act
+        var english = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+        var translated = EmailRenderer.Render(EmailKind.Verification, russian, _link);
+
+        // Assert
+        translated.Subject.ShouldNotBe(english.Subject);
+    }
+
+    [TestCaseSource(nameof(Kinds))]
+    public void Render_ResolvesOwnText_ForEveryLocale(EmailKind kind)
+    {
+        // Act
+        var emails = Locale.All.Select(locale => EmailRenderer.Render(kind, locale, _link)).ToList();
+
+        // Assert
+        emails.Select(email => email.Subject).Distinct().Count().ShouldBe(Locale.All.Count);
+        emails.Select(email => email.TextBody).Distinct().Count().ShouldBe(Locale.All.Count);
+    }
+
+    [Test]
+    public void Render_UsesNoAmbientCulture()
+    {
+        // Arrange
+        var previous = CultureInfo.CurrentUICulture;
+        RenderedEmail email;
+
+        // Act
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+            email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+
+        // Assert
+        email.Subject.ShouldBe("Confirm your email for Game Over");
+    }
+
+    [Test]
+    public void Render_HasNoLink_WhenAccountExists()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.AccountExists, Locale.Default, null);
+
+        // Assert
+        email.TextBody.ShouldNotContain("http");
+        email.HtmlBody.ShouldNotContain("href");
+    }
+
+    [Test]
+    public void Render_Throws_WhenVerificationHasNoLink()
+    {
+        // Act
+        var act = () => EmailRenderer.Render(EmailKind.Verification, Locale.Default, null);
+
+        // Assert
+        act.ShouldThrow<ArgumentNullException>();
+    }
+
+    [Test]
+    public void Render_EncodesHtmlInText_ButNotInPlainText()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.AccountExists, Locale.Default, null);
+
+        // Assert
+        email.TextBody.ShouldContain("If it wasn't you");
+        email.HtmlBody.ShouldContain("If it wasn&#x27;t you");
+    }
+}

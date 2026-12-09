@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="PageTitle" xml:space="preserve">
+    <value>Hai creato un account Game Over?</value>
+  </data>
+  <data name="ConfirmText" xml:space="preserve">
+    <value>Se sì, conferma il tuo indirizzo email con il pulsante qui sotto. Se no, chiudi pure questa pagina.</value>
+  </data>
+  <data name="ConfirmButton" xml:space="preserve">
+    <value>Sì, conferma</value>
+  </data>
+  <data name="VerifiedHeading" xml:space="preserve">
+    <value>Email confermata</value>
+  </data>
+  <data name="VerifiedText" xml:space="preserve">
+    <value>Il tuo account Game Over è pronto.</value>
+  </data>
+  <data name="InvalidHeading" xml:space="preserve">
+    <value>Link non valido</value>
+  </data>
+  <data name="InvalidText" xml:space="preserve">
+    <value>Questo link è scaduto o è già stato usato. Iscriviti di nuovo per ottenere un nuovo link.</value>
+  </data>
+</root>

@@ -41,15 +41,31 @@ Without launch profiles, set the variables yourself:
 
 ```bash
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
+export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
+export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 ```powershell
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+$env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
+$env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
+
+The `migrate` and `cleanup` commands build the same host as the API and validate all its start-validated options, so they need the settings without defaults even though they do not use them: `Identity__EmailVerification__PublicBaseUrl`, `Notifications__Smtp__Host`, and `Notifications__Smtp__SenderAddress` (see [Run the API](#run-the-api)). The `migrate` and `cleanup` launch profiles and the compose file already set them. A deployed job needs them too ([deployment](../architecture/deployment.md) section 1).
+
+## Run the cleanup job
+
+`cleanup` deletes expired data and exits: unverified accounts older than 7 days that have no valid verification link, expired pending registrations, and send-log rows older than one day ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). In Azure it runs hourly as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+
+```
+dotnet run --project server/host/GameOver.Host --launch-profile cleanup
+```
+
+Without launch profiles, set the same variables as for `migrate` and pass `cleanup` instead. It exits with 0 on success and a non-zero code on any failure. Running it again right after deletes nothing more.
 
 ## Run the API
 
@@ -64,22 +80,56 @@ The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connecti
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
+export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
+export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+$env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
+$env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
+
+Required settings (no default; the host does not start without a valid value):
+
+| Variable | Meaning |
+|---|---|
+| `Identity__EmailVerification__PublicBaseUrl` | Base address of the links in verification emails, never taken from the request's `Host` header. An origin only (scheme, host, optional port): no path other than `/`, no query, fragment, or user information. `https` except in Development and Testing |
+| `Notifications__Smtp__Host` | SMTP server host. Locally: `localhost` (Mailpit) |
+| `Notifications__Smtp__SenderAddress` | The `From` address of every email. Must be an email address |
 
 Optional settings:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
+| `Identity__EmailVerification__PerAccountCap` | `3` | Most emails one account gets within `PerAccountWindow`. A registration over the limit still answers `202` but stores and sends nothing. Zero or more |
+| `Identity__EmailVerification__PerAccountWindow` | `00:10:00` | Rolling window of `PerAccountCap`. Must be positive |
+| `Identity__EmailVerification__GlobalHourlyCap` | `50` | Most emails the environment sends per hour. A registration over the cap still answers `202` but stores and sends nothing. Zero or more |
+| `Identity__EmailVerification__GlobalDailyCap` | `200` | Same, per day. Zero or more |
+| `Notifications__Smtp__Port` | `1025` | SMTP port, 1 to 65535. The launch profiles set `1025` (Mailpit) |
+| `Notifications__Smtp__Security` | `StartTls` | `None`, `StartTls`, or `SslOnConnect`. The launch profiles and the compose file set `None` for Mailpit, which has no TLS |
+| `Notifications__Smtp__UserName` | none | Optional SMTP user name. Leave it unset for no authentication; an empty value can trigger authentication, so the launch profiles do not set it |
+| `Notifications__Smtp__Password` | empty | SMTP password. A secret: User Secrets locally (`Notifications:Smtp:Password`, see [Local secrets](#local-secrets)), Key Vault in Azure; never in `launchSettings.json` |
+| `Notifications__Smtp__SenderName` | `Game Over` | Display name of the sender |
+| `Notifications__Smtp__Timeout` | `00:00:30` | Timeout of each SMTP operation, from `00:00:01` to `00:10:00` |
+
+Emails are queued in memory (capacity 1000; a full queue drops the message and logs a warning) and sent by a background worker with the `Notifications__Smtp__Timeout` SMTP timeout and up to 3 attempts (waits of 1 s and 5 s). Logs carry only the email kind, a message ID, and the SMTP status code.
 
 Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
+
+## Read emails in Mailpit
+
+With the dev stack running and the API configured as above, every email the API sends lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered.
+
+1. Register: `POST http://localhost:5080/api/v1/registrations` with a new email (the Bruno request `Registration/register-parent` does it).
+2. Open the newest message in Mailpit. The verification link looks like `http://localhost:5080/verify-email?token=...&locale=en-US` (`locale` is the registration's language, which the page uses before the browser's); its base is `Identity__EmailVerification__PublicBaseUrl`. The `api` service of the compose file sets it to `http://localhost:5081`, so links from that container point there.
+3. Open the link in a browser and press Confirm. Opening it alone changes nothing; the first Confirm shows the success page, and a second Confirm for the same link shows the invalid-link page.
+
+The language of the email and the page follows the registration's `locale` or the request's `Accept-Language`; the page uses the browser's language. Scenarios: [email-verification.md](test-scenarios/e2e/server/email-verification.md).
 
 ## Local secrets
 

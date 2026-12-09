@@ -19,6 +19,9 @@ public sealed class StartupMigrationTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         foreach (var schema in DatabaseInspector.ModuleSchemas)
-            (await DatabaseInspector.SchemaExists(connectionString, schema, cancellationToken)).ShouldBeFalse(schema);
+        {
+            var exists = await DatabaseInspector.SchemaExists(connectionString, schema, cancellationToken);
+            exists.ShouldBeFalse(schema);
+        }
     }
 }

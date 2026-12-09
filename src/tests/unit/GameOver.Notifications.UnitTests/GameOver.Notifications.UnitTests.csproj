@@ -3,4 +3,8 @@
     <ProjectReference Include="..\..\..\server\modules\notifications\GameOver.Notifications.Domain\GameOver.Notifications.Domain.csproj" />
     <ProjectReference Include="..\..\..\server\modules\notifications\GameOver.Notifications.Application\GameOver.Notifications.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
 </Project>

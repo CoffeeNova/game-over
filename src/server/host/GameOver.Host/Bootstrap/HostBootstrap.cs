@@ -20,6 +20,7 @@ namespace GameOver.Host.Bootstrap;
 internal static class HostBootstrap
 {
     private const string ReadyTag = "ready";
+    private const string HostingDiagnosticsCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
 
     extension(WebApplicationBuilder builder)
     {
@@ -34,6 +35,25 @@ internal static class HostBootstrap
             builder.Configuration.AddEnvironmentVariables("ASPNETCORE_");
             builder.Configuration.AddEnvironmentVariables("DOTNET_");
             builder.Configuration.AddEnvironmentVariables();
+            return builder;
+        }
+
+        // Provider-specific rules outrank provider-less ones, so a setting such as
+        // Logging__Console__LogLevel__Default=Information would re-enable the category; the rule is therefore repeated
+        // for every provider that configuration names. Added last, so it wins ties.
+        public WebApplicationBuilder UseLoggingFilters()
+        {
+            builder.Logging.AddFilter(HostingDiagnosticsCategory, LogLevel.Warning);
+            builder.Services.PostConfigure<LoggerFilterOptions>(options =>
+            {
+                var providers = options
+                    .Rules.Select(rule => rule.ProviderName)
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                foreach (var provider in providers)
+                    options.Rules.Add(new(provider, HostingDiagnosticsCategory, LogLevel.Warning, null));
+            });
             return builder;
         }
     }
@@ -70,11 +90,23 @@ internal static class HostBootstrap
                 .AddNotificationsModule()
                 .AddRealtimeModule();
 
+            services.AddRazorComponents();
+            services.AddLocalization();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();
             services.AddGameOverOpenApi();
             services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
             return services;
+        }
+    }
+
+    extension(IServiceProvider services)
+    {
+        public async Task ValidateStartupOptions(CancellationToken cancellationToken)
+        {
+            var validator = services.GetService<IAsyncStartupValidator>();
+            if (validator is not null)
+                await validator.ValidateAsync(cancellationToken);
         }
     }
 

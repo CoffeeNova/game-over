@@ -12,3 +12,4 @@ AI agent documentation. Start at `/AGENTS.md`.
 | `rules/windows-client.md` | Windows service and agent |
 | `rules/web.md` | Parent web panel |
 | `rules/deploy.md` | Containers, CI, infrastructure |
+| `skills/pr-review/SKILL.md` | Manual PR review (`@pr-review [PR number]`): architecture, rules, naming, performance; posts a COMMENT review after owner approval |

@@ -1,8 +1,13 @@
+using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Identity.Application;
 using GameOver.Identity.Application.Accounts;
+using GameOver.Identity.Domain.Verification;
 using GameOver.Identity.Infrastructure.Accounts;
 using GameOver.Identity.Infrastructure.Persistence;
+using GameOver.Identity.Infrastructure.Verification;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,8 +26,22 @@ public static class IdentityInfrastructureBootstrap
                 .AddUserStore<UnitOfWorkUserStore>()
                 .AddPasswordValidator<PolicyPasswordValidator>();
             services.AddScoped<IParentAccounts, ParentAccounts>();
+            services.AddScoped<IAccountLock, AdvisoryAccountLock>();
+            services.AddScoped<ICleanupJob, IdentityCleanupJob>();
+            AddRepositories(services);
             return services;
         }
+    }
+
+    private static void AddRepositories(IServiceCollection services)
+    {
+        services.AddScoped<IRepository<PendingRegistration>, EfRepository<PendingRegistration, IdentityDbContext>>();
+        services.AddScoped<
+            IReadRepository<PendingRegistration>,
+            EfReadRepository<PendingRegistration, IdentityDbContext>
+        >();
+        services.AddScoped<IRepository<SentEmail>, EfRepository<SentEmail, IdentityDbContext>>();
+        services.AddScoped<IReadRepository<SentEmail>, EfReadRepository<SentEmail, IdentityDbContext>>();
     }
 
     // The product's own validator holds the password rules. Identity's default PasswordValidator still runs, so these

@@ -6,6 +6,8 @@ namespace GameOver.BuildingBlocks.Infrastructure.Persistence;
 
 /// <summary>
 /// Commits one module's <see cref="DbContext"/>, then dispatches the domain events of the saved aggregates.
+/// When a command began an explicit transaction (for example to hold an advisory lock), it is committed too, before
+/// the events are dispatched. An open transaction that is never committed is rolled back when the context is disposed.
 /// </summary>
 public sealed class UnitOfWork<TContext> : IUnitOfWork
     where TContext : DbContext
@@ -27,6 +29,8 @@ public sealed class UnitOfWork<TContext> : IUnitOfWork
             aggregate.ClearDomainEvents();
 
         await _context.SaveChangesAsync(cancellationToken);
+        if (_context.Database.CurrentTransaction is { } transaction)
+            await transaction.CommitAsync(cancellationToken);
 
         // The changes are committed; a request aborted from now on must not skip their side effects.
         foreach (var domainEvent in domainEvents)

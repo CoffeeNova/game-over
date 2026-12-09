@@ -34,6 +34,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
   };
   ```
 - Exceptions are for programmer errors (`ArgumentNullException.ThrowIfNull`), broken invariants, and infrastructure failures. Services do not `catch (Exception)`; the global exception handler logs and returns 500. Catch a specific exception only to turn it into an expected error (for example a unique-key violation into `ConflictError`).
+- Never swallow an exception silently. A `catch` that neither rethrows nor logs is allowed only for an expected exception narrowed by type and a `when` filter (for example `catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)` on shutdown), with a comment saying why nothing is lost. Otherwise log it.
 
 ## Structure
 
@@ -46,6 +47,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Types and members
 
 - Data (DTOs, models, errors, events): `record`, positional when short.
+- A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: fields, constants, constructor, public members, private members.
 
@@ -59,12 +61,20 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement.
 - Performance wins over these limits only when the cost of splitting is measurable: do not allocate in a hot loop or add an extra pass over data just to shorten a method.
 
+## Asynchronous calls
+
+- I/O or waiting (file, network, database, process, stream, delay): call the asynchronous API when one exists (`File.ReadAllTextAsync`, `SaveChangesAsync`, `ToListAsync` on an `IQueryable`, `Task.Delay`, `Process.WaitForExitAsync`) and pass the `CancellationToken`. Not the synchronous counterpart.
+- Never block on a task: no `.Result`, `.Wait()`, or `GetAwaiter().GetResult()`.
+- Exception: code that cannot be asynchronous (constructors, `Dispose`, synchronous framework callbacks such as EF model configuration or options validation). Keep the synchronous call there.
+- Do not wrap an `await` in parentheses to use a member of its result (`(await GetUser()).Name`, `(await Register()).Dispose()`). Assign the result to a local and use the local on the next line; for a disposable result use `using var`. This includes access through a cast or `!` (`(await Find())!.Id`); a cast or `!` alone with no member after it (`return (await Find())!;`) stays as it is.
+
 ## Comments
 
 - Code says what it does; a comment never repeats it. Readers (people and AI agents) read the code.
 - Write a comment only to say what the code cannot: why this solution was chosen when changing it would cause a bug (`// \z, not $: in .NET, $ also matches before a final newline.`), a contract or invariant set outside the code (public error codes, output order that snapshots depend on), or what a block does when that is hard to see from the code on one screen.
 - No XML documentation on `private` or `internal` members and types. Document a `public` member only when its name and signature leave its behavior unclear (units, null meaning, side effects, thrown exceptions). Most do not need it.
 - A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
+- A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
 
@@ -81,6 +91,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Place the constant at the narrowest level that covers every use: `private const` when one class uses it; on the type it describes when it is a property of that type (`FontWeightValue.Min`); an `internal static class` named after the concept (`ThemeFile`, `ShadowProperties`, `ThemeErrorCodes`) in the folder of the code that owns it when several classes of the project use it. `public` only when it is part of the public surface (see Structure).
 - Group related constants in one static class. When code checks membership, expose the group as a read-only collection next to the constants (`GenericFontFamilies.All`), not as a copy in the consumer.
 - Build derived text (usage strings, error messages, references) from the constants with interpolation, so it cannot drift from the values.
+- Empty string: `string.Empty`, not `""`. Keep `""` only where a constant is required and `string.Empty` does not compile: attribute arguments (`[TestCase("")]`), `const` values, default parameter values, and patterns.
 - Keep a literal when it is used once and its meaning is obvious at the call site: well-known vocabulary written by a single serializer (JSON Schema keywords, XAML element names), lookup tables in a `switch` expression, format strings, log message templates.
 - Tests assert contract values (error codes, generated output, CLI arguments) with literals, not with the production constants, so a wrong constant fails a test.
 

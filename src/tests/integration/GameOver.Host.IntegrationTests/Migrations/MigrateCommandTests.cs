@@ -39,7 +39,8 @@ public sealed class MigrateCommandTests
 
         // Assert
         second.ExitCode.ShouldBe(0, second.Output);
-        (await AllMigrationIds(connectionString)).ShouldBe(before);
+        var after = await AllMigrationIds(connectionString);
+        after.ShouldBe(before);
     }
 
     [Test]
@@ -80,7 +81,10 @@ public sealed class MigrateCommandTests
         result.ExitCode.ShouldBe(2, result.Output);
         result.Output.ShouldContain("migrat");
         foreach (var schema in DatabaseInspector.ModuleSchemas)
-            (await DatabaseInspector.SchemaExists(connectionString, schema, CancellationToken)).ShouldBeFalse(schema);
+        {
+            var exists = await DatabaseInspector.SchemaExists(connectionString, schema, CancellationToken);
+            exists.ShouldBeFalse(schema);
+        }
     }
 
     private static async Task<List<string>> AllMigrationIds(string connectionString)
