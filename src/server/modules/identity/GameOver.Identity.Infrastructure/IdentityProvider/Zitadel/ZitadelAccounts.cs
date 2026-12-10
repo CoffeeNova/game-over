@@ -52,7 +52,13 @@ internal sealed class ZitadelAccounts : IIdentityProviderAccounts
             foreach (var session in sessions)
                 await DeleteSession(session, cancellationToken);
         }
-        throw new InvalidOperationException("Identity provider session search exceeded the maximum number of rounds.");
+        var remaining = await SearchSessions(account.Subject, cancellationToken);
+        if (remaining.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "Identity provider session search exceeded the maximum number of rounds."
+            );
+        }
     }
 
     internal static void EnsureSuccess(HttpResponseMessage response)

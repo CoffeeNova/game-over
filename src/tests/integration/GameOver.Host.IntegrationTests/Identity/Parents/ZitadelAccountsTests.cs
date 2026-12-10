@@ -231,10 +231,26 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
-    public async Task EndSessions_Throws_WhenSessionsRemainForTenRounds()
+    public async Task EndSessions_Succeeds_WhenTenthBatchWasLast()
     {
         // Arrange
         for (var round = 0; round < 10; round++)
+            _handler.SessionBatches.Enqueue([Guid.NewGuid().ToString()]);
+        _handler.SessionBatches.Enqueue([]);
+
+        // Act
+        await _accounts.EndSessions(new ProviderAccount(Authority, _subject), Cancellation);
+
+        // Assert
+        _handler.Requests.Count(item => item.Path == "/v2/sessions/search").ShouldBe(11);
+        _handler.Requests.Count(item => item.Method == HttpMethod.Delete).ShouldBe(10);
+    }
+
+    [Test]
+    public async Task EndSessions_Throws_WhenSessionsRemainAfterTenRounds()
+    {
+        // Arrange
+        for (var round = 0; round < 11; round++)
             _handler.SessionBatches.Enqueue([Guid.NewGuid().ToString()]);
 
         // Act
@@ -244,7 +260,8 @@ public sealed class ZitadelAccountsTests
 
         // Assert
         error.Message.ShouldNotContain(_subject);
-        _handler.Requests.Count(item => item.Path == "/v2/sessions/search").ShouldBe(10);
+        _handler.Requests.Count(item => item.Path == "/v2/sessions/search").ShouldBe(11);
+        _handler.Requests.Count(item => item.Method == HttpMethod.Delete).ShouldBe(10);
     }
 
     [Test]

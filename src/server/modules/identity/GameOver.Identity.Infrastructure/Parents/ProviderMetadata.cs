@@ -15,9 +15,10 @@ public sealed class ProviderMetadata
     )
     {
         var authority = options.Value.Authority.AbsoluteUri.TrimEnd('/');
+        RequireHttps = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
         var documentRetriever = new HttpDocumentRetriever(clients.CreateClient(IdentityProviderHttpClient.Name))
         {
-            RequireHttps = !environment.IsDevelopment() && !environment.IsEnvironment("Testing"),
+            RequireHttps = RequireHttps,
         };
         Manager = new ConfigurationManager<OpenIdConnectConfiguration>(
             $"{authority}/.well-known/openid-configuration",
@@ -27,4 +28,6 @@ public sealed class ProviderMetadata
     }
 
     public IConfigurationManager<OpenIdConnectConfiguration> Manager { get; }
+
+    internal bool RequireHttps { get; }
 }

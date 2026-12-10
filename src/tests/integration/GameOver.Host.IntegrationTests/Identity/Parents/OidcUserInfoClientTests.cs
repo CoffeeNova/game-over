@@ -119,6 +119,55 @@ public sealed class OidcUserInfoClientTests
         exception.Message.ShouldNotContain(_token);
     }
 
+    [TestCase("Production")]
+    [TestCase("Staging")]
+    public async Task Get_ThrowsWithoutSending_WhenUserInfoUsesHttpOutsideLocalEnvironments(string environment)
+    {
+        // Arrange
+        _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
+        await using var factory = new GameOverFactory(
+            PostgresFixture.ConnectionString,
+            services =>
+                services
+                    .AddHttpClient(IdentityProviderHttpClient.Name)
+                    .ConfigurePrimaryHttpMessageHandler(() => _handler),
+            environmentName: environment
+        );
+        var client = factory.Services.GetRequiredService<IUserInfoClient>();
+
+        // Act
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            client.GetUserInfo(_token, _expiresAt, CancellationToken.None)
+        );
+
+        // Assert
+        _handler.UserInfoCalls.ShouldBe(0);
+    }
+
+    [TestCase("Development")]
+    [TestCase("Testing")]
+    public async Task Get_SendsRequest_WhenUserInfoUsesHttpInLocalEnvironment(string environment)
+    {
+        // Arrange
+        _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
+        await using var factory = new GameOverFactory(
+            PostgresFixture.ConnectionString,
+            services =>
+                services
+                    .AddHttpClient(IdentityProviderHttpClient.Name)
+                    .ConfigurePrimaryHttpMessageHandler(() => _handler),
+            environmentName: environment
+        );
+        var client = factory.Services.GetRequiredService<IUserInfoClient>();
+
+        // Act
+        var result = await client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Assert
+        result.Subject.ShouldBe(_subject);
+        _handler.UserInfoCalls.ShouldBe(1);
+    }
+
     private sealed class UserInfoHandler : HttpMessageHandler
     {
         private readonly string _subject;
@@ -130,6 +179,8 @@ public sealed class OidcUserInfoClientTests
         public UserInfoHandler(string subject) => _subject = subject;
 
         public bool? Verified { get; set; }
+
+        public string UserInfoEndpoint { get; set; } = "https://issuer.test/userinfo";
 
         public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
 
@@ -162,12 +213,12 @@ public sealed class OidcUserInfoClientTests
             throw new InvalidOperationException("Unexpected test provider request.");
         }
 
-        private static object Discovery() =>
+        private object Discovery() =>
             new
             {
                 issuer = "https://issuer.test",
                 jwks_uri = "https://issuer.test/keys",
-                userinfo_endpoint = "https://issuer.test/userinfo",
+                userinfo_endpoint = UserInfoEndpoint,
             };
 
         private HttpResponseMessage UserInfo(HttpRequestMessage request)

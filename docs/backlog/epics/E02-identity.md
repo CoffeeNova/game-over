@@ -24,6 +24,8 @@ Notes on E02-F02 rate limiting (owner decision of 2026-12-07): E02-F01-S02 limit
 
 Notes on E02-F04 (from E02-F01-S02): linking an external login to an unverified account must mark the email verified (the provider reports a verified matching email), so the cleanup job never deletes an account that has an external login. Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md).
 
+Follow-up blocking E02-F06 and any other caller of `IIdentityProviderAccounts.EndSessions`: investigate and resolve session revocation consistency before shipping a caller. Zitadel's [session search](https://github.com/zitadel/zitadel/blob/v4.22.0/internal/query/session.go) reads a projection, and [projections can lag](https://zitadel.com/docs/concepts/eventstore/implementation); an empty search can therefore miss a recently created session. Establish the provider guarantees, agree a design with the owner, and verify it against the real provider. The current adapter has no production callers.
+
 ## Stories
 
 ### E02-F05-S01 OpenIddict flows spike

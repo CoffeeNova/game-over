@@ -61,6 +61,11 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
     private async Task<UserInfo> Fetch(string accessToken, CancellationToken cancellationToken)
     {
         var configuration = await _metadata.Manager.GetConfigurationAsync(cancellationToken);
+        var isHttps =
+            Uri.TryCreate(configuration.UserInfoEndpoint, UriKind.Absolute, out var endpoint)
+            && endpoint.Scheme == Uri.UriSchemeHttps;
+        if (_metadata.RequireHttps && !isHttps)
+            throw new InvalidOperationException("The identity provider userinfo endpoint must use HTTPS.");
         using var request = new HttpRequestMessage(HttpMethod.Get, configuration.UserInfoEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         var client = _clients.CreateClient(IdentityProviderHttpClient.Name);
