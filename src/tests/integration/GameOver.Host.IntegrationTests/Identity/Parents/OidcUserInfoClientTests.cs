@@ -1,0 +1,190 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using GameOver.Identity.Application.Parents.IdentifyParent;
+using GameOver.Identity.Infrastructure.Parents;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GameOver.Host.IntegrationTests.Identity.Parents;
+
+public sealed class OidcUserInfoClientTests
+{
+    private static readonly DateTimeOffset _expiresAt = new(2099, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private readonly string _subject = Guid.NewGuid().ToString();
+    private readonly string _token = Guid.NewGuid().ToString();
+    private UserInfoHandler _handler = null!;
+    private GameOverFactory _factory = null!;
+    private IUserInfoClient _client = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _handler = new UserInfoHandler(_subject);
+        _factory = new GameOverFactory(PostgresFixture.ConnectionString, services =>
+            services.AddHttpClient(IdentityProviderHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => _handler)
+        );
+        _client = _factory.Services.GetRequiredService<IUserInfoClient>();
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _factory.DisposeAsync();
+        _handler.Dispose();
+    }
+
+    [Test]
+    public async Task Get_ReadsSubjectAndFlag_WhenProviderAnswers()
+    {
+        // Arrange
+        _handler.Verified = true;
+
+        // Act
+        var result = await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Assert
+        result.Subject.ShouldBe(_subject);
+        result.EmailVerified.ShouldBe(true);
+    }
+
+    [Test]
+    public async Task Get_ReturnsNullFlag_WhenClaimIsAbsent()
+    {
+        // Arrange
+        _handler.Verified = null;
+
+        // Act
+        var result = await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Assert
+        result.EmailVerified.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_CallsProviderOnce_WhenSameTokenIsUsedTwice()
+    {
+        // Arrange
+        await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Act
+        await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Assert
+        _handler.UserInfoCalls.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Get_CallsProviderOnce_WhenSameTokenIsUsedConcurrently()
+    {
+        // Arrange
+        _handler.BlockUserInfo();
+        var first = _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+        await _handler.UserInfoStarted;
+
+        // Act
+        var second = _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+        _handler.ReleaseUserInfo();
+        await Task.WhenAll(first, second);
+
+        // Assert
+        _handler.UserInfoCalls.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Get_CallsAgain_WhenTokenDiffers()
+    {
+        // Arrange
+        await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Act
+        await _client.GetUserInfo(Guid.NewGuid().ToString(), _expiresAt, CancellationToken.None);
+
+        // Assert
+        _handler.UserInfoCalls.ShouldBe(2);
+    }
+
+    [TestCase(HttpStatusCode.Unauthorized)]
+    [TestCase(HttpStatusCode.InternalServerError)]
+    public async Task Get_Throws_WhenProviderAnswersError(HttpStatusCode status)
+    {
+        // Arrange
+        _handler.UserInfoStatus = status;
+
+        // Act
+        var exception = await Should.ThrowAsync<HttpRequestException>(() =>
+            _client.GetUserInfo(_token, _expiresAt, CancellationToken.None)
+        );
+
+        // Assert
+        exception.Message.ShouldNotContain(_token);
+    }
+
+    private sealed class UserInfoHandler : HttpMessageHandler
+    {
+        private readonly string _subject;
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool _blocked;
+        private int _userInfoCalls;
+
+        public UserInfoHandler(string subject) => _subject = subject;
+
+        public bool? Verified { get; set; }
+
+        public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
+
+        public int UserInfoCalls => _userInfoCalls;
+
+        public Task UserInfoStarted => _started.Task;
+
+        public void BlockUserInfo() => _blocked = true;
+
+        public void ReleaseUserInfo() => _release.SetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/.well-known/openid-configuration")
+                return Json(Discovery());
+            if (path == "/keys")
+                return Json(new { keys = Array.Empty<object>() });
+            if (path == "/userinfo")
+            {
+                var response = UserInfo(request);
+                _started.TrySetResult();
+                if (_blocked)
+                    await _release.Task.WaitAsync(cancellationToken);
+                return response;
+            }
+            throw new InvalidOperationException("Unexpected test provider request.");
+        }
+
+        private static object Discovery() =>
+            new
+            {
+                issuer = "https://issuer.test",
+                jwks_uri = "https://issuer.test/keys",
+                userinfo_endpoint = "https://issuer.test/userinfo",
+            };
+
+        private HttpResponseMessage UserInfo(HttpRequestMessage request)
+        {
+            request.Headers.Authorization.ShouldNotBeNull().Scheme.ShouldBe("Bearer");
+            Interlocked.Increment(ref _userInfoCalls);
+            if (UserInfoStatus != HttpStatusCode.OK)
+                return new HttpResponseMessage(UserInfoStatus);
+            if (Verified is null)
+                return Json(new { sub = _subject });
+            return Json(new { sub = _subject, email_verified = Verified });
+        }
+
+        private static HttpResponseMessage Json(object value) =>
+            new(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json"),
+            };
+    }
+}

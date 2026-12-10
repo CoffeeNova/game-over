@@ -5,6 +5,7 @@ using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Identity.Application;
 using GameOver.Identity.Application.Accounts;
 using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.Parents.IdentifyParent;
 using GameOver.Identity.Domain.Verification;
 using GameOver.Identity.Infrastructure.Accounts;
 using GameOver.Identity.Infrastructure.Parents;
@@ -31,6 +32,10 @@ public static class IdentityInfrastructureBootstrap
             services.AddScoped<IParentLogins, ParentLogins>();
             services.AddScoped<IAccountLock, AdvisoryAccountLock>();
             services.AddScoped<ICleanupJob, IdentityCleanupJob>();
+            services.AddHttpClient(IdentityProviderHttpClient.Name);
+            services.AddMemoryCache();
+            services.AddSingleton<ProviderMetadata>();
+            services.AddSingleton<IUserInfoClient, OidcUserInfoClient>();
             AddRepositories(services);
             return services;
         }
