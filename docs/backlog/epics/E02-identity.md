@@ -174,7 +174,7 @@ Notes: spike setup and numbers in ADR-0024. A date-time value in a compose `envi
 - Not covered: the 14-day refresh idle lifetime is set but not observed; Login V2 pages in other languages were not reviewed.
 
 ### E02-F05-S06 API accepts parent tokens
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S02
+Milestone: M1 | Status: Done | Depends on: E02-F05-S02
 
 The API as an OAuth resource server for parents, provider-neutral ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
@@ -188,6 +188,8 @@ Acceptance criteria:
 - Cleanup does not delete accounts with an external login (test). Logs carry the parent ID only, never provider subjects, email, names, or tokens (log assertion tests).
 
 Notes: [design](../../superpowers/specs/2026-12-10-parent-tokens-design.md) and [plan](../../superpowers/plans/2026-12-10-parent-tokens.md); the owner chose explicit account creation and a userinfo cache lifetime through expiration plus JWT clock skew. Replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
+
+Gates: CSharpier, full solution build, server and Windows tests, architecture tests, inspection, and the CI NuGet license check passed. The owner accepted a runtime warning about the missing host `wwwroot` during OpenAPI generation; MSBuild reported no warnings or errors. Real-provider e2e scenarios remain for E15. The session revocation consistency follow-up above blocks any caller of `EndSessions`.
 
 ### E02-F01-S06 Switch off the built-in registration
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
