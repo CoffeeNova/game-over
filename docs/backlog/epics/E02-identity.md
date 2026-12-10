@@ -147,7 +147,7 @@ Acceptance criteria:
 - It follows the same conflict handling as the confirm page, including what E02-F01-S04 defines, so the endpoint is no way around it (tested).
 
 ### E02-F05-S02 Identity provider in local development
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S05
+Milestone: M1 | Status: In progress | Depends on: E02-F05-S05
 
 Zitadel as the identity provider for parents and devices in the dev compose, configured to the baseline of [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md).
 
@@ -161,6 +161,15 @@ Acceptance criteria:
 - [Local development](../../operations/local-development.md) documents starting Zitadel, the bootstrap, and the settings table. Local admin credentials come from User Secrets or an untracked `.env`, never from the repository.
 
 Notes: spike setup and numbers in ADR-0024. A date-time value in a compose `environment` entry must be quoted, or YAML turns it into a timestamp that Zitadel cannot parse (the first-instance PAT expiry in the spike).
+- Setup and settings: [local development](../../operations/local-development.md#identity-provider). E2E scenarios: [server/identity-provider.md](../../operations/test-scenarios/e2e/server/identity-provider.md) (`SRV-IDP-01` to `SRV-IDP-04`; 01 to 03 are automated by E02-F02-S01).
+- Images: Zitadel and Login V2 v4.22.0, Traefik v3.8.1 (MIT, owner decision of 2026-12-10: the proxy of the spike), all pinned by digest. Zitadel runs as `zitadel` (uid 1000), Login V2 as `nextjs`, Traefik as uid 65532 with a file provider passed as a compose `configs` content (no bind mount, so it works with a remote Docker engine such as Docker in WSL over TCP). A one-shot `zitadel-bootstrap-volume` runs as root with only `CHOWN` and `FOWNER` and no network to hand the token volumes to uid 1000, because the Zitadel image has no directory its user can write. The instance owner's token is in the volume `zitadel-admin`, which Login V2 does not mount.
+- Bootstrap: the C# file-based app `build/scripts/zitadel-bootstrap.cs` (`init` creates the untracked `deploy/compose/.env` with the masterkey, the console admin password, and the Login V2 cookie secret; `apply` configures the instance through the management and admin APIs v1 with the instance owner's token and changes only what differs). Owner decisions of 2026-12-10: `.env` is required for every compose command; panel host at `http://localhost:5090`; User Secrets keys `IdentityProvider:*` (ID `gameover-host`) and `Oidc:*` (new ID `gameover-web-host`); password complexity at least 8 characters with a digit.
+- Service account `gameover-api`: role `ORG_USER_MANAGER` in the organization `GameOver`, which grants `user.write`, `user.delete`, and `session.delete` ([role mapping](https://github.com/zitadel/zitadel/blob/v4.22.0/cmd/defaults.yaml#L2024-L2043)); verified: its token reads the organization's users and projects, and the admin API answers `403`.
+- Login V2 registration cannot do without first and last name: both are required in the v4.22.0 [registration form](https://github.com/zitadel/zitadel/blob/v4.22.0/apps/login/src/components/register-form.tsx#L122-L140); recorded in [security-and-privacy](../../architecture/security-and-privacy.md) section 7 and ADR-0024.
+- Languages: Login V2 offers all seven product languages, with Zitadel's tags `en`, `ru`, `es`, `pt`, `zh`, `it`, `fr` (`pt` for `pt-BR`, `zh` Simplified for `zh-Hans`); none is missing. The language menu shows exactly these seven.
+- Verified on 2026-12-10 against the dev compose (Docker Engine 29.4.2, Compose 5.1.3): `SRV-IDP-01` (code required after registration, a wrong code refused, the right code redirects with `code`), `SRV-IDP-02` (password posts `200`, `429`, then `200` after 10 seconds), `SRV-IDP-03` (`403`), `SRV-IDP-04` (second `apply` all `unchanged`, User Secrets byte-identical; a removed secret or key is regenerated and the old key removed); access tokens of `web-panel` and of machine users live 900 seconds and carry the project ID in `aud`; refresh tokens rotate and the old one is refused; a reused code is refused; userinfo reports `email_verified`; an unknown login name leads to the password page; Zitadel, Login V2, and the proxy are healthy about 70 seconds after Zitadel starts on an empty database and survive `down` and `up` without `-v`.
+- Compose 5.1.3: with the slower identity stack, `up --wait` failed whenever `migrate` exited during the wait (exit 1 with `container ... migrate exited (0)`), and `docker compose wait migrate` finds no exited container. `mailpit` now depends on `migrate` completing successfully, so `up --wait` returns 0 after the migrations and fails when `migrate` fails; the docs no longer use `wait migrate`.
+- Not covered: the 14-day refresh idle lifetime is set but not observed; Login V2 pages in other languages were not reviewed.
 
 ### E02-F05-S06 API accepts parent tokens
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02

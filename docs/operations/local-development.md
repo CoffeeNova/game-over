@@ -10,24 +10,33 @@ Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architectur
 
 | Service | Address | Purpose |
 |---|---|---|
-| PostgreSQL 18 | `localhost:5432`, database `gameover`, user `postgres`, no password (trust authentication) | Application database |
+| PostgreSQL 18 | `localhost:5432`, database `gameover`, user `postgres`, no password (trust authentication) | Application database; also holds Zitadel's database `zitadel` |
 | Mailpit | SMTP `localhost:1025`, web UI [http://localhost:8025](http://localhost:8025) | Mail catcher: accepts every email and shows it in the UI; nothing is delivered |
 | `migrate` | none | One-shot: applies the migrations of all modules on every `up`, then exits |
 | `api` (profile `api`) | [http://localhost:5081](http://localhost:5081) | The API image of your working tree, to check the image itself; starts after `migrate` succeeded |
+| `identity-proxy` (Traefik) | [http://localhost:8080](http://localhost:8080) | Reverse proxy in front of Zitadel and Login V2; the only published port of the identity provider. See [Identity provider](#identity-provider) |
+| `zitadel` | through the proxy, console [http://localhost:8080/ui/console](http://localhost:8080/ui/console) | Parent and device identity provider ([ADR-0024](../architecture/decisions/0024-external-identity-provider.md)) |
+| `zitadel-login` | through the proxy, [http://localhost:8080/ui/v2/login](http://localhost:8080/ui/v2/login) | Zitadel's Login V2: sign-in and registration pages |
+| `zitadel-bootstrap-volume` | none | One-shot: hands the token volumes to the Zitadel user, then exits |
+
+Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file):
+
+```
+dotnet run ../build/scripts/zitadel-bootstrap.cs -- init
+```
 
 ```
 docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait --build    # start, rebuild the API image
-docker compose -f deploy/compose/docker-compose.dev.yml wait migrate            # block until migrations are applied
 docker compose -f deploy/compose/docker-compose.dev.yml --profile api up -d --wait --build    # also run the API container
 docker compose -f deploy/compose/docker-compose.dev.yml --profile api down      # stop, keep data
 docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v   # stop and delete data
 ```
 
-`--wait` does not wait for `migrate` to finish (a running container without a health check counts as ready), so run `wait migrate` before using the database; it exits with the exit code of `migrate`. The first `--build` takes about a minute; later builds reuse the Docker layer cache. Drop `--build` to start with the image built last time.
+`--wait` returns once the migrations are applied and Zitadel, Login V2, and the proxy are healthy: about a minute on the first start, while Zitadel creates its database. `mailpit` starts only after `migrate` succeeded, so a failed `migrate` makes `up` fail with `service "migrate" didn't complete successfully` (`docker compose -f deploy/compose/docker-compose.dev.yml logs migrate` shows why). Without that dependency, Docker Compose 5.1 reports an error when `migrate` exits while `--wait` still waits for other services, and `docker compose wait migrate` finds no container once it has exited. The first `--build` takes about a minute; later builds reuse the Docker layer cache. Drop `--build` to start with the image built last time. Every `docker compose` command for this file, `down` included, needs `deploy/compose/.env`.
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
-If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack and `wait migrate` as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.users;`.
+If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.users;`.
 
 ## Apply migrations
 
@@ -130,6 +139,54 @@ With the dev stack running and the API configured as above, every email the API 
 3. Open the link in a browser and press Confirm. Opening it alone changes nothing; the first Confirm shows the success page, and a second Confirm for the same link shows the invalid-link page.
 
 The language of the email and the page follows the registration's `locale` or the request's `Accept-Language`; the page uses the browser's language. Scenarios: [email-verification.md](test-scenarios/e2e/server/email-verification.md).
+
+## Identity provider
+
+Parents and devices sign in with Zitadel ([ADR-0024](../architecture/decisions/0024-external-identity-provider.md)). The dev compose runs Zitadel v4.22.0, its Login V2, and a Traefik proxy; only the proxy is published, on `127.0.0.1:8080`, and Zitadel's external address is `http://localhost:8080`. Zitadel keeps all its state in the database `zitadel` of the `postgres` service, so `down -v` resets it together with the application data.
+
+### Set up
+
+From `src/`, with Docker running:
+
+1. `dotnet run ../build/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
+2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
+3. `dotnet run ../build/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
+
+`apply` sets:
+
+- Instance: access tokens 15 minutes, refresh tokens 14 days idle, lockout off, "Ignore unknown usernames" on, password complexity (at least 8 characters with a digit; the product policy cannot be expressed in Zitadel), SMTP to Mailpit (`mailpit:1025`, sender `no-reply@gameover.local`), allowed languages `en`, `ru`, `es`, `pt`, `zh`, `it`, `fr` with `en` as default. Zitadel has no regional tags: `pt` is used for `pt-BR` and `zh` (Simplified Chinese) for `zh-Hans`.
+- Project `GameOver`; its ID is the API audience. A parent or device token carries it in `aud` when the client asks for the scope `urn:zitadel:iam:org:project:id:<project ID>:aud`.
+- Confidential client `web-panel` of the panel host: authorization code with PKCE (the client sends `S256`), client secret by HTTP Basic, refresh tokens, JWT access tokens, redirect URI `http://localhost:5090/signin-oidc`, post-logout redirect URI `http://localhost:5090/signout-callback-oidc`. Dev mode is on because the URIs use `http`.
+- Machine user `gameover-api` for the API's calls to the management API, with the role `ORG_USER_MANAGER` in the organization `GameOver` only (create, change, and delete users, their keys and metadata, and end their sessions) and one JSON key. Keys other than the one in User Secrets are removed.
+
+### Generated values in User Secrets
+
+`apply` writes these with `dotnet user-secrets set ... --id <id>` ([Local secrets](#local-secrets)). It keeps a stored client secret or key that still matches Zitadel, and creates a new one only when it is missing: delete the entry and run `apply` again to rotate it.
+
+| User Secrets ID | Key | Value |
+|---|---|---|
+| `gameover-host` (API) | `IdentityProvider:Authority` | `http://localhost:8080` |
+| `gameover-host` | `IdentityProvider:Audience` | ID of the project `GameOver` |
+| `gameover-host` | `IdentityProvider:Management:ServiceAccountKey` | JSON key of the machine user `gameover-api` (secret) |
+| `gameover-web-host` (panel host) | `Oidc:Authority` | `http://localhost:8080` |
+| `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver` |
+| `gameover-web-host` | `Oidc:ClientId` | Client ID of `web-panel` |
+| `gameover-web-host` | `Oidc:ClientSecret` | Client secret of `web-panel` (secret) |
+
+The API and the panel host do not read these keys yet; E02-F05-S06 and E09-F11-S01 bind them.
+
+### Use
+
+- Console: [http://localhost:8080/ui/console](http://localhost:8080/ui/console), user `admin@gameover.localhost`, password `ZITADEL_ADMIN_PASSWORD` from `deploy/compose/.env`.
+- Registration and sign-in run on Login V2. Registration asks for first and last name (required by Login V2 v4.22.0, no setting turns it off), then sends a verification code to Mailpit; sign-in continues only after the code is entered.
+- The proxy allows 1 request per 10 seconds per client IP on every password step (`POST` to a Login V2 page with `password` in its path, and the Session API) and answers `429` beyond it; wait 10 seconds between password attempts. `/ui/login` (Login V1) answers `403`. Scenarios: [identity-provider.md](test-scenarios/e2e/server/identity-provider.md).
+- Healthchecks run every 60 seconds, and every 5 seconds until a container is healthy ([ADR-0024](../architecture/decisions/0024-external-identity-provider.md): each Zitadel check starts the whole binary).
+
+### Troubleshooting
+
+- `required variable ZITADEL_MASTERKEY is missing a value`: run the `init` step.
+- Never change `ZITADEL_MASTERKEY` while Zitadel's data exists: Zitadel cannot read its encrypted secrets with another key. If `.env` was lost, run `down -v` and set up again; that also deletes the application data.
+- `apply` fails with `docker exited with 1`: the stack is not running, or it was started from another directory with another project name.
 
 ## Local secrets
 

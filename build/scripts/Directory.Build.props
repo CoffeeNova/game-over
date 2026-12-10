@@ -1,0 +1,11 @@
+<Project>
+  <!-- File-based apps (dotnet run <file>.cs). The .NET workspace settings in src/ do not reach this folder. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NuGet looks for its config from the script folder upward and would miss src/nuget.config. -->
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)../../src/nuget.config</RestoreConfigFile>
+  </PropertyGroup>
+</Project>
