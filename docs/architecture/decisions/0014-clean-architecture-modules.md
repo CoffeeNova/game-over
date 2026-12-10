@@ -183,6 +183,7 @@ Architecture tests (E01-F01-S04) fail when:
 - `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, Mediator, or any other module.
 - `Application` references EF Core, Npgsql, ASP.NET Core, or another module's `Domain`, `Application`, `Infrastructure`, or `Api`.
 - `Api` uses `Infrastructure` types (its module's or `GameOver.BuildingBlocks.Infrastructure`) outside its `Bootstrap` namespace.
+- A type outside a `*.Zitadel` namespace or module `Infrastructure.Bootstrap` depends on a type in a `*.Zitadel` namespace.
 - A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
 - A module layer references a building block of a more outer layer, or a building block references a module.
 - Any server code, in any namespace, calls `IgnoreQueryFilters`.
