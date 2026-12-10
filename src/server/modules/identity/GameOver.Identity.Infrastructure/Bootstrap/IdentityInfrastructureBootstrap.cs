@@ -6,13 +6,16 @@ using GameOver.Identity.Application;
 using GameOver.Identity.Application.Accounts;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.IdentifyParent;
+using GameOver.Identity.Application.Parents.Provider;
 using GameOver.Identity.Domain.Verification;
 using GameOver.Identity.Infrastructure.Accounts;
+using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 using GameOver.Identity.Infrastructure.Parents;
 using GameOver.Identity.Infrastructure.Persistence;
 using GameOver.Identity.Infrastructure.Verification;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Infrastructure.Bootstrap;
 
@@ -32,10 +35,13 @@ public static class IdentityInfrastructureBootstrap
             services.AddScoped<IParentLogins, ParentLogins>();
             services.AddScoped<IAccountLock, AdvisoryAccountLock>();
             services.AddScoped<ICleanupJob, IdentityCleanupJob>();
-            services.AddHttpClient(IdentityProviderHttpClient.Name);
+            services.AddHttpClient(IdentityProviderHttpClient.Name).RemoveAllLoggers();
             services.AddMemoryCache();
             services.AddSingleton<ProviderMetadata>();
             services.AddSingleton<IUserInfoClient, OidcUserInfoClient>();
+            services.AddSingleton<IValidateOptions<IdentityProviderOptions>, ZitadelKeyValidator>();
+            services.AddSingleton<ZitadelManagementTokens>();
+            services.AddSingleton<IIdentityProviderAccounts, ZitadelAccounts>();
             AddRepositories(services);
             return services;
         }
