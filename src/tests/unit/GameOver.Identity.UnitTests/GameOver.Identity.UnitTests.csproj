@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\server\modules\identity\GameOver.Identity.Domain\GameOver.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\..\server\modules\identity\GameOver.Identity.Application\GameOver.Identity.Application.csproj" />
+    <ProjectReference Include="..\..\..\server\modules\identity\GameOver.Identity.Contracts\GameOver.Identity.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />

@@ -4,8 +4,10 @@ using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Identity.Application;
 using GameOver.Identity.Application.Accounts;
+using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Domain.Verification;
 using GameOver.Identity.Infrastructure.Accounts;
+using GameOver.Identity.Infrastructure.Parents;
 using GameOver.Identity.Infrastructure.Persistence;
 using GameOver.Identity.Infrastructure.Verification;
 using Microsoft.AspNetCore.Identity;
@@ -26,6 +28,7 @@ public static class IdentityInfrastructureBootstrap
                 .AddUserStore<UnitOfWorkUserStore>()
                 .AddPasswordValidator<PolicyPasswordValidator>();
             services.AddScoped<IParentAccounts, ParentAccounts>();
+            services.AddScoped<IParentLogins, ParentLogins>();
             services.AddScoped<IAccountLock, AdvisoryAccountLock>();
             services.AddScoped<ICleanupJob, IdentityCleanupJob>();
             AddRepositories(services);
