@@ -30,6 +30,14 @@ public sealed class IdentityCleanupJobTests
         WHERE user_id IN (SELECT id FROM identity.users WHERE email = @email)
         """;
     private const string TakeAccountLock = "SELECT pg_advisory_xact_lock(hashtextextended(@email, 0))";
+    private const string InsertExternalAccount = """
+        INSERT INTO identity.users
+            (id, email, user_name, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled,
+             access_failed_count, created_at)
+        VALUES (@id, @email, @email, false, false, false, false, 0, @created_at);
+        INSERT INTO identity.user_logins (login_provider, provider_key, user_id)
+        VALUES (@issuer, @subject, @id)
+        """;
     private const int Iterations = 20;
     private const int RegistrationRounds = 15;
 
@@ -97,6 +105,28 @@ public sealed class IdentityCleanupJobTests
         // Assert
         var user = await _database.SingleUser();
         user.EmailConfirmed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Cleanup_KeepsAccount_WhenItHasExternalLogin()
+    {
+        // Arrange
+        var email = $"{Guid.NewGuid():N}@example.invalid";
+        await Execute(
+            InsertExternalAccount,
+            ("id", Guid.NewGuid()),
+            ("email", email),
+            ("created_at", _host.Time.GetUtcNow() - TimeSpan.FromDays(8)),
+            ("issuer", "https://issuer.test"),
+            ("subject", Guid.NewGuid().ToString())
+        );
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var exists = await Exists(email);
+        exists.ShouldBeTrue();
     }
 
     [Test]

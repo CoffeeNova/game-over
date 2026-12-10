@@ -9,7 +9,7 @@ namespace GameOver.Identity.Infrastructure.Verification;
 
 // Plain deletes by age (ADR-0014 allows ExecuteDelete in infrastructure jobs). The unverified account is deleted by
 // a statement that also checks for a valid link, so a confirm racing with this job either verifies the account
-// or finds nothing. Deleting the account cascades to its pending registrations.
+// or finds nothing. Accounts with external logins are retained. Deleting an account cascades to its pending registrations.
 internal sealed class IdentityCleanupJob : ICleanupJob
 {
     // Every try-lock stays held until the batch commits; a PostgreSQL server holds only a limited number of locks.
@@ -76,6 +76,7 @@ internal sealed class IdentityCleanupJob : ICleanupJob
                     WHERE NOT u.email_confirmed AND u.created_at < {createdBefore}
                       AND NOT EXISTS (
                           SELECT 1 FROM identity.pending_registrations AS p WHERE p.user_id = u.id AND p.expires_at > {now})
+                      AND NOT EXISTS (SELECT 1 FROM identity.user_logins AS l WHERE l.user_id = u.id)
                     LIMIT {BatchSize})
                 SELECT c.id AS "Value" FROM candidates AS c
                 WHERE pg_try_advisory_xact_lock(hashtextextended(c.email, 0))
@@ -88,6 +89,7 @@ internal sealed class IdentityCleanupJob : ICleanupJob
             WHERE u.id = ANY({locked}) AND NOT u.email_confirmed AND u.created_at < {createdBefore}
               AND NOT EXISTS (
                   SELECT 1 FROM identity.pending_registrations AS p WHERE p.user_id = u.id AND p.expires_at > {now})
+              AND NOT EXISTS (SELECT 1 FROM identity.user_logins AS l WHERE l.user_id = u.id)
             """,
             cancellationToken
         );
