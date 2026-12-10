@@ -1,6 +1,8 @@
 # ADR-0023: Identity pages rendered on the API
 
-Status: Accepted
+Status: Accepted, applies only to a built-in provider ([ADR-0024](0024-external-identity-provider.md))
+
+While parents sign in with an external provider (ADR-0024), the API renders no identity pages: sign-in, registration, verification, and reset pages are the provider's. The email confirmation page is switched off with the built-in registration (E02-F01-S06). The rules below apply again if a built-in provider is used.
 
 Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md). First page: the email confirmation page of E02-F01-S02.
 

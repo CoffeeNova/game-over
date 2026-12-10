@@ -6,7 +6,7 @@ Architecture: [overview](../../architecture/overview.md) sections 6.1 and 7.
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
-| E03-F01 | Create family | Create a family with name and time zone; creator becomes Owner | MVP | Must | E02-F01 |
+| E03-F01 | Create family | Create a family with name and time zone; creator becomes Owner | MVP | Must | E02-F05 |
 | E03-F02 | Child profiles | Add, rename, change avatar, remove child profiles (display name and avatar only) | MVP | Must | E03-F01 |
 | E03-F03 | Co-parent invitation | Invite by email, accept (single-use token), Admin role; works with email and external login accounts | MVP | Must | E03-F01, E11-F02 |
 | E03-F04 | Member management | Remove an Admin, leave a family, transfer ownership, re-invite for recovery | MVP | Must | E03-F03 |
@@ -17,11 +17,11 @@ Architecture: [overview](../../architecture/overview.md) sections 6.1 and 7.
 ## Stories
 
 ### E03-F01-S01 Create a family
-Milestone: M1 | Status: Todo | Depends on: E02-F01-S02, E03-F01-S02
+Milestone: M1 | Status: Todo | Depends on: E02-F05-S06, E03-F01-S02
 
 Acceptance criteria:
 - A verified parent creates a family with a name (1 to 60 characters) and an IANA time zone; the creator becomes Owner.
-- Unverified parents get 403 (test).
+- Unverified parents get 403 (test). Verified means `email_verified` from the identity provider, exposed by Identity `Contracts` ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 - In the MVP a parent belongs to at most one family; a second create returns 409. The data model allows many memberships for later.
 - `GET` returns the caller's family with members and children.
 
@@ -31,7 +31,7 @@ Milestone: M1 | Status: Todo | Depends on: E01-F01-S02
 The central guard against cross-family access, built before the first family-scoped endpoint.
 
 Acceptance criteria:
-- A request context exposes the caller (parent or device) and its family IDs, resolved from the access token and checked against current membership.
+- A request context exposes the caller (parent or device) and its family IDs, resolved from the access token and checked against current membership. Tokens come from the identity provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)); Identity maps their subject to our parent or device ID. Parent tokens carry no family claim. Device tokens carry the family set at pairing, which is checked against the device registry.
 - EF Core global query filters restrict every family-owned entity to the caller's family; opting out requires an explicit, named method that is covered by an architecture test.
 - A reusable integration test helper runs a request as a member of another family and asserts 404; every family-scoped endpoint added later must use it (documented in `.agents/rules/backend.md`).
 

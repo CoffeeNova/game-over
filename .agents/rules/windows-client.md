@@ -10,6 +10,7 @@ paths: "src/windows/**, src/tests/*/GameOver.Windows.*/**"
 - Time accounting uses `QueryUnbiasedInterruptTime` (monotonic, excludes sleep) plus server time from the last sync. Never use the device wall clock or time zone for limits.
 - Identify users by SID, never by user name.
 - Local state: SQLite in the service's ProgramData folder with an ACL for SYSTEM and Administrators only. Credentials protected with DPAPI machine scope. State protected with HMAC.
+- Device identity ([ADR-0024](../../docs/architecture/decisions/0024-external-identity-provider.md)): the service generates the device's RSA key pair on the PC; the private key never leaves the PC and no code sends or logs it. Tokens come from the identity provider with the JWT profile grant; the provider's endpoint and scopes come from the pairing response or configuration, never hard-coded.
 - Named pipe: explicit ACL; validate the connecting process before trusting messages.
 - Offline-first: every network call may fail; queue and retry with idempotent IDs.
 - P/Invoke: use source-generated `LibraryImport`, check every return value, cover with tests where possible.

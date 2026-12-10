@@ -27,6 +27,12 @@ Prices are pay-as-you-go list prices, region North Europe, retrieved 2026-12-05 
 
 Until prod exists, Game Over costs only the dev line (about $2) plus the free items. Prod is created before the first external family joins.
 
+Identity provider for parents and devices ([ADR-0024](decisions/0024-external-identity-provider.md)): Zitadel runs only in local development for now and adds no Azure cost. Where it runs for `dev` and `prod` is decided in E02-F05-S07, which updates the table above. Numbers for that decision (spike of 2026-12-09, rates above):
+
+- Zitadel Cloud Free: $0 up to 100 daily active users; the paid plan starts at $100/month ([pricing](https://zitadel.com/pricing)). Each PC renews its token all day, so it probably counts as a daily active user too (hypothesis, checked in E02-F05-S07).
+- On the owner's VM: no extra cost. It needs about 250 to 350 MiB of memory and 3 to 4 % of the vCPU when idle (healthchecks every 60 s), on a VM that already shares 1 vCPU and 2 GiB between the owner's workloads and PostgreSQL (section 3).
+- In Container Apps, `dev` and `prod` together: about $2.7 (0.25 vCPU / 0.5 GiB) to $5.4 (0.5 vCPU / 1 GiB) with scale to zero and about 60 active hours in prod (estimate; cold start at sign-in); $7 to $14 with an always-on replica if idle billing applies (hypothesis above); about $41 at 0.5 vCPU / 1 GiB billed as active all month. A separate Login V2 container adds up to the same again. Every Container Apps option exceeds the remaining budget of about $2.
+
 The Container Apps free grants (180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests) are per subscription per month ([billing](https://learn.microsoft.com/en-us/azure/container-apps/billing)) and are counted once, against prod `api`.
 
 Idle pricing hypothesis: a Consumption replica with min replicas above zero is billed at the idle rate ($0.000003 per vCPU-second instead of $0.000024) only while it is not processing any HTTP request, uses under 0.01 vCPU, and receives under 1,000 bytes/s ([billing](https://learn.microsoft.com/en-us/azure/container-apps/billing)). Open WebSocket connections most likely count as requests in progress, so the table assumes active billing all month. If E01-F02-S01 shows idle billing, prod `api` drops to roughly $2-6.

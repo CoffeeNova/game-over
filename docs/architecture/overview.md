@@ -70,13 +70,16 @@ The owner chose A': a managed container platform with revisions and scale to zer
 ```mermaid
 flowchart LR
     Parent[Parent<br/>browser on PC or phone] -->|HTTPS| Web
+    Parent -->|sign-in pages| Idp[Identity provider<br/>Zitadel, hosting decided in E02-F05-S07]
     subgraph Env[Azure Container Apps environment, dev and prod each]
         Web[web app<br/>panel host: SPA files + BFF]
-        Api[api app<br/>ASP.NET Core modular monolith<br/>REST + SignalR + OAuth server]
+        Api[api app<br/>ASP.NET Core modular monolith<br/>REST + SignalR]
         Backup[backup job, prod]
         Cleanup[cleanup job, hourly]
         Web --> Api
     end
+    Web -->|OIDC code + PKCE| Idp
+    Api -.->|signing keys| Idp
     subgraph VM[Owner's VM]
         Db[(PostgreSQL container)]
     end
@@ -95,6 +98,7 @@ flowchart LR
         Svc <-->|named pipe| Agent2
     end
     Svc -->|HTTPS REST + WebSocket| Api
+    Svc -->|JWT profile grant| Idp
 ```
 
 ## 6. Components
@@ -105,7 +109,7 @@ One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15
 
 | Module | Responsibility |
 |---|---|
-| Identity | Parent accounts, email verification, password reset, external login (Google, Microsoft), MFA, OAuth 2.0 / OIDC server (OpenIddict), device credentials ([ADR-0008](decisions/0008-identity-openiddict.md)) |
+| Identity | Our parent and device IDs mapped to subjects of the external identity provider, which handles sign-in, registration, email verification, password reset, external login, MFA, and all token issuance ([ADR-0024](decisions/0024-external-identity-provider.md)). Device identities: machine identities at the provider with key pairs generated on the PCs |
 | Families | Family groups, membership, roles (Owner, Admin), invitations, child profiles |
 | Devices | Device pairing, device registry, Windows account to child mapping, device status, unpairing |
 | Policies | Screen time rules per child, versioning, extra time grants, time requests |
@@ -116,7 +120,7 @@ One ASP.NET Core process (.NET 11, [ADR-0012](decisions/0012-dotnet-11-csharp-15
 
 Cross-module communication is in-process: synchronous calls through interfaces in each module's `Contracts` project, and in-memory integration events. Domain events stay inside their module. The Realtime module subscribes to integration events and pushes nudges. When the system is split later, in-memory events become a message broker; module code stays the same.
 
-Scheduled work (deleting unverified accounts, later retention jobs) runs as host commands in container jobs, not inside the API process ([ADR-0022](decisions/0022-scheduled-jobs-as-container-jobs.md)). Pages that belong to the authorization server (email confirmation, later sign-in and password reset) are server-rendered by the Identity module on the API, outside `/api/v1`, so clients never collect passwords ([ADR-0023](decisions/0023-identity-pages-on-api.md)).
+Scheduled work (deleting unverified accounts, later retention jobs) runs as host commands in container jobs, not inside the API process ([ADR-0022](decisions/0022-scheduled-jobs-as-container-jobs.md)). Parents sign in, register, verify their email, and reset their password on the pages of the identity provider (Zitadel Login V2), so our clients never collect passwords ([ADR-0024](decisions/0024-external-identity-provider.md)). The integration uses only standard OpenID Connect and JWT, so a built-in or hosted provider can replace Zitadel through configuration and one adapter; the API's own identity pages ([ADR-0023](decisions/0023-identity-pages-on-api.md)) apply only to a built-in provider.
 
 Inside a module, code follows Clean Architecture layers (Domain, Application, Infrastructure, Api, Contracts as separate projects) with vertical slices in Application, Mediator for commands, queries, and integration events, an own dispatcher for domain events, and a generic repository with specifications over EF Core ([ADR-0014](decisions/0014-clean-architecture-modules.md)).
 
@@ -128,11 +132,11 @@ PostgreSQL in a container, accessed through EF Core (Npgsql). One database, one 
 
 ### 6.3 Edge: Container Apps ingress
 
-Each app has its own ingress with TLS and free managed certificates ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)): the parent web panel's domain points to the panel host (`web`); the Windows client reaches `/api`, `/connect` (OAuth), and `/hubs` (WebSocket) on the `api` app. Windows client update artifacts are served on our own domain (host decided in E12-F03).
+Each app has its own ingress with TLS and free managed certificates ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)): the parent web panel's domain points to the panel host (`web`); the Windows client reaches `/api` and `/hubs` (WebSocket) on the `api` app and the token endpoint of the identity provider. The identity provider has its own domain; where it runs for `dev` and `prod` is decided in E02-F05-S07 ([ADR-0024](decisions/0024-external-identity-provider.md)). Windows client update artifacts are served on our own domain (host decided in E12-F03).
 
 ### 6.4 Parent web panel ([ADR-0007](decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](decisions/0016-web-panel-bff.md))
 
-Blazor WebAssembly SPA, responsive so it works on phones, served by its own panel host: a small ASP.NET Core application in its own container that acts as a backend for frontend. The panel host signs the parent in with OAuth 2.0 authorization code flow with PKCE against the Identity module, keeps the tokens in an encrypted HttpOnly cookie, and forwards the SPA's API and SignalR calls to the API with the access token. No token reaches browser scripts, and the API stays stateless and unaware of the panel. The panel is developed and deployed independently of the backend ([ADR-0017](decisions/0017-independent-web-panel.md)): it holds no domain logic and shows values the API computes. Receives live updates (device status, remaining time, time requests) via SignalR. The component library is designed so a future mobile parent app can reuse it through .NET MAUI Blazor Hybrid.
+Blazor WebAssembly SPA, responsive so it works on phones, served by its own panel host: a small ASP.NET Core application in its own container that acts as a backend for frontend. The panel host signs the parent in with OAuth 2.0 authorization code flow with PKCE against the identity provider ([ADR-0024](decisions/0024-external-identity-provider.md)), keeps the tokens in an encrypted HttpOnly cookie, and forwards the SPA's API and SignalR calls to the API with the access token. No token reaches browser scripts, and the API stays stateless and unaware of the panel. The panel is developed and deployed independently of the backend ([ADR-0017](decisions/0017-independent-web-panel.md)): it holds no domain logic and shows values the API computes. Receives live updates (device status, remaining time, time requests) via SignalR. The component library is designed so a future mobile parent app can reuse it through .NET MAUI Blazor Hybrid.
 
 ### 6.5 Windows client ([ADR-0005](decisions/0005-windows-client-service-agent.md), [ADR-0006](decisions/0006-avalonia-agent-ui.md))
 
@@ -199,12 +203,12 @@ Allowed time windows and extra time grants apply on every device in both modes.
 
 ## 8. Key flows
 
-### 8.1 Device pairing (OAuth 2.0 device authorization grant)
+### 8.1 Device pairing (machine identity at the identity provider, [ADR-0024](decisions/0024-external-identity-provider.md))
 
 1. Parent installs the client on the PC (requires admin rights, the parent's account).
-2. The service requests a device code from `/connect/device` and the installer or agent shows a short code and URL.
+2. The service generates an RSA key pair, starts pairing at the API with the public key, and the installer or agent shows a short code and URL.
 3. Parent opens the URL in the web panel (already logged in), enters the code, names the device, confirms the family.
-4. The service receives a device credential (refresh token bound to the device), protects it with DPAPI.
+4. The API creates the device and registers the public key as the device's machine identity at the identity provider, with the family as metadata. The service gets short-lived access tokens from the provider with its key (JWT profile grant); the private key is protected with DPAPI and never leaves the PC.
 5. The service uploads the list of local Windows accounts (SID, name, is-admin). The parent maps accounts to child profiles. The web panel warns if a mapped child account is an administrator.
 
 ### 8.2 Policy change (push as nudge, [ADR-0010](decisions/0010-offline-first-sync.md))
@@ -247,8 +251,8 @@ The service enforces the last known policy indefinitely. Usage intervals and eve
 ### 8.7 Account recovery
 
 - Account recovery is mandatory (owner decision).
-- Password reset by email link (single use, short expiry). Parents who sign in with Google or Microsoft recover through that provider.
-- External logins link to an existing account only when the provider reports a verified email that matches; otherwise linking requires signing in to the existing account first.
+- Password reset by email link (single use, short expiry), offered by the identity provider ([ADR-0024](decisions/0024-external-identity-provider.md)). Parents who sign in with Google or Microsoft recover through that provider.
+- External logins link to an existing account only when the provider reports a verified email that matches; otherwise linking requires signing in to the existing account first. With Zitadel this is a linking setting to verify (E02-F04).
 - A parent who lost access to their email is recovered through the other Admin of the family, who can remove and re-invite them. A family with a single Owner who lost email access is recovered only through a manual support process (documented runbook, identity verification). The product recommends adding a second parent as Admin.
 
 ## 9. Scaling path (summary)
@@ -299,13 +303,14 @@ Details and naming rules: [ADR-0021](decisions/0021-repository-layout.md).
 - Client auto-update from the first release.
 - MFA not required for the closed beta, required for public launch.
 - Account recovery is mandatory. External login with common providers (Google first).
+- Parents and devices authenticate with Zitadel as the one external OpenID Connect provider, developed locally first; the integration stays provider-neutral so a built-in or hosted provider can replace it ([ADR-0024](decisions/0024-external-identity-provider.md)).
 - "Time is up" screen with custom or AI-generated images: post-MVP.
 - Hosting cost and sizing spike (E01-F02-S01) before prod is created.
 
 ## 12. Decided by the architect (owner may override)
 
 - Prod is created before the first external family joins; changes on the owner's VM and in its resource group only by runbook; telemetry exporter chosen in the host composition ([ADR-0018](decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
-- ASP.NET Core Identity plus OpenIddict, device authorization grant for PC pairing.
+- PCs are machine identities at the identity provider with key pairs generated on the PC; the API issues the pairing codes. The Identity module owns parent and device IDs and maps the provider's subjects to them ([ADR-0024](decisions/0024-external-identity-provider.md)).
 - Blazor WebAssembly for the parent panel; Avalonia for the Windows agent.
 - Design tokens as the single theme source.
 - In `SharedAcrossDevices` mode usage is the sum of per-device time, with eventual consistency. `SharedAcrossDevices` is the default.

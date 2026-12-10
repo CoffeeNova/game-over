@@ -11,7 +11,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0005](0005-windows-client-service-agent.md) | Windows client as service plus per-session agent | Proposed |
 | [0006](0006-avalonia-agent-ui.md) | Avalonia for the Windows agent UI | Proposed |
 | [0007](0007-blazor-wasm-web-panel.md) | Blazor WebAssembly for the parent web panel | Proposed |
-| [0008](0008-identity-openiddict.md) | ASP.NET Core Identity and OpenIddict | Accepted |
+| [0008](0008-identity-openiddict.md) | ASP.NET Core Identity and OpenIddict | Accepted, partly superseded by 0024 |
 | [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Accepted |
 | [0010](0010-offline-first-sync.md) | Offline-first client with push-as-nudge sync | Proposed |
 | [0011](0011-license-agpl.md) | License AGPL-3.0 | Accepted |
@@ -26,6 +26,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0020](0020-snake-case-database-naming.md) | snake_case database naming | Accepted |
 | [0021](0021-repository-layout.md) | Repository layout: .NET workspace in src/, tests by category | Accepted |
 | [0022](0022-scheduled-jobs-as-container-jobs.md) | Scheduled work runs as container jobs | Accepted |
-| [0023](0023-identity-pages-on-api.md) | Identity pages rendered on the API | Accepted |
+| [0023](0023-identity-pages-on-api.md) | Identity pages rendered on the API | Accepted, applies only to a built-in provider (0024) |
+| [0024](0024-external-identity-provider.md) | Sign-in through an external OIDC provider | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

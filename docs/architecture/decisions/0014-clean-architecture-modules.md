@@ -137,7 +137,9 @@ Modules are treated as if they were already separate services. A `Contracts` cal
 
 ### Identity module
 
-ASP.NET Core Identity and OpenIddict bring their own EF entities and stores ([ADR-0008](0008-identity-openiddict.md)). They stay in `GameOver.Identity.Infrastructure`, together with the user entity derived from `IdentityUser`. `Identity.Domain` holds only domain concepts the product owns (for example the parent account's link to a family), and `Identity.Application` reaches framework services (`UserManager`, token issuing) through interfaces it defines and `Infrastructure` implements. Details are designed in E02.
+ASP.NET Core Identity (and OpenIddict, for a built-in provider) bring their own EF entities and stores ([ADR-0008](0008-identity-openiddict.md)). They stay in `GameOver.Identity.Infrastructure`, together with the user entity derived from `IdentityUser`. `Identity.Domain` holds only domain concepts the product owns (for example the parent account's link to a family), and `Identity.Application` reaches framework services (`UserManager`, token issuing) through interfaces it defines and `Infrastructure` implements. Details are designed in E02.
+
+Parents and devices authenticate with an external provider ([ADR-0024](0024-external-identity-provider.md)): the provider's issuer and subject map to our parent and device IDs, and calls to the provider go through ports in `Identity.Application` with one adapter per provider in `Identity.Infrastructure`. The API issues no tokens.
 
 ### Technical cross-cutting concerns
 
@@ -150,7 +152,7 @@ The structure makes extraction possible without rewriting module code:
 - `Contracts` interfaces get an HTTP or gRPC client implementation in the caller and an endpoint in the extracted service.
 - In-process integration events are replaced by a broker adapter.
 - The module's schema moves to its own database; no cross-schema queries or foreign keys exist ([backend.md](../../../.agents/rules/backend.md)).
-- Token validation uses OpenIddict validation in each service, not shared host state.
+- Token validation runs in each service, not through shared host state: JWT validation against the identity provider ([ADR-0024](0024-external-identity-provider.md)).
 
 ### Windows client
 
