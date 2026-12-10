@@ -27,6 +27,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0021](0021-repository-layout.md) | Repository layout: .NET workspace in src/, tests by category | Accepted |
 | [0022](0022-scheduled-jobs-as-container-jobs.md) | Scheduled work runs as container jobs | Accepted |
 | [0023](0023-identity-pages-on-api.md) | Identity pages rendered on the API | Accepted, applies only to a built-in provider (0024) |
-| [0024](0024-external-parent-identity-provider.md) | Parent sign-in through an external OIDC provider | Accepted |
+| [0024](0024-external-identity-provider.md) | Sign-in through an external OIDC provider | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

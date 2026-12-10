@@ -12,7 +12,7 @@ Scenarios: [catalog](../../operations/test-scenarios/e2e/README.md). Design: [sp
 
 Notes:
 - The Windows client is out of scope for now (owner decision of 2026-12-06); its steps stay in the manual checklists (E01-F03-S05, E06).
-- A device in server and web scenarios is simulated through the API (the device authorization grant a real PC uses), so pairing and account mapping are covered without Windows.
+- A device in server and web scenarios is simulated through the API (a generated key pair, the pairing endpoints, and the JWT profile grant at the identity provider, as a real PC uses them, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)), so pairing and account mapping are covered without Windows.
 - Scenarios check results through the API, the mail catcher, and the browser. A read-only database query is allowed only when a result cannot be observed otherwise, with the reason stated in the scenario (owner decision).
 - Each harness story automates the catalog scenarios that exist when it starts. After that, the story that writes a scenario also automates it ([definition of done](../../../.agents/workflow.md)); automation stories for larger journeys are added here when needed.
 

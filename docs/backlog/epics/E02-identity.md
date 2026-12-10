@@ -1,8 +1,8 @@
 # E02 Identity and access
 
-Goal: parents sign up and sign in securely, with email or a common external provider, and can always recover access. Devices get their own credentials through the device authorization grant.
+Goal: parents sign up and sign in securely, with email or a common external provider, and can always recover access. Devices get their own identity at the same provider, bound to a key pair generated on the PC.
 
-Architecture: [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md) (parents through an external OIDC provider, Zitadel), [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md) (OpenIddict for device credentials; the plan for a built-in provider), [security](../../architecture/security-and-privacy.md) section 4, [overview](../../architecture/overview.md) section 8.7.
+Architecture: [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) (parents and devices through one external OIDC provider, Zitadel), [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md) (the plan for a built-in provider), [security](../../architecture/security-and-privacy.md) section 4, [overview](../../architecture/overview.md) section 8.7.
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
@@ -10,13 +10,13 @@ Architecture: [ADR-0024](../../architecture/decisions/0024-external-parent-ident
 | E02-F02 | Sign in and protection | Sign in and sign out through the parent identity provider; brute-force protection (provider delay after failures, per-IP rate limit at the proxy); no account enumeration | MVP | Must | E02-F05 |
 | E02-F03 | Password reset | Single-use, short-lived email link; all sessions revoked after reset. A provider feature: configure and verify | MVP | Must | E02-F05, E11-F02 |
 | E02-F04 | External login | Google and Microsoft sign-in and sign-up in the parent identity provider; safe account linking (verified matching email only); add or remove a provider in settings | MVP | Must | E02-F05 |
-| E02-F05 | Tokens and provider integration | Parent identity provider (Zitadel) in local development and the decision where it runs; the API as resource server for parent tokens; OpenIddict device authorization grant for PCs with rotating device refresh tokens. Started with spikes on OpenIddict and Zitadel | MVP | Must | E01-F01 |
+| E02-F05 | Tokens and provider integration | Parent identity provider (Zitadel) in local development and the decision where it runs; the API as resource server for parent and device tokens; PCs as machine identities at the provider (key pair generated on the PC, JWT profile grant). Started with spikes on OpenIddict and Zitadel | MVP | Must | E01-F01 |
 | E02-F06 | Session management | List active sessions, sign out everywhere (through the provider adapter) | MVP | Should | E02-F05 |
 | E02-F07 | MFA (TOTP) | Optional TOTP with recovery codes (provider feature) | MVP | Could | E02-F02 |
 | E02-F08 | MFA required | Enforce MFA for all parents (provider setting) | Public | Must | E02-F07 |
 | E02-F09 | Apple and other providers | Additional external login providers | Post-MVP | Should | E02-F04 |
 
-Notes on [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md) (owner decision of 2026-12-09): parents sign in through Zitadel, developed locally first; the integration stays provider-neutral so a built-in or hosted provider can replace it. Stories that only make sense for the built-in provider are `Blocked` with the reason "built-in provider only" and come back if a built-in provider is used again. The notes below from 2026-12-06 and 2026-12-07 about the verification email limit and E02-F04 linking apply to the built-in provider; the wish for throttling per client and an edge protection stays.
+Notes on [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) (owner decisions of 2026-12-09 and 2026-12-10): parents and devices authenticate with Zitadel, developed locally first; the integration stays provider-neutral so a built-in or hosted provider can replace it. Stories that only make sense for the built-in provider are `Blocked` with the reason "built-in provider only" and come back if a built-in provider is used again. The notes below from 2026-12-06 and 2026-12-07 about the verification email limit and E02-F04 linking apply to the built-in provider; the wish for throttling per client and an edge protection stays.
 
 Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Later the owner wants throttling per client (not only per IP), and to evaluate a CDN or edge protection in front of the API; a CDN needs an ADR and a `cost-model.md` update (budget rule in `AGENTS.md`).
 
@@ -40,7 +40,7 @@ Notes:
 - The spike has its own `Directory.Packages.props` and is not in `GameOver.slnx`, so CI, the inspection gate, and the license check do not see it. Its package licenses were checked by hand with the CI's `nuget-license` command and allowlist.
 - Verified by the spike's tests (PostgreSQL in Testcontainers) and by a manual run: the Blazor WASM client in headless Edge (sign-in, API call, renewal with the `refresh_token` grant after a 30-second access token expired, sign-out) and the console device client (pairing confirmed in the browser, rotation, replay) against the server in the product runtime image.
 - The framework's Blazor library keeps the refresh token in `sessionStorage`, against [security-and-privacy](../../architecture/security-and-privacy.md) section 4. Owner decision: a backend for frontend in the panel's own host ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)); `web-panel` becomes a confidential client (E02-F05-S02) and the panel host is E09-F11.
-- Since [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md) OpenIddict serves device credentials only; `web-panel` is a client of the parent identity provider.
+- Since [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) OpenIddict is not used: `web-panel` is a client of the identity provider, and PCs are machine identities there. The findings stay as the plan for a built-in provider.
 
 ### E02-F05-S05 Spike: Zitadel for parent identity
 Milestone: M1 | Status: Done | Depends on: E02-F05-S01
@@ -53,7 +53,7 @@ Acceptance criteria:
 - Findings and the decision are recorded in an ADR.
 
 Notes:
-- Done on 2026-12-09. Findings, the comparison of hosted providers, and the owner's decision: [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md). Scripts and raw notes stayed in the git-ignored `.scratch/` ([ADR-0021](../../architecture/decisions/0021-repository-layout.md)).
+- Done on 2026-12-09. Findings, the comparison of hosted providers, and the owner's decision: [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md). Scripts and raw notes stayed in the git-ignored `.scratch/` ([ADR-0021](../../architecture/decisions/0021-repository-layout.md)).
 - The spike stack is stopped on the owner's VM and stays there until the owner has it removed.
 
 ### E02-F01-S01 Register with email and password
@@ -75,7 +75,7 @@ Notes: breached-password check is a later story (M2). Design: [spec](../../super
 - Gap, now story E01-F01-S06: the host has no global exception handler, although [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes one. Two concurrent registrations of the same new email give one `500` with ASP.NET Core's default logging. Done in E01-F01-S06: the race now gets a `500` problem response from the global handler.
 - Database naming switched to snake_case for all modules ([ADR-0020](../../architecture/decisions/0020-snake-case-database-naming.md)): `EFCore.NamingConventions` applied in `AddModuleDbContext`; each module's migrations were regenerated as a single `Initial` (Identity's `Initial` and `AddParentUsers` merged). Identity's tables drop the `AspNet` prefix (owner decision): users live in `identity.users`, next to `user_claims`, `user_logins`, and `user_tokens`.
 - For E02-F02-S01: the Identity user store has `AutoSaveChanges = false`, so every `UserManager` write (including lockout counters) is saved only by the module's unit of work. An error result skips the commit in the transaction behavior, so a failed sign-in must save the counter explicitly.
-- Parked by [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md): registration is the parent identity provider's while an external provider is configured; E02-F01-S06 switches this endpoint off and keeps the code for a built-in provider.
+- Parked by [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md): registration is the parent identity provider's while an external provider is configured; E02-F01-S06 switches this endpoint off and keeps the code for a built-in provider.
 
 ### E02-F01-S02 Email verification
 Milestone: M1 | Status: Done | Depends on: E02-F01-S01
@@ -104,12 +104,12 @@ Notes: design: [spec](../../superpowers/specs/2026-12-07-email-verification-desi
   - The registration handler depends on the public interface `IEmailLimits` (implemented by an internal class), because a public Mediator handler cannot take an internal parameter type and the handler tests substitute it.
   - MailKit 5.0.0 and MimeKit.Core 5.0.0 (MIT), checked with the CI `nuget-license` command on 2026-12-08 and listed in [ADR-0011](../../architecture/decisions/0011-license-agpl.md).
   - Backlog status values are `Todo`, `In progress`, `Blocked`, `Done` ([backlog README](../README.md)); `In progress` stands for "in review".
-- Parked by [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md): email verification is the parent identity provider's while an external provider is configured; E02-F01-S06 switches the confirm page and the cleanup of unverified accounts off and keeps the code for a built-in provider.
+- Parked by [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md): email verification is the parent identity provider's while an external provider is configured; E02-F01-S06 switches the confirm page and the cleanup of unverified accounts off and keeps the code for a built-in provider.
 
 ### E02-F01-S03 Spike: registration minimum response time on Azure
 Milestone: M2 | Status: Blocked | Depends on: E01-F06, E02-F01-S01
 
-Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)).
+Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Choose the minimum response time that hides whether an account exists on the real hosting.
 
@@ -124,7 +124,7 @@ Notes: local numbers are in the E02-F01-S01 notes. Since E02-F01-S02 the new-ema
 ### E02-F01-S04 Verify competing registrations by code
 Milestone: M2 | Status: Blocked | Depends on: E02-F01-S02, E02-F02-S01
 
-Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)).
+Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Closes the residual risk of E02-F01-S02: when an email has several pending registrations, the owner can confirm a stranger's link and activate the stranger's password.
 
@@ -139,22 +139,22 @@ Notes: design context: [email verification spec](../../superpowers/specs/2026-12
 ### E02-F01-S05 JSON endpoint for email verification
 Milestone: M2 | Status: Blocked | Depends on: E02-F01-S02, E09-F11 (or the first client that needs to confirm a token without the API page)
 
-Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)).
+Blocked: built-in provider only ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Acceptance criteria:
 - First check whether a client needs it. The panel may just link to the API's confirm page; if so, close the story without building anything and record why.
 - If needed: `POST /api/v1/email-verifications` with `{ token }`, anonymous, sending the same Mediator command as the confirm page. Added to the committed OpenAPI document and to Bruno (additive change, [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
 - It follows the same conflict handling as the confirm page, including what E02-F01-S04 defines, so the endpoint is no way around it (tested).
 
-### E02-F05-S02 Parent identity provider in local development
+### E02-F05-S02 Identity provider in local development
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S05
 
-Zitadel as the parent identity provider in the dev compose, configured to the baseline of [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md).
+Zitadel as the identity provider for parents and devices in the dev compose, configured to the baseline of [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md).
 
 Acceptance criteria:
 - The dev compose (`deploy/compose/docker-compose.dev.yml`) runs Zitadel (pinned version), Login V2, and a reverse proxy, with Zitadel's own database in the dev PostgreSQL. Published ports listen on `127.0.0.1`; containers run as non-root where the images allow it, and the proxy gets no Docker socket.
-- An idempotent bootstrap step creates the project, the API audience, and the confidential `web-panel` client (authorization code with PKCE, exact redirect URIs of the panel host) and stores the client ID and secret in .NET User Secrets ([ADR-0019](../../architecture/decisions/0019-local-development-configuration.md)). No secret is committed.
-- The bootstrap applies the ADR-0024 baseline: email verification required (`EMAIL_VERIFICATION=true`), lockout off, "Ignore unknown usernames" on, access tokens 15 minutes, parent refresh tokens with a 14-day idle lifetime, the closest password complexity, SMTP to Mailpit, and the product languages `en-US`, `ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR` where Login V2 offers them (missing ones recorded).
+- An idempotent bootstrap step creates the project, the API audience, the confidential `web-panel` client (authorization code with PKCE, exact redirect URIs of the panel host), and the API's service account for the management API with only the rights E02-F05-S03 and E02-F05-S06 need, and stores the client ID, client secret, and service account key in .NET User Secrets ([ADR-0019](../../architecture/decisions/0019-local-development-configuration.md)). No secret is committed.
+- The bootstrap applies the ADR-0024 baseline: email verification required (`EMAIL_VERIFICATION=true`), lockout off, "Ignore unknown usernames" on, access tokens 15 minutes for parents and machine users, parent refresh tokens with a 14-day idle lifetime, the closest password complexity, SMTP to Mailpit, and the product languages `en-US`, `ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR` where Login V2 offers them (missing ones recorded).
 - The proxy allows 1 request per 10 seconds per client IP on every password step and closes `/ui/login`; Zitadel and Login V2 have CPU limits (0.5 and 0.25 vCPU); healthchecks run every 60 seconds with a short start interval.
 - Server e2e scenarios: sign-in after registration needs the emailed code (guards the undocumented switch); a second password attempt from one IP within 10 seconds gets 429.
 - Whether Login V2 registration can do without first and last name is checked and recorded ([security-and-privacy](../../architecture/security-and-privacy.md) section 7).
@@ -165,7 +165,7 @@ Notes: spike setup and numbers in ADR-0024. A date-time value in a compose `envi
 ### E02-F05-S06 API accepts parent tokens
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02
 
-The API as an OAuth resource server for parents, provider-neutral ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)).
+The API as an OAuth resource server for parents, provider-neutral ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Acceptance criteria:
 - The API validates parent access tokens by issuer, audience, lifetime, and the signing keys from the provider's discovery document; authority and audience come from configuration. Rejected (tests): another issuer, another audience, expired, unsigned or `alg: none`, a token issued to another client, a device token where a parent token is required.
@@ -175,12 +175,12 @@ Acceptance criteria:
 - Integration tests sign parent tokens with a local test issuer and do not start Zitadel.
 - Logs carry the parent ID only, never email or names (log assertion test).
 
-Notes: replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): the parent provider issues no family claim; the API resolves membership per request (E03-F01-S02).
+Notes: replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
 
 ### E02-F01-S06 Switch off the built-in registration
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
 
-Parks the built-in registration of E02-F01-S01 and E02-F01-S02 while parents use an external provider ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)).
+Parks the built-in registration of E02-F01-S01 and E02-F01-S02 while parents use an external provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Acceptance criteria:
 - One setting selects the parent identity source: external provider (default) or built-in. With the external provider, `POST /api/v1/registrations` and `/verify-email` are not mapped (404, tested) and the cleanup does not delete unverified accounts. With built-in, today's behavior and tests stay.
@@ -189,35 +189,37 @@ Acceptance criteria:
 - Removing `POST /api/v1/registrations` from the committed OpenAPI document is a breaking change under [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md): the pull request carries the owner's `api-breaking-approved` label. No client uses the endpoint yet.
 - Settings only the built-in registration needs (`Identity__Registration__*`, `Identity__EmailVerification__*`) are not required with the external provider; [local development](../../operations/local-development.md), `deployment.md`, and the e2e scenarios `SRV-REG-*` and `SRV-VER-*` say they apply to the built-in provider only.
 
-### E02-F05-S03 Device authorization grant
+### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
 
-OpenIddict in the API, only for device credentials ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md); spike findings in [ADR-0008](../../architecture/decisions/0008-identity-openiddict.md)).
+Each PC is a machine identity at the identity provider, bound to the public key the PC generated ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). Pairing codes and their endpoints are E04-F01-S01 and E04-F01-S02.
 
 Acceptance criteria:
-- OpenIddict server in the Identity module with EF Core stores in the `identity` schema. Only the device authorization, token, and revocation endpoints are enabled; the discovery document lists no authorization code flow.
-- Signing and encryption keys loaded from configuration; Development generates and persists keys locally; other environments fail to start without configured keys (test).
-- A seeding step registers `windows-device` (public client, device grant and refresh tokens only).
-- `/connect/device` issues a device code and an 8-character user code (unambiguous alphabet), valid 10 minutes.
-- A parent with a verified email, authenticated with a parent provider token, confirms the user code and selects the family; only Owners and Admins of that family can confirm (cross-family test).
-- The device polls the token endpoint and receives an access token and a refresh token whose subject is a new Device ID, scoped to that family; the authorization records the device ID.
-- User code entry is rate limited (10 attempts per 10 minutes per parent); tested.
+- Identity `Contracts` offer creating a device identity (our device ID, family ID, RSA public key) and deactivating it. Identity stores the device ID, family ID, public key, provider issuer and subject, and the status; it never receives or stores a private key.
+- A port in `Identity.Application` with a Zitadel adapter: creating makes a machine user for the device ID, sets the `family_id` metadata, and registers the public key; deactivating deactivates the machine user. Only the adapter knows Zitadel's API, metadata, and scope names.
+- Creating is idempotent per device ID: a retry after a partial failure finds or completes the existing machine user and creates no second one (test with a fake adapter that fails midway).
+- Only an RSA public key of at least 2048 bits in a standard encoding is accepted; anything else is a validation error (tests).
+- The pairing response data the PC needs (subject, token endpoint, scopes to request) comes from configuration and the adapter, nothing hard-coded in the client.
+- Integration tests use a fake adapter. A server e2e scenario against the dev compose shows that a created identity gets a token with an assertion signed by its key, that a key of another PC is rejected, and that a deactivated identity gets no new token.
 
-Notes: ADR-0008 gaps 1 (device ID on the authorization), 2 (revocation versus access token lifetime), and 5 (unknown user codes) apply. The confirmation comes from the panel through its host with the parent's bearer token, not from a cookie session, so the API needs no Data Protection key ring for it (ADR-0008 gap 7).
+Notes: spike numbers in ADR-0024 (a new key becomes usable after about 0.27 s; deactivating stops new tokens at once). The calling order between Devices and Identity, retries, and compensation are designed in E04-F01-S02 (backend rule on flows across modules).
 
-### E02-F05-S04 Device refresh token rotation
+### E02-F05-S04 API accepts device tokens
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S03
 
 Acceptance criteria:
-- Device access tokens live 15 minutes. Device refresh tokens rotate on every use, sliding lifetime 90 days.
-- A revoked device (E04-F04, later) cannot refresh; covered by a test that revokes the authorization directly.
+- The API validates device access tokens like parent tokens (issuer, audience, lifetime, signing keys from discovery) and maps the subject to our device ID through Identity.
+- A device token is refused (401, tests) when its subject is unknown, its device identity is deactivated (including a token issued before deactivation and still within its 15 minutes), or its `family_id` differs from the family stored for the device.
+- A device token never reaches parent endpoints, and a parent token never reaches device endpoints (tests).
+- The family claim is read by the provider adapter (Zitadel puts metadata in the token as base64); the rest of the code sees only our device ID and family ID.
+- Integration tests sign device tokens with the local test issuer.
 
-Notes: parent token lifetimes are provider settings (E02-F05-S02). Reuse detection that revokes the whole token family is M2.
+Notes: no refresh token exists on the PC; it renews by signing a new assertion (E04-F01-S03). Device token lifetime is a provider setting (E02-F05-S02).
 
 ### E02-F02-S01 Sign-in protection checks
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
 
-Sign-in and sign-out pages are the parent identity provider's ([ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)). This story proves the protection the product needs, as automated server e2e scenarios against the dev compose.
+Sign-in and sign-out pages are the parent identity provider's ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). This story proves the protection the product needs, as automated server e2e scenarios against the dev compose.
 
 Acceptance criteria:
 - A wrong password and an unknown email get the same response. Registration with an email that already exists does not reveal the account, or the difference is recorded as a residual risk for the owner.

@@ -2,7 +2,7 @@
 
 Goal: everything a parent does, from any device, phone first.
 
-Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md) (parents sign in through an external OIDC provider).
+Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) (sign-in through an external OIDC provider).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 | E09-F08 | Account settings | Profile, language, theme, external logins, sessions, export and deletion | MVP | Must | E02-F04 |
 | E09-F09 | Alerts view | Tamper events and silent devices | MVP | Must | E08-F04 |
 | E09-F10 | PWA and web push | Installable panel, web push notifications to parents | Post-MVP | Should | E09-F01 |
-| E09-F11 | Panel host (BFF) | ASP.NET Core host in its own container: serves the SPA, signs parents in as a confidential OAuth client of the parent identity provider, keeps tokens in an encrypted HttpOnly cookie, forwards `/api` and `/hubs` to the API with YARP, CSRF protection ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)) | MVP | Must | E02-F05 |
+| E09-F11 | Panel host (BFF) | ASP.NET Core host in its own container: serves the SPA, signs parents in as a confidential OAuth client of the identity provider, keeps tokens in an encrypted HttpOnly cookie, forwards `/api` and `/hubs` to the API with YARP, CSRF protection ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)) | MVP | Must | E02-F05 |
 
 ## Stories
 
@@ -25,7 +25,7 @@ Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
 
 Acceptance criteria:
 - A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/bff/login`, `/bff/logout`, and `/bff/user` (the signed-in parent's display claims, never tokens).
-- Sign-in uses the `OpenIdConnect` handler against the parent identity provider (Zitadel in the dev compose, [ADR-0024](../../architecture/decisions/0024-external-parent-identity-provider.md)) as the confidential `web-panel` client with code + PKCE (`S256`); provider-specific values (authority, the scope that puts the API audience into the access token) come only from configuration. Tokens are saved in the encrypted authentication cookie (HttpOnly, Secure, SameSite=Strict, host-only). No server-side session store.
+- Sign-in uses the `OpenIdConnect` handler against the identity provider (Zitadel in the dev compose, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)) as the confidential `web-panel` client with code + PKCE (`S256`); provider-specific values (authority, the scope that puts the API audience into the access token) come only from configuration. Tokens are saved in the encrypted authentication cookie (HttpOnly, Secure, SameSite=Strict, host-only). No server-side session store.
 - `/api/*` and `/hubs/*` (including WebSocket) are forwarded to the API with YARP and carry the access token as a bearer header; requests without a session get 401, never a redirect.
 - The access token is refreshed before expiry and the rotated refresh token is written back into the cookie; concurrent requests do not revoke the session (test with parallel requests).
 - Requests to `/bff/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test).

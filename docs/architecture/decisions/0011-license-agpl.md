@@ -37,7 +37,7 @@ License check (E01-F04-S04, verified 2026-12-03 from NuGet license metadata): nu
 
 Email sending (E02-F01-S02, verified 2026-12-08 with the CI `nuget-license` command): MailKit 5.0.0 and MimeKit.Core 5.0.0 (MIT).
 
-Parent identity provider ([ADR-0024](0024-external-parent-identity-provider.md), verified 2026-12-09 from the `LICENSE` files on GitHub): Zitadel server images (AGPL-3.0), Zitadel Login V2 (`apps/login`, MIT), Traefik as its reverse proxy (MIT). They run as separate containers from upstream images and are not part of our artifacts.
+Parent identity provider ([ADR-0024](0024-external-identity-provider.md), verified 2026-12-09 from the `LICENSE` files on GitHub): Zitadel server images (AGPL-3.0), Zitadel Login V2 (`apps/login`, MIT), Traefik as its reverse proxy (MIT). They run as separate containers from upstream images and are not part of our artifacts.
 
 Container images (E01-F04-S05, verified 2026-12-03 from GitHub license metadata): Grype (Apache-2.0), `anchore/scan-action` (MIT), `docker/setup-buildx-action`, `docker/build-push-action`, `docker/login-action` (Apache-2.0); base images `mcr.microsoft.com/dotnet/sdk` and `mcr.microsoft.com/dotnet/aspnet` (.NET under MIT, on Ubuntu packages under their own open-source licenses).
 
