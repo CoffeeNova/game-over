@@ -1,0 +1,21 @@
+info:
+  name: Create parent
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/parents"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Creates the caller's parent account, or returns the existing account.
+
+  - 201: account created; `Location` points to `/api/v1/parents/me`.
+  - 200: account already exists.
+  - 401: missing or invalid parent access token.
+
+  Obtain a `web-panel` access token through the authorization code flow with scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`. Supply it as `parentAccessToken` without committing it.

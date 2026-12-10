@@ -33,7 +33,7 @@ The printed output and JSON reports contain everything the API returned, includi
 
 ## Secrets
 
-Requests read secrets (for example tokens for `dev` and `prod`) from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). Never put a secret value into an environment or request file: the repository is public. No secrets are needed yet.
+Requests can read secrets from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). The `Parents` requests need a `web-panel` access token in `parentAccessToken` for the current run; do not save it in a committed environment or request file. The compose `api` container cannot validate parent tokens yet, so use `local` with the API on the host.
 
 ## Add or change a request
 

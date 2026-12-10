@@ -43,6 +43,7 @@ internal static class SecretKeys
 {
     public const string ApiAuthority = "IdentityProvider:Authority";
     public const string ApiAudience = "IdentityProvider:Audience";
+    public const string ApiParentClientId = "IdentityProvider:ParentClientId";
     public const string ApiServiceAccountKey = "IdentityProvider:Management:ServiceAccountKey";
     public const string PanelAuthority = "Oidc:Authority";
     public const string PanelAudience = "Oidc:Audience";
@@ -99,8 +100,8 @@ internal static class Bootstrap
         await InstanceSettings.Apply(zitadel, cancellationToken);
         await Smtp.Ensure(zitadel, cancellationToken);
         var projectId = await Project.Ensure(zitadel, cancellationToken);
-        await WebPanel.Ensure(zitadel, projectId, cancellationToken);
-        await ApiServiceAccount.Ensure(zitadel, projectId, cancellationToken);
+        var clientId = await WebPanel.Ensure(zitadel, projectId, cancellationToken);
+        await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
         return 0;
     }
 }
@@ -302,7 +303,11 @@ internal static class Project
 
 internal static class WebPanel
 {
-    public static async Task Ensure(ZitadelClient zitadel, string projectId, CancellationToken cancellationToken)
+    public static async Task<string> Ensure(
+        ZitadelClient zitadel,
+        string projectId,
+        CancellationToken cancellationToken
+    )
     {
         var secrets = await UserSecrets.Load(Target.PanelSecretsId, cancellationToken);
         var app = await Find(zitadel, projectId, cancellationToken);
@@ -315,6 +320,7 @@ internal static class WebPanel
         await secrets.Set(SecretKeys.PanelClientId, client.ClientId, cancellationToken);
         if (client.ClientSecret is not null)
             await secrets.Set(SecretKeys.PanelClientSecret, client.ClientSecret, cancellationToken);
+        return client.ClientId;
     }
 
     // A web client may use http redirect URIs only in dev mode.
@@ -406,7 +412,12 @@ internal static class ApiServiceAccount
 {
     private const string MembersPath = "/management/v1/orgs/me/members";
 
-    public static async Task Ensure(ZitadelClient zitadel, string projectId, CancellationToken cancellationToken)
+    public static async Task Ensure(
+        ZitadelClient zitadel,
+        string projectId,
+        string clientId,
+        CancellationToken cancellationToken
+    )
     {
         var secrets = await UserSecrets.Load(Target.ApiSecretsId, cancellationToken);
         var userId = await EnsureUser(zitadel, cancellationToken);
@@ -414,6 +425,7 @@ internal static class ApiServiceAccount
         await EnsureKey(zitadel, userId, secrets, cancellationToken);
         await secrets.Set(SecretKeys.ApiAuthority, Target.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.ApiAudience, projectId, cancellationToken);
+        await secrets.Set(SecretKeys.ApiParentClientId, clientId, cancellationToken);
     }
 
     private static string Item => $"service account {Target.ApiServiceAccount}";

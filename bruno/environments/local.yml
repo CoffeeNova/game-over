@@ -3,3 +3,6 @@ variables:
   - name: baseUrl
     value: http://localhost:5080
     description: API started with the GameOver.Host launch profile. For the API container of the dev compose `api` profile, use the `docker` environment.
+  - name: parentAccessToken
+    value: ""
+    description: Parent access token for this run; keep it out of committed files.

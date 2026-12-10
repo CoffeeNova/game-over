@@ -147,7 +147,7 @@ Acceptance criteria:
 - It follows the same conflict handling as the confirm page, including what E02-F01-S04 defines, so the endpoint is no way around it (tested).
 
 ### E02-F05-S02 Identity provider in local development
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S05
+Milestone: M1 | Status: Done | Depends on: E02-F05-S05
 
 Zitadel as the identity provider for parents and devices in the dev compose, configured to the baseline of [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md).
 
@@ -172,19 +172,20 @@ Notes: spike setup and numbers in ADR-0024. A date-time value in a compose `envi
 - Not covered: the 14-day refresh idle lifetime is set but not observed; Login V2 pages in other languages were not reviewed.
 
 ### E02-F05-S06 API accepts parent tokens
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02
+Milestone: M1 | Status: In progress | Depends on: E02-F05-S02
 
 The API as an OAuth resource server for parents, provider-neutral ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Acceptance criteria:
-- The API validates parent access tokens by issuer, audience, lifetime, and the signing keys from the provider's discovery document; authority and audience come from configuration. Rejected (tests): another issuer, another audience, expired, unsigned or `alg: none`, a token issued to another client, a device token where a parent token is required.
-- The first valid token creates the parent account (`ParentUser`) and maps the provider's issuer and subject to it as an external login; later tokens find the same account; two parallel first requests create one account (test).
-- Email and email verified come from standard claims or the userinfo endpoint. Identity `Contracts` expose our parent ID and whether the email is verified, nothing provider-specific.
-- A port in `Identity.Application` for provider account operations (delete the account, end sessions) with a Zitadel adapter in `Identity.Infrastructure`. An architecture test fails when code outside the adapter references it.
+- The API validates parent access tokens by issuer, audience, lifetime, asymmetric signing keys from discovery, and the configured parent client ID (`azp`, or `client_id` when absent). Tests reject another issuer or audience, expired or not-yet-valid tokens, unsigned, HMAC-signed or unknown-key tokens, another client and device tokens.
+- Authentication only reads the mapping. `POST /api/v1/parents` explicitly and idempotently creates the parent account and issuer-subject mapping, returning `201` when created or `200` for the existing account; concurrent requests create one account (test).
+- `GET /api/v1/parents/me` returns our parent ID and the current email verification flag, or `404` before creation. Parent endpoints require an account and return `403` with problem type `parent-account-required` when it is missing; creation and current-parent endpoints require only a valid parent token.
+- The verification flag comes from the access token or userinfo, defaults to false when absent, and userinfo is cached per token until expiration plus JWT clock skew. No provider email, name, or verification flag is stored. Identity `Contracts` expose our parent ID and the flag, nothing provider-specific.
+- A port in `Identity.Application` for provider account operations (delete the account, end sessions) has a Zitadel adapter in `Identity.Infrastructure`. An architecture test confines adapter references to the adapter and module infrastructure bootstrap.
 - Integration tests sign parent tokens with a local test issuer and do not start Zitadel.
-- Logs carry the parent ID only, never email or names (log assertion test).
+- Cleanup does not delete accounts with an external login (test). Logs carry the parent ID only, never provider subjects, email, names, or tokens (log assertion tests).
 
-Notes: replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
+Notes: [design](../../superpowers/specs/2026-12-10-parent-tokens-design.md) and [plan](../../superpowers/plans/2026-12-10-parent-tokens.md); the owner chose explicit account creation and a userinfo cache lifetime through expiration plus JWT clock skew. Replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
 
 ### E02-F01-S06 Switch off the built-in registration
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
@@ -197,6 +198,16 @@ Acceptance criteria:
 - The code stays in the repository; its tests run against the built-in setting.
 - Removing `POST /api/v1/registrations` from the committed OpenAPI document is a breaking change under [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md): the pull request carries the owner's `api-breaking-approved` label. No client uses the endpoint yet.
 - Settings only the built-in registration needs (`Identity__Registration__*`, `Identity__EmailVerification__*`) are not required with the external provider; [local development](../../operations/local-development.md), `deployment.md`, and the e2e scenarios `SRV-REG-*` and `SRV-VER-*` say they apply to the built-in provider only.
+
+### E02-F01-S07 Custom registration page
+Milestone: M2 | Priority: Should | Status: Todo | Depends on: E02-F05-S02
+
+Provide a registration page consistent with the product design using Zitadel branding or a maintained Login V2 fork.
+
+Acceptance criteria:
+- The owner chooses between provider branding and a Login V2 fork; document the choice and its upgrade and maintenance costs.
+- The page supports the product languages and the provider's registration and email verification flow without moving password handling into the Game Over API.
+- The user journey is covered by an end-to-end scenario and complies with the privacy requirements in [security-and-privacy](../../architecture/security-and-privacy.md).
 
 ### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
@@ -248,5 +259,6 @@ Acceptance criteria:
 - Options compared with the spike numbers and current prices: Zitadel on the owner's VM, Zitadel in Container Apps, Zitadel Cloud, another hosted provider, a built-in provider. Criteria: monthly cost against the budget, VM memory and CPU headroom, separation of `dev` and `prod`, patching (VM changes run only by runbook), GDPR (erasure, sub-processors, EU hosting), exit path.
 - The owner decides. ADR-0024, `cost-model.md`, `security-and-privacy.md`, and `deployment.md` record the choice, and follow-up stories for the deployment (runbook or Bicep, DNS and TLS, secrets) are added.
 - For self-hosted Zitadel: a request from outside shows that the reverse proxy sees the real client IP, which the per-IP rate limit needs.
+- Only the required OIDC endpoints and Login V2 are public at the reverse proxy; all other Zitadel paths are closed to external clients and checked from outside.
 
 Notes: numbers and options in [cost-model](../../architecture/cost-model.md) section 1 and ADR-0024.

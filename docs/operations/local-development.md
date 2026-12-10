@@ -46,9 +46,10 @@ The API never migrates on its own. The dev stack applies migrations through the 
 dotnet run --project server/host/GameOver.Host --launch-profile migrate
 ```
 
-Without launch profiles, set the variables yourself:
+Without launch profiles, set the variables yourself. These examples use the provider audience and parent client ID written to User Secrets by the [bootstrap](#identity-provider):
 
 ```bash
+export ASPNETCORE_ENVIRONMENT=Development IdentityProvider__Authority=http://localhost:8080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
 export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
@@ -56,6 +57,7 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 ```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"; $env:IdentityProvider__Authority = "http://localhost:8080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
 $env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
@@ -64,11 +66,11 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 
 The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
 
-The `migrate` and `cleanup` commands build the same host as the API and validate all its start-validated options, so they need the settings without defaults even though they do not use them: `Identity__EmailVerification__PublicBaseUrl`, `Notifications__Smtp__Host`, and `Notifications__Smtp__SenderAddress` (see [Run the API](#run-the-api)). The `migrate` and `cleanup` launch profiles and the compose file already set them. A deployed job needs them too ([deployment](../architecture/deployment.md) section 1).
+The `migrate` and `cleanup` commands build the same host as the API and validate all its start-validated options, so they need the settings without defaults even though they do not use them: `IdentityProvider__Authority`, `IdentityProvider__Audience`, `IdentityProvider__ParentClientId`, `Identity__EmailVerification__PublicBaseUrl`, `Notifications__Smtp__Host`, and `Notifications__Smtp__SenderAddress` (see [Run the API](#run-the-api)). The launch profiles and [bootstrap](#identity-provider) provide the local values; the compose file supplies placeholders. A deployed job needs them too ([deployment](../architecture/deployment.md) section 1).
 
 ## Run the cleanup job
 
-`cleanup` deletes expired data and exits: unverified accounts older than 7 days that have no valid verification link, expired pending registrations, and send-log rows older than one day ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). In Azure it runs hourly as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+`cleanup` deletes expired data and exits: unverified accounts older than 7 days that have no valid verification link or external login, expired pending registrations, and send-log rows older than one day ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). In Azure it runs hourly as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
 
 ```
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup
@@ -78,17 +80,18 @@ Without launch profiles, set the same variables as for `migrate` and pass `clean
 
 ## Run the API
 
-With the dev stack running, run or debug the `GameOver.Host` launch profile ([launchSettings.json](../../src/server/host/GameOver.Host/Properties/launchSettings.json)), then check `http://localhost:5080/health/ready`. Rider and Visual Studio list the profile; from a terminal:
+With the dev stack running and the [identity provider bootstrap](#identity-provider) applied, run or debug the `GameOver.Host` launch profile ([launchSettings.json](../../src/server/host/GameOver.Host/Properties/launchSettings.json)), then check `http://localhost:5080/health/ready`. Rider and Visual Studio list the profile; from a terminal:
 
 ```
 dotnet run --project server/host/GameOver.Host
 ```
 
-The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connection string, and every optional setting below with its default value; change a value there to try it locally. Without launch profiles, set the variables yourself:
+The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connection string, the provider authority, and optional settings; the bootstrap writes the provider audience and parent client ID to User Secrets. Without launch profiles, set the variables yourself, including the provider authority; the examples use the audience and parent client ID written by the bootstrap:
 
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
+export IdentityProvider__Authority=http://localhost:8080
 export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile
@@ -97,6 +100,7 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
+$env:IdentityProvider__Authority = "http://localhost:8080"
 $env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile
@@ -106,6 +110,9 @@ Required settings (no default; the host does not start without a valid value):
 
 | Variable | Meaning |
 |---|---|
+| `IdentityProvider__Authority` | Provider issuer URL. Absolute and HTTPS outside Development and Testing. The launch profiles use `http://localhost:8080` |
+| `IdentityProvider__Audience` | Expected access token audience, the Zitadel project ID. The bootstrap writes it to User Secrets |
+| `IdentityProvider__ParentClientId` | Expected parent token client ID, the Zitadel `web-panel` client ID. The bootstrap writes it to User Secrets |
 | `Identity__EmailVerification__PublicBaseUrl` | Base address of the links in verification emails, never taken from the request's `Host` header. An origin only (scheme, host, optional port): no path other than `/`, no query, fragment, or user information. `https` except in Development and Testing |
 | `Notifications__Smtp__Host` | SMTP server host. Locally: `localhost` (Mailpit) |
 | `Notifications__Smtp__SenderAddress` | The `From` address of every email. Must be an email address |
@@ -114,6 +121,7 @@ Optional settings:
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set and required only for provider management operations |
 | `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
 | `Identity__EmailVerification__PerAccountCap` | `3` | Most emails one account gets within `PerAccountWindow`. A registration over the limit still answers `202` but stores and sends nothing. Zero or more |
 | `Identity__EmailVerification__PerAccountWindow` | `00:10:00` | Rolling window of `PerAccountCap`. Must be positive |
@@ -159,6 +167,8 @@ From `src/`, with Docker running:
 - Confidential client `web-panel` of the panel host: authorization code with PKCE (the client sends `S256`), client secret by HTTP Basic, refresh tokens, JWT access tokens, redirect URI `http://localhost:5090/signin-oidc`, post-logout redirect URI `http://localhost:5090/signout-callback-oidc`. Dev mode is on because the URIs use `http`.
 - Machine user `gameover-api` for the API's calls to the management API, with the role `ORG_USER_MANAGER` in the organization `GameOver` only (create, change, and delete users, their keys and metadata, and end their sessions) and one JSON key. Keys other than the one in User Secrets are removed.
 
+For parent API calls, request `openid email urn:zitadel:iam:org:project:id:<project ID>:aud` from `web-panel`. The API reads the verified flag from the access token or userinfo; without `email` a missing flag is treated as false. The compose `api` container cannot reach the local issuer at `http://localhost:8080` and uses placeholder audience and client ID values, so run the API on the host for parent token requests until E02-F05-S07 provides a route.
+
 ### Generated values in User Secrets
 
 `apply` writes these with `dotnet user-secrets set ... --id <id>` ([Local secrets](#local-secrets)). It keeps a stored client secret or key that still matches Zitadel, and creates a new one only when it is missing: delete the entry and run `apply` again to rotate it.
@@ -167,13 +177,14 @@ From `src/`, with Docker running:
 |---|---|---|
 | `gameover-host` (API) | `IdentityProvider:Authority` | `http://localhost:8080` |
 | `gameover-host` | `IdentityProvider:Audience` | ID of the project `GameOver` |
+| `gameover-host` | `IdentityProvider:ParentClientId` | Client ID of `web-panel` |
 | `gameover-host` | `IdentityProvider:Management:ServiceAccountKey` | JSON key of the machine user `gameover-api` (secret) |
 | `gameover-web-host` (panel host) | `Oidc:Authority` | `http://localhost:8080` |
 | `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver` |
 | `gameover-web-host` | `Oidc:ClientId` | Client ID of `web-panel` |
 | `gameover-web-host` | `Oidc:ClientSecret` | Client secret of `web-panel` (secret) |
 
-The API and the panel host do not read these keys yet; E02-F05-S06 and E09-F11-S01 bind them.
+The API reads its keys; the panel host binds its keys in E09-F11-S01.
 
 ### Use
 

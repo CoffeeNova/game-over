@@ -1,0 +1,8 @@
+info:
+  name: Parents
+  type: folder
+
+request:
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"

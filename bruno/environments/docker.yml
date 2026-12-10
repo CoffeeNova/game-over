@@ -2,4 +2,7 @@ name: docker
 variables:
   - name: baseUrl
     value: http://localhost:5081
-    description: API container of the dev compose `api` profile.
+    description: API container of the dev compose `api` profile; it cannot validate parent tokens yet.
+  - name: parentAccessToken
+    value: ""
+    description: Parent access token for this run; keep it out of committed files.

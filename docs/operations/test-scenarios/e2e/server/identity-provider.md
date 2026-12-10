@@ -68,5 +68,6 @@ Steps:
 - Then it exits with code 0 and reports every object as unchanged
 - And the instance has one project `GameOver`, one application `web-panel`, one machine user `gameover-api` with one key, and one SMTP provider `Mailpit`
 - And the User Secrets keep the same client ID, client secret, and service account key
+- And `IdentityProvider:ParentClientId` in the API's User Secrets matches `Oidc:ClientId` in the panel host's User Secrets
 
 Observation: the bootstrap's output, the Zitadel console, and `dotnet user-secrets list --id gameover-host` and `--id gameover-web-host`.
