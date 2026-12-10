@@ -15,6 +15,9 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
     // Valid SMTP settings so the host starts; the port is unused, so a send in a test fails and only logs.
     private static readonly Dictionary<string, string?> _defaultSettings = new()
     {
+        ["IdentityProvider:Authority"] = "https://issuer.test",
+        ["IdentityProvider:Audience"] = "gameover-api-test",
+        ["IdentityProvider:ParentClientId"] = "web-panel-test",
         ["Notifications:Smtp:Host"] = "localhost",
         ["Notifications:Smtp:Port"] = "1",
         ["Notifications:Smtp:Security"] = "None",
@@ -39,13 +42,15 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
         _environmentName = environmentName;
     }
 
+    internal static IReadOnlyDictionary<string, string?> DefaultSettings => _defaultSettings;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ConfigureEnvironment(builder);
         // Static web assets (the theme CSS) are served from the build output only in Development or a published app.
         builder.UseStaticWebAssets();
-        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(_defaultSettings));
+        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(DefaultSettings));
         builder.ConfigureAppConfiguration(configuration =>
             configuration.AddInMemoryCollection([new(PublicBaseUrlKey, PublicBaseUrl)])
         );

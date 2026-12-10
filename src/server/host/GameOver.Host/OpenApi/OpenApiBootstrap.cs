@@ -29,6 +29,9 @@ internal static class OpenApiBootstrap
             builder.Configuration.AddInMemoryCollection([
                 new("Database:ConnectionString", PlaceholderConnectionString),
                 new("Identity:EmailVerification:PublicBaseUrl", "https://openapi-generation.invalid"),
+                new("IdentityProvider:Authority", "https://openapi-generation.invalid"),
+                new("IdentityProvider:Audience", "openapi-generation"),
+                new("IdentityProvider:ParentClientId", "openapi-generation"),
                 new("Notifications:Smtp:Host", "openapi-generation"),
                 new("Notifications:Smtp:SenderAddress", "no-reply@openapi-generation.invalid"),
             ]);

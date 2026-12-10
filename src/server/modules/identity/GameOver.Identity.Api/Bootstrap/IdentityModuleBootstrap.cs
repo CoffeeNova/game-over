@@ -1,6 +1,8 @@
+using GameOver.Identity.Api.Parents;
 using GameOver.Identity.Api.Registration;
 using GameOver.Identity.Api.Verification;
 using GameOver.Identity.Application.Bootstrap;
+using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Verification;
 using GameOver.Identity.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
@@ -26,8 +28,19 @@ public static class IdentityModuleBootstrap
                 .AddValidation()
                 .AddRegistrationOptions()
                 .AddEmailVerificationOptions()
+                .AddIdentityProviderOptions()
                 .AddIdentityApplication()
                 .AddIdentityInfrastructure();
+
+        private IServiceCollection AddIdentityProviderOptions()
+        {
+            services
+                .AddOptions<IdentityProviderOptions>()
+                .BindConfiguration(IdentityProviderOptions.SectionName)
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<IdentityProviderOptions>, IdentityProviderOptionsValidator>();
+            return services;
+        }
 
         private IServiceCollection AddEmailVerificationOptions()
         {

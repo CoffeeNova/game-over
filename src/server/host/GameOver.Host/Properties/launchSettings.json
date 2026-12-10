@@ -9,6 +9,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover",
+        "IdentityProvider__Authority": "http://localhost:8080",
         "Identity__Registration__MinimumResponseTime": "00:00:00",
         "Identity__EmailVerification__PublicBaseUrl": "http://localhost:5080",
         "Identity__EmailVerification__PerAccountCap": "3",
@@ -30,6 +31,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover",
+        "IdentityProvider__Authority": "http://localhost:8080",
         "Identity__EmailVerification__PublicBaseUrl": "http://localhost:5080",
         "Notifications__Smtp__Host": "localhost",
         "Notifications__Smtp__Port": "1025",
@@ -45,6 +47,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Database__ConnectionString": "Host=localhost;Port=5432;Username=postgres;Database=gameover",
+        "IdentityProvider__Authority": "http://localhost:8080",
         "Identity__EmailVerification__PublicBaseUrl": "http://localhost:5080",
         "Notifications__Smtp__Host": "localhost",
         "Notifications__Smtp__Port": "1025",

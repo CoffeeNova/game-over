@@ -34,10 +34,10 @@ internal static class HostProcess
         foreach (var arg in args)
             startInfo.ArgumentList.Add(arg);
         startInfo.Environment[EnvironmentVariable] = HostEnvironment;
-        // Startup validation covers every module's options, so the migrate command needs valid SMTP settings too.
+        foreach (var setting in GameOverFactory.DefaultSettings)
+            startInfo.Environment[setting.Key.Replace(":", "__", StringComparison.Ordinal)] = setting.Value;
+
         startInfo.Environment["Identity__EmailVerification__PublicBaseUrl"] = "http://localhost";
-        startInfo.Environment["Notifications__Smtp__Host"] = "localhost";
-        startInfo.Environment["Notifications__Smtp__SenderAddress"] = "no-reply@gameover.test";
         startInfo.Environment.Remove(ConnectionStringVariable);
         if (connectionString is not null)
             startInfo.Environment[ConnectionStringVariable] = connectionString;

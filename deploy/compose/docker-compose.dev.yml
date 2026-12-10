@@ -79,6 +79,10 @@ services:
       <<: [*database-connection, *smtp-settings]
       # Not used by migrate; the startup validation needs a valid value, and https is required outside Development.
       Identity__EmailVerification__PublicBaseUrl: https://localhost:5081
+      # Required by startup validation; migrate does not contact the identity provider.
+      IdentityProvider__Authority: https://identity-provider.invalid
+      IdentityProvider__Audience: gameover-api
+      IdentityProvider__ParentClientId: web-panel
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,6 +98,10 @@ services:
     environment:
       <<: [*database-connection, *smtp-settings, *email-verification-settings]
       ASPNETCORE_ENVIRONMENT: Development
+      # Placeholders pass startup validation; this container cannot reach the local issuer at its public address.
+      IdentityProvider__Authority: http://localhost:8080
+      IdentityProvider__Audience: gameover-api
+      IdentityProvider__ParentClientId: web-panel
     ports:
       - "127.0.0.1:5081:8080"
     depends_on:
