@@ -22,7 +22,7 @@ The API reads configuration only from environment variables ([backend.md](../../
 
 ## Consequences
 
-- A fresh clone runs and debugs the API after starting the dev compose stack, with no setup.
+- A fresh clone runs and debugs the API after starting the dev compose stack, with no setup. Since E02-F05-S02 the stack needs one command first: the Zitadel bootstrap's `init` creates the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password, and its `apply` writes the identity provider values into User Secrets, including those of the panel host (`UserSecretsId` `gameover-web-host`) ([local development](../../operations/local-development.md#identity-provider)).
 - A narrow exception to "configuration only from environment variables": one file source, only in `Development`, outside the repository.
 - Secrets in User Secrets are stored in plain text in the user profile; acceptable for development values only, never for production secrets.
 - `WebApplicationFactory` turns on DI scope and build validation only in `Development`; the test factory turns them on explicitly for `Testing`.

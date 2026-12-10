@@ -3,6 +3,8 @@
 # and every port is published on 127.0.0.1 only, so the stack is reachable from this machine only.
 # The API image is built from the current working tree (deploy/docker/api.Dockerfile): migrate runs on every up,
 # the api service only with --profile api.
+# Zitadel's masterkey, admin password, and Login V2 cookie secret come from the untracked deploy/compose/.env,
+# created by the bootstrap's init command.
 # Usage: docs/operations/local-development.md
 name: gameover-dev
 
@@ -24,9 +26,19 @@ x-smtp-settings: &smtp-settings
 x-email-verification-settings: &email-verification-settings
   Identity__EmailVerification__PublicBaseUrl: http://localhost:5081
 
+x-postgres-image: &postgres-image postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+
+# Each `zitadel ready` check starts the whole Zitadel binary (ADR-0024): checks run every 60 s, with 5 s until healthy.
+x-slow-healthcheck: &slow-healthcheck
+  interval: 60s
+  timeout: 10s
+  retries: 3
+  start_period: 180s
+  start_interval: 5s
+
 services:
   postgres:
-    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: *postgres-image
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: gameover
@@ -49,6 +61,11 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+    # Without a service that waits for migrate, `up --wait` fails when migrate exits while it still waits for
+    # the slower Zitadel; with it, `up --wait` fails only when migrate fails.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     deploy:
       resources:
         limits:
@@ -89,5 +106,186 @@ services:
         limits:
           memory: 256m
 
+  # One-shot: Zitadel (uid 1000) writes the bootstrap tokens into these volumes, which Docker creates owned by root.
+  # It runs as root only to hand the volumes over, without network and with no capability but CHOWN and FOWNER.
+  # Login V2 (gid 65533) reads only its own token; the instance owner's token stays in zitadel-admin.
+  zitadel-bootstrap-volume:
+    image: *postgres-image
+    entrypoint:
+      - /bin/sh
+      - -c
+      - chown 1000:65533 /zitadel/bootstrap && chmod 0750 /zitadel/bootstrap && chown 1000:1000 /zitadel/admin && chmod 0700 /zitadel/admin
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+      - zitadel-admin:/zitadel/admin
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+
+  # Parent and device identity provider (ADR-0024). Its database `zitadel` lives in the postgres service;
+  # start-from-init creates it with the postgres role on the first start.
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:v4.22.0@sha256:03f2e7d52ca60eee277cc8938b2fe65c4d72c19fe86fa9bfc43710e92939d322
+    command: ["start-from-init", "--masterkeyFromEnv", "--tlsMode", "disabled"]
+    environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?run the bootstrap init command first, see docs/operations/local-development.md}
+      ZITADEL_EXTERNALDOMAIN: localhost
+      ZITADEL_EXTERNALPORT: "8080"
+      ZITADEL_EXTERNALSECURE: "false"
+      ZITADEL_TLS_ENABLED: "false"
+      ZITADEL_DATABASE_POSTGRES_HOST: postgres
+      ZITADEL_DATABASE_POSTGRES_PORT: "5432"
+      ZITADEL_DATABASE_POSTGRES_DATABASE: zitadel
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: zitadel
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: postgres
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: GameOver
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:?run the bootstrap init command first, see docs/operations/local-development.md}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      # Instance owner used only by the bootstrap's apply command.
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: bootstrap
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Bootstrap
+      # Quoted: unquoted, YAML turns the date into a timestamp that Zitadel cannot parse.
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2030-01-01T00:00:00Z"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/admin/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Login V2
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2030-01-01T00:00:00Z"
+      ZITADEL_FIRSTINSTANCE_LOGINCLIENTPATPATH: /zitadel/bootstrap/login-client.pat
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:8080/ui/v2/login/
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+      - zitadel-admin:/zitadel/admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zitadel-bootstrap-volume:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *slow-healthcheck
+      test: ["CMD", "/app/zitadel", "ready"]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384m
+
+  zitadel-login:
+    image: ghcr.io/zitadel/zitadel-login:v4.22.0@sha256:15f547506223991daf840057ab5e220e528e53576a8ce01f7178902901250d8f
+    environment:
+      ZITADEL_API_URL: http://zitadel:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
+      CUSTOM_REQUEST_HEADERS: Host:localhost,X-Forwarded-Proto:http
+      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_LOGIN_COOKIE_SECRET:?run the bootstrap init command first, see docs/operations/local-development.md}
+      # Not documented (found in the Login V2 bundle): without it a new user signs in before verifying the email.
+      EMAIL_VERIFICATION: "true"
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+    depends_on:
+      zitadel:
+        condition: service_healthy
+    healthcheck:
+      <<: *slow-healthcheck
+      test: ["CMD", "/usr/local/bin/node", "/app/healthcheck.mjs", "/ui/v2/login/ready"]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256m
+
+  # Reverse proxy in front of Zitadel and Login V2 (ADR-0024): rate limit on password steps, Login V1 closed.
+  # File provider only, no Docker socket.
+  identity-proxy:
+    image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+    user: "65532:65532"
+    command:
+      - --entryPoints.web.address=:8080
+      - --entryPoints.traefik.address=:8081
+      - --ping=true
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+    configs:
+      - source: identity-proxy-routes
+        target: /etc/traefik/dynamic.yml
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      zitadel:
+        condition: service_healthy
+      zitadel-login:
+        condition: service_healthy
+    healthcheck:
+      <<: *slow-healthcheck
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--entryPoints.traefik.address=:8081"]
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+configs:
+  identity-proxy-routes:
+    # One request per 10 seconds per client IP on every password step: Login V2 password forms and the Session API.
+    content: |
+      http:
+        middlewares:
+          password-step-limit:
+            rateLimit:
+              average: 1
+              period: 10s
+              burst: 1
+          closed:
+            ipAllowList:
+              sourceRange: ["255.255.255.255/32"]
+        routers:
+          login-v1:
+            entryPoints: [web]
+            rule: "PathPrefix(`/ui/login`)"
+            priority: 300
+            middlewares: [closed]
+            service: zitadel
+          login-password-steps:
+            entryPoints: [web]
+            rule: "Method(`POST`) && PathRegexp(`^/ui/v2/login/(.+/)?password`)"
+            priority: 200
+            middlewares: [password-step-limit]
+            service: zitadel-login
+          session-api:
+            entryPoints: [web]
+            rule: "PathPrefix(`/v2/sessions`) || PathPrefix(`/v2beta/sessions`) || PathPrefix(`/zitadel.session.v2.SessionService/`) || PathPrefix(`/zitadel.session.v2beta.SessionService/`)"
+            priority: 200
+            middlewares: [password-step-limit]
+            service: zitadel
+          login-v2:
+            entryPoints: [web]
+            rule: "PathPrefix(`/ui/v2/login`)"
+            priority: 100
+            service: zitadel-login
+          zitadel:
+            entryPoints: [web]
+            rule: "PathPrefix(`/`)"
+            priority: 1
+            service: zitadel
+        services:
+          zitadel-login:
+            loadBalancer:
+              servers:
+                - url: http://zitadel-login:3000
+          zitadel:
+            loadBalancer:
+              servers:
+                - url: h2c://zitadel:8080
+
 volumes:
   postgres-data:
+  zitadel-bootstrap:
+  zitadel-admin:
