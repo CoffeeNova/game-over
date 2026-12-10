@@ -41,6 +41,8 @@ if (args is [CleanupCommand.Name, ..])
 
 app.UseExceptionHandler();
 app.UseIdentityPages();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapStaticAssets();
 app.MapGameOverEndpoints();
 await app.RunAsync();

@@ -30,7 +30,8 @@ public static class IdentityModuleBootstrap
                 .AddEmailVerificationOptions()
                 .AddIdentityProviderOptions()
                 .AddIdentityApplication()
-                .AddIdentityInfrastructure();
+                .AddIdentityInfrastructure()
+                .AddParentAuthentication();
 
         private IServiceCollection AddIdentityProviderOptions()
         {
@@ -71,7 +72,9 @@ public static class IdentityModuleBootstrap
     {
         public IEndpointRouteBuilder MapIdentityEndpoints()
         {
-            endpoints.MapGroup(ApiRoutePrefix).MapRegistrationEndpoints();
+            var group = endpoints.MapGroup(ApiRoutePrefix);
+            group.MapRegistrationEndpoints();
+            group.MapParentEndpoints();
             endpoints.MapVerifyEmailEndpoints();
             return endpoints;
         }

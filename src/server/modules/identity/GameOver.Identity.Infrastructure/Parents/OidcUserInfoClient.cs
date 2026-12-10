@@ -52,7 +52,9 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
         }
         finally
         {
-            _inflight.TryRemove(key, out _);
+            // InspectCode requires a named nullable output for TryRemove's MaybeNullWhen(false) contract.
+            _inflight.TryRemove(key, out Lazy<Task<UserInfo>>? removed);
+            _ = removed;
         }
     }
 
