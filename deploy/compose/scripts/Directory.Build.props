@@ -6,6 +6,6 @@
     <AnalysisMode>Recommended</AnalysisMode>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- NuGet looks for its config from the script folder upward and would miss src/nuget.config. -->
-    <RestoreConfigFile>$(MSBuildThisFileDirectory)../../src/nuget.config</RestoreConfigFile>
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)../../../src/nuget.config</RestoreConfigFile>
   </PropertyGroup>
 </Project>

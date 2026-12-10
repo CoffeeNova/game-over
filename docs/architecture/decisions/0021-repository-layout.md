@@ -19,6 +19,6 @@ The repository root held 14 tracked files and 11 folders: the solution, three so
 
 - Running `dotnet` from the repository root silently uses the newest installed SDK and the VSTest runner. All documented commands say "from `src/`".
 - `.editorconfig` settings no longer reach files outside `src/` (YAML in `.github/`, Bicep in `deploy/`, Markdown in `docs/`). No CI check depends on them; editors fall back to their defaults there.
-- C# file-based scripts in `build/scripts/` run from `src/` (`dotnet run ../build/scripts/<name>.cs`) and point `RestoreConfigFile` to `src/nuget.config` ([deploy.md](../../../.agents/rules/deploy.md)).
+- C# file-based scripts live with their purpose: CI and build scripts in `build/scripts/`, local compose setup scripts in `deploy/compose/scripts/`. They run from `src/` and point `RestoreConfigFile` to `src/nuget.config` ([deploy.md](../../../.agents/rules/deploy.md)).
 - Agent rule scopes for tests are path globs on project names (`src/tests/*/GameOver.Windows.*/**`). Server test projects have no common prefix, so `backend.md` lists one glob per module; a new module adds its glob.
 - The OpenAPI breaking-change check compares the document at the same path on the base branch. On the pull request that moves it there is nothing to compare, so that one run passes without a comparison.

@@ -1,6 +1,6 @@
 // Configures the Zitadel of the dev compose to the ADR-0024 baseline and stores the generated client and
 // service account credentials in .NET User Secrets (ADR-0019). Development only.
-// Usage, from src/: dotnet run ../build/scripts/zitadel-bootstrap.cs -- init | apply
+// Usage, from src/: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply
 // Steps: docs/operations/local-development.md#identity-provider
 using System.Diagnostics;
 using System.Net.Http.Headers;
@@ -18,7 +18,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine("Usage: dotnet run ../build/scripts/zitadel-bootstrap.cs -- init | apply");
+    Console.Error.WriteLine("Usage: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply");
     return 2;
 }
 
@@ -52,7 +52,7 @@ internal static class SecretKeys
 
 internal static class Paths
 {
-    public static string RepositoryRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", ".."));
+    public static string RepositoryRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", ".."));
     public static string ComposeFile => Path.Combine(RepositoryRoot, "deploy", "compose", "docker-compose.dev.yml");
     public static string EnvFile => Path.Combine(RepositoryRoot, "deploy", "compose", ".env");
 

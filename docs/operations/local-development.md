@@ -22,7 +22,7 @@ Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architectur
 Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file):
 
 ```
-dotnet run ../build/scripts/zitadel-bootstrap.cs -- init
+dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
 ```
 
 ```
@@ -148,9 +148,9 @@ Parents and devices sign in with Zitadel ([ADR-0024](../architecture/decisions/0
 
 From `src/`, with Docker running:
 
-1. `dotnet run ../build/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
+1. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
 2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
-3. `dotnet run ../build/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
+3. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
 
 `apply` sets:
 
