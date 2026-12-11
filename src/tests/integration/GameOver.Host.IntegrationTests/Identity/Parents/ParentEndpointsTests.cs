@@ -13,6 +13,8 @@ public sealed class ParentEndpointsTests
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
+    private ParentDatabase Database => new(_host.Database.ConnectionString);
+
     [SetUp]
     public async Task SetUp()
     {
@@ -68,8 +70,131 @@ public sealed class ParentEndpointsTests
         // Assert
         statuses.Count(status => status == HttpStatusCode.Created).ShouldBe(1);
         statuses.Count(status => status == HttpStatusCode.OK).ShouldBe(4);
-        (await database.CountUsers(Cancellation)).ShouldBe(1);
-        (await database.CountLogins(Cancellation)).ShouldBe(1);
+        var parents = await database.CountParents(Cancellation);
+        parents.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Post_StoresEmail_WhenProviderMarksItVerified()
+    {
+        // Arrange
+        _host.Issuer.Email = "parent@example.com";
+        _host.Issuer.EmailVerified = true;
+
+        // Act
+        await Create();
+
+        // Assert
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBe("parent@example.com");
+    }
+
+    [TestCase(false)]
+    [TestCase(null)]
+    public async Task Post_StoresNoEmail_WhenProviderDoesNotMarkItVerified(bool? verified)
+    {
+        // Arrange
+        _host.Issuer.Email = "parent@example.com";
+        _host.Issuer.EmailVerified = verified;
+
+        // Act
+        await Create();
+
+        // Assert
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Post_UpdatesEmail_WhenVerifiedEmailChanged()
+    {
+        // Arrange
+        _host.Issuer.Email = "old@example.com";
+        _host.Issuer.EmailVerified = true;
+        await Create();
+        _host.Issuer.Email = "new@example.com";
+        UseFreshToken();
+
+        // Act
+        using var response = await _host.Client.PostAsync(Parents, null, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBe("new@example.com");
+    }
+
+    [Test]
+    public async Task Post_KeepsEmail_WhenNewEmailIsNotVerified()
+    {
+        // Arrange
+        _host.Issuer.Email = "old@example.com";
+        _host.Issuer.EmailVerified = true;
+        await Create();
+        _host.Issuer.Email = "new@example.com";
+        _host.Issuer.EmailVerified = false;
+        UseFreshToken();
+
+        // Act
+        await Create();
+
+        // Assert
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBe("old@example.com");
+    }
+
+    [Test]
+    public async Task Post_StoresTokenEmail_WithoutUserInfoCall_WhenTokenCarriesVerifiedEmail()
+    {
+        // Arrange
+        _host.UseToken(_host.Issuer.Issue(_subject, shape =>
+            {
+                shape.Claims["email"] = "token@example.com";
+                shape.Claims["email_verified"] = true;
+            }));
+
+        // Act
+        await Create();
+
+        // Assert
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBe("token@example.com");
+        _host.Issuer.UserInfoCalls.ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Post_IgnoresInternalEmailClaim_WhenTokenCarriesIt()
+    {
+        // Arrange
+        _host.Issuer.Email = "real@example.com";
+        _host.Issuer.EmailVerified = true;
+        _host.UseToken(
+            _host.Issuer.Issue(_subject, shape => shape.Claims["gameover_verified_email"] = "forged@example.com")
+        );
+
+        // Act
+        await Create();
+
+        // Assert
+        var email = await Database.SingleEmail(Cancellation);
+        email.ShouldBe("real@example.com");
+    }
+
+    [Test]
+    public async Task Logs_ContainNoEmail_WhenParentIsCreatedAndEmailUpdated()
+    {
+        // Arrange
+        _host.Issuer.Email = "first@example.com";
+        _host.Issuer.EmailVerified = true;
+        await Create();
+        _host.Issuer.Email = "second@example.com";
+        UseFreshToken();
+
+        // Act
+        await Create();
+
+        // Assert
+        _host.LogTexts().ShouldNotContain(text => text.Contains("example.com", StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]
@@ -158,10 +283,14 @@ public sealed class ParentEndpointsTests
     }
 
     [Test]
-    public async Task GetMe_UsesTokenClaim_WithoutUserInfoCall()
+    public async Task GetMe_UsesTokenClaims_WithoutUserInfoCall_WhenTokenHasVerifiedEmail()
     {
         // Arrange
-        _host.UseToken(_host.Issuer.Issue(_subject, shape => shape.Claims["email_verified"] = true));
+        _host.UseToken(_host.Issuer.Issue(_subject, shape =>
+            {
+                shape.Claims["email"] = "token@example.com";
+                shape.Claims["email_verified"] = true;
+            }));
         await Create();
 
         // Act
@@ -265,6 +394,10 @@ public sealed class ParentEndpointsTests
         texts.ShouldNotContain(text => text.Contains(_subject, StringComparison.Ordinal));
         texts.ShouldNotContain(text => text.Contains(_token, StringComparison.Ordinal));
     }
+
+    // A new jti makes a new token even within the same second, so the cached userinfo of the old one is not reused.
+    private void UseFreshToken() =>
+        _host.UseToken(_host.Issuer.Issue(_subject, shape => shape.Claims["jti"] = Guid.NewGuid().ToString()));
 
     private async Task<ParentTestResponse> Create()
     {

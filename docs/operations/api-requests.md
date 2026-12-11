@@ -22,8 +22,8 @@ Open the collection folder `bruno/` in Bruno, then pick an environment in the en
 Prerequisite: Node.js. Run from `bruno/`: anywhere else the CLI stops with `You can run only at the root of a collection` (exit code 4). The version is pinned:
 
 ```
-npx.cmd @usebruno/cli@4.4.0 run Registration/register-parent.yml --env local    # Windows
-npx @usebruno/cli@4.4.0 run Registration/register-parent.yml --env local        # Linux, macOS
+npx.cmd @usebruno/cli@4.4.0 run Health/ready.yml --env local                      # Windows
+npx @usebruno/cli@4.4.0 run Health/ready.yml --env local                          # Linux, macOS
 npx.cmd @usebruno/cli@4.4.0 run Health --env local                              # every request in a folder
 ```
 

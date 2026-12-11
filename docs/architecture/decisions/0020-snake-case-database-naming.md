@@ -23,6 +23,6 @@ Each server module owns one PostgreSQL schema and its own `DbContext` ([ADR-0002
 
 - SQL works without quotes: `SELECT * FROM identity.users;`.
 - Names in SQL differ from C# names: `ParentUser.NormalizedEmail` is `normalized_email`, the primary key of users is `pk_users`, Identity's `EmailIndex` is `email_index`. OpenIddict tables will be renamed too once added.
-- Owner decision: the Identity module drops ASP.NET Core Identity's `AspNet` table prefix, because the `identity` schema already sets its tables apart. `IdentityDbContext` maps them to `users`, `user_claims`, `user_logins`, and `user_tokens` with `ToTable`. Identity's documentation and samples still say `AspNetUsers`.
+- Owner decision: the Identity module drops ASP.NET Core Identity's `AspNet` table prefix, because the `identity` schema already sets its tables apart. `IdentityDbContext` maps them to `users`, `user_claims`, `user_logins`, and `user_tokens` with `ToTable`. Identity's documentation and samples still say `AspNetUsers`. Update of 2026-12-11: the Identity module no longer uses ASP.NET Core Identity; its only table is `identity.parents` (ADR-0024).
 - One more dependency in the data access path; on an EF Core major upgrade the package must ship a matching version first.
 - Local databases created before this change must be recreated once ([local development](../../operations/local-development.md)).

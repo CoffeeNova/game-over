@@ -6,7 +6,7 @@ Human-readable scenarios for the server and the parent web panel, run against th
 
 - `server/`: scenarios that use only the public HTTP API (`/api/v1`, OAuth endpoints) and the mail catcher API.
 - `web/`: scenarios that use only the browser and the mail catcher, against the panel host image and the real API image.
-- One file per user journey (for example `server/registration.md`).
+- One file per user journey (for example `server/parents.md`).
 
 The server and the panel are independent applications ([ADR-0017](../../../architecture/decisions/0017-independent-web-panel.md)), so their scenarios are written separately even when they cover the same flow.
 
@@ -17,10 +17,10 @@ Every story that adds or changes a user flow writes or updates the scenarios of 
 ## Scenario format
 
 ```
-### SRV-REG-01 Title
+### SRV-PAR-01 Title
 
 Status: Planned: E15-F02-S01
-Source: E02-F01-S01
+Source: E02-F05-S06
 
 Preconditions:
 - ...
@@ -33,7 +33,7 @@ Steps:
 Observation: how the result is checked, and any database read with its reason.
 ```
 
-- ID: `SRV-<AREA>-NN` for server scenarios, `WEB-<AREA>-NN` for web scenarios. `AREA` is a short journey code (`REG` for registration). IDs are never reused or renumbered.
+- ID: `SRV-<AREA>-NN` for server scenarios, `WEB-<AREA>-NN` for web scenarios. `AREA` is a short journey code (`PAR` for parent accounts). IDs are never reused or renumbered.
 - Status: `Manual` (run by hand only), `Planned: <story ID>` (automation story exists), `Automated: <test name>`, or `Retired` (kept for history, no longer valid).
 - Source: the story that defined the behavior.
 - Steps are plain Given / When / Then lines, not executable Gherkin. Name inputs and expected values exactly; do not assert text the API contract does not promise (for example built-in validation messages).

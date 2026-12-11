@@ -2,7 +2,7 @@
 
 Status: Accepted, applies only to a built-in provider ([ADR-0024](0024-external-identity-provider.md))
 
-While parents sign in with an external provider (ADR-0024), the API renders no identity pages: sign-in, registration, verification, and reset pages are the provider's. The email confirmation page is switched off with the built-in registration (E02-F01-S06). The rules below apply again if a built-in provider is used.
+While parents sign in with an external provider (ADR-0024), the API renders no identity pages: sign-in, registration, verification, and reset pages are the provider's. The email confirmation page was removed with the built-in registration on 2026-12-11 (E02-F01-S06). The page infrastructure stays in `GameOver.Identity.Api/Pages` without pages (owner decision): the layout (now linking `pages.css`), the localization, and the security headers middleware, applied to the routes listed in `IdentityPages.Routes`, which is empty. The rules below apply again when a page is added.
 
 Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md). First page: the email confirmation page of E02-F01-S02.
 

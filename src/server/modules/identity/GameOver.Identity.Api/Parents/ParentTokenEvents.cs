@@ -16,6 +16,14 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
     private const string ClientId = "client_id";
     private const string Subject = "sub";
     private const string EmailVerified = "email_verified";
+    private const string Email = "email";
+
+    private static readonly string[] _internalClaims =
+    [
+        ParentClaims.ParentId,
+        ParentClaims.EmailVerified,
+        ParentClaims.VerifiedEmail,
+    ];
 
     private readonly IMediator _mediator;
     private readonly IOptions<IdentityProviderOptions> _options;
@@ -46,33 +54,32 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
         var cacheUntil = expiry.Add(context.Options.TokenValidationParameters.ClockSkew);
         var accessToken = AuthenticationHeaderValue.Parse(context.Request.Headers.Authorization.ToString()).Parameter
             ?? throw new InvalidOperationException("Bearer token is missing.");
-        var query = new IdentifyParentQuery(account, accessToken, cacheUntil, ReadVerifiedClaim(principal));
+        var query = new IdentifyParentQuery(account, accessToken, cacheUntil, ReadTokenEmail(principal));
         var result = await _mediator.Send(query, context.HttpContext.RequestAborted);
         ApplyResult(context, principal, result);
     }
 
-    private static bool? ReadVerifiedClaim(ClaimsPrincipal principal)
+    private static TokenEmail ReadTokenEmail(ClaimsPrincipal principal)
     {
         var claim = principal.FindFirst(EmailVerified);
-        return claim?.ValueType == ClaimValueTypes.Boolean && bool.TryParse(claim.Value, out var verified)
-            ? verified
-            : null;
+        bool? verified =
+            claim?.ValueType == ClaimValueTypes.Boolean && bool.TryParse(claim.Value, out var value) ? value : null;
+        return new TokenEmail(principal.FindFirst(Email)?.Value, verified);
     }
 
     private static void RemoveInternalClaims(ClaimsPrincipal principal)
     {
         foreach (var identity in principal.Identities)
         {
-            var claims = identity
-                .Claims.Where(claim =>
-                    string.Equals(claim.Type, ParentClaims.ParentId, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(claim.Type, ParentClaims.EmailVerified, StringComparison.OrdinalIgnoreCase)
-                )
-                .ToArray();
+            var claims = identity.Claims.Where(claim => IsInternal(claim.Type)).ToArray();
             foreach (var claim in claims)
                 identity.RemoveClaim(claim);
         }
     }
+
+    // A token must not bring its own copy of a claim the API sets after validation.
+    private static bool IsInternal(string type) =>
+        _internalClaims.Any(internalType => string.Equals(type, internalType, StringComparison.OrdinalIgnoreCase));
 
     private static void ApplyResult(
         TokenValidatedContext context,
@@ -91,6 +98,8 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
         identity.AddClaim(new Claim(ParentClaims.EmailVerified, parent.EmailVerified ? "true" : "false"));
         if (parent.ParentId is { } id)
             identity.AddClaim(new Claim(ParentClaims.ParentId, id.ToString()));
+        if (parent.VerifiedEmail is { } email)
+            identity.AddClaim(new Claim(ParentClaims.VerifiedEmail, email));
         principal.AddIdentity(identity);
     }
 }

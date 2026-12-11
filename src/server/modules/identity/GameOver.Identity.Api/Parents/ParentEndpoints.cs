@@ -50,7 +50,7 @@ internal static class ParentEndpoints
         var subject = principal.FindFirst("sub")?.Value
             ?? throw new InvalidOperationException("Token subject is missing.");
         var result = await mediator.Send(
-            new CreateParentCommand(new ProviderAccount(issuer, subject)),
+            new CreateParentCommand(new ProviderAccount(issuer, subject), principal.VerifiedEmail),
             cancellationToken
         );
         var response = new ParentResponse(result.ParentId, principal.IsEmailVerified);
