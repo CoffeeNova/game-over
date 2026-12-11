@@ -50,5 +50,17 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
 
         if (string.IsNullOrWhiteSpace(options.ParentClientId))
             yield return $"{IdentityProviderOptions.SectionName}:{nameof(options.ParentClientId)} is required.";
+
+        if (options.BackchannelAddress is { } backchannel && !IsOrigin(backchannel))
+            yield return BackchannelNotOrigin();
     }
+
+    private static bool IsOrigin(Uri address) =>
+        address.IsAbsoluteUri
+        && address is { AbsolutePath: "/", Query: "", Fragment: "", UserInfo: "" }
+        && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+
+    private static string BackchannelNotOrigin() =>
+        $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.BackchannelAddress)} must be an "
+        + "absolute http or https URL without a path, query, fragment, or user information.";
 }

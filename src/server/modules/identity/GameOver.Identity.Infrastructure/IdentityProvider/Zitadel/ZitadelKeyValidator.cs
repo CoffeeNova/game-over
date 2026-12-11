@@ -9,7 +9,8 @@ internal sealed class ZitadelKeyValidator : IValidateOptions<IdentityProviderOpt
     {
         ArgumentNullException.ThrowIfNull(options);
         var key = options.Management.ServiceAccountKey;
-        if (key is null || ZitadelServiceAccountKey.Parse(key) is ZitadelServiceAccountKey)
+        // Empty counts as not set: the dev compose passes an empty value until the bootstrap wrote the key.
+        if (string.IsNullOrEmpty(key) || ZitadelServiceAccountKey.Parse(key) is ZitadelServiceAccountKey)
             return ValidateOptionsResult.Success;
         return ValidateOptionsResult.Fail("IdentityProvider:Management:ServiceAccountKey is invalid.");
     }

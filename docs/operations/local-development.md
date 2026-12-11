@@ -121,7 +121,8 @@ Optional settings:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set and required only for provider management operations |
+| `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set (empty counts as unset) and required only for provider management operations |
+| `IdentityProvider__BackchannelAddress` | unset | Origin (no path, query, fragment, or user information) where the API calls the provider when the issuer address does not reach it, as inside the compose network. Requests to the issuer's origin go there with the issuer's host in the `Host` header, so issuer and endpoints stay unchanged. The compose `api` service sets `http://identity-proxy:8080`; unset on the host and in Azure |
 | `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
 | `Identity__EmailVerification__PerAccountCap` | `3` | Most emails one account gets within `PerAccountWindow`. A registration over the limit still answers `202` but stores and sends nothing. Zero or more |
 | `Identity__EmailVerification__PerAccountWindow` | `00:10:00` | Rolling window of `PerAccountCap`. Must be positive |
@@ -159,6 +160,7 @@ From `src/`, with Docker running:
 1. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
 2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
 3. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
+4. `apply` also writes the API's audience, parent client ID, and service account key into `deploy/compose/.env` (`IDENTITY_PROVIDER_AUDIENCE`, `IDENTITY_PROVIDER_PARENT_CLIENT_ID`, `IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY`) for the compose `api` service. Recreate it afterwards: `docker compose -f ../deploy/compose/docker-compose.dev.yml --profile api up -d --build api`. Without these entries the service starts with placeholders and rejects parent tokens.
 
 `apply` sets:
 
@@ -167,7 +169,7 @@ From `src/`, with Docker running:
 - Confidential client `web-panel` of the panel host: authorization code with PKCE (the client sends `S256`), client secret by HTTP Basic, refresh tokens, JWT access tokens, redirect URI `http://localhost:5090/signin-oidc`, post-logout redirect URI `http://localhost:5090/signout-callback-oidc`. Dev mode is on because the URIs use `http`.
 - Machine user `gameover-api` for the API's calls to the management API, with the role `ORG_USER_MANAGER` in the organization `GameOver` only (create, change, and delete users, their keys and metadata, and end their sessions) and one JSON key. Keys other than the one in User Secrets are removed.
 
-For parent API calls, request `openid email urn:zitadel:iam:org:project:id:<project ID>:aud` from `web-panel`. The API reads the verified flag from the access token or userinfo; without `email` a missing flag is treated as false. The compose `api` container cannot reach the local issuer at `http://localhost:8080` and uses placeholder audience and client ID values, so run the API on the host for parent token requests until E02-F05-S07 provides a route.
+For parent API calls, request `openid email urn:zitadel:iam:org:project:id:<project ID>:aud` from `web-panel`. The API reads the verified flag from the access token or userinfo; without `email` a missing flag is treated as false. Both the API on the host and the compose `api` container accept parent tokens. Inside the container `http://localhost:8080` is the container itself, so it reaches Zitadel through `IdentityProvider__BackchannelAddress` and reads the audience and client ID from `deploy/compose/.env` (step 4 above).
 
 ### Generated values in User Secrets
 

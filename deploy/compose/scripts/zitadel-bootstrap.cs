@@ -1,5 +1,6 @@
 // Configures the Zitadel of the dev compose to the ADR-0024 baseline and stores the generated client and
-// service account credentials in .NET User Secrets (ADR-0019). Development only.
+// service account credentials in .NET User Secrets (ADR-0019), and for the compose api container in
+// deploy/compose/.env. Development only.
 // Usage, from src/: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply
 // Steps: docs/operations/local-development.md#identity-provider
 using System.Diagnostics;
@@ -90,6 +91,55 @@ internal static class EnvFile
         Report.Line(Paths.EnvFile, "created");
         return 0;
     }
+
+    // The compose api container reads these. Single quotes keep a value literal in a Compose env file.
+    public static async Task SetApiSettings(UserSecrets secrets, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(Paths.EnvFile))
+            throw new InvalidOperationException($"{Paths.EnvFile} is missing: run the init command first.");
+
+        var settings = ApiSettings(secrets);
+        var lines = await File.ReadAllLinesAsync(Paths.EnvFile, cancellationToken);
+        string[] updated =
+        [
+            .. lines.Where(line => !settings.Keys.Any(key => line.StartsWith($"{key}=", StringComparison.Ordinal))),
+            .. settings.Select(pair => $"{pair.Key}={Quoted(pair.Value)}"),
+        ];
+        if (lines.SequenceEqual(updated))
+        {
+            Report.Line($"{Paths.EnvFile} api settings", "unchanged");
+            return;
+        }
+
+        await File.WriteAllTextAsync(Paths.EnvFile, string.Join('\n', updated) + "\n", cancellationToken);
+        Report.Line($"{Paths.EnvFile} api settings", "written");
+    }
+
+    private static Dictionary<string, string> ApiSettings(UserSecrets secrets) =>
+        new()
+        {
+            [EnvKeys.Audience] = Required(secrets, SecretKeys.ApiAudience),
+            [EnvKeys.ParentClientId] = Required(secrets, SecretKeys.ApiParentClientId),
+            // One line: the key file from Zitadel is indented JSON.
+            [EnvKeys.ServiceAccountKey] = JsonNode
+                .Parse(Required(secrets, SecretKeys.ApiServiceAccountKey))!
+                .ToJsonString(),
+        };
+
+    private static string Required(UserSecrets secrets, string key) =>
+        secrets.Get(key) ?? throw new InvalidOperationException($"User Secrets {Target.ApiSecretsId} miss {key}.");
+
+    private static string Quoted(string value) =>
+        value.Contains('\'', StringComparison.Ordinal)
+            ? throw new InvalidOperationException("A value for the env file contains a single quote.")
+            : $"'{value}'";
+}
+
+internal static class EnvKeys
+{
+    public const string Audience = "IDENTITY_PROVIDER_AUDIENCE";
+    public const string ParentClientId = "IDENTITY_PROVIDER_PARENT_CLIENT_ID";
+    public const string ServiceAccountKey = "IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY";
 }
 
 internal static class Bootstrap
@@ -101,7 +151,8 @@ internal static class Bootstrap
         await Smtp.Ensure(zitadel, cancellationToken);
         var projectId = await Project.Ensure(zitadel, cancellationToken);
         var clientId = await WebPanel.Ensure(zitadel, projectId, cancellationToken);
-        await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
+        var apiSecrets = await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
+        await EnvFile.SetApiSettings(apiSecrets, cancellationToken);
         return 0;
     }
 }
@@ -412,7 +463,7 @@ internal static class ApiServiceAccount
 {
     private const string MembersPath = "/management/v1/orgs/me/members";
 
-    public static async Task Ensure(
+    public static async Task<UserSecrets> Ensure(
         ZitadelClient zitadel,
         string projectId,
         string clientId,
@@ -426,6 +477,7 @@ internal static class ApiServiceAccount
         await secrets.Set(SecretKeys.ApiAuthority, Target.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.ApiAudience, projectId, cancellationToken);
         await secrets.Set(SecretKeys.ApiParentClientId, clientId, cancellationToken);
+        return secrets;
     }
 
     private static string Item => $"service account {Target.ApiServiceAccount}";

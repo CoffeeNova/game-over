@@ -98,10 +98,15 @@ services:
     environment:
       <<: [*database-connection, *smtp-settings, *email-verification-settings]
       ASPNETCORE_ENVIRONMENT: Development
-      # Placeholders pass startup validation; this container cannot reach the local issuer at its public address.
+      # The issuer is the public address http://localhost:8080, which is this container itself here, so the API
+      # calls Zitadel through the proxy and keeps the public host in the Host header.
       IdentityProvider__Authority: http://localhost:8080
-      IdentityProvider__Audience: gameover-api
-      IdentityProvider__ParentClientId: web-panel
+      IdentityProvider__BackchannelAddress: http://identity-proxy:8080
+      # Written by the bootstrap's apply command. The placeholders only pass startup validation before it ran;
+      # parent tokens are rejected with them.
+      IdentityProvider__Audience: ${IDENTITY_PROVIDER_AUDIENCE:-gameover-api}
+      IdentityProvider__ParentClientId: ${IDENTITY_PROVIDER_PARENT_CLIENT_ID:-web-panel}
+      IdentityProvider__Management__ServiceAccountKey: ${IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY:-}
     ports:
       - "127.0.0.1:5081:8080"
     depends_on:

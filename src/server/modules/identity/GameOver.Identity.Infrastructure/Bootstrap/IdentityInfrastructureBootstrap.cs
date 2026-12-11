@@ -35,7 +35,11 @@ public static class IdentityInfrastructureBootstrap
             services.AddScoped<IParentLogins, ParentLogins>();
             services.AddScoped<IAccountLock, AdvisoryAccountLock>();
             services.AddScoped<ICleanupJob, IdentityCleanupJob>();
-            services.AddHttpClient(IdentityProviderHttpClient.Name).RemoveAllLoggers();
+            services.AddTransient<BackchannelHandler>();
+            services
+                .AddHttpClient(IdentityProviderHttpClient.Name)
+                .AddHttpMessageHandler<BackchannelHandler>()
+                .RemoveAllLoggers();
             services.AddMemoryCache();
             services.AddSingleton<ProviderMetadata>();
             services.AddSingleton<IUserInfoClient, OidcUserInfoClient>();
