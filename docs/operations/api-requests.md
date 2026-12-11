@@ -33,7 +33,15 @@ The printed output and JSON reports contain everything the API returned, includi
 
 ## Secrets
 
-Requests can read secrets from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). The `Parents` requests need a `web-panel` access token in `parentAccessToken` for the current run; do not save it in a committed environment or request file. The compose `api` container cannot validate parent tokens yet, so use `local` with the API on the host.
+Requests can read secrets from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). The `Parents` requests need a `web-panel` access token in `parentAccessToken` for the current run; do not save it in a committed environment or request file. Both `local` (API on the host) and `docker` (compose `api` container, after the bootstrap's `apply` wrote its settings, see [identity provider set up](local-development.md#set-up)) accept parent tokens.
+
+## Parent sign-in
+
+In the Bruno app, run `Identity provider/Sign in parent` before the `Parents` requests. Bruno opens the Zitadel login page in its own window, exchanges the code for a token (authorization code with PKCE, [Bruno OAuth2](https://docs.usebruno.com/auth/oauth2-2.0/authorization-code)), and sets the runtime variable `parentAccessToken`; runtime variables are never saved to files. The token lasts 15 minutes; run the request again after Bruno restarts or the token expires. To sign in as another parent, clear the stored token in the request's Auth tab.
+
+Setup, once per Zitadel instance: copy `IDENTITY_PROVIDER_PROJECT_ID`, `WEB_PANEL_CLIENT_ID`, and `WEB_PANEL_CLIENT_SECRET` from `bruno/.env.example` into `bruno/.env` and fill them from `dotnet user-secrets list --id gameover-web-host` (run from `src/`; keys `Oidc:Audience`, `Oidc:ClientId`, `Oidc:ClientSecret`, [generated values](local-development.md#generated-values-in-user-secrets)). Reopen the collection after editing `.env`.
+
+The Bruno CLI cannot run this flow: pass a token with `--env-var parentAccessToken=<token>` instead.
 
 ## Add or change a request
 

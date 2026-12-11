@@ -1,0 +1,50 @@
+info:
+  name: Sign in parent
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{identityProviderUrl}}/oidc/v1/userinfo"
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: "{{identityProviderUrl}}/oauth/v2/authorize"
+    accessTokenUrl: "{{identityProviderUrl}}/oauth/v2/token"
+    callbackUrl: http://localhost:5090/signin-oidc
+    credentials:
+      clientId: "{{webPanelClientId}}"
+      clientSecret: "{{webPanelClientSecret}}"
+      placement: basic_auth_header
+    scope: "openid email urn:zitadel:iam:org:project:id:{{identityProviderProjectId}}:aud"
+    pkce: {}
+    tokenConfig:
+      id: parent
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Runtime variables are never written to files, so the token stays out of the repository.
+        const token = bru.getOauth2CredentialVar("$oauth2.parent.access_token");
+        if (token)
+          bru.setVar("parentAccessToken", token);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Signs a parent in through Zitadel and stores the `web-panel` access token in the runtime variable `parentAccessToken`, which the `Parents` requests send.
+
+  Bruno app only: the Bruno CLI cannot run the authorization code flow. Without a stored token, Bruno opens the Zitadel login page in its own window, intercepts the redirect to the callback URL (the panel host does not need to run), and exchanges the code with PKCE. Later runs reuse the stored token until it expires (15 minutes); to sign in as another parent, clear the token in the request's Auth tab.
+
+  - 200: signed in; the body is the userinfo of the parent.
+  - 401: the stored token is invalid; clear it and run again.
+
+  Needs `WEB_PANEL_CLIENT_ID`, `WEB_PANEL_CLIENT_SECRET`, and `IDENTITY_PROVIDER_PROJECT_ID` in `bruno/.env` (docs/operations/api-requests.md).
