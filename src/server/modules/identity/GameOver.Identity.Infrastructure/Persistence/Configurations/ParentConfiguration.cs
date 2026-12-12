@@ -21,7 +21,5 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
         builder.Property(parent => parent.Subject).HasMaxLength(SubjectLength).IsRequired();
         builder.Property(parent => parent.Email).HasMaxLength(EmailLength);
         builder.HasIndex(parent => new { parent.Issuer, parent.Subject }).IsUnique();
-        // Not unique: the copy lags behind the provider, so two parents may briefly carry the same address.
-        builder.HasIndex(parent => parent.Email);
     }
 }

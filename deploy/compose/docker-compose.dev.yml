@@ -93,8 +93,7 @@ services:
     environment:
       <<: [*database-connection, *smtp-settings]
       ASPNETCORE_ENVIRONMENT: Development
-      # The issuer is the public address http://localhost:8080, which is this container itself here, so the API
-      # calls Zitadel through the proxy and keeps the public host in the Host header.
+      # Inside this container localhost:8080 is the container itself, so Zitadel is reached through the proxy.
       IdentityProvider__Authority: http://localhost:8080
       IdentityProvider__BackchannelAddress: http://identity-proxy:8080
       # Written by the bootstrap's apply command. The placeholders only pass startup validation before it ran;

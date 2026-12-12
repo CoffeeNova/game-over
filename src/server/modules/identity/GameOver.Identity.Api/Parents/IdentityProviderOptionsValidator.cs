@@ -6,6 +6,8 @@ namespace GameOver.Identity.Api.Parents;
 
 internal sealed class IdentityProviderOptionsValidator : IValidateOptions<IdentityProviderOptions>
 {
+    private const string TestingEnvironment = "Testing";
+
     private readonly IHostEnvironment _environment;
 
     public IdentityProviderOptionsValidator(IHostEnvironment environment)
@@ -37,13 +39,9 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
     }
 
     private bool IsSchemeAllowed(Uri authority) =>
-        authority.Scheme == Uri.UriSchemeHttps
-        || (
-            authority.Scheme == Uri.UriSchemeHttp
-            && (_environment.IsDevelopment() || _environment.IsEnvironment("Testing"))
-        );
+        authority.Scheme == Uri.UriSchemeHttps || (authority.Scheme == Uri.UriSchemeHttp && IsLocalEnvironment);
 
-    private static IEnumerable<string> CheckRequiredSettings(IdentityProviderOptions options)
+    private IEnumerable<string> CheckRequiredSettings(IdentityProviderOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.Audience))
             yield return $"{IdentityProviderOptions.SectionName}:{nameof(options.Audience)} is required.";
@@ -51,14 +49,26 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
         if (string.IsNullOrWhiteSpace(options.ParentClientId))
             yield return $"{IdentityProviderOptions.SectionName}:{nameof(options.ParentClientId)} is required.";
 
-        if (options.BackchannelAddress is { } backchannel && !IsOrigin(backchannel))
+        if (options.BackchannelAddress is not { } backchannel)
+            yield break;
+
+        if (!IsLocalEnvironment)
+            yield return BackchannelOutsideLocal();
+
+        if (IsLocalEnvironment && !IsOrigin(backchannel))
             yield return BackchannelNotOrigin();
     }
+
+    private bool IsLocalEnvironment => _environment.IsDevelopment() || _environment.IsEnvironment(TestingEnvironment);
 
     private static bool IsOrigin(Uri address) =>
         address.IsAbsoluteUri
         && address is { AbsolutePath: "/", Query: "", Fragment: "", UserInfo: "" }
         && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+
+    private static string BackchannelOutsideLocal() =>
+        $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.BackchannelAddress)} is allowed only "
+        + "in Development and Testing.";
 
     private static string BackchannelNotOrigin() =>
         $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.BackchannelAddress)} must be an "

@@ -2,8 +2,7 @@ using GameOver.BuildingBlocks.Domain;
 
 namespace GameOver.Identity.Domain.Parents;
 
-// A parent account bound to one identity provider account (issuer and subject). Email is the last verified email
-// the provider reported: a copy that lets the product find its parents again after moving to another provider.
+// A parent account bound to one identity provider account (issuer and subject). See ADR-0024 for the email copy.
 public sealed class Parent : AggregateRoot
 {
     private Parent() { }
@@ -25,7 +24,6 @@ public sealed class Parent : AggregateRoot
             CreatedAt = now,
         };
 
-    // An unverified or missing email keeps the last verified copy.
     public bool UpdateEmail(string? verifiedEmail)
     {
         if (verifiedEmail is null || string.Equals(verifiedEmail, Email, StringComparison.Ordinal))

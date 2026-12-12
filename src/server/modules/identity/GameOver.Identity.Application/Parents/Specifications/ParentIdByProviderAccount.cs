@@ -8,7 +8,7 @@ public sealed class ParentIdByProviderAccount : Specification<Parent, Guid?>
     public ParentIdByProviderAccount(ProviderAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        Query.Where(parent => parent.Issuer == account.Issuer && parent.Subject == account.Subject);
+        Query.ByProviderAccount(account);
         Query.Select(parent => parent.Id);
     }
 }

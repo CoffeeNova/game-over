@@ -19,12 +19,6 @@ public sealed class IdentitySchemaTests
             AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%(issuer, subject)%'
         """;
 
-    private const string NonUniqueEmailIndexes = """
-        SELECT count(*) FROM pg_indexes
-        WHERE schemaname = 'identity' AND tablename = 'parents'
-            AND indexdef NOT LIKE '%UNIQUE%' AND indexdef LIKE '%(email)%'
-        """;
-
     private const string ParentRows = "SELECT count(*) FROM identity.parents";
 
     private static readonly DateTimeOffset _createdAt = new(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
@@ -46,8 +40,6 @@ public sealed class IdentitySchemaTests
         tables.ShouldBe("__EFMigrationsHistory,parents");
         var uniqueAccountIndexes = await Scalar(connectionString, UniqueAccountIndexes);
         uniqueAccountIndexes.ShouldBe(1L);
-        var emailIndexes = await Scalar(connectionString, NonUniqueEmailIndexes);
-        emailIndexes.ShouldBe(1L);
     }
 
     [Test]

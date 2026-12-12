@@ -2,8 +2,6 @@ using GameOver.Host.IntegrationTests.Migrations;
 
 namespace GameOver.Host.IntegrationTests.Jobs;
 
-// No module registers a cleanup job since the built-in registration was removed. When the next job arrives, add its
-// tests here, including a non-zero exit when the job cannot reach the database.
 public sealed class CleanupCommandTests
 {
     private const string Cleanup = "cleanup";

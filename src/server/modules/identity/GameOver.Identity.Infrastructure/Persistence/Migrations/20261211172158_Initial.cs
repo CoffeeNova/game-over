@@ -30,8 +30,6 @@ public partial class _20261211172158_Initial : Migration
             }
         );
 
-        migrationBuilder.CreateIndex(name: "ix_parents_email", schema: "identity", table: "parents", column: "email");
-
         migrationBuilder.CreateIndex(
             name: "ix_parents_issuer_subject",
             schema: "identity",

@@ -20,7 +20,7 @@ public sealed class IdentifyParentHandler : IQueryHandler<IdentifyParentQuery, I
     {
         ArgumentNullException.ThrowIfNull(query);
         var parentId = await _parents.FirstOrDefault(new ParentIdByProviderAccount(query.Account), cancellationToken);
-        if (IsComplete(query.TokenEmail))
+        if (TokenAnswersAlone(query.TokenEmail))
             return Identity(parentId, query.TokenEmail.Email, query.TokenEmail.Verified ?? false);
 
         var info = await _userInfo.GetUserInfo(query.AccessToken, query.CacheUntil, cancellationToken);
@@ -29,8 +29,7 @@ public sealed class IdentifyParentHandler : IQueryHandler<IdentifyParentQuery, I
             : new SubjectMismatchError();
     }
 
-    // The token answers alone when it says the email is not verified, or names the verified email.
-    private static bool IsComplete(TokenEmail token) =>
+    private static bool TokenAnswersAlone(TokenEmail token) =>
         token.Verified == false || (token.Verified == true && !string.IsNullOrEmpty(token.Email));
 
     private static ParentIdentity Identity(Guid? parentId, string? email, bool verified) =>

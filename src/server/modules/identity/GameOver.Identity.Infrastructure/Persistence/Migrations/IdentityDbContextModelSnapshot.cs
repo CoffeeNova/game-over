@@ -58,9 +58,6 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_parents");
 
-                b.HasIndex("Email")
-                    .HasDatabaseName("ix_parents_email");
-
                 b.HasIndex("Issuer", "Subject")
                     .IsUnique()
                     .HasDatabaseName("ix_parents_issuer_subject");

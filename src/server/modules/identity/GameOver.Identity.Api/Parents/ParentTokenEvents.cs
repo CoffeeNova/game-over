@@ -18,13 +18,6 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
     private const string EmailVerified = "email_verified";
     private const string Email = "email";
 
-    private static readonly string[] _internalClaims =
-    [
-        ParentClaims.ParentId,
-        ParentClaims.EmailVerified,
-        ParentClaims.VerifiedEmail,
-    ];
-
     private readonly IMediator _mediator;
     private readonly IOptions<IdentityProviderOptions> _options;
 
@@ -78,8 +71,7 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
     }
 
     // A token must not bring its own copy of a claim the API sets after validation.
-    private static bool IsInternal(string type) =>
-        _internalClaims.Any(internalType => string.Equals(type, internalType, StringComparison.OrdinalIgnoreCase));
+    private static bool IsInternal(string type) => ParentClaims.All.Contains(type);
 
     private static void ApplyResult(
         TokenValidatedContext context,
