@@ -1,8 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents.IdentifyParent;
-using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
@@ -21,7 +22,7 @@ public sealed class OidcUserInfoClientTests
     {
         _handler = new UserInfoHandler(_subject);
         _factory = new GameOverFactory(PostgresFixture.ConnectionString, services =>
-            services.AddHttpClient(IdentityProviderHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => _handler)
+            services.UseIdentityProviderHandler(() => _handler)
         );
         _client = _factory.Services.GetRequiredService<IUserInfoClient>();
     }
@@ -111,7 +112,40 @@ public sealed class OidcUserInfoClientTests
         _handler.UserInfoStatus = status;
 
         // Act
-        var exception = await Should.ThrowAsync<HttpRequestException>(() =>
+        var exception = await Should.ThrowAsync<ExternalApiException>(() =>
+            _client.GetUserInfo(_token, _expiresAt, CancellationToken.None)
+        );
+
+        // Assert
+        exception.Message.ShouldNotContain(_token);
+        exception.StatusCode.ShouldBe(status);
+    }
+
+    [Test]
+    public async Task Get_RetriesWithoutDelay_WhenProviderAnswersServerError()
+    {
+        // Arrange
+        _handler.UserInfoStatus = HttpStatusCode.InternalServerError;
+        var started = Stopwatch.GetTimestamp();
+
+        // Act
+        await Should.ThrowAsync<ExternalApiException>(() =>
+            _client.GetUserInfo(_token, _expiresAt, CancellationToken.None)
+        );
+
+        // Assert
+        _handler.UserInfoCalls.ShouldBe(4);
+        Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(1));
+    }
+
+    [Test]
+    public async Task Get_Throws_WhenSubjectIsMissing()
+    {
+        // Arrange
+        _handler.OmitSubject = true;
+
+        // Act
+        var exception = await Should.ThrowAsync<ExternalApiException>(() =>
             _client.GetUserInfo(_token, _expiresAt, CancellationToken.None)
         );
 
@@ -127,10 +161,7 @@ public sealed class OidcUserInfoClientTests
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
         await using var factory = new GameOverFactory(
             PostgresFixture.ConnectionString,
-            services =>
-                services
-                    .AddHttpClient(IdentityProviderHttpClient.Name)
-                    .ConfigurePrimaryHttpMessageHandler(() => _handler),
+            services => services.UseIdentityProviderHandler(() => _handler),
             environmentName: environment
         );
         var client = factory.Services.GetRequiredService<IUserInfoClient>();
@@ -152,10 +183,7 @@ public sealed class OidcUserInfoClientTests
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
         await using var factory = new GameOverFactory(
             PostgresFixture.ConnectionString,
-            services =>
-                services
-                    .AddHttpClient(IdentityProviderHttpClient.Name)
-                    .ConfigurePrimaryHttpMessageHandler(() => _handler),
+            services => services.UseIdentityProviderHandler(() => _handler),
             environmentName: environment
         );
         var client = factory.Services.GetRequiredService<IUserInfoClient>();
@@ -179,6 +207,8 @@ public sealed class OidcUserInfoClientTests
         public UserInfoHandler(string subject) => _subject = subject;
 
         public bool? Verified { get; set; }
+
+        public bool OmitSubject { get; set; }
 
         public string UserInfoEndpoint { get; set; } = "https://issuer.test/userinfo";
 
@@ -227,6 +257,8 @@ public sealed class OidcUserInfoClientTests
             Interlocked.Increment(ref _userInfoCalls);
             if (UserInfoStatus != HttpStatusCode.OK)
                 return new HttpResponseMessage(UserInfoStatus);
+            if (OmitSubject)
+                return Json(new { email_verified = true });
             if (Verified is null)
                 return Json(new { sub = _subject });
             return Json(new { sub = _subject, email_verified = Verified });

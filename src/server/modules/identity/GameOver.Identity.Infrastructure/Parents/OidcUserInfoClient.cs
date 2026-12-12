@@ -1,25 +1,32 @@
 using System.Collections.Concurrent;
-using System.Net.Http.Headers;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents.IdentifyParent;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Identity.Infrastructure.Parents;
 
 internal sealed class OidcUserInfoClient : IUserInfoClient
 {
+    private const string Operation = "oidc.userinfo";
+
     private readonly IMemoryCache _cache;
     private readonly ProviderMetadata _metadata;
-    private readonly IHttpClientFactory _clients;
+    private readonly ApiClient _client;
     private readonly ConcurrentDictionary<string, Lazy<Task<UserInfo>>> _inflight = new();
 
-    public OidcUserInfoClient(IMemoryCache cache, ProviderMetadata metadata, IHttpClientFactory clients)
+    public OidcUserInfoClient(
+        IMemoryCache cache,
+        ProviderMetadata metadata,
+        [FromKeyedServices(IdentityProviderHttpClient.Name)] ApiClient client
+    )
     {
         _cache = cache;
         _metadata = metadata;
-        _clients = clients;
+        _client = client;
     }
 
     public async Task<UserInfo> GetUserInfo(
@@ -60,29 +67,35 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
 
     private async Task<UserInfo> Fetch(string accessToken, CancellationToken cancellationToken)
     {
-        var configuration = await _metadata.Manager.GetConfigurationAsync(cancellationToken);
-        var isHttps =
-            Uri.TryCreate(configuration.UserInfoEndpoint, UriKind.Absolute, out var endpoint)
-            && endpoint.Scheme == Uri.UriSchemeHttps;
-        if (_metadata.RequireHttps && !isHttps)
-            throw new InvalidOperationException("The identity provider userinfo endpoint must use HTTPS.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, configuration.UserInfoEndpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        var client = _clients.CreateClient(IdentityProviderHttpClient.Name);
-        using var response = await client.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Userinfo request failed with status {(int)response.StatusCode}.");
-
-        await using var content = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(content, cancellationToken: cancellationToken);
-        return ReadUserInfo(document.RootElement);
+        var endpoint = await GetEndpoint(cancellationToken);
+        var request = new ApiRequest
+        {
+            Method = HttpMethod.Get,
+            Uri = endpoint,
+            Operation = Operation,
+            BearerToken = accessToken,
+        };
+        var response = await _client.Send(request, OidcJsonContext.Default.UserInfoResponse, cancellationToken);
+        if (response.Sub is not { } subject)
+            throw MissingSubject();
+        return new UserInfo(subject, response.Email, response.EmailVerified);
     }
 
-    private static UserInfo ReadUserInfo(JsonElement json)
+    private static ExternalApiException MissingSubject() =>
+        new(
+            IdentityProviderHttpClient.Name,
+            HttpMethod.Get,
+            Operation,
+            HttpStatusCode.OK,
+            "userinfo subject is missing"
+        );
+
+    private async Task<Uri> GetEndpoint(CancellationToken cancellationToken)
     {
-        var subject = json.GetProperty("sub").GetString() ?? throw new JsonException("Userinfo subject is missing.");
-        var email = json.TryGetProperty("email", out var address) ? address.GetString() : null;
-        var verified = json.TryGetProperty("email_verified", out var value) ? value.GetBoolean() : (bool?)null;
-        return new UserInfo(subject, email, verified);
+        var configuration = await _metadata.Manager.GetConfigurationAsync(cancellationToken);
+        var isAbsolute = Uri.TryCreate(configuration.UserInfoEndpoint, UriKind.Absolute, out var endpoint);
+        if (!isAbsolute || (_metadata.RequireHttps && endpoint!.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException("The identity provider userinfo endpoint must use HTTPS.");
+        return endpoint!;
     }
 }

@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Migrations;
-using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -35,9 +34,7 @@ internal sealed class ParentTokenTestHost : IAsyncDisposable
         var issuer = new TestIssuer();
         var factory = new GameOverFactory(database.ConnectionString, services =>
         {
-            services
-                .AddHttpClient(IdentityProviderHttpClient.Name)
-                .ConfigurePrimaryHttpMessageHandler(() => issuer.Handler);
+            services.UseIdentityProviderHandler(() => issuer.Handler);
             services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
             services.AddAuthorization();
             if (clockSkew is { } skew)

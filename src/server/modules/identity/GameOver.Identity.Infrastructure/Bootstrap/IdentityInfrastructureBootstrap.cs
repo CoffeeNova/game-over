@@ -26,14 +26,19 @@ public static class IdentityInfrastructureBootstrap
             services.AddScoped<IParentLock, AdvisoryParentLock>();
             services.AddTransient<BackchannelHandler>();
             services
-                .AddHttpClient(IdentityProviderHttpClient.Name)
-                .AddHttpMessageHandler<BackchannelHandler>()
-                .RemoveAllLoggers();
+                .AddApiClient(IdentityProviderHttpClient.Name, options =>
+                {
+                    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
+                    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
+                })
+                .AddHttpMessageHandler<BackchannelHandler>();
+            services.AddApiClient(IdentityProviderHttpClient.Management).AddHttpMessageHandler<BackchannelHandler>();
             services.AddMemoryCache();
             services.AddSingleton<ProviderMetadata>();
             services.AddSingleton<IUserInfoClient, OidcUserInfoClient>();
             services.AddSingleton<IValidateOptions<IdentityProviderOptions>, ZitadelKeyValidator>();
             services.AddSingleton<ZitadelManagementTokens>();
+            services.AddSingleton<ZitadelClient>();
             services.AddSingleton<IIdentityProviderAccounts, ZitadelAccounts>();
             return services;
         }

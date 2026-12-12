@@ -1,8 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Security.Cryptography;
-using System.Text.Json;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Infrastructure.Parents;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -13,7 +15,9 @@ internal sealed class ZitadelManagementTokens : IDisposable
     private const string GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer";
     private const string Scope = "openid urn:zitadel:iam:org:project:id:zitadel:aud";
 
-    private readonly IHttpClientFactory _clients;
+    private const string Operation = "zitadel.token";
+
+    private readonly ApiClient _api;
     private readonly IOptions<IdentityProviderOptions> _options;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -21,12 +25,12 @@ internal sealed class ZitadelManagementTokens : IDisposable
     private DateTimeOffset _cacheUntil;
 
     public ZitadelManagementTokens(
-        IHttpClientFactory clients,
+        [FromKeyedServices(IdentityProviderHttpClient.Management)] ApiClient api,
         IOptions<IdentityProviderOptions> options,
         TimeProvider time
     )
     {
-        _clients = clients;
+        _api = api;
         _options = options;
         _time = time;
     }
@@ -58,25 +62,30 @@ internal sealed class ZitadelManagementTokens : IDisposable
             ?? throw new InvalidOperationException("Identity provider service account key is invalid.");
         var authority = options.Authority.AbsoluteUri.TrimEnd('/');
         var assertion = CreateAssertion(key, authority, _time.GetUtcNow());
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{authority}/oauth/v2/token");
-        request.Content = new FormUrlEncodedContent([
-            new("grant_type", GrantType),
-            new("scope", Scope),
-            new("assertion", assertion),
-        ]);
-        var client = _clients.CreateClient(IdentityProviderHttpClient.Name);
-        using var response = await client.SendAsync(request, cancellationToken);
-        ZitadelAccounts.EnsureSuccess(response);
-        await using var content = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(content, cancellationToken: cancellationToken);
-        var token = document.RootElement.GetProperty("access_token").GetString();
-        var expiresIn = document.RootElement.GetProperty("expires_in").GetInt64();
-        if (string.IsNullOrEmpty(token) || expiresIn <= 0)
-            throw new JsonException("Invalid identity provider token response.");
-        _cacheUntil = _time.GetUtcNow().AddSeconds(expiresIn).AddMinutes(-1);
-        _token = token;
-        return token;
+        var request = new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            Uri = new Uri($"{authority}/oauth/v2/token"),
+            Operation = Operation,
+            Retryable = true,
+            Content = ApiContent.Form([new("grant_type", GrantType), new("scope", Scope), new("assertion", assertion)]),
+        };
+        var response = await _api.Send(request, ZitadelJsonContext.Default.TokenResponse, cancellationToken);
+        if (string.IsNullOrEmpty(response.AccessToken) || response.ExpiresIn <= 0)
+            throw InvalidTokenResponse();
+        _cacheUntil = _time.GetUtcNow().AddSeconds(response.ExpiresIn).AddMinutes(-1);
+        _token = response.AccessToken;
+        return response.AccessToken;
     }
+
+    private static ExternalApiException InvalidTokenResponse() =>
+        new(
+            IdentityProviderHttpClient.Management,
+            HttpMethod.Post,
+            Operation,
+            HttpStatusCode.OK,
+            "token response is invalid"
+        );
 
     private static string CreateAssertion(ZitadelServiceAccountKey key, string authority, DateTimeOffset now)
     {

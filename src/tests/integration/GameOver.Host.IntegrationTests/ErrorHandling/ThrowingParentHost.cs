@@ -2,7 +2,6 @@ using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Identity.Application.Parents;
-using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -49,9 +48,7 @@ internal sealed class ThrowingParentHost : IAsyncDisposable
             database.ConnectionString,
             services =>
             {
-                services
-                    .AddHttpClient(IdentityProviderHttpClient.Name)
-                    .ConfigurePrimaryHttpMessageHandler(() => issuer.Handler);
+                services.UseIdentityProviderHandler(() => issuer.Handler);
                 services.AddScoped(_ => parentLock);
                 services.AddLogging(logging =>
                 {

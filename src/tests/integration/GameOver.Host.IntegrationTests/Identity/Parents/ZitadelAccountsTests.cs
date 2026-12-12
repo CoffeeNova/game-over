@@ -4,10 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.Provider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
-using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -296,6 +296,51 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
+    public async Task EndSessions_Throws_WhenSessionHasNoId()
+    {
+        // Arrange
+        _handler.SessionWithoutId = true;
+
+        // Act
+        await Should.ThrowAsync<ExternalApiException>(() =>
+            _accounts.EndSessions(new ProviderAccount(Authority, _subject), Cancellation)
+        );
+
+        // Assert
+        _handler.Requests.ShouldNotContain(item => item.Method == HttpMethod.Delete);
+    }
+
+    [Test]
+    public async Task DeleteAccount_SendsOnce_WhenTokenEndpointIsRetriedAndDeleteSucceeds()
+    {
+        // Arrange
+        _handler.TokenFailures = 1;
+
+        // Act
+        await _accounts.DeleteAccount(new ProviderAccount(Authority, _subject), Cancellation);
+
+        // Assert
+        _handler.Requests.Count(item => item.Path == "/oauth/v2/token").ShouldBe(2);
+        _handler.Requests.Count(item => item.Method == HttpMethod.Delete).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task DeleteAccount_LogsNoSubject_WhenProviderFails()
+    {
+        // Arrange
+        _handler.DeleteUserStatus = HttpStatusCode.InternalServerError;
+
+        // Act
+        await Should.ThrowAsync<ExternalApiException>(() =>
+            _accounts.DeleteAccount(new ProviderAccount(Authority, _subject), Cancellation)
+        );
+
+        // Assert
+        var texts = _factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot().SelectMany(LogCapture.Texts);
+        texts.ShouldNotContain(text => text.Contains(_subject, StringComparison.Ordinal));
+    }
+
+    [Test]
     public async Task ManagementToken_AssertionIsSignedByKeyWithExpectedClaims()
     {
         // Arrange
@@ -382,9 +427,7 @@ public sealed class ZitadelAccountsTests
             PostgresFixture.ConnectionString,
             services =>
             {
-                services
-                    .AddHttpClient(IdentityProviderHttpClient.Name)
-                    .ConfigurePrimaryHttpMessageHandler(() => _handler);
+                services.UseIdentityProviderHandler(() => _handler);
                 services.AddSingleton<TimeProvider>(_time);
                 services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
             },
@@ -422,6 +465,10 @@ public sealed class ZitadelAccountsTests
 
         public bool OmitEmptySessions { get; set; }
 
+        public bool SessionWithoutId { get; set; }
+
+        public int TokenFailures { get; set; }
+
         public Queue<string[]> SessionBatches { get; } = new();
 
         public List<RecordedRequest> Requests { get; } = [];
@@ -437,7 +484,7 @@ public sealed class ZitadelAccountsTests
                 : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add(new RecordedRequest(request.Method, path, request.Headers.Authorization?.ToString(), body));
             if (path == "/oauth/v2/token")
-                return TokenResponse();
+                return NextTokenResponse();
             if (path == "/v2/sessions/search")
                 return SessionsResponse();
             if (path.StartsWith("/v2/users/", StringComparison.Ordinal))
@@ -446,6 +493,9 @@ public sealed class ZitadelAccountsTests
                 return new HttpResponseMessage(HttpStatusCode.OK);
             throw new InvalidOperationException("Unexpected management request.");
         }
+
+        private HttpResponseMessage NextTokenResponse() =>
+            TokenFailures-- > 0 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : TokenResponse();
 
         private HttpResponseMessage TokenResponse() =>
             Json(
@@ -459,6 +509,8 @@ public sealed class ZitadelAccountsTests
 
         private HttpResponseMessage SessionsResponse()
         {
+            if (SessionWithoutId)
+                return Json(new { sessions = new[] { new { } } });
             var sessions = SessionBatches.Dequeue();
             return OmitEmptySessions && sessions.Length == 0
                 ? Json(new { })
