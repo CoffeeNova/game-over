@@ -14,5 +14,6 @@ internal sealed class IdentityDbContext : DbContext
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new ParentConfiguration());
+        modelBuilder.ApplyConfiguration(new DeviceIdentityConfiguration());
     }
 }

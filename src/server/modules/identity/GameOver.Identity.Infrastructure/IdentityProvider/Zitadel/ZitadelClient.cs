@@ -26,7 +26,7 @@ internal sealed class ZitadelClient : IZitadelClient
 
     public async Task DeleteUser(string userId, CancellationToken cancellationToken)
     {
-        var uri = Endpoint($"/v2/users/{EscapePathSegment(userId)}");
+        var uri = Endpoint($"/v2/users/{ZitadelPaths.Segment(userId)}");
         var request = new ApiRequest
         {
             Method = HttpMethod.Delete,
@@ -61,7 +61,7 @@ internal sealed class ZitadelClient : IZitadelClient
 
     public async Task DeleteSession(string sessionId, CancellationToken cancellationToken)
     {
-        var uri = Endpoint($"/v2/sessions/{EscapePathSegment(sessionId)}");
+        var uri = Endpoint($"/v2/sessions/{ZitadelPaths.Segment(sessionId)}");
         var request = new ApiRequest
         {
             Method = HttpMethod.Delete,
@@ -72,13 +72,6 @@ internal sealed class ZitadelClient : IZitadelClient
             AcceptedStatuses = [HttpStatusCode.NotFound],
         };
         await _api.Send(request, cancellationToken);
-    }
-
-    private static string EscapePathSegment(string identifier)
-    {
-        if (identifier is "." or "..")
-            throw new ArgumentException("Identity provider identifier cannot be a dot segment.", nameof(identifier));
-        return Uri.EscapeDataString(identifier);
     }
 
     private Uri Endpoint(string path) => new($"{_options.Value.Issuer}{path}");

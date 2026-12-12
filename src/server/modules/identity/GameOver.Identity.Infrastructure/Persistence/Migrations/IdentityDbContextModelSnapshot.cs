@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211172158_Initial";
+    public override string LastMigrationId => "20261212181957_AddDeviceIdentities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,64 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("GameOver.Identity.Domain.Devices.DeviceIdentity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("device_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeactivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deactivated_at");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("issuer");
+
+                b.Property<string>("KeyId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("key_id");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("public_key");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_device_identities");
+
+                b.HasIndex("Issuer", "Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ix_device_identities_issuer_subject");
+
+                b.ToTable("device_identities", "identity");
+            });
 
         modelBuilder.Entity("GameOver.Identity.Domain.Parents.Parent", b =>
             {
