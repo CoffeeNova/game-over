@@ -27,7 +27,9 @@ public static class BuildingBlocksInfrastructureBootstrap
             Action<HttpStandardResilienceOptions>? configureResilience = null
         )
         {
+            services.TryAddSingleton<ApiHttpLogger>();
             var builder = services.AddHttpClient(name);
+            builder.RemoveAllLoggers().AddLogger<ApiHttpLogger>();
             builder.AddStandardResilienceHandler(options =>
             {
                 options.Retry.ShouldHandle = ApiRetryPolicy.ShouldRetry;
