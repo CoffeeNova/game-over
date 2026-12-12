@@ -1,6 +1,6 @@
 # Outbound HTTP client design
 
-Status: draft, pending owner approval. Context: refactoring inside E02-F05-S06 (PR #24).
+Status: approved ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md)). Context: refactoring inside E02-F05-S06 (PR #24).
 
 ## Intent
 
