@@ -85,7 +85,12 @@ public sealed class ApiHttpLoggerTests
 
         // Assert
         var records = provider.GetFakeLogCollector().GetSnapshot();
-        records.ShouldContain(record => record.Message.Contains("/.well-known/openid-configuration"));
+        records.ShouldContain(record =>
+            record.StructuredState != null
+            && record.StructuredState.Any(pair =>
+                pair.Key == "Operation" && pair.Value == "/.well-known/openid-configuration"
+            )
+        );
     }
 
     private static void AssertNoSecrets(FakeLogRecord record)
