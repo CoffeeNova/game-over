@@ -2,10 +2,13 @@ using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Identity.Application;
+using GameOver.Identity.Application.Devices;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.IdentifyParent;
+using GameOver.Identity.Domain.Devices;
 using GameOver.Identity.Domain.Parents;
+using GameOver.Identity.Infrastructure.Devices;
 using GameOver.Identity.Infrastructure.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 using GameOver.Identity.Infrastructure.Parents;
@@ -25,6 +28,9 @@ public static class IdentityInfrastructureBootstrap
             services.AddScoped<IRepository<Parent>, EfRepository<Parent, IdentityDbContext>>();
             services.AddScoped<IReadRepository<Parent>, EfReadRepository<Parent, IdentityDbContext>>();
             services.AddScoped<IParentLock, AdvisoryParentLock>();
+            services.AddScoped<IRepository<DeviceIdentity>, EfRepository<DeviceIdentity, IdentityDbContext>>();
+            services.AddScoped<IReadRepository<DeviceIdentity>, EfReadRepository<DeviceIdentity, IdentityDbContext>>();
+            services.AddScoped<IDeviceIdentityLock, AdvisoryDeviceIdentityLock>();
             services.AddTransient<BackchannelHandler>();
             services
                 .AddApiClient(IdentityProviderHttpClient.Name, options =>
@@ -43,6 +49,7 @@ public static class IdentityInfrastructureBootstrap
             services.AddSingleton<IZitadelManagementTokens, ZitadelManagementTokens>();
             services.AddSingleton<IZitadelClient, ZitadelClient>();
             services.AddSingleton<IIdentityProviderAccounts, ZitadelAccounts>();
+            services.AddSingleton<IMachineIdentities, ZitadelMachineIdentities>();
             return services;
         }
     }

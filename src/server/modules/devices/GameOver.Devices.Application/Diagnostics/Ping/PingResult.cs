@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Contracts.Errors;
 
 namespace GameOver.Devices.Application.Diagnostics.Ping;
 

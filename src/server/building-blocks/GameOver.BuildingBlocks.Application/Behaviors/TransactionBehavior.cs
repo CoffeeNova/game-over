@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using GameOver.BuildingBlocks.Application.Persistence;
-using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 

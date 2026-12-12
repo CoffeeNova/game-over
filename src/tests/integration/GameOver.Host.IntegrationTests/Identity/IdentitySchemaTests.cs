@@ -26,7 +26,7 @@ public sealed class IdentitySchemaTests
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     [Test]
-    public async Task Migrate_CreatesOnlyParentsTable_WhenIdentityModuleMigrates()
+    public async Task Migrate_CreatesParentAndDeviceIdentityTables_WhenIdentityModuleMigrates()
     {
         // Arrange
         var connectionString = await DatabaseInspector.CreateDatabase(CancellationToken);
@@ -37,7 +37,7 @@ public sealed class IdentitySchemaTests
 
         // Assert
         var tables = await Scalar(connectionString, IdentityTables);
-        tables.ShouldBe("__EFMigrationsHistory,parents");
+        tables.ShouldBe("__EFMigrationsHistory,device_identities,parents");
         var uniqueAccountIndexes = await Scalar(connectionString, UniqueAccountIndexes);
         uniqueAccountIndexes.ShouldBe(1L);
     }

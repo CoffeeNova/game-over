@@ -18,7 +18,7 @@ Each module has five projects. Example for Devices:
 
 | Project | Contents | May reference |
 |---|---|---|
-| `GameOver.Devices.Domain` | Aggregates, entities, value objects, domain events, domain errors | `GameOver.BuildingBlocks.Domain` |
+| `GameOver.Devices.Domain` | Aggregates, entities, value objects, domain events, domain errors | `GameOver.BuildingBlocks.Domain`, `GameOver.BuildingBlocks.Contracts` |
 | `GameOver.Devices.Application` | Vertical slices: commands, queries, handlers, specifications, models; implementations of the module's `Contracts` interfaces | Own `Domain`, `GameOver.BuildingBlocks.Application`, `GameOver.Shared.Contracts`, other modules' `Contracts` |
 | `GameOver.Devices.Infrastructure` | `DbContext`, entity configurations, migrations, repository and unit of work wiring, interceptors | Own `Application` and `Domain`, `GameOver.BuildingBlocks.Infrastructure` |
 | `GameOver.Devices.Api` | Minimal API endpoints, module-specific endpoint filters, module registration entry point | Own `Application`, `GameOver.BuildingBlocks.Api`, `GameOver.Shared.Contracts`; own `Infrastructure` only from the `Bootstrap` namespace |
@@ -30,8 +30,8 @@ Code shared by several modules lives in building-block projects, one per layer, 
 
 | Project | Contents | May reference |
 |---|---|---|
-| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` | nothing, including no packages |
-| `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent` and other types that module `Contracts` projects share | nothing |
+| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable` | `BuildingBlocks.Contracts`, no packages |
+| `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` (namespace `GameOver.BuildingBlocks.Contracts.Errors`), and other types that module `Contracts` projects share | nothing |
 | `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
 | `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`) | `BuildingBlocks.Application` |
 | `GameOver.BuildingBlocks.Api` | Shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
@@ -39,12 +39,14 @@ Code shared by several modules lives in building-block projects, one per layer, 
 Rules:
 
 - Technical code only. No domain concepts (family, device, policy, usage). A type that two modules need because of its business meaning belongs to one module's `Contracts`, not to a building block.
-- A module layer references only the building block of the same layer or of a more inner layer (for example `Devices.Domain` sees only `BuildingBlocks.Domain`). Building blocks never reference modules.
+- A module layer references only the building block of the same layer or of a more inner layer, and the building blocks that one references (for example `Devices.Domain` sees only `BuildingBlocks.Domain` and `BuildingBlocks.Contracts`). Building blocks never reference modules.
 - Building blocks are treated as a public API: changes must not break modules silently, because after extraction each change becomes a package version. Code moves into a building block when a second module needs it, not in advance.
 
 `GameOver.Shared.Contracts` (`src/shared/contracts`) holds API DTOs used by the server, the web panel, and the Windows client: wire records only, no behavior. The public contract of the API is its OpenAPI document ([ADR-0017](0017-independent-web-panel.md)). A module's `Contracts` project is server-internal and is not referenced by clients.
 
 Shared errors move from `src/shared/contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
+
+Update of 2026-12-12 (owner decision, E02-F05-S03): `IError` and the shared errors move again, from `BuildingBlocks.Domain` to `BuildingBlocks.Contracts`, because a module `Contracts` interface returns them (for example `IDeviceIdentities.Create` returns `ValidationError` or `ConflictError`) and a `Contracts` project may reference only `BuildingBlocks.Contracts`. `BuildingBlocks.Domain` references `BuildingBlocks.Contracts`, which has no dependencies, so `Domain` still sees the errors and nothing else outward. Rejected: error records per `Contracts` project without `IError`, which would split the error vocabulary and lose the generic error check of the transaction behavior.
 
 Not every module needs all five projects. A module creates only the layers it has: for example, Realtime has no tables, so it has no `DbContext` and may have no `Domain` project. Architecture tests apply to whichever layers exist.
 
@@ -186,7 +188,7 @@ Architecture tests (E01-F01-S04) fail when:
 - `Api` uses `Infrastructure` types (its module's or `GameOver.BuildingBlocks.Infrastructure`) outside its `Bootstrap` namespace.
 - A type outside a `*.Zitadel` namespace or module `Infrastructure.Bootstrap` depends on a type in a `*.Zitadel` namespace.
 - A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
-- A module layer references a building block of a more outer layer, or a building block references a module.
+- A module layer references a building block of a more outer layer, or a building block references a module. `BuildingBlocks.Domain` may reference only `BuildingBlocks.Contracts`, and `BuildingBlocks.Contracts` nothing.
 - Any server code, in any namespace, calls `IgnoreQueryFilters`.
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
