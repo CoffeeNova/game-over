@@ -53,6 +53,7 @@ public sealed class ApiClientTests
 
         // Assert
         exception.Client.ShouldBe("test");
+        exception.Method.ShouldBe(HttpMethod.Post);
         exception.Operation.ShouldBe("test.op");
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         exception.Message.ShouldNotContain("secret-body");
@@ -125,13 +126,14 @@ public sealed class ApiClientTests
         var client = CreateClient(new StubHandler().Respond(HttpStatusCode.OK));
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
+        var token = cancellation.Token;
 
         // Act
-        var action = () => client.Send(Request(HttpMethod.Get), cancellation.Token);
+        var action = () => client.Send(Request(HttpMethod.Get), token);
 
         // Assert
         var exception = await Should.ThrowAsync<OperationCanceledException>(action);
-        exception.CancellationToken.ShouldBe(cancellation.Token);
+        exception.CancellationToken.ShouldBe(token);
     }
 
     [Test]

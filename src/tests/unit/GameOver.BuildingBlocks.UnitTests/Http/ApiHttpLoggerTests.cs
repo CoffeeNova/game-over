@@ -95,7 +95,7 @@ public sealed class ApiHttpLoggerTests
 
     private static void AssertNoSecrets(FakeLogRecord record)
     {
-        var texts = new List<string?> { record.Message, record.Exception?.Message };
+        List<string?> texts = [record.Message, record.Exception?.Message];
         texts.AddRange(record.StructuredState?.SelectMany(pair => new[] { pair.Key, pair.Value }) ?? []);
         foreach (var secret in _secrets)
             texts.ShouldNotContain(text => text != null && text.Contains(secret));

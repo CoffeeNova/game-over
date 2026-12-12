@@ -47,9 +47,10 @@ public sealed class ApiClientResilienceTests
         // Arrange
         var stub = new StubHandler().Respond(HttpStatusCode.ServiceUnavailable).Respond(HttpStatusCode.OK);
         using var provider = BuildProvider([("test", stub, null)]);
+        var client = Client(provider, "test");
 
         // Act
-        var action = () => Client(provider, "test").Send(Request(HttpMethod.Post), CancellationToken.None);
+        var action = () => client.Send(Request(HttpMethod.Post), CancellationToken.None);
 
         // Assert
         var exception = await Should.ThrowAsync<ExternalApiException>(action);

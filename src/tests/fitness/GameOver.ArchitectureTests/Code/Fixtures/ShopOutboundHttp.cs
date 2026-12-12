@@ -16,5 +16,9 @@ public sealed class ShopHandler : DelegatingHandler
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
-    ) => base.SendAsync(request, cancellationToken);
+    )
+    {
+        request.Headers.Add("X-Shop", "1");
+        return base.SendAsync(request, cancellationToken);
+    }
 }
