@@ -1,9 +1,11 @@
 using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
 using Npgsql;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Bootstrap;
@@ -18,6 +20,19 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddSingleton<AuditInterceptor>();
             services.TryAddScoped<DomainEventDispatcher>();
             return services;
+        }
+
+        public IHttpClientBuilder AddApiClient(
+            string name,
+            Action<HttpStandardResilienceOptions>? configureResilience = null
+        )
+        {
+            var builder = services.AddHttpClient(name);
+            builder.AddStandardResilienceHandler(options => configureResilience?.Invoke(options));
+            services.AddKeyedSingleton(name, (serviceProvider, _) =>
+                new ApiClient(serviceProvider.GetRequiredService<IHttpClientFactory>(), name)
+            );
+            return builder;
         }
 
         /// <summary>
