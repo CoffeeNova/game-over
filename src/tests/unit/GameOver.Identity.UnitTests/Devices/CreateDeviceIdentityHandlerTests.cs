@@ -114,7 +114,8 @@ public sealed class CreateDeviceIdentityHandlerTests
     public async Task Handle_ReturnsStoredIdentityWithoutProviderWrites_WhenRequestIsRepeated()
     {
         // Arrange
-        var first = (DeviceIdentityModel)(await Send(Command())).Value!;
+        var created = await Send(Command());
+        var first = (DeviceIdentityModel)created.Value!;
         var callsAfterFirst = _provider.Calls;
 
         // Act

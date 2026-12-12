@@ -105,7 +105,8 @@ public sealed class DeviceIdentitiesTests
         rowAfterFailure.ShouldBeNull();
         result.Value.ShouldBeOfType<DeviceIdentityModel>();
         _provider.CreateCalls.ShouldBe(1);
-        (await Row()).ShouldNotBeNull();
+        var row = await Row();
+        row.ShouldNotBeNull();
     }
 
     [Test]
@@ -120,7 +121,8 @@ public sealed class DeviceIdentitiesTests
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
-        (await Row()).ShouldBeNull();
+        var row = await Row();
+        row.ShouldBeNull();
         _provider.CreateCalls.ShouldBe(0);
     }
 
@@ -136,7 +138,8 @@ public sealed class DeviceIdentitiesTests
         // Assert
         result.Value.ShouldBeOfType<DeviceIdentityDeactivated>();
         _provider.Users[_deviceId].IsActive.ShouldBeFalse();
-        var row = (await Row())!;
+        var storedRow = await Row();
+        var row = storedRow!;
         row[5].ShouldBe("Deactivated");
         row[6].ShouldBe(true);
         var found = await Call(identities => identities.Find(_deviceId, Cancellation));

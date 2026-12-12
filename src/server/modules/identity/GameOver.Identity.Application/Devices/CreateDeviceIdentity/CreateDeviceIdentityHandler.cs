@@ -11,7 +11,9 @@ using Microsoft.Extensions.Options;
 namespace GameOver.Identity.Application.Devices.CreateDeviceIdentity;
 
 // The lock serializes retries for one device, so two of them cannot both create a machine user. Provider calls run
-// before the row is stored; a failure leaves no row, and the retry finds the machine user by the device ID.
+// before the row is stored; a failure leaves no row, and the retry finds the machine user by the device ID. The lock
+// holds a database connection while the provider calls run, each with the API client's retries: acceptable while
+// pairing is rare, to be revisited when pairing clients poll (E04).
 public sealed class CreateDeviceIdentityHandler
     : ICommandHandler<CreateDeviceIdentityCommand, CreateDeviceIdentityResult>
 {
@@ -62,12 +64,12 @@ public sealed class CreateDeviceIdentityHandler
         await _lock.Acquire(command.DeviceId, cancellationToken);
         var existing = await _identities.GetById(command.DeviceId, cancellationToken);
         if (existing is not null)
-            return await Existing(existing, command, publicKey, cancellationToken);
+            return await ReturnStored(existing, command, publicKey, cancellationToken);
 
         return await Create(command, publicKey, cancellationToken);
     }
 
-    private async Task<CreateDeviceIdentityResult> Existing(
+    private async Task<CreateDeviceIdentityResult> ReturnStored(
         DeviceIdentity identity,
         CreateDeviceIdentityCommand command,
         DevicePublicKey publicKey,

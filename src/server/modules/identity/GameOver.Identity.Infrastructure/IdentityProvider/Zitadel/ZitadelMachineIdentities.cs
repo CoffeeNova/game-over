@@ -18,15 +18,15 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
     private const string InactiveState = "USER_STATE_INACTIVE";
     private const string MetadataScope = "urn:zitadel:iam:user:metadata";
 
-    // Zitadel requires an expiry; the PC keeps its key until it is unpaired. Key rotation is a later story.
+    // Zitadel requires an expiry; the PC keeps its key until it is unpaired.
     private static readonly DateTimeOffset _keyExpiry = new(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
 
-    private readonly IZitadelMachineUsers _users;
+    private readonly IZitadelClient _users;
     private readonly IProviderMetadata _metadata;
     private readonly IOptions<IdentityProviderOptions> _options;
 
     public ZitadelMachineIdentities(
-        IZitadelMachineUsers users,
+        IZitadelClient users,
         IProviderMetadata metadata,
         IOptions<IdentityProviderOptions> options
     )

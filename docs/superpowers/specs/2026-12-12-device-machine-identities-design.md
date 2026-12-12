@@ -110,7 +110,7 @@ public union DeactivateDeviceIdentityResult(DeviceIdentityDeactivated, NotFoundE
 
 - Table `identity.device_identities`: `device_id` (PK), `family_id`, `public_key` (varchar 2048), `issuer` (512), `subject` (255), `key_id` (255), `status` (text, 20), `created_at`, `deactivated_at`; unique `(issuer, subject)`. Migration `AddDeviceIdentities`, additive.
 - `AdvisoryDeviceIdentityLock`: `pg_advisory_xact_lock(hashtextextended('device-identity:{deviceId:D}', 0))` in the module transaction, as `AdvisoryParentLock` does.
-- Zitadel adapter (`IdentityProvider.Zitadel`): `ZitadelMachineIdentities` (port logic) over `ZitadelMachineUsers` (HTTP through the `identity-provider-management` API client with the management token).
+- Zitadel adapter (`IdentityProvider.Zitadel`): `ZitadelMachineIdentities` (port logic) over `ZitadelClient` (HTTP through the `identity-provider-management` API client with the management token).
   - Organization: `GET /management/v1/orgs/me`, cached for the process.
   - Find: `GET /v2/users/{deviceId}`; `404` → none; state `USER_STATE_ACTIVE` → active.
   - Create: `POST /v2/users/new` with `organizationId`, `userId` and `username` = device ID (`D` format), `machine { name: "Game Over device", accessTokenType: ACCESS_TOKEN_TYPE_JWT }`, `metadata [{ key: family_id, value: base64(family ID text) }]`; `409` → set the metadata (`POST /v2/users/{id}/metadata`) and use the ID.

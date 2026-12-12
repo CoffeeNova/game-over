@@ -6,10 +6,8 @@ namespace GameOver.Identity.Infrastructure.Persistence.Configurations;
 
 internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
 {
-    // RFC 5321 limits an address to 254 characters; OIDC sets no limit on issuer and subject (Zitadel: digits).
+    // RFC 5321 limits an address to 254 characters.
     private const int EmailLength = 254;
-    private const int IssuerLength = 512;
-    private const int SubjectLength = 255;
 
     public void Configure(EntityTypeBuilder<Parent> builder)
     {
@@ -17,8 +15,8 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
         builder.HasKey(parent => parent.Id);
         builder.Property(parent => parent.Id).ValueGeneratedNever();
         builder.Ignore(parent => parent.DomainEvents);
-        builder.Property(parent => parent.Issuer).HasMaxLength(IssuerLength).IsRequired();
-        builder.Property(parent => parent.Subject).HasMaxLength(SubjectLength).IsRequired();
+        builder.Property(parent => parent.Issuer).HasMaxLength(ProviderIdentifierLengths.IssuerLength).IsRequired();
+        builder.Property(parent => parent.Subject).HasMaxLength(ProviderIdentifierLengths.SubjectLength).IsRequired();
         builder.Property(parent => parent.Email).HasMaxLength(EmailLength);
         builder.HasIndex(parent => new { parent.Issuer, parent.Subject }).IsUnique();
     }

@@ -2,8 +2,7 @@ using GameOver.BuildingBlocks.Domain;
 
 namespace GameOver.Identity.Domain.Devices;
 
-// A PC's machine identity at the identity provider (ADR-0024). The ID is our device ID. The public key is kept so a
-// provider switch can re-create the identity without pairing the PC again.
+// A PC's machine identity at the identity provider; the ID is our device ID. Why the public key is kept: ADR-0024.
 public sealed class DeviceIdentity : AggregateRoot
 {
     private DeviceIdentity() { }
