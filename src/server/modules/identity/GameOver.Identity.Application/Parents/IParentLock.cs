@@ -1,3 +1,5 @@
+using GameOver.Identity.Application.IdentityProvider;
+
 namespace GameOver.Identity.Application.Parents;
 
 public interface IParentLock

@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Migrations;
+using GameOver.Identity.Contracts.Parents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -39,7 +40,7 @@ internal sealed class ParentTokenTestHost : IAsyncDisposable
             services.AddAuthorization();
             if (clockSkew is { } skew)
             {
-                services.PostConfigure<JwtBearerOptions>("Parent", options =>
+                services.PostConfigure<JwtBearerOptions>(ParentPolicies.Scheme, options =>
                     options.TokenValidationParameters.ClockSkew = skew
                 );
             }
@@ -70,7 +71,9 @@ internal sealed class ParentTokenTestHost : IAsyncDisposable
                 app.UseRouting();
                 app.UseAuthorization();
                 app.UseEndpoints(endpoints =>
-                    endpoints.MapGet("/test/parent-only", () => TypedResults.Ok()).RequireAuthorization("Parent")
+                    endpoints
+                        .MapGet("/test/parent-only", () => TypedResults.Ok())
+                        .RequireAuthorization(ParentPolicies.ParentAccount)
                 );
             };
     }

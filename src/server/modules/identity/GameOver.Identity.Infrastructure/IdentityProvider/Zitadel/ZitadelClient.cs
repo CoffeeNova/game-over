@@ -1,23 +1,22 @@
 using System.Net;
 using GameOver.BuildingBlocks.Infrastructure.Http;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel.Models;
-using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 
-internal sealed class ZitadelClient
+internal sealed class ZitadelClient : IZitadelClient
 {
-    private readonly ApiClient _api;
+    private readonly IApiClient _api;
     private readonly IOptions<IdentityProviderOptions> _options;
-    private readonly ZitadelManagementTokens _tokens;
+    private readonly IZitadelManagementTokens _tokens;
 
     public ZitadelClient(
-        [FromKeyedServices(IdentityProviderHttpClient.Management)] ApiClient api,
+        [FromKeyedServices(IdentityProviderHttpClient.Management)] IApiClient api,
         IOptions<IdentityProviderOptions> options,
-        ZitadelManagementTokens tokens
+        IZitadelManagementTokens tokens
     )
     {
         _api = api;
@@ -86,5 +85,5 @@ internal sealed class ZitadelClient
         return Uri.EscapeDataString(identifier);
     }
 
-    private Uri Endpoint(string path) => new($"{_options.Value.Authority.AbsoluteUri.TrimEnd('/')}{path}");
+    private Uri Endpoint(string path) => new($"{_options.Value.Issuer}{path}");
 }

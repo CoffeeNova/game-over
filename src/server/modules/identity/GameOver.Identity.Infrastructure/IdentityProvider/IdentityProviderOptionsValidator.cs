@@ -1,13 +1,11 @@
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-namespace GameOver.Identity.Api.Parents;
+namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 internal sealed class IdentityProviderOptionsValidator : IValidateOptions<IdentityProviderOptions>
 {
-    private const string TestingEnvironment = "Testing";
-
     private readonly IHostEnvironment _environment;
 
     public IdentityProviderOptionsValidator(IHostEnvironment environment)
@@ -59,7 +57,7 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
             yield return BackchannelNotOrigin();
     }
 
-    private bool IsLocalEnvironment => _environment.IsDevelopment() || _environment.IsEnvironment(TestingEnvironment);
+    private bool IsLocalEnvironment => _environment.AllowsHttp();
 
     private static bool IsOrigin(Uri address) =>
         address.IsAbsoluteUri

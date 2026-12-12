@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
@@ -29,9 +27,13 @@ internal sealed class TestIssuer : IDisposable
 
     public string? Email { get; set; }
 
+    public string? Name { get; set; }
+
     public string? UserInfoSubject { get; set; }
 
     public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
+
+    public HttpStatusCode DiscoveryStatus { get; set; } = HttpStatusCode.OK;
 
     public int UserInfoCalls => _userInfoCalls;
 
@@ -113,6 +115,11 @@ internal sealed class TestIssuer : IDisposable
         };
     }
 
+    private HttpResponseMessage Discovery() =>
+        DiscoveryStatus == HttpStatusCode.OK
+            ? ProviderResponses.Discovery(Authority, $"{Authority}/userinfo")
+            : new HttpResponseMessage(DiscoveryStatus);
+
     private HttpResponseMessage UserInfo(HttpRequestMessage request)
     {
         Interlocked.Increment(ref _userInfoCalls);
@@ -123,16 +130,12 @@ internal sealed class TestIssuer : IDisposable
         Dictionary<string, object> claims = new() { ["sub"] = subject };
         if (Email is not null)
             claims["email"] = Email;
+        if (Name is not null)
+            claims["name"] = Name;
         if (EmailVerified is not null)
             claims["email_verified"] = EmailVerified;
-        return Json(claims);
+        return ProviderResponses.Json(claims);
     }
-
-    private static HttpResponseMessage Json(object value) =>
-        new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json"),
-        };
 
     private sealed class ProviderHandler : HttpMessageHandler
     {
@@ -147,15 +150,8 @@ internal sealed class TestIssuer : IDisposable
         {
             var response = request.RequestUri?.AbsolutePath switch
             {
-                "/.well-known/openid-configuration" => Json(
-                    new
-                    {
-                        issuer = Authority,
-                        jwks_uri = $"{Authority}/keys",
-                        userinfo_endpoint = $"{Authority}/userinfo",
-                    }
-                ),
-                "/keys" => Json(_issuer.Keys()),
+                "/.well-known/openid-configuration" => _issuer.Discovery(),
+                "/keys" => ProviderResponses.Json(_issuer.Keys()),
                 "/userinfo" => _issuer.UserInfo(request),
                 _ => throw new InvalidOperationException("Unexpected test provider request."),
             };

@@ -7,6 +7,8 @@ public sealed class ParentEndpointsTests
 {
     private const string Parents = "/api/v1/parents";
     private const string Me = "/api/v1/parents/me";
+    private const string ProfileEmail = "profile.parent@example.com";
+    private const string ProfileName = "Pat Profile";
     private readonly string _subject = Guid.NewGuid().ToString();
     private ParentTokenTestHost _host = null!;
     private string _token = null!;
@@ -369,6 +371,7 @@ public sealed class ParentEndpointsTests
     public async Task GetMe_Returns500_WhenUserInfoFails(HttpStatusCode status)
     {
         // Arrange
+        UseProfile();
         _host.Issuer.UserInfoStatus = status;
 
         // Act
@@ -376,23 +379,70 @@ public sealed class ParentEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
-        _host.LogTexts().ShouldNotContain(text => text.Contains(_token, StringComparison.Ordinal));
+        AssertNoPersonalData();
     }
 
     [Test]
-    public async Task Logs_ContainNoSubjectOrToken_WhenParentIsCreatedAndRead()
+    public async Task GetMe_Returns500_WhenProviderMetadataIsUnavailable()
     {
         // Arrange
+        _host.Issuer.DiscoveryStatus = HttpStatusCode.ServiceUnavailable;
+
+        // Act
+        using var response = await _host.Client.GetAsync(Me, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        AssertNoPersonalData();
+    }
+
+    [Test]
+    public async Task Logs_ContainNoPersonalData_WhenParentIsCreatedAndRead()
+    {
+        // Arrange
+        UseProfile();
         var parent = await Create();
 
         // Act
         await Get();
 
         // Assert
+        _host
+            .LogTexts()
+            .ShouldContain(text => text.Contains(parent.ParentId.ToString(), StringComparison.OrdinalIgnoreCase));
+        AssertNoPersonalData();
+    }
+
+    [Test]
+    public async Task Logs_ContainNoPersonalData_WhenTokenIsRejected()
+    {
+        // Arrange
+        UseProfile();
+        _token = _host.Issuer.Issue(_subject, shape => shape.Audience = "other-audience");
+        _host.UseToken(_token);
+
+        // Act
+        using var response = await _host.Client.GetAsync(Me, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        AssertNoPersonalData();
+    }
+
+    private void UseProfile()
+    {
+        _host.Issuer.Email = ProfileEmail;
+        _host.Issuer.Name = ProfileName;
+        _host.Issuer.EmailVerified = true;
+    }
+
+    private void AssertNoPersonalData()
+    {
         var texts = _host.LogTexts();
-        texts.ShouldContain(text => text.Contains(parent.ParentId.ToString(), StringComparison.OrdinalIgnoreCase));
-        texts.ShouldNotContain(text => text.Contains(_subject, StringComparison.Ordinal));
         texts.ShouldNotContain(text => text.Contains(_token, StringComparison.Ordinal));
+        texts.ShouldNotContain(text => text.Contains(_subject, StringComparison.Ordinal));
+        texts.ShouldNotContain(text => text.Contains(ProfileEmail, StringComparison.OrdinalIgnoreCase));
+        texts.ShouldNotContain(text => text.Contains(ProfileName, StringComparison.OrdinalIgnoreCase));
     }
 
     // A new jti makes a new token even within the same second, so the cached userinfo of the old one is not reused.

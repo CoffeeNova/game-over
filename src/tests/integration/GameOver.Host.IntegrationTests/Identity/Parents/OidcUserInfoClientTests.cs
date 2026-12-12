@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Text;
-using System.Text.Json;
 using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents.IdentifyParent;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +56,20 @@ public sealed class OidcUserInfoClientTests
         var result = await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
 
         // Assert
+        result.EmailVerified.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_ReturnsNullFlag_WhenClaimIsNotBoolean()
+    {
+        // Arrange
+        _handler.VerifiedText = "true";
+
+        // Act
+        var result = await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
+
+        // Assert
+        result.Subject.ShouldBe(_subject);
         result.EmailVerified.ShouldBeNull();
     }
 
@@ -210,6 +222,8 @@ public sealed class OidcUserInfoClientTests
 
         public bool OmitSubject { get; set; }
 
+        public string? VerifiedText { get; set; }
+
         public string UserInfoEndpoint { get; set; } = "https://issuer.test/userinfo";
 
         public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
@@ -229,9 +243,9 @@ public sealed class OidcUserInfoClientTests
         {
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/.well-known/openid-configuration")
-                return Json(Discovery());
+                return ProviderResponses.Discovery("https://issuer.test", UserInfoEndpoint);
             if (path == "/keys")
-                return Json(new { keys = Array.Empty<object>() });
+                return ProviderResponses.Json(new { keys = Array.Empty<object>() });
             if (path == "/userinfo")
             {
                 var response = UserInfo(request);
@@ -243,14 +257,6 @@ public sealed class OidcUserInfoClientTests
             throw new InvalidOperationException("Unexpected test provider request.");
         }
 
-        private object Discovery() =>
-            new
-            {
-                issuer = "https://issuer.test",
-                jwks_uri = "https://issuer.test/keys",
-                userinfo_endpoint = UserInfoEndpoint,
-            };
-
         private HttpResponseMessage UserInfo(HttpRequestMessage request)
         {
             request.Headers.Authorization.ShouldNotBeNull().Scheme.ShouldBe("Bearer");
@@ -258,16 +264,12 @@ public sealed class OidcUserInfoClientTests
             if (UserInfoStatus != HttpStatusCode.OK)
                 return new HttpResponseMessage(UserInfoStatus);
             if (OmitSubject)
-                return Json(new { email_verified = true });
+                return ProviderResponses.Json(new { email_verified = true });
+            if (VerifiedText is not null)
+                return ProviderResponses.Json(new { sub = _subject, email_verified = VerifiedText });
             if (Verified is null)
-                return Json(new { sub = _subject });
-            return Json(new { sub = _subject, email_verified = Verified });
+                return ProviderResponses.Json(new { sub = _subject });
+            return ProviderResponses.Json(new { sub = _subject, email_verified = Verified });
         }
-
-        private static HttpResponseMessage Json(object value) =>
-            new(HttpStatusCode.OK)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json"),
-            };
     }
 }

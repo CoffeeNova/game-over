@@ -1,12 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using GameOver.BuildingBlocks.Domain.Errors;
 using GameOver.BuildingBlocks.Infrastructure.Http;
-using GameOver.Identity.Application.Parents;
-using GameOver.Identity.Application.Parents.Provider;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -515,7 +513,7 @@ public sealed class ZitadelAccountsTests
             TokenFailures-- > 0 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : TokenResponse();
 
         private HttpResponseMessage TokenResponse() =>
-            Json(
+            ProviderResponses.Json(
                 new
                 {
                     access_token = AccessToken,
@@ -527,18 +525,12 @@ public sealed class ZitadelAccountsTests
         private HttpResponseMessage SessionsResponse()
         {
             if (SessionWithoutId)
-                return Json(new { sessions = new[] { new { } } });
+                return ProviderResponses.Json(new { sessions = new[] { new { } } });
             var sessions = SessionBatches.Dequeue();
             return OmitEmptySessions && sessions.Length == 0
-                ? Json(new { })
-                : Json(new { sessions = sessions.Select(id => new { id }).ToArray() });
+                ? ProviderResponses.Json(new { })
+                : ProviderResponses.Json(new { sessions = sessions.Select(id => new { id }).ToArray() });
         }
-
-        private static HttpResponseMessage Json(object value) =>
-            new(HttpStatusCode.OK)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json"),
-            };
     }
 
     private sealed record RecordedRequest(HttpMethod Method, string Path, string? Authorization, string Body);

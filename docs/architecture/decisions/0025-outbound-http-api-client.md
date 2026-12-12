@@ -15,13 +15,13 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 
 ### One generic `ApiClient`
 
-- `GameOver.BuildingBlocks.Infrastructure/Http/` holds a sealed, provider-neutral `ApiClient`. It owns the request model (`ApiRequest`), JSON encoding and decoding, and the single failure type `ExternalApiException`. Provider clients compose it and add only what is provider specific: base address, authentication, path rules, DTOs. `ZitadelClient` is the first.
+- `GameOver.BuildingBlocks.Infrastructure/Http/` holds a sealed, provider-neutral `ApiClient`, internal and used through its public interface `IApiClient`. It owns the request model (`ApiRequest`), JSON encoding and decoding, and the single failure type `ExternalApiException`. Provider clients compose it and add only what is provider specific: base address, authentication, path rules, DTOs. `ZitadelClient` is the first.
 - `ApiRequest` has an absolute `Uri` (clients have no `BaseAddress`, because the base usually comes from start-validated options), a required `Operation`, a body (JSON through `JsonTypeInfo<T>`, form, or an empty JSON object), extra headers, an optional Bearer token, `AcceptedStatuses` (non-2xx statuses that count as success, for example 404 on an idempotent delete), and `Retryable`.
 - `Operation` is a stable name such as `zitadel.users.delete`. Logs and exception messages name the operation, never the path, so provider subjects in URIs never reach logs.
 - `Send(ApiRequest, CancellationToken)` returns the status code. `Send<TResponse>(ApiRequest, JsonTypeInfo<TResponse>, CancellationToken)` returns the decoded DTO and rejects a request with `AcceptedStatuses` (`ArgumentException`), because an accepted non-2xx response has no body to decode.
 - No reflection-based JSON: every body goes through a `JsonTypeInfo` of a source-generated `JsonSerializerContext`.
 - Every failure becomes `ExternalApiException`: unexpected status, `HttpRequestException`, timeout, open circuit, invalid or empty JSON. The message holds the client name, method, operation, and status, never bodies, headers, or query strings. Cancellation by the caller's token stays `OperationCanceledException`. Provider failures remain infrastructure failures (500 through the global handler), not expected-error unions.
-- `services.AddApiClient(name, configureResilience?)` registers the named client and a keyed singleton `ApiClient` (`[FromKeyedServices(name)]`), and returns the `IHttpClientBuilder` so a module adds its own handlers (the identity clients add `BackchannelHandler`).
+- `services.AddApiClient(name, configureResilience?)` registers the named client and a keyed singleton `IApiClient` (`[FromKeyedServices(name)]`), and returns the `IHttpClientBuilder` so a module adds its own handlers (the identity clients add `BackchannelHandler`).
 
 ### Module rule
 

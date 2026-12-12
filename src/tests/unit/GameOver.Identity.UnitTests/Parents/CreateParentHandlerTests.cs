@@ -1,5 +1,6 @@
 using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.CreateParent;
 using GameOver.Identity.Domain.Parents;
@@ -121,7 +122,7 @@ public sealed class CreateParentHandlerTests
 
         // Assert
         var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
-        record.Message.ShouldBe($"Parent {result.ParentId} created.");
+        record.Message.ShouldBe($"Creating parent {result.ParentId}.");
     }
 
     [Test]

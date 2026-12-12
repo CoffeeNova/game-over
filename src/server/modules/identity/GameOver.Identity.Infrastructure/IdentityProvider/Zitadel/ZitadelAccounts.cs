@@ -1,5 +1,4 @@
-using GameOver.Identity.Application.Parents;
-using GameOver.Identity.Application.Parents.Provider;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
@@ -8,10 +7,10 @@ internal sealed class ZitadelAccounts : IIdentityProviderAccounts
 {
     private const int MaxSessionRounds = 10;
 
-    private readonly ZitadelClient _zitadel;
+    private readonly IZitadelClient _zitadel;
     private readonly IOptions<IdentityProviderOptions> _options;
 
-    public ZitadelAccounts(ZitadelClient zitadel, IOptions<IdentityProviderOptions> options)
+    public ZitadelAccounts(IZitadelClient zitadel, IOptions<IdentityProviderOptions> options)
     {
         _zitadel = zitadel;
         _options = options;
@@ -46,8 +45,7 @@ internal sealed class ZitadelAccounts : IIdentityProviderAccounts
     private void CheckIssuer(ProviderAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        var authority = _options.Value.Authority.AbsoluteUri.TrimEnd('/');
-        if (!string.Equals(account.Issuer, authority, StringComparison.Ordinal))
+        if (!string.Equals(account.Issuer, _options.Value.Issuer, StringComparison.Ordinal))
             throw new InvalidOperationException("Identity provider issuer does not match the configured authority.");
     }
 }

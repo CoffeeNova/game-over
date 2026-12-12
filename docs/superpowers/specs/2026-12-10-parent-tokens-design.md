@@ -47,7 +47,7 @@ Owner decisions of 2026-12-10 (chat):
 2. Endpoint to read the caller: `GET /api/v1/parents/me`, also needed by the panel host (E09-F11).
 3. Email: nothing stored; the verified flag is read per request.
 4. Token validation: `Microsoft.AspNetCore.Authentication.JwtBearer` (MIT) versus hand-written validation on `Microsoft.IdentityModel`.
-5. Verified flag source: a standard `email_verified` claim in the access token when present, otherwise the userinfo endpoint, cached until the token expires. Rejected: sending the ID token to the API (its audience is the client, not the API, [OIDC Core 2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)); a Zitadel Action that adds the claim (provider-specific code; Actions V1 are being replaced by V2, which call an endpoint we would host on every token issuance). An Action can still be added later without API changes.
+5. Verified flag source: a standard `email_verified` claim in the access token when present, otherwise the userinfo endpoint, cached until the token expires plus the configured clock skew (a token accepted within the skew keeps its cache entry). An ID token presented as an access token is rejected by its ID-token-only claims (`nonce`, `at_hash`, `c_hash`) as defence in depth, because the Zitadel access token audience can include the project ID by default and an ID token then passes the audience check; this is not a complete marker and is to be compared with real Zitadel tokens (E15). Rejected: sending the ID token to the API (its audience is the client, not the API, [OIDC Core 2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)); a Zitadel Action that adds the claim (provider-specific code; Actions V1 are being replaced by V2, which call an endpoint we would host on every token issuance). An Action can still be added later without API changes.
 6. Exposing Zitadel: the public surface is limited at the reverse proxy in E02-F05-S07; registration through our API was rejected because it would bring password handling back into the API against ADR-0024.
 
 ## Design
@@ -84,15 +84,15 @@ Cleanup safety (architect's call): the `cleanup` job deletes accounts with `emai
 
 ### Authorization
 
-- Policy `ParentToken`: an authenticated principal of the `Parent` scheme. Used by `POST /api/v1/parents` and `GET /api/v1/parents/me`.
-- Policy `Parent`: `ParentToken` plus the `gameover_parent_id` claim. Every other parent endpoint uses it. Failing only the claim gives `403` with a problem details body whose `type` names the missing account (`parent-account-required`), so the panel knows to call `POST /api/v1/parents`. Implemented with an `IAuthorizationMiddlewareResultHandler` that recognizes this requirement.
+- Policy `ParentToken`: an authenticated principal of the `ParentBearer` scheme (`ParentPolicies.Scheme`). Used by `POST /api/v1/parents` and `GET /api/v1/parents/me`.
+- Policy `ParentAccount`: `ParentToken` plus the `gameover_parent_id` claim. Every other parent endpoint uses it. Failing only the claim gives `403` with a problem details body whose `type` names the missing account (`parent-account-required`), so the panel knows to call `POST /api/v1/parents`. Implemented with an `IAuthorizationMiddlewareResultHandler` that recognizes this requirement.
 - `GET /api/v1/parents/me`: `200 ParentResponse` with an account, `404` without, `401` without a valid parent token.
 
 ### Contracts
 
 `GameOver.Identity.Contracts`:
 
-- `ParentClaims`: claim type constants and the policy names `Parent` and `ParentToken`.
+- `ParentClaims`: claim type constants and the policy names `ParentAccount` and `ParentToken`.
 - `extension(ClaimsPrincipal principal)`: `ParentId` (`Guid?`) and `IsEmailVerified` (`bool`).
 
 Nothing in Contracts names the provider, its issuer, or subjects.

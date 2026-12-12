@@ -6,8 +6,12 @@ using Microsoft.AspNetCore.Http;
 
 namespace GameOver.Identity.Api.Parents;
 
+// ASP.NET Core resolves one IAuthorizationMiddlewareResultHandler for the whole application. The Identity module owns
+// it while it is the only module with such a policy; a second module needs it moved to GameOver.BuildingBlocks.Api.
 internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
+    private const string ParentAccountRequired = "parent-account-required";
+
     private readonly AuthorizationMiddlewareResultHandler _defaultHandler = new();
 
     public async Task HandleAsync(
@@ -20,7 +24,7 @@ internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewar
         if (IsMissingParent(context, authorizeResult))
         {
             await Results
-                .Problem(statusCode: StatusCodes.Status403Forbidden, type: "parent-account-required")
+                .Problem(statusCode: StatusCodes.Status403Forbidden, type: ParentAccountRequired)
                 .ExecuteAsync(context);
             return;
         }

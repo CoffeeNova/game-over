@@ -1,12 +1,11 @@
 using GameOver.Identity.Api.Pages;
 using GameOver.Identity.Api.Parents;
 using GameOver.Identity.Application.Bootstrap;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Api.Bootstrap;
 
@@ -33,7 +32,6 @@ public static class IdentityModuleBootstrap
                 .AddOptions<IdentityProviderOptions>()
                 .BindConfiguration(IdentityProviderOptions.SectionName)
                 .ValidateOnStart();
-            services.AddSingleton<IValidateOptions<IdentityProviderOptions>, IdentityProviderOptionsValidator>();
             return services;
         }
     }

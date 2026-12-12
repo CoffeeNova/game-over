@@ -313,7 +313,7 @@ public sealed class ApiClientTests
             Operation = "test.op",
         };
 
-    private static ApiClient CreateClient(StubHandler stub, Action<HttpStandardResilienceOptions>? configure = null)
+    private static IApiClient CreateClient(StubHandler stub, Action<HttpStandardResilienceOptions>? configure = null)
     {
         var services = new ServiceCollection();
         services
@@ -323,6 +323,6 @@ public sealed class ApiClientTests
                 configure?.Invoke(options);
             })
             .ConfigurePrimaryHttpMessageHandler(() => stub);
-        return services.BuildServiceProvider().GetRequiredKeyedService<ApiClient>("test");
+        return services.BuildServiceProvider().GetRequiredKeyedService<IApiClient>("test");
     }
 }

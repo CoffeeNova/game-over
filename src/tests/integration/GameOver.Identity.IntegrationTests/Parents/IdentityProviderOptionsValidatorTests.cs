@@ -1,5 +1,5 @@
-using GameOver.Identity.Api.Parents;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
+using GameOver.Identity.Infrastructure.IdentityProvider;
 using Microsoft.Extensions.Hosting;
 
 namespace GameOver.Identity.IntegrationTests.Parents;

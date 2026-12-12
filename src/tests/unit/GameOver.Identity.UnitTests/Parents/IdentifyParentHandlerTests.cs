@@ -1,6 +1,6 @@
 using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Persistence;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents.IdentifyParent;
 using GameOver.Identity.Domain.Parents;
 

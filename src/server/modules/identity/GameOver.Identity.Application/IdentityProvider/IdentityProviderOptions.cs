@@ -1,10 +1,13 @@
-namespace GameOver.Identity.Application.Parents;
+namespace GameOver.Identity.Application.IdentityProvider;
 
 public sealed class IdentityProviderOptions
 {
     public const string SectionName = "IdentityProvider";
 
     public required Uri Authority { get; set; }
+
+    // Compared with the token issuer and the issuer of stored accounts, so every reader must build it the same way.
+    public string Issuer => Authority.AbsoluteUri.TrimEnd('/');
 
     public required string Audience { get; set; }
 

@@ -1,4 +1,8 @@
 using System.Net;
+using GameOver.Identity.Contracts.Parents;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
@@ -72,6 +76,22 @@ public sealed class ParentTokenRejectionTests
         response.StatusCode.ShouldBe(expected);
     }
 
+    [Test]
+    public void ValidAlgorithms_ContainOnlyAsymmetricSignatures_WhenBearerIsConfigured()
+    {
+        // Arrange
+        var options = _host.Factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>();
+
+        // Act
+        var algorithms = options.Get(ParentPolicies.Scheme).TokenValidationParameters.ValidAlgorithms;
+
+        // Assert
+        algorithms.ShouldBe(
+            ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512"],
+            ignoreOrder: true
+        );
+    }
+
     private void Apply(TokenShape shape, TokenProblem problem)
     {
         switch (problem)
@@ -106,6 +126,12 @@ public sealed class ParentTokenRejectionTests
             case TokenProblem.MissingClient:
                 shape.AuthorizedParty = null;
                 break;
+            case TokenProblem.IdTokenNonce:
+                shape.Claims["nonce"] = "nonce-value";
+                break;
+            case TokenProblem.IdTokenAccessTokenHash:
+                shape.Claims["at_hash"] = "hash-value";
+                break;
             case TokenProblem.Missing or TokenProblem.UserInfoSubject:
                 break;
             default:
@@ -127,5 +153,7 @@ public sealed class ParentTokenRejectionTests
         Device,
         MissingClient,
         UserInfoSubject,
+        IdTokenNonce,
+        IdTokenAccessTokenHash,
     }
 }

@@ -1,4 +1,4 @@
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;

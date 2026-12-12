@@ -45,7 +45,7 @@ public static class BuildingBlocksInfrastructureBootstrap
                         .Get($"{name}-standard")
                         .TotalRequestTimeout.Timeout
             );
-            services.AddKeyedSingleton(name, (serviceProvider, _) =>
+            services.AddKeyedSingleton<IApiClient>(name, (serviceProvider, _) =>
                 new ApiClient(serviceProvider.GetRequiredService<IHttpClientFactory>(), name)
             );
             return builder;

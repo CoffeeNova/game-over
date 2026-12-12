@@ -1,7 +1,7 @@
 using GameOver.Identity.Api.Parents;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Contracts.Parents;
-using GameOver.Identity.Infrastructure.Parents;
+using GameOver.Identity.Infrastructure.IdentityProvider;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,18 +30,18 @@ internal static class ParentAuthenticationBootstrap
         public IServiceCollection AddParentAuthentication()
         {
             services.AddScoped<ParentTokenEvents>();
-            services.AddAuthentication(ParentPolicies.Parent).AddJwtBearer(ParentPolicies.Parent, _ => { });
+            services.AddAuthentication(ParentPolicies.Scheme).AddJwtBearer(ParentPolicies.Scheme, _ => { });
             services
-                .AddOptions<JwtBearerOptions>(ParentPolicies.Parent)
-                .Configure<IOptions<IdentityProviderOptions>, ProviderMetadata, IHttpClientFactory>(ConfigureBearer);
+                .AddOptions<JwtBearerOptions>(ParentPolicies.Scheme)
+                .Configure<IOptions<IdentityProviderOptions>, IProviderMetadata>(ConfigureBearer);
             services
                 .AddAuthorizationBuilder()
                 .AddPolicy(ParentPolicies.ParentToken, policy =>
-                    policy.AddAuthenticationSchemes(ParentPolicies.Parent).RequireAuthenticatedUser()
+                    policy.AddAuthenticationSchemes(ParentPolicies.Scheme).RequireAuthenticatedUser()
                 )
-                .AddPolicy(ParentPolicies.Parent, policy =>
+                .AddPolicy(ParentPolicies.ParentAccount, policy =>
                     policy
-                        .AddAuthenticationSchemes(ParentPolicies.Parent)
+                        .AddAuthenticationSchemes(ParentPolicies.Scheme)
                         .RequireAuthenticatedUser()
                         .RequireClaim(ParentClaims.ParentId)
                 );
@@ -53,13 +53,10 @@ internal static class ParentAuthenticationBootstrap
     private static void ConfigureBearer(
         JwtBearerOptions options,
         IOptions<IdentityProviderOptions> provider,
-        ProviderMetadata metadata,
-        IHttpClientFactory clients
+        IProviderMetadata metadata
     )
     {
-        options.Authority = provider.Value.Authority.AbsoluteUri.TrimEnd('/');
         options.ConfigurationManager = metadata.Manager;
-        options.Backchannel = clients.CreateClient(IdentityProviderHttpClient.Name);
         options.MapInboundClaims = false;
         options.EventsType = typeof(ParentTokenEvents);
         options.TokenValidationParameters = new TokenValidationParameters

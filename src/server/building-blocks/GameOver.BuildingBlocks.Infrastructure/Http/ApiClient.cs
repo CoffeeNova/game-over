@@ -9,7 +9,7 @@ using Polly.Timeout;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Http;
 
-public sealed class ApiClient
+internal sealed class ApiClient : IApiClient
 {
     private const string AcceptedStatusesWithBody = "Accepted statuses are not supported when a body is read.";
 

@@ -12,6 +12,12 @@ public static class ParentClaims
 
 public static class ParentPolicies
 {
-    public const string Parent = "Parent";
+    // Authentication scheme that validates parent access tokens.
+    public const string Scheme = "ParentBearer";
+
+    // A valid parent token, with or without a parent account.
     public const string ParentToken = "ParentToken";
+
+    // A valid parent token whose account already exists.
+    public const string ParentAccount = "ParentAccount";
 }

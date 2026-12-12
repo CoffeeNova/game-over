@@ -1,4 +1,4 @@
-namespace GameOver.Identity.Application.Parents;
+namespace GameOver.Identity.Application.IdentityProvider;
 
 public sealed record ProviderAccount(string Issuer, string Subject)
 {

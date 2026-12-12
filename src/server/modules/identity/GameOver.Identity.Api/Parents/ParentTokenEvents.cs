@@ -1,63 +1,94 @@
 using System.Diagnostics;
-using System.Net.Http.Headers;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents.IdentifyParent;
 using GameOver.Identity.Contracts.Parents;
 using Mediator;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace GameOver.Identity.Api.Parents;
 
 internal sealed class ParentTokenEvents : JwtBearerEvents
 {
-    private const string AuthorizedParty = "azp";
-    private const string ClientId = "client_id";
-    private const string Subject = "sub";
-    private const string EmailVerified = "email_verified";
-    private const string Email = "email";
+    private const string InvalidToken = "Invalid parent token.";
+    private const string BearerPrefix = "Bearer ";
 
     private readonly IMediator _mediator;
     private readonly IOptions<IdentityProviderOptions> _options;
+    private readonly IProviderAvailability _availability;
 
-    public ParentTokenEvents(IMediator mediator, IOptions<IdentityProviderOptions> options)
+    public ParentTokenEvents(
+        IMediator mediator,
+        IOptions<IdentityProviderOptions> options,
+        IProviderAvailability availability
+    )
     {
         _mediator = mediator;
         _options = options;
+        _availability = availability;
     }
+
+    // Without the provider's metadata the validator has no issuer or keys and would reject a valid token as invalid
+    // (401). An unavailable provider is an infrastructure failure, so loading the metadata here throws (500).
+    public override async Task MessageReceived(MessageReceivedContext context)
+    {
+        if (HasBearerToken(context.Request))
+            await _availability.Require(context.HttpContext.RequestAborted);
+    }
+
+    private static bool HasBearerToken(HttpRequest request) =>
+        request.Headers.Authorization.ToString().StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase);
 
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         var principal = context.Principal ?? throw new InvalidOperationException("Validated principal is missing.");
-        var client = principal.FindFirst(AuthorizedParty)?.Value ?? principal.FindFirst(ClientId)?.Value;
-        var subject = principal.FindFirst(Subject)?.Value;
-        if (
-            !string.Equals(client, _options.Value.ParentClientId, StringComparison.Ordinal)
-            || string.IsNullOrEmpty(subject)
-        )
+        if (!IsParentToken(principal, out var account))
         {
-            context.Fail("Invalid parent token.");
+            context.Fail(InvalidToken);
             return;
         }
 
         RemoveInternalClaims(principal);
-        var account = new ProviderAccount(context.SecurityToken.Issuer, subject);
-        var expiry = new DateTimeOffset(context.SecurityToken.ValidTo, TimeSpan.Zero);
-        var cacheUntil = expiry.Add(context.Options.TokenValidationParameters.ClockSkew);
-        var accessToken = AuthenticationHeaderValue.Parse(context.Request.Headers.Authorization.ToString()).Parameter
-            ?? throw new InvalidOperationException("Bearer token is missing.");
-        var query = new IdentifyParentQuery(account, accessToken, cacheUntil, ReadTokenEmail(principal));
+        var query = new IdentifyParentQuery(
+            account,
+            EncodedToken(context),
+            CacheUntil(context),
+            ReadTokenEmail(principal)
+        );
         var result = await _mediator.Send(query, context.HttpContext.RequestAborted);
         ApplyResult(context, principal, result);
     }
 
+    private bool IsParentToken(ClaimsPrincipal principal, [NotNullWhen(true)] out ProviderAccount? account)
+    {
+        account = principal.ToProviderAccount();
+        var client = principal.FindFirst(TokenClaims.AuthorizedParty)?.Value
+            ?? principal.FindFirst(TokenClaims.ClientId)?.Value;
+        return account is not null
+            && string.Equals(client, _options.Value.ParentClientId, StringComparison.Ordinal)
+            && !TokenClaims.IdTokenOnly.Any(type => principal.FindFirst(type) is not null);
+    }
+
+    private static string EncodedToken(TokenValidatedContext context) =>
+        context.SecurityToken is JsonWebToken token
+            ? token.EncodedToken
+            : throw new InvalidOperationException("Validated token is not a JWT.");
+
+    private static DateTimeOffset CacheUntil(TokenValidatedContext context) =>
+        new DateTimeOffset(context.SecurityToken.ValidTo, TimeSpan.Zero).Add(
+            context.Options.TokenValidationParameters.ClockSkew
+        );
+
     private static TokenEmail ReadTokenEmail(ClaimsPrincipal principal)
     {
-        var claim = principal.FindFirst(EmailVerified);
+        var claim = principal.FindFirst(TokenClaims.EmailVerified);
         bool? verified =
             claim?.ValueType == ClaimValueTypes.Boolean && bool.TryParse(claim.Value, out var value) ? value : null;
-        return new TokenEmail(principal.FindFirst(Email)?.Value, verified);
+        return new TokenEmail(principal.FindFirst(TokenClaims.Email)?.Value, verified);
     }
 
     private static void RemoveInternalClaims(ClaimsPrincipal principal)
@@ -79,19 +110,29 @@ internal sealed class ParentTokenEvents : JwtBearerEvents
         IdentifyParentResult result
     )
     {
-        if (result is SubjectMismatchError)
+        var identity = result switch
         {
-            context.Fail("Invalid parent token.");
+            ParentIdentity parent => ToIdentity(parent),
+            SubjectMismatchError => null,
+            null => throw new UnreachableException(),
+        };
+        if (identity is null)
+        {
+            context.Fail(InvalidToken);
             return;
         }
 
-        var parent = result.Value as ParentIdentity ?? throw new UnreachableException();
+        principal.AddIdentity(identity);
+    }
+
+    private static ClaimsIdentity ToIdentity(ParentIdentity parent)
+    {
         var identity = new ClaimsIdentity();
         identity.AddClaim(new Claim(ParentClaims.EmailVerified, parent.EmailVerified ? "true" : "false"));
         if (parent.ParentId is { } id)
             identity.AddClaim(new Claim(ParentClaims.ParentId, id.ToString()));
         if (parent.VerifiedEmail is { } email)
             identity.AddClaim(new Claim(ParentClaims.VerifiedEmail, email));
-        principal.AddIdentity(identity);
+        return identity;
     }
 }

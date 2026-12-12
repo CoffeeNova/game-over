@@ -1,4 +1,4 @@
-namespace GameOver.Identity.Infrastructure.Parents;
+namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 public static class IdentityProviderHttpClient
 {

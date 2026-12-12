@@ -1,4 +1,4 @@
-using GameOver.Identity.Infrastructure.Parents;
+using GameOver.Identity.Infrastructure.IdentityProvider;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 

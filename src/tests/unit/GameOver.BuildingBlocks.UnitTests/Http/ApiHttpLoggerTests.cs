@@ -26,7 +26,7 @@ public sealed class ApiHttpLoggerTests
         var request = Request(new Uri("https://p.test/v2/resource"));
 
         // Act
-        await provider.GetRequiredKeyedService<ApiClient>("test").Send(request, CancellationToken.None);
+        await provider.GetRequiredKeyedService<IApiClient>("test").Send(request, CancellationToken.None);
 
         // Assert
         var records = provider.GetFakeLogCollector().GetSnapshot();
@@ -42,7 +42,7 @@ public sealed class ApiHttpLoggerTests
 
         // Act
         await Should.ThrowAsync<ExternalApiException>(() =>
-            provider.GetRequiredKeyedService<ApiClient>("test").Send(request, CancellationToken.None)
+            provider.GetRequiredKeyedService<IApiClient>("test").Send(request, CancellationToken.None)
         );
 
         // Assert
@@ -64,7 +64,7 @@ public sealed class ApiHttpLoggerTests
         };
 
         // Act
-        await provider.GetRequiredKeyedService<ApiClient>("test").Send(request, CancellationToken.None);
+        await provider.GetRequiredKeyedService<IApiClient>("test").Send(request, CancellationToken.None);
 
         // Assert
         var records = provider.GetFakeLogCollector().GetSnapshot();

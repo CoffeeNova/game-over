@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.CreateParent;
 using GameOver.Identity.Contracts.Parents;
 using GameOver.Shared.Contracts.Identity.Parents;
@@ -45,14 +44,9 @@ internal static class ParentEndpoints
         CancellationToken cancellationToken
     )
     {
-        var issuer = principal.FindFirst("iss")?.Value
-            ?? throw new InvalidOperationException("Token issuer is missing.");
-        var subject = principal.FindFirst("sub")?.Value
-            ?? throw new InvalidOperationException("Token subject is missing.");
-        var result = await mediator.Send(
-            new CreateParentCommand(new ProviderAccount(issuer, subject), principal.VerifiedEmail),
-            cancellationToken
-        );
+        var account = principal.ToProviderAccount()
+            ?? throw new InvalidOperationException("Token issuer or subject is missing.");
+        var result = await mediator.Send(new CreateParentCommand(account, principal.VerifiedEmail), cancellationToken);
         var response = new ParentResponse(result.ParentId, principal.IsEmailVerified);
         return result.Created ? TypedResults.Created(Me, response) : TypedResults.Ok(response);
     }

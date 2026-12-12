@@ -1,4 +1,4 @@
-namespace GameOver.Identity.Application.Parents.Provider;
+namespace GameOver.Identity.Application.IdentityProvider;
 
 public interface IIdentityProviderAccounts
 {

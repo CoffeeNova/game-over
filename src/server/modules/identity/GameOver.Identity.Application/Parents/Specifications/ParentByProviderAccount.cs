@@ -1,4 +1,5 @@
 using Ardalis.Specification;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Domain.Parents;
 
 namespace GameOver.Identity.Application.Parents.Specifications;

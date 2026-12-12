@@ -1,32 +1,36 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.Parents.IdentifyParent;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace GameOver.Identity.Infrastructure.Parents;
+namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 internal sealed class OidcUserInfoClient : IUserInfoClient
 {
     private const string Operation = "oidc.userinfo";
+    private const string KeyPrefix = "userinfo:";
 
-    private readonly IMemoryCache _cache;
-    private readonly ProviderMetadata _metadata;
-    private readonly ApiClient _client;
-    private readonly ConcurrentDictionary<string, Lazy<Task<UserInfo>>> _inflight = new();
+    private static readonly TimeSpan _minimumLifetime = TimeSpan.FromSeconds(1);
+
+    private readonly HybridCache _cache;
+    private readonly IProviderMetadata _metadata;
+    private readonly IApiClient _client;
+    private readonly TimeProvider _time;
 
     public OidcUserInfoClient(
-        IMemoryCache cache,
-        ProviderMetadata metadata,
-        [FromKeyedServices(IdentityProviderHttpClient.Name)] ApiClient client
+        HybridCache cache,
+        IProviderMetadata metadata,
+        [FromKeyedServices(IdentityProviderHttpClient.Name)] IApiClient client,
+        TimeProvider time
     )
     {
         _cache = cache;
         _metadata = metadata;
         _client = client;
+        _time = time;
     }
 
     public async Task<UserInfo> GetUserInfo(
@@ -35,34 +39,28 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
         CancellationToken cancellationToken
     )
     {
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(accessToken)));
-        if (_cache.TryGetValue(key, out UserInfo? cached) && cached is not null)
-            return cached;
-
-        var pending = _inflight.GetOrAdd(key, _ => new Lazy<Task<UserInfo>>(() =>
-            FetchAndCache(key, accessToken, cacheUntil)
-        ));
-        return await pending.Value.WaitAsync(cancellationToken);
+        var key = KeyPrefix + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(accessToken)));
+        return await _cache.GetOrCreateAsync(
+            key,
+            (client: this, accessToken),
+            static (state, token) => new ValueTask<UserInfo>(state.client.Fetch(state.accessToken, token)),
+            EntryOptions(cacheUntil),
+            cancellationToken: cancellationToken
+        );
     }
 
-    private async Task<UserInfo> FetchAndCache(string key, string accessToken, DateTimeOffset cacheUntil)
+    private HybridCacheEntryOptions EntryOptions(DateTimeOffset cacheUntil)
     {
-        try
-        {
-            if (_cache.TryGetValue(key, out UserInfo? cached) && cached is not null)
-                return cached;
+        var lifetime = cacheUntil - _time.GetUtcNow();
+        if (lifetime < _minimumLifetime)
+            lifetime = _minimumLifetime;
 
-            // A shared fetch must not be canceled when one of its waiting requests is canceled.
-            var userInfo = await Fetch(accessToken, CancellationToken.None);
-            _cache.Set(key, userInfo, cacheUntil);
-            return userInfo;
-        }
-        finally
+        return new HybridCacheEntryOptions
         {
-            // InspectCode requires a named nullable output for TryRemove's MaybeNullWhen(false) contract.
-            _inflight.TryRemove(key, out Lazy<Task<UserInfo>>? removed);
-            _ = removed;
-        }
+            Expiration = lifetime,
+            LocalCacheExpiration = lifetime,
+            Flags = HybridCacheEntryFlags.DisableDistributedCache,
+        };
     }
 
     private async Task<UserInfo> Fetch(string accessToken, CancellationToken cancellationToken)

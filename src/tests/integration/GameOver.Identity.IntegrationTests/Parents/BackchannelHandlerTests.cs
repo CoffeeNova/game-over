@@ -1,6 +1,6 @@
 using System.Net;
-using GameOver.Identity.Application.Parents;
-using GameOver.Identity.Infrastructure.Parents;
+using GameOver.Identity.Application.IdentityProvider;
+using GameOver.Identity.Infrastructure.IdentityProvider;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.IntegrationTests.Parents;

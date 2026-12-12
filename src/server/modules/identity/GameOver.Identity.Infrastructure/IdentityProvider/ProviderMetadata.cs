@@ -1,12 +1,12 @@
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
-namespace GameOver.Identity.Infrastructure.Parents;
+namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
-public sealed class ProviderMetadata
+internal sealed class ProviderMetadata : IProviderMetadata
 {
     public ProviderMetadata(
         IOptions<IdentityProviderOptions> options,
@@ -14,14 +14,13 @@ public sealed class ProviderMetadata
         IHostEnvironment environment
     )
     {
-        var authority = options.Value.Authority.AbsoluteUri.TrimEnd('/');
-        RequireHttps = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
+        RequireHttps = !environment.AllowsHttp();
         var documentRetriever = new HttpDocumentRetriever(clients.CreateClient(IdentityProviderHttpClient.Name))
         {
             RequireHttps = RequireHttps,
         };
         Manager = new ConfigurationManager<OpenIdConnectConfiguration>(
-            $"{authority}/.well-known/openid-configuration",
+            $"{options.Value.Issuer}/.well-known/openid-configuration",
             new OpenIdConnectConfigurationRetriever(),
             documentRetriever
         );
@@ -29,5 +28,5 @@ public sealed class ProviderMetadata
 
     public IConfigurationManager<OpenIdConnectConfiguration> Manager { get; }
 
-    internal bool RequireHttps { get; }
+    public bool RequireHttps { get; }
 }

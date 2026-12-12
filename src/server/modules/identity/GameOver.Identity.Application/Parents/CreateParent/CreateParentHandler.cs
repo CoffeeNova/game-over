@@ -36,7 +36,7 @@ public sealed class CreateParentHandler : ICommandHandler<CreateParentCommand, C
 
         var parent = Parent.Create(command.Account.Issuer, command.Account.Subject, command.VerifiedEmail, Now);
         _parents.Add(parent);
-        _logger.LogInformation("Parent {ParentId} created.", parent.Id);
+        _logger.LogInformation("Creating parent {ParentId}.", parent.Id);
         return new CreateParentResult(parent.Id, true);
     }
 

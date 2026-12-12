@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using GameOver.Host.IntegrationTests.Migrations;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

@@ -116,7 +116,7 @@ public sealed class ApiClientResilienceTests
         options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(60);
     }
 
-    private static async Task OpenCircuit(ApiClient client)
+    private static async Task OpenCircuit(IApiClient client)
     {
         for (var attempt = 0; attempt < 10; attempt++)
         {
@@ -138,8 +138,8 @@ public sealed class ApiClientResilienceTests
             Operation = "test.op",
         };
 
-    private static ApiClient Client(ServiceProvider provider, string name) =>
-        provider.GetRequiredKeyedService<ApiClient>(name);
+    private static IApiClient Client(ServiceProvider provider, string name) =>
+        provider.GetRequiredKeyedService<IApiClient>(name);
 
     private static ServiceProvider BuildProvider(
         IEnumerable<(string Name, StubHandler Stub, Action<HttpStandardResilienceOptions>? Configure)> clients

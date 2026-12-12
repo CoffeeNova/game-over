@@ -2,10 +2,11 @@ using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using GameOver.Identity.Application;
+using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.IdentifyParent;
-using GameOver.Identity.Application.Parents.Provider;
 using GameOver.Identity.Domain.Parents;
+using GameOver.Identity.Infrastructure.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 using GameOver.Identity.Infrastructure.Parents;
 using GameOver.Identity.Infrastructure.Persistence;
@@ -33,12 +34,14 @@ public static class IdentityInfrastructureBootstrap
                 })
                 .AddHttpMessageHandler<BackchannelHandler>();
             services.AddApiClient(IdentityProviderHttpClient.Management).AddHttpMessageHandler<BackchannelHandler>();
-            services.AddMemoryCache();
-            services.AddSingleton<ProviderMetadata>();
+            services.AddHybridCache();
+            services.AddSingleton<IProviderMetadata, ProviderMetadata>();
+            services.AddSingleton<IProviderAvailability, ProviderAvailability>();
+            services.AddSingleton<IValidateOptions<IdentityProviderOptions>, IdentityProviderOptionsValidator>();
             services.AddSingleton<IUserInfoClient, OidcUserInfoClient>();
             services.AddSingleton<IValidateOptions<IdentityProviderOptions>, ZitadelKeyValidator>();
-            services.AddSingleton<ZitadelManagementTokens>();
-            services.AddSingleton<ZitadelClient>();
+            services.AddSingleton<IZitadelManagementTokens, ZitadelManagementTokens>();
+            services.AddSingleton<IZitadelClient, ZitadelClient>();
             services.AddSingleton<IIdentityProviderAccounts, ZitadelAccounts>();
             return services;
         }

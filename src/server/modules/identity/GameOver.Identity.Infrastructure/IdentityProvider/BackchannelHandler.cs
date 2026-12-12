@@ -1,7 +1,7 @@
-using GameOver.Identity.Application.Parents;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.Options;
 
-namespace GameOver.Identity.Infrastructure.Parents;
+namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 // Sends requests for the provider's public origin to BackchannelAddress and keeps the public host in the Host
 // header, so the provider still answers as its public address: the issuer and every endpoint in the discovery
