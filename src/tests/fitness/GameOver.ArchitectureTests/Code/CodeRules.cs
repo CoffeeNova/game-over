@@ -83,6 +83,33 @@ public static partial class CodeRules
         return [.. Evaluate(rule, architecture)];
     }
 
+    public static IReadOnlyList<Violation> OutboundHttpViolations(Architecture architecture, string namespaceRoot)
+    {
+        var moduleCode = $@"^{Regex.Escape(namespaceRoot)}\.(?!BuildingBlocks\.)[^.]+\..+$";
+        // ArchUnitNET cannot say "not assignable to an external type", so the handler check is a custom predicate.
+        var rule = Types()
+            .That()
+            .ResideInNamespaceMatching(moduleCode)
+            .And()
+            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers")
+            .Should()
+            .NotDependOnAnyTypesThat()
+            .HaveFullNameMatching(@"^System\.Net\.Http\.Http(Request|Response)Message$")
+            .WithoutRequiringPositiveResults();
+        return [.. Evaluate(rule, architecture)];
+    }
+
+    private static bool IsDelegatingHandler(IType type)
+    {
+        for (var current = type as Class; current is not null; current = current.BaseClass)
+        {
+            if (current.FullName == "System.Net.Http.DelegatingHandler")
+                return true;
+        }
+
+        return false;
+    }
+
     private static string Alternatives(params string[] namespaces) =>
         $@"^({string.Join('|', namespaces.Select(Regex.Escape))})(\..*)?$";
 
