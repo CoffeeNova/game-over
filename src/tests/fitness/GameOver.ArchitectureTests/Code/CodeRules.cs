@@ -68,6 +68,21 @@ public static partial class CodeRules
         return violations;
     }
 
+    public static IReadOnlyList<Violation> ProviderAdapterViolations(Architecture architecture, string namespaceRoot)
+    {
+        var adapter = $@"^{Regex.Escape(namespaceRoot)}\..+\.Zitadel(\..*)?$";
+        var bootstrap = $@"^{Regex.Escape(namespaceRoot)}\.[^.]+\.Infrastructure\.Bootstrap(\..*)?$";
+        var rule = Types()
+            .That()
+            .DoNotResideInNamespaceMatching(adapter)
+            .And()
+            .DoNotResideInNamespaceMatching(bootstrap)
+            .Should()
+            .NotDependOnAnyTypesThat()
+            .ResideInNamespaceMatching(adapter);
+        return [.. Evaluate(rule, architecture)];
+    }
+
     private static string Alternatives(params string[] namespaces) =>
         $@"^({string.Join('|', namespaces.Select(Regex.Escape))})(\..*)?$";
 

@@ -2,7 +2,7 @@
 
 Status: Accepted, partly superseded by [ADR-0024](0024-external-identity-provider.md)
 
-Since 2026-12-10 parents and devices authenticate with one external OpenID Connect provider (Zitadel, ADR-0024), and the API issues no tokens. The API keeps ASP.NET Core Identity's user store for our parent accounts and the mapping to the provider. OpenIddict is not used; the parts below about it and about the Identity pages are the plan for a built-in provider, which stays the fallback.
+Since 2026-12-10 parents and devices authenticate with one external OpenID Connect provider (Zitadel, ADR-0024), and the API issues no tokens. Since 2026-12-11 the API no longer uses ASP.NET Core Identity: our parent accounts and the mapping to the provider live in its own table (ADR-0024). OpenIddict is not used; the parts below about it and about the Identity pages are the plan for a built-in provider, which stays the fallback.
 
 ## Context
 

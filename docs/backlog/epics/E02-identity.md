@@ -6,7 +6,7 @@ Architecture: [ADR-0024](../../architecture/decisions/0024-external-identity-pro
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
-| E02-F01 | Email registration | Sign up with email and password, email verification. Provided by the parent identity provider; the built-in registration (S01, S02) is parked for a built-in provider (ADR-0024) | MVP | Must | E01-F01 |
+| E02-F01 | Email registration | Sign up with email and password, email verification. Provided by the parent identity provider; the built-in registration (S01, S02) was removed on 2026-12-11 (S06, ADR-0024) | MVP | Must | E01-F01 |
 | E02-F02 | Sign in and protection | Sign in and sign out through the parent identity provider; brute-force protection (provider delay after failures, per-IP rate limit at the proxy); no account enumeration | MVP | Must | E02-F05 |
 | E02-F03 | Password reset | Single-use, short-lived email link; all sessions revoked after reset. A provider feature: configure and verify | MVP | Must | E02-F05, E11-F02 |
 | E02-F04 | External login | Google and Microsoft sign-in and sign-up in the parent identity provider; safe account linking (verified matching email only); add or remove a provider in settings | MVP | Must | E02-F05 |
@@ -23,6 +23,8 @@ Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Late
 Notes on E02-F02 rate limiting (owner decision of 2026-12-07): E02-F01-S02 limits verification emails to 3 per account per 10 minutes, which lets a stranger who keeps registering an email lock its owner out of verification (residual risk in [security-and-privacy](../../architecture/security-and-privacy.md) section 4). E02-F02-S02 must switch that limit to a key of account plus client IP (trusted forwarded header, hashed IP kept only for the window). E02-F02-S02 must ship before any environment is open to external users: until then, the per-account limit and the global email cap of E02-F01-S02 are the only protection against email abuse.
 
 Notes on E02-F04 (from E02-F01-S02): linking an external login to an unverified account must mark the email verified (the provider reports a verified matching email), so the cleanup job never deletes an account that has an external login. Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md).
+
+Follow-up blocking E02-F06 and any other caller of `IIdentityProviderAccounts.EndSessions`: investigate and resolve session revocation consistency before shipping a caller. Zitadel's [session search](https://github.com/zitadel/zitadel/blob/v4.22.0/internal/query/session.go) reads a projection, and [projections can lag](https://zitadel.com/docs/concepts/eventstore/implementation); an empty search can therefore miss a recently created session. Establish the provider guarantees, agree a design with the owner, and verify it against the real provider. The current adapter has no production callers.
 
 ## Stories
 
@@ -65,7 +67,7 @@ Acceptance criteria:
 - Duplicate email returns the same response as success (no account enumeration); tested.
 - Email stored normalized; never written to logs (log assertion test).
 
-Notes: breached-password check is a later story (M2). Design: [spec](../../superpowers/specs/2026-12-05-email-registration-design.md). E2E scenarios: [server/registration.md](../../operations/test-scenarios/e2e/server/registration.md) (`SRV-REG-01` to `SRV-REG-05`, added by E15-F01-S01).
+Notes: breached-password check is a later story (M2). Design: [spec](../../superpowers/specs/2026-12-05-email-registration-design.md). E2E scenarios: `server/registration.md` (removed by E02-F01-S06) (`SRV-REG-01` to `SRV-REG-05`, added by E15-F01-S01).
 - Route: `POST /api/v1/registrations` with `{ email, password }`, anonymous. `202` with an empty body for new and existing emails; `400` validation problem otherwise. A body that is not JSON (for example `text/plain`) gets `415` from the framework ([parameter binding](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding)), whether or not an account exists; `415` is not listed in the OpenAPI document.
 - Edge validation: built-in minimal API validation, with `services.AddValidation()` in `AddIdentityModule()` ([validation across assemblies](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation#register-validation-across-assemblies)); the host calls `AddProblemDetails()` for `application/problem+json`.
 - Minimum response time: `Identity__Registration__MinimumResponseTime`, 0 to 5 s, default 0 (disabled), owner decision of 2026-12-06. Until E02-F01-S03 sets a value, response time can reveal whether an account exists ([security](../../architecture/security-and-privacy.md) section 4).
@@ -75,7 +77,7 @@ Notes: breached-password check is a later story (M2). Design: [spec](../../super
 - Gap, now story E01-F01-S06: the host has no global exception handler, although [csharp-style.md](../../../.agents/rules/csharp-style.md) assumes one. Two concurrent registrations of the same new email give one `500` with ASP.NET Core's default logging. Done in E01-F01-S06: the race now gets a `500` problem response from the global handler.
 - Database naming switched to snake_case for all modules ([ADR-0020](../../architecture/decisions/0020-snake-case-database-naming.md)): `EFCore.NamingConventions` applied in `AddModuleDbContext`; each module's migrations were regenerated as a single `Initial` (Identity's `Initial` and `AddParentUsers` merged). Identity's tables drop the `AspNet` prefix (owner decision): users live in `identity.users`, next to `user_claims`, `user_logins`, and `user_tokens`.
 - For E02-F02-S01: the Identity user store has `AutoSaveChanges = false`, so every `UserManager` write (including lockout counters) is saved only by the module's unit of work. An error result skips the commit in the transaction behavior, so a failed sign-in must save the counter explicitly.
-- Parked by [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md): registration is the parent identity provider's while an external provider is configured; E02-F01-S06 switches this endpoint off and keeps the code for a built-in provider.
+- Removed by E02-F01-S06 on 2026-12-11 (owner decision, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)): registration is the parent identity provider's. The code is in git history.
 
 ### E02-F01-S02 Email verification
 Milestone: M1 | Status: Done | Depends on: E02-F01-S01
@@ -89,10 +91,10 @@ Acceptance criteria:
 - Verification never activates a password the email owner did not set ([account pre-hijacking](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)): each registration of an unverified account keeps its own password, and a link activates only the password of the registration that sent it, so a later registration cannot replace the owner's password (tested). Met here for a single registration; when several registrations compete, the owner can still confirm a stranger's link, which E02-F01-S04 closes (owner decision, accepted M1 residual risk).
 - Unverified accounts are deleted 7 days after creation (owner decision) by a scheduled job outside the API.
 
-Notes: design: [spec](../../superpowers/specs/2026-12-07-email-verification-design.md). Decisions: [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md) (scheduled work as container jobs), [ADR-0023](../../architecture/decisions/0023-identity-pages-on-api.md) (identity pages on the API). E2E scenarios: [server/email-verification.md](../../operations/test-scenarios/e2e/server/email-verification.md) (`SRV-VER-01` to `SRV-VER-05`); `SRV-REG-01` and `SRV-REG-02` updated. Settings and commands: [local development](../../operations/local-development.md).
+Notes: design: [spec](../../superpowers/specs/2026-12-07-email-verification-design.md). Decisions: [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md) (scheduled work as container jobs), [ADR-0023](../../architecture/decisions/0023-identity-pages-on-api.md) (identity pages on the API). E2E scenarios: `server/email-verification.md` (removed by E02-F01-S06) (`SRV-VER-01` to `SRV-VER-05`); `SRV-REG-01` and `SRV-REG-02` updated. Settings and commands: [local development](../../operations/local-development.md).
 - Gates passed on 2026-12-08: CSharpier check, `dotnet build GameOver.slnx` (no warnings), `server.slnf` and `windows.slnf` tests, architecture tests, inspection gate (no findings), license check.
 - Manual Mailpit run on 2026-12-08 (HTTP level, no browser): registration with `locale: "ru"` answered `202`; Mailpit showed a Russian subject with text and HTML parts and a link on `PublicBaseUrl`; `GET` of the link returned the confirm form with a Russian button and all four security headers, and `/themes/light.css` was served; `POST` showed the success page; the user row had `email_confirmed = true`, `locale = ru-RU`, and a password hash, with no pending registrations left; a second `POST` showed the invalid-link page; `cleanup` exited `0`; host logs contained no email address or token. Not checked manually: visual rendering in a browser, 24-hour expiry, and the 7-day cleanup (all covered by automated tests).
-- Translation spot-check: all six non-English locales (`ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR`) of both emails and the confirm page were reviewed on 2026-12-08 and corrected (idiomatic wording in `ru-RU`, `it-IT`, `fr-FR`; consistent Spain tense in `es-ES`; `验证` instead of `确认` throughout `zh-Hans`). Open product question from the review: whether the "account already exists" email should advise changing the password; revisit with password reset (E02-F03).
+- Translation spot-check: all six non-English locales (`ru-RU`, `es-ES`, `pt-BR`, `zh-Hans`, `it-IT`, `fr-FR`) of both emails and the confirm page were reviewed on 2026-12-08 and corrected (idiomatic wording in `ru-RU`, `it-IT`, `fr-FR`; consistent Spain tense in `es-ES`; `éªŒè¯` instead of `ç¡®è®¤` throughout `zh-Hans`). Open product question from the review: whether the "account already exists" email should advise changing the password; revisit with password reset (E02-F03).
 - Decisions made during implementation:
   - Theme CSS (owner decision): `GameOver.Host`, not `GameOver.Identity.Api`, references `GameOver.Shared.Theming` and serves `/themes/light.css` through `MapStaticAssets()`, because the architecture rules forbid a module `Api` project from referencing it. The page also links `/_content/GameOver.Identity.Api/verify-email.css` (layout rules with theme variables only; the Content-Security-Policy forbids inline styles). `GameOver.Shared.Theming.targets` gained `ContentRoot` and `RelativePath` metadata so a host that runs from its build output serves the file.
   - Locale matching: a fixed table plus a fallback to the primary language subtag for `en`, `ru`, `es`, `pt`, `it`, `fr` (`fr-CA` gives `fr-FR`). Chinese matches only `zh`, `zh-CN`, `zh-SG`, and `zh-Hans`; Traditional Chinese (`zh-TW`, `zh-HK`, `zh-Hant`) falls back to `en-US`. Tags must be well formed and length capped before any lookup.
@@ -104,7 +106,7 @@ Notes: design: [spec](../../superpowers/specs/2026-12-07-email-verification-desi
   - The registration handler depends on the public interface `IEmailLimits` (implemented by an internal class), because a public Mediator handler cannot take an internal parameter type and the handler tests substitute it.
   - MailKit 5.0.0 and MimeKit.Core 5.0.0 (MIT), checked with the CI `nuget-license` command on 2026-12-08 and listed in [ADR-0011](../../architecture/decisions/0011-license-agpl.md).
   - Backlog status values are `Todo`, `In progress`, `Blocked`, `Done` ([backlog README](../README.md)); `In progress` stands for "in review".
-- Parked by [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md): email verification is the parent identity provider's while an external provider is configured; E02-F01-S06 switches the confirm page and the cleanup of unverified accounts off and keeps the code for a built-in provider.
+- Removed by E02-F01-S06 on 2026-12-11 (owner decision, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)): email verification is the parent identity provider's. The confirm page, pending registrations, send log, and cleanup job are gone; the code is in git history. The Notifications module stays without callers (owner decision).
 
 ### E02-F01-S03 Spike: registration minimum response time on Azure
 Milestone: M2 | Status: Blocked | Depends on: E01-F06, E02-F01-S01
@@ -147,7 +149,7 @@ Acceptance criteria:
 - It follows the same conflict handling as the confirm page, including what E02-F01-S04 defines, so the endpoint is no way around it (tested).
 
 ### E02-F05-S02 Identity provider in local development
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S05
+Milestone: M1 | Status: Done | Depends on: E02-F05-S05
 
 Zitadel as the identity provider for parents and devices in the dev compose, configured to the baseline of [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md).
 
@@ -172,31 +174,46 @@ Notes: spike setup and numbers in ADR-0024. A date-time value in a compose `envi
 - Not covered: the 14-day refresh idle lifetime is set but not observed; Login V2 pages in other languages were not reviewed.
 
 ### E02-F05-S06 API accepts parent tokens
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02
+Milestone: M1 | Status: Done | Depends on: E02-F05-S02
 
 The API as an OAuth resource server for parents, provider-neutral ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
 Acceptance criteria:
-- The API validates parent access tokens by issuer, audience, lifetime, and the signing keys from the provider's discovery document; authority and audience come from configuration. Rejected (tests): another issuer, another audience, expired, unsigned or `alg: none`, a token issued to another client, a device token where a parent token is required.
-- The first valid token creates the parent account (`ParentUser`) and maps the provider's issuer and subject to it as an external login; later tokens find the same account; two parallel first requests create one account (test).
-- Email and email verified come from standard claims or the userinfo endpoint. Identity `Contracts` expose our parent ID and whether the email is verified, nothing provider-specific.
-- A port in `Identity.Application` for provider account operations (delete the account, end sessions) with a Zitadel adapter in `Identity.Infrastructure`. An architecture test fails when code outside the adapter references it.
+- The API validates parent access tokens by issuer, audience, lifetime, asymmetric signing keys from discovery, and the configured parent client ID (`azp`, or `client_id` when absent). Tests reject another issuer or audience, expired or not-yet-valid tokens, unsigned, HMAC-signed or unknown-key tokens, another client and device tokens.
+- Authentication only reads the mapping. `POST /api/v1/parents` explicitly and idempotently creates the parent account and issuer-subject mapping, returning `201` when created or `200` for the existing account; concurrent requests create one account (test).
+- `GET /api/v1/parents/me` returns our parent ID and the current email verification flag, or `404` before creation. Parent endpoints require an account and return `403` with problem type `parent-account-required` when it is missing; creation and current-parent endpoints require only a valid parent token.
+- The verification flag comes from the access token or userinfo, defaults to false when absent, and userinfo is cached per token until expiration plus JWT clock skew. No provider email, name, or verification flag is stored. Identity `Contracts` expose our parent ID and the flag, nothing provider-specific.
+- A port in `Identity.Application` for provider account operations (delete the account, end sessions) has a Zitadel adapter in `Identity.Infrastructure`. An architecture test confines adapter references to the adapter and module infrastructure bootstrap.
 - Integration tests sign parent tokens with a local test issuer and do not start Zitadel.
-- Logs carry the parent ID only, never email or names (log assertion test).
+- Cleanup does not delete accounts with an external login (test). Logs carry the parent ID only, never provider subjects, email, names, or tokens (log assertion tests).
 
-Notes: replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
+Notes: [design](../../superpowers/specs/2026-12-10-parent-tokens-design.md) and [plan](../../superpowers/plans/2026-12-10-parent-tokens.md); the owner chose explicit account creation and a userinfo cache lifetime through expiration plus JWT clock skew. Replaces the decision taken for the former E02-F05-S02 (a family claim through a Families contract): parent tokens carry no family claim; the API resolves membership per request (E03-F01-S02).
 
-### E02-F01-S06 Switch off the built-in registration
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
+Gates: CSharpier, full solution build, server and Windows tests, architecture tests, inspection, and the CI NuGet license check passed. The owner accepted a runtime warning about the missing host `wwwroot` during OpenAPI generation; MSBuild reported no warnings or errors. Real-provider e2e scenarios remain for E15. The session revocation consistency follow-up above blocks any caller of `EndSessions`.
 
-Parks the built-in registration of E02-F01-S01 and E02-F01-S02 while parents use an external provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
+### E02-F01-S06 Remove the built-in registration and keep a copy of the parent email
+Milestone: M1 | Status: In progress | Depends on: E02-F05-S06
+
+Removes the built-in registration of E02-F01-S01 and E02-F01-S02 and stores a copy of the parent's verified email, so the product can find its parents again after moving to another identity provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md), owner decision of 2026-12-11; this replaces the earlier plan to park the code behind a setting).
 
 Acceptance criteria:
-- One setting selects the parent identity source: external provider (default) or built-in. With the external provider, `POST /api/v1/registrations` and `/verify-email` are not mapped (404, tested) and the cleanup does not delete unverified accounts. With built-in, today's behavior and tests stay.
-- The cleanup never deletes an account that has an external login (test), whatever the setting.
-- The code stays in the repository; its tests run against the built-in setting.
+- `POST /api/v1/registrations`, `/verify-email`, pending registrations, the send log, the cleanup of unverified accounts, the password policy, and ASP.NET Core Identity are removed with their tests, settings (`Identity__Registration__*`, `Identity__EmailVerification__*`), Bruno requests, and e2e scenarios (`SRV-REG-*`, `SRV-VER-*`).
 - Removing `POST /api/v1/registrations` from the committed OpenAPI document is a breaking change under [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md): the pull request carries the owner's `api-breaking-approved` label. No client uses the endpoint yet.
-- Settings only the built-in registration needs (`Identity__Registration__*`, `Identity__EmailVerification__*`) are not required with the external provider; [local development](../../operations/local-development.md), `deployment.md`, and the e2e scenarios `SRV-REG-*` and `SRV-VER-*` say they apply to the built-in provider only.
+- A parent is the aggregate `Parent` in table `identity.parents`: ID, provider issuer and subject (unique together), email (nullable, not unique), creation time. Identity's migrations are replaced by one new `Initial` (nothing is deployed; local databases drop the `identity` schema once).
+- `POST /api/v1/parents` stores the email when the provider marks it verified, replaces it when the verified email changed, and keeps it when the new email is unverified or missing (tests). The email comes from the access token when it has a Boolean `email_verified` that is false, or true together with `email`, otherwise from userinfo.
+- A token that carries the API's internal claim names cannot inject a parent ID, verification flag, or email (test). The email never appears in logs (test).
+- The Notifications module and the identity page infrastructure of [ADR-0023](../../architecture/decisions/0023-identity-pages-on-api.md) stay without callers (owner decisions). The `cleanup` command stays and has no job.
+- [security and privacy](../../architecture/security-and-privacy.md), ADR-0024, local development, deployment, and the parents e2e scenarios (`SRV-PAR-04`) describe the result.
+
+### E02-F01-S07 Custom registration page
+Milestone: M2 | Priority: Should | Status: Todo | Depends on: E02-F05-S02
+
+Provide a registration page consistent with the product design using Zitadel branding or a maintained Login V2 fork.
+
+Acceptance criteria:
+- The owner chooses between provider branding and a Login V2 fork; document the choice and its upgrade and maintenance costs.
+- The page supports the product languages and the provider's registration and email verification flow without moving password handling into the Game Over API.
+- The user journey is covered by an end-to-end scenario and complies with the privacy requirements in [security-and-privacy](../../architecture/security-and-privacy.md).
 
 ### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S06
@@ -248,5 +265,6 @@ Acceptance criteria:
 - Options compared with the spike numbers and current prices: Zitadel on the owner's VM, Zitadel in Container Apps, Zitadel Cloud, another hosted provider, a built-in provider. Criteria: monthly cost against the budget, VM memory and CPU headroom, separation of `dev` and `prod`, patching (VM changes run only by runbook), GDPR (erasure, sub-processors, EU hosting), exit path.
 - The owner decides. ADR-0024, `cost-model.md`, `security-and-privacy.md`, and `deployment.md` record the choice, and follow-up stories for the deployment (runbook or Bicep, DNS and TLS, secrets) are added.
 - For self-hosted Zitadel: a request from outside shows that the reverse proxy sees the real client IP, which the per-IP rate limit needs.
+- Only the required OIDC endpoints and Login V2 are public at the reverse proxy; all other Zitadel paths are closed to external clients and checked from outside.
 
 Notes: numbers and options in [cost-model](../../architecture/cost-model.md) section 1 and ADR-0024.

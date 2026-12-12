@@ -3,6 +3,12 @@
     <NeutralLanguage>en-US</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Identity.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GameOver.Identity.Application\GameOver.Identity.Application.csproj" />
     <ProjectReference Include="..\GameOver.Identity.Infrastructure\GameOver.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Api\GameOver.BuildingBlocks.Api.csproj" />

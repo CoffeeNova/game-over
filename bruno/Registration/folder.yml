@@ -1,6 +1,0 @@
-info:
-  name: Registration
-  type: folder
-
-request:
-  auth: inherit

@@ -1,4 +1,3 @@
-using GameOver.Host.IntegrationTests.Identity;
 using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Migrations;
@@ -33,7 +32,7 @@ public sealed class DatabaseNamingTests
         await using var factory = new GameOverFactory(connectionString);
 
         // Act
-        await RegistrationDatabase.Migrate(factory);
+        await MigratedDatabase.Migrate(factory);
 
         // Assert
         var names = await ReadNames(connectionString);

@@ -1,0 +1,48 @@
+info:
+  name: Sign in parent
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{identityProviderUrl}}/oidc/v1/userinfo"
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: "{{identityProviderUrl}}/oauth/v2/authorize"
+    accessTokenUrl: "{{identityProviderUrl}}/oauth/v2/token"
+    callbackUrl: http://localhost:5090/signin-oidc
+    credentials:
+      clientId: "{{webPanelClientId}}"
+      clientSecret: "{{webPanelClientSecret}}"
+      placement: basic_auth_header
+    scope: "openid email urn:zitadel:iam:org:project:id:{{identityProviderProjectId}}:aud"
+    pkce: {}
+    tokenConfig:
+      id: parent
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Runtime variables are never written to files, so the token stays out of the repository.
+        const token = bru.getOauth2CredentialVar("$oauth2.parent.access_token");
+        if (token)
+          bru.setVar("parentAccessToken", token);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Signs a parent in through Zitadel and stores the `web-panel` access token in the runtime variable `parentAccessToken`, which the `Parents` requests send.
+
+  Bruno app only. Setup and usage: docs/operations/api-requests.md#parent-sign-in.
+
+  - 200: signed in; the body is the userinfo of the parent.
+  - 401: the stored token is invalid; clear it and run again.
