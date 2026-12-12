@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Identity.Infrastructure.Parents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -12,7 +13,7 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 internal sealed class ParentTokenTestHost : IAsyncDisposable
 {
-    private ParentTokenTestHost(RegistrationDatabase database, TestIssuer issuer, GameOverFactory factory)
+    private ParentTokenTestHost(MigratedDatabase database, TestIssuer issuer, GameOverFactory factory)
     {
         Database = database;
         Issuer = issuer;
@@ -20,7 +21,7 @@ internal sealed class ParentTokenTestHost : IAsyncDisposable
         Client = factory.CreateClient();
     }
 
-    public RegistrationDatabase Database { get; }
+    public MigratedDatabase Database { get; }
 
     public TestIssuer Issuer { get; }
 
@@ -30,7 +31,7 @@ internal sealed class ParentTokenTestHost : IAsyncDisposable
 
     public static async Task<ParentTokenTestHost> Create(TimeSpan? clockSkew = null)
     {
-        var database = await RegistrationDatabase.Create();
+        var database = await MigratedDatabase.Create();
         var issuer = new TestIssuer();
         var factory = new GameOverFactory(database.ConnectionString, services =>
         {

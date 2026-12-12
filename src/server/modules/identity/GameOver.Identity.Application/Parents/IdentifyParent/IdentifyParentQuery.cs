@@ -7,13 +7,22 @@ public sealed record IdentifyParentQuery(
     ProviderAccount Account,
     string AccessToken,
     DateTimeOffset CacheUntil,
-    bool? EmailVerifiedClaim
+    TokenEmail TokenEmail
 ) : IQuery<IdentifyParentResult>
 {
     public override string ToString() => nameof(IdentifyParentQuery);
 }
 
-public sealed record ParentIdentity(Guid? ParentId, bool EmailVerified);
+// Verified is null when the token has no Boolean email_verified claim.
+public sealed record TokenEmail(string? Email, bool? Verified)
+{
+    public override string ToString() => nameof(TokenEmail);
+}
+
+public sealed record ParentIdentity(Guid? ParentId, bool EmailVerified, string? VerifiedEmail)
+{
+    public override string ToString() => $"{nameof(ParentIdentity)} {ParentId}";
+}
 
 public sealed record SubjectMismatchError : IError;
 

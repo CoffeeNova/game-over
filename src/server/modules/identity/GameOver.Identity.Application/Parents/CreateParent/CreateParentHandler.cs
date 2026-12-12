@@ -1,3 +1,6 @@
+using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.Identity.Application.Parents.Specifications;
+using GameOver.Identity.Domain.Parents;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
@@ -5,13 +8,20 @@ namespace GameOver.Identity.Application.Parents.CreateParent;
 
 public sealed class CreateParentHandler : ICommandHandler<CreateParentCommand, CreateParentResult>
 {
-    private readonly IParentLogins _logins;
+    private readonly IParentLock _lock;
+    private readonly IRepository<Parent> _parents;
     private readonly TimeProvider _time;
     private readonly ILogger<CreateParentHandler> _logger;
 
-    public CreateParentHandler(IParentLogins logins, TimeProvider time, ILogger<CreateParentHandler> logger)
+    public CreateParentHandler(
+        IParentLock parentLock,
+        IRepository<Parent> parents,
+        TimeProvider time,
+        ILogger<CreateParentHandler> logger
+    )
     {
-        _logins = logins;
+        _lock = parentLock;
+        _parents = parents;
         _time = time;
         _logger = logger;
     }
@@ -19,13 +29,24 @@ public sealed class CreateParentHandler : ICommandHandler<CreateParentCommand, C
     public async ValueTask<CreateParentResult> Handle(CreateParentCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        await _logins.Lock(command.Account, cancellationToken);
-        var existingId = await _logins.FindParentId(command.Account, cancellationToken);
-        if (existingId is { } id)
-            return new CreateParentResult(id, false);
+        await _lock.Acquire(command.Account, cancellationToken);
+        var existing = await _parents.FirstOrDefault(new ParentByProviderAccount(command.Account), cancellationToken);
+        if (existing is not null)
+            return Update(existing, command.VerifiedEmail);
 
-        var createdId = _logins.Add(command.Account, _time.GetUtcNow());
-        _logger.LogInformation("Parent {ParentId} created.", createdId);
-        return new CreateParentResult(createdId, true);
+        var parent = Parent.Create(command.Account.Issuer, command.Account.Subject, command.VerifiedEmail, Now);
+        _parents.Add(parent);
+        _logger.LogInformation("Parent {ParentId} created.", parent.Id);
+        return new CreateParentResult(parent.Id, true);
+    }
+
+    private DateTimeOffset Now => _time.GetUtcNow();
+
+    private CreateParentResult Update(Parent parent, string? verifiedEmail)
+    {
+        if (parent.UpdateEmail(verifiedEmail))
+            _logger.LogInformation("Parent {ParentId} email updated.", parent.Id);
+
+        return new CreateParentResult(parent.Id, false);
     }
 }

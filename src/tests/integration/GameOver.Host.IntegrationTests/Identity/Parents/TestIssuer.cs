@@ -27,6 +27,8 @@ internal sealed class TestIssuer : IDisposable
 
     public bool? EmailVerified { get; set; }
 
+    public string? Email { get; set; }
+
     public string? UserInfoSubject { get; set; }
 
     public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
@@ -118,9 +120,12 @@ internal sealed class TestIssuer : IDisposable
             return new HttpResponseMessage(UserInfoStatus);
         var token = request.Headers.Authorization?.Parameter ?? throw new InvalidOperationException("Bearer missing.");
         var subject = UserInfoSubject ?? _subjects[token];
-        if (EmailVerified is null)
-            return Json(new { sub = subject });
-        return Json(new { sub = subject, email_verified = EmailVerified });
+        Dictionary<string, object> claims = new() { ["sub"] = subject };
+        if (Email is not null)
+            claims["email"] = Email;
+        if (EmailVerified is not null)
+            claims["email_verified"] = EmailVerified;
+        return Json(claims);
     }
 
     private static HttpResponseMessage Json(object value) =>

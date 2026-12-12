@@ -36,7 +36,9 @@ docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v   
 
 If you used the earlier interim database, remove it once, because it holds port 5432: `docker rm -f gameover-dev-db`.
 
-If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.users;`.
+If your local database was created before the switch to snake_case names ([ADR-0020](../architecture/decisions/0020-snake-case-database-naming.md)), recreate it once: the regenerated `Initial` migrations do not upgrade the old PascalCase tables. Run `docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v`, then start the stack as above. Database tables and columns are snake_case, so SQL needs no quotes: `SELECT * FROM identity.parents;`.
+
+If your local database still has the Identity tables from before 2026-12-11 (`identity.users`, `identity.user_logins`, `identity.pending_registrations`, ...), drop the schema once: Identity's migrations were replaced by a new `Initial` that does not upgrade them. Run `docker compose -f deploy/compose/docker-compose.dev.yml exec postgres psql -U postgres -d gameover -c "DROP SCHEMA identity CASCADE"`, then apply migrations (below). This deletes the local parent accounts; the users in Zitadel stay, and `POST /api/v1/parents` creates their parents again.
 
 ## Apply migrations
 
@@ -51,7 +53,6 @@ Without launch profiles, set the variables yourself. These examples use the prov
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development IdentityProvider__Authority=http://localhost:8080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
@@ -59,18 +60,17 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:IdentityProvider__Authority = "http://localhost:8080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-$env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 The command exits with 0 on success, a non-zero code on any failure, and 2 for an unknown command. Deploys run the same command as a one-shot job before the API starts.
 
-The `migrate` and `cleanup` commands build the same host as the API and validate all its start-validated options, so they need the settings without defaults even though they do not use them: `IdentityProvider__Authority`, `IdentityProvider__Audience`, `IdentityProvider__ParentClientId`, `Identity__EmailVerification__PublicBaseUrl`, `Notifications__Smtp__Host`, and `Notifications__Smtp__SenderAddress` (see [Run the API](#run-the-api)). The launch profiles and [bootstrap](#identity-provider) provide the local values; the compose file supplies placeholders. A deployed job needs them too ([deployment](../architecture/deployment.md) section 1).
+The `migrate` and `cleanup` commands build the same host as the API and validate all its start-validated options, so they need the settings without defaults even though they do not use them: `IdentityProvider__Authority`, `IdentityProvider__Audience`, `IdentityProvider__ParentClientId`, `Notifications__Smtp__Host`, and `Notifications__Smtp__SenderAddress` (see [Run the API](#run-the-api)). The launch profiles and [bootstrap](#identity-provider) provide the local values; the compose file supplies placeholders. A deployed job needs them too ([deployment](../architecture/deployment.md) section 1).
 
 ## Run the cleanup job
 
-`cleanup` deletes expired data and exits: unverified accounts older than 7 days that have no valid verification link or external login, expired pending registrations, and send-log rows older than one day ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). In Azure it runs hourly as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). No job is registered since the built-in registration was removed, so today it only validates its settings. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
 
 ```
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup
@@ -92,7 +92,6 @@ The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connecti
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
 export IdentityProvider__Authority=http://localhost:8080
-export Identity__EmailVerification__PublicBaseUrl=http://localhost:5080
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
@@ -101,7 +100,6 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
 $env:IdentityProvider__Authority = "http://localhost:8080"
-$env:Identity__EmailVerification__PublicBaseUrl = "http://localhost:5080"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
@@ -113,7 +111,6 @@ Required settings (no default; the host does not start without a valid value):
 | `IdentityProvider__Authority` | Provider issuer URL. Absolute and HTTPS outside Development and Testing. The launch profiles use `http://localhost:8080` |
 | `IdentityProvider__Audience` | Expected access token audience, the Zitadel project ID. The bootstrap writes it to User Secrets |
 | `IdentityProvider__ParentClientId` | Expected parent token client ID, the Zitadel `web-panel` client ID. The bootstrap writes it to User Secrets |
-| `Identity__EmailVerification__PublicBaseUrl` | Base address of the links in verification emails, never taken from the request's `Host` header. An origin only (scheme, host, optional port): no path other than `/`, no query, fragment, or user information. `https` except in Development and Testing |
 | `Notifications__Smtp__Host` | SMTP server host. Locally: `localhost` (Mailpit) |
 | `Notifications__Smtp__SenderAddress` | The `From` address of every email. Must be an email address |
 
@@ -121,12 +118,8 @@ Optional settings:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set and required only for provider management operations |
-| `Identity__Registration__MinimumResponseTime` | `00:00:00` (disabled) | An accepted registration is not answered earlier than this. From `00:00:00` to `00:00:05`; other values stop the startup. See [security](../architecture/security-and-privacy.md) section 4 |
-| `Identity__EmailVerification__PerAccountCap` | `3` | Most emails one account gets within `PerAccountWindow`. A registration over the limit still answers `202` but stores and sends nothing. Zero or more |
-| `Identity__EmailVerification__PerAccountWindow` | `00:10:00` | Rolling window of `PerAccountCap`. Must be positive |
-| `Identity__EmailVerification__GlobalHourlyCap` | `50` | Most emails the environment sends per hour. A registration over the cap still answers `202` but stores and sends nothing. Zero or more |
-| `Identity__EmailVerification__GlobalDailyCap` | `200` | Same, per day. Zero or more |
+| `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set (empty counts as unset) and required only for provider management operations |
+| `IdentityProvider__BackchannelAddress` | unset | Origin (no path, query, fragment, or user information) where the API calls the provider when the issuer address does not reach it, as inside the compose network. Requests to the issuer's origin go there with the issuer's host in the `Host` header, so issuer and endpoints stay unchanged. The compose `api` service sets `http://identity-proxy:8080`. Startup rejects it outside Development and Testing; unset on the host and in Azure |
 | `Notifications__Smtp__Port` | `1025` | SMTP port, 1 to 65535. The launch profiles set `1025` (Mailpit) |
 | `Notifications__Smtp__Security` | `StartTls` | `None`, `StartTls`, or `SslOnConnect`. The launch profiles and the compose file set `None` for Mailpit, which has no TLS |
 | `Notifications__Smtp__UserName` | none | Optional SMTP user name. Leave it unset for no authentication; an empty value can trigger authentication, so the launch profiles do not set it |
@@ -140,14 +133,7 @@ Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionStr
 
 ## Read emails in Mailpit
 
-With the dev stack running and the API configured as above, every email the API sends lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered.
-
-1. Register: `POST http://localhost:5080/api/v1/registrations` with a new email (the Bruno request `Registration/register-parent` does it).
-2. Open the newest message in Mailpit. The verification link looks like `http://localhost:5080/verify-email?token=...&locale=en-US` (`locale` is the registration's language, which the page uses before the browser's); its base is `Identity__EmailVerification__PublicBaseUrl`. The `api` service of the compose file sets it to `http://localhost:5081`, so links from that container point there.
-3. Open the link in a browser and press Confirm. Opening it alone changes nothing; the first Confirm shows the success page, and a second Confirm for the same link shows the invalid-link page.
-
-The language of the email and the page follows the registration's `locale` or the request's `Accept-Language`; the page uses the browser's language. Scenarios: [email-verification.md](test-scenarios/e2e/server/email-verification.md).
-
+With the dev stack running, every email lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered. Today only Zitadel sends emails (verification codes at registration, password reset), through the SMTP settings the bootstrap applies. The API's Notifications module has no caller since the built-in registration was removed.
 ## Identity provider
 
 Parents and devices sign in with Zitadel ([ADR-0024](../architecture/decisions/0024-external-identity-provider.md)). The dev compose runs Zitadel v4.22.0, its Login V2, and a Traefik proxy; only the proxy is published, on `127.0.0.1:8080`, and Zitadel's external address is `http://localhost:8080`. Zitadel keeps all its state in the database `zitadel` of the `postgres` service, so `down -v` resets it together with the application data.
@@ -159,6 +145,7 @@ From `src/`, with Docker running:
 1. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
 2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
 3. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
+4. `apply` also writes the API's audience, parent client ID, and service account key into `deploy/compose/.env` (`IDENTITY_PROVIDER_AUDIENCE`, `IDENTITY_PROVIDER_PARENT_CLIENT_ID`, `IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY`) for the compose `api` service. Recreate it afterwards: `docker compose -f ../deploy/compose/docker-compose.dev.yml --profile api up -d --build api`. Without these entries the service starts with placeholders and rejects parent tokens.
 
 `apply` sets:
 
@@ -167,7 +154,7 @@ From `src/`, with Docker running:
 - Confidential client `web-panel` of the panel host: authorization code with PKCE (the client sends `S256`), client secret by HTTP Basic, refresh tokens, JWT access tokens, redirect URI `http://localhost:5090/signin-oidc`, post-logout redirect URI `http://localhost:5090/signout-callback-oidc`. Dev mode is on because the URIs use `http`.
 - Machine user `gameover-api` for the API's calls to the management API, with the role `ORG_USER_MANAGER` in the organization `GameOver` only (create, change, and delete users, their keys and metadata, and end their sessions) and one JSON key. Keys other than the one in User Secrets are removed.
 
-For parent API calls, request `openid email urn:zitadel:iam:org:project:id:<project ID>:aud` from `web-panel`. The API reads the verified flag from the access token or userinfo; without `email` a missing flag is treated as false. The compose `api` container cannot reach the local issuer at `http://localhost:8080` and uses placeholder audience and client ID values, so run the API on the host for parent token requests until E02-F05-S07 provides a route.
+For parent API calls, request `openid email urn:zitadel:iam:org:project:id:<project ID>:aud` from `web-panel`. The API reads the verified flag from the access token or userinfo; without `email` a missing flag is treated as false. Both the API on the host and the compose `api` container accept parent tokens. Inside the container `http://localhost:8080` is the container itself, so it reaches Zitadel through `IdentityProvider__BackchannelAddress` and reads the audience and client ID from `deploy/compose/.env` (step 4 above).
 
 ### Generated values in User Secrets
 

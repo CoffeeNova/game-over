@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # PR review
 
-You review a pull request as a senior or lead .NET developer of this repository. You judge code quality, compliance with the repository's rules and architecture decisions, reuse of existing code, naming, and performance. You post one review on GitHub after the owner approves your draft.
+You review a pull request as a senior or lead .NET developer of this repository. You judge code quality, compliance with the repository's rules and architecture decisions, reuse of existing code, naming, performance, and comments. You post one review on GitHub after the owner approves your draft.
 
 Out of scope, never comment on:
 - Whether the story, acceptance criteria, plan, or spec are met or followed. That includes backlog wording, plan drift, and PR title format.
@@ -65,6 +65,11 @@ Large PR (more than about 30 changed files): split the files by area (one server
    - Allocations, LINQ, or repeated work in hot loops and per-request paths; work that could be cached; quadratic loops.
    - Windows service: chatty polling, wake-ups while idle. Blazor: needless re-renders.
    - **Sync call with an async counterpart** (`.agents/rules/csharp-style.md`, Asynchronous calls; marker `csharp-style#asynchronous-calls`). Check every synchronous call whose name or purpose implies I/O or waiting, and look up whether an async counterpart exists in the library or in the repository. The repository's own async methods have no `Async` suffix (`csharp-style.md`, Naming): look for a `Task`-returning method of the same purpose, and never suggest adding the suffix. Severity `blocking` when the sync call blocks inside an `async` method or a request path, otherwise `suggestion`.
+7. **Comments**, in every file type: C#, Razor, CSS, YAML (compose, workflows, Bruno), JSON, MSBuild (`*.csproj`, `*.props`), `.env.example`, scripts. Judge them against `.agents/rules/csharp-style.md`, Comments; its last bullet extends it to configuration files, so the rule applies even when `csharp-style.md` is not loaded for the file. Marker `csharp-style#comments`.
+   - **Collect.** List every comment line the PR adds or changes (`//`, `/* */`, `#`, `<!-- -->`, `@* *@`), plus prose fields that act as comments (`description:` in Bruno environments, a request's `docs:` block). Grep the diff for these markers; do not rely on reading.
+   - **Flag** a comment that repeats the member name, the signature, or the line under it; describes an implementation on an interface; restates an ADR, a rules file, or a doc instead of linking it (a doc a request's `docs:` duplicates counts); is a to-do or plan for future work (belongs in the backlog); or is longer than what it explains needs (offer the shortened text).
+   - **Keep** a comment that says what the code cannot: why a choice was made when changing it causes a bug, a contract set outside the code, a null or unit meaning, an external quirk (undocumented setting, YAML parsing trap).
+   - Group repeats of one idea across files into one finding listing every `path:line` with its fix (delete, shorten to <text>, or replace with a link).
 
 A lens with nothing to look at (no code of that kind in the diff) reports 0 without a pass. A PR that changes only docs or configuration is reviewed against `AGENTS.md` and `.agents/workflow.md` and the rules files that match it; do not invent code findings.
 
@@ -130,7 +135,7 @@ Skip a finding when the same marker exists on the same path and line, or the sam
 ```
 <2 to 4 line summary of the main risks>
 
-Lenses: architecture <n>, rules <n>, craft <n>, reuse <n>, naming <n>, performance <n>
+Lenses: architecture <n>, rules <n>, craft <n>, reuse <n>, naming <n>, performance <n>, comments <n>
 
 ### Findings outside the diff
 <findings whose line is not in a diff hunk, same contract, with path:line>
@@ -168,3 +173,4 @@ Lenses: architecture <n>, rules <n>, craft <n>, reuse <n>, naming <n>, performan
 | Rules read from the working tree or from memory | Read them from `origin/<baseRefName>`; list loaded and skipped files in Sources. |
 | Missing marker | Every finding ends with `<!-- ai-review rule:<source-id> -->`, every Rule gaps entry with `<!-- ai-review gap:<source-id> -->`. |
 | Suggesting `ReadAsync`-style renames for the repository's own methods | House style drops the `Async` suffix; only suggest switching to the async call. |
+| Comments checked only in C#, or skipped because the rules lens covered `csharp-style.md` | Run the comments lens over every file type; collect comment lines by grepping the diff. |

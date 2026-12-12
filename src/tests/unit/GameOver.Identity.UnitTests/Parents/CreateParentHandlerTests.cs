@@ -1,5 +1,8 @@
+using Ardalis.Specification;
+using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.CreateParent;
+using GameOver.Identity.Domain.Parents;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
@@ -7,58 +10,94 @@ namespace GameOver.Identity.UnitTests.Parents;
 
 public sealed class CreateParentHandlerTests
 {
+    private const string Email = "parent@example.com";
     private static readonly DateTimeOffset _now = new(2026, 12, 10, 0, 0, 0, TimeSpan.Zero);
     private readonly ProviderAccount _account = new("https://issuer.test", Guid.NewGuid().ToString());
-    private readonly Guid _id = Guid.NewGuid();
-    private IParentLogins _logins = null!;
+    private List<Parent> _added = null!;
+    private IParentLock _lock = null!;
+    private IRepository<Parent> _parents = null!;
     private FakeLogger<CreateParentHandler> _logger = null!;
     private CreateParentHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _logins = Substitute.For<IParentLogins>();
-        _logins.Add(_account, _now).Returns(_id);
+        _added = [];
+        _lock = Substitute.For<IParentLock>();
+        _parents = Substitute.For<IRepository<Parent>>();
+        _parents.When(parents => parents.Add(Arg.Any<Parent>())).Do(call => _added.Add(call.Arg<Parent>()));
         _logger = new FakeLogger<CreateParentHandler>();
-        _handler = new CreateParentHandler(_logins, new FakeTimeProvider(_now), _logger);
+        _handler = new CreateParentHandler(_lock, _parents, new FakeTimeProvider(_now), _logger);
     }
 
     [Test]
-    public async Task Handle_ReturnsExisting_WhenLoginExists()
+    public async Task Handle_ReturnsExisting_WhenParentExists()
     {
         // Arrange
-        _logins.FindParentId(_account, Arg.Any<CancellationToken>()).Returns(_id);
+        var existing = Existing(Email);
 
         // Act
-        var result = await _handler.Handle(new CreateParentCommand(_account), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
 
         // Assert
-        result.ParentId.ShouldBe(_id);
+        result.ParentId.ShouldBe(existing.Id);
         result.Created.ShouldBeFalse();
-        _logins.DidNotReceive().Add(Arg.Any<ProviderAccount>(), Arg.Any<DateTimeOffset>());
+        _added.ShouldBeEmpty();
         _logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
 
     [Test]
-    public async Task Handle_AddsAndReturnsCreated_WhenNoLogin()
+    public async Task Handle_AddsParentWithAccountEmailAndTime_WhenNoParent()
     {
         // Arrange
-        _logins.FindParentId(_account, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        Existing(null, exists: false);
 
         // Act
-        var result = await _handler.Handle(new CreateParentCommand(_account), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
 
         // Assert
-        result.ParentId.ShouldBe(_id);
         result.Created.ShouldBeTrue();
-        _logins.Received(1).Add(_account, _now);
+        var parent = _added.ShouldHaveSingleItem();
+        result.ParentId.ShouldBe(parent.Id);
+        parent.Issuer.ShouldBe(_account.Issuer);
+        parent.Subject.ShouldBe(_account.Subject);
+        parent.Email.ShouldBe(Email);
+        parent.CreatedAt.ShouldBe(_now);
+    }
+
+    [Test]
+    public async Task Handle_UpdatesEmail_WhenVerifiedEmailChanged()
+    {
+        // Arrange
+        var existing = Existing("old@example.com");
+
+        // Act
+        await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
+
+        // Assert
+        existing.Email.ShouldBe(Email);
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Message.ShouldBe($"Parent {existing.Id} email updated.");
+    }
+
+    [Test]
+    public async Task Handle_KeepsEmail_WhenNoVerifiedEmail()
+    {
+        // Arrange
+        var existing = Existing(Email);
+
+        // Act
+        await _handler.Handle(new CreateParentCommand(_account, null), CancellationToken.None);
+
+        // Assert
+        existing.Email.ShouldBe(Email);
     }
 
     [Test]
     public async Task Handle_LocksBeforeFinding()
     {
         // Arrange
-        var command = new CreateParentCommand(_account);
+        var command = new CreateParentCommand(_account, Email);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -66,8 +105,8 @@ public sealed class CreateParentHandlerTests
         // Assert
         Received.InOrder(() =>
         {
-            _logins.Lock(_account, Arg.Any<CancellationToken>());
-            _logins.FindParentId(_account, Arg.Any<CancellationToken>());
+            _lock.Acquire(_account, Arg.Any<CancellationToken>());
+            _parents.FirstOrDefault(Arg.Any<ISpecification<Parent>>(), Arg.Any<CancellationToken>());
         });
     }
 
@@ -75,15 +114,35 @@ public sealed class CreateParentHandlerTests
     public async Task Handle_LogsParentIdOnly_WhenCreated()
     {
         // Arrange
-        _logins.FindParentId(_account, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        Existing(null, exists: false);
 
         // Act
-        await _handler.Handle(new CreateParentCommand(_account), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
 
         // Assert
         var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
-        record.Message.ShouldContain(_id.ToString());
-        record.Message.ShouldNotContain(_account.Subject);
-        record.Message.ShouldNotContain(_account.Issuer);
+        record.Message.ShouldBe($"Parent {result.ParentId} created.");
+    }
+
+    [Test]
+    public void ToString_OmitsEmail()
+    {
+        // Arrange
+        var command = new CreateParentCommand(_account, Email);
+
+        // Act
+        var text = command.ToString();
+
+        // Assert
+        text.ShouldBe("CreateParentCommand");
+    }
+
+    private Parent Existing(string? email, bool exists = true)
+    {
+        var parent = Parent.Create(_account.Issuer, _account.Subject, email, _now);
+        _parents
+            .FirstOrDefault(Arg.Any<ISpecification<Parent>>(), Arg.Any<CancellationToken>())
+            .Returns(exists ? parent : null);
+        return parent;
     }
 }

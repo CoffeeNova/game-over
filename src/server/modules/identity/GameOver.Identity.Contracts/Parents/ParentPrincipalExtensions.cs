@@ -11,5 +11,7 @@ public static class ParentPrincipalExtensions
 
         public bool IsEmailVerified =>
             bool.TryParse(principal.FindFirst(ParentClaims.EmailVerified)?.Value, out var verified) && verified;
+
+        public string? VerifiedEmail => principal.FindFirst(ParentClaims.VerifiedEmail)?.Value;
     }
 }

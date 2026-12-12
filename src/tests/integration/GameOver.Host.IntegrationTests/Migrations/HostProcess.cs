@@ -37,7 +37,6 @@ internal static class HostProcess
         foreach (var setting in GameOverFactory.DefaultSettings)
             startInfo.Environment[setting.Key.Replace(":", "__", StringComparison.Ordinal)] = setting.Value;
 
-        startInfo.Environment["Identity__EmailVerification__PublicBaseUrl"] = "http://localhost";
         startInfo.Environment.Remove(ConnectionStringVariable);
         if (connectionString is not null)
             startInfo.Environment[ConnectionStringVariable] = connectionString;

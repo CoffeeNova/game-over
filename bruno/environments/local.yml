@@ -6,3 +6,15 @@ variables:
   - name: parentAccessToken
     value: ""
     description: Parent access token for this run; keep it out of committed files.
+  - name: identityProviderUrl
+    value: http://localhost:8080
+    description: Zitadel of the dev compose stack.
+  - name: identityProviderProjectId
+    value: "{{process.env.IDENTITY_PROVIDER_PROJECT_ID}}"
+    description: ID of the Zitadel project `GameOver` (the API audience), from bruno/.env.
+  - name: webPanelClientId
+    value: "{{process.env.WEB_PANEL_CLIENT_ID}}"
+    description: Client ID of the Zitadel client `web-panel`, from bruno/.env.
+  - name: webPanelClientSecret
+    value: "{{process.env.WEB_PANEL_CLIENT_SECRET}}"
+    description: Client secret of the Zitadel client `web-panel`, from bruno/.env.

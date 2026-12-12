@@ -1,9 +1,7 @@
+using GameOver.Identity.Api.Pages;
 using GameOver.Identity.Api.Parents;
-using GameOver.Identity.Api.Registration;
-using GameOver.Identity.Api.Verification;
 using GameOver.Identity.Application.Bootstrap;
 using GameOver.Identity.Application.Parents;
-using GameOver.Identity.Application.Verification;
 using GameOver.Identity.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -19,15 +17,11 @@ public static class IdentityModuleBootstrap
 {
     private const string ApiRoutePrefix = "/api/v1";
 
-    private static readonly TimeSpan _longestMinimumResponseTime = TimeSpan.FromSeconds(5);
-
     extension(IServiceCollection services)
     {
         public IServiceCollection AddIdentityModule() =>
             services
                 .AddValidation()
-                .AddRegistrationOptions()
-                .AddEmailVerificationOptions()
                 .AddIdentityProviderOptions()
                 .AddIdentityApplication()
                 .AddIdentityInfrastructure()
@@ -42,40 +36,13 @@ public static class IdentityModuleBootstrap
             services.AddSingleton<IValidateOptions<IdentityProviderOptions>, IdentityProviderOptionsValidator>();
             return services;
         }
-
-        private IServiceCollection AddEmailVerificationOptions()
-        {
-            services
-                .AddOptions<EmailVerificationOptions>()
-                .BindConfiguration(EmailVerificationOptions.SectionName)
-                .ValidateOnStart();
-            services.AddSingleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>();
-            return services;
-        }
-
-        private IServiceCollection AddRegistrationOptions()
-        {
-            services
-                .AddOptions<RegistrationOptions>()
-                .BindConfiguration(RegistrationOptions.SectionName)
-                .Validate(
-                    options => IsInRange(options.MinimumResponseTime),
-                    $"{RegistrationOptions.SectionName}:{nameof(RegistrationOptions.MinimumResponseTime)} must be "
-                        + $"between zero and {_longestMinimumResponseTime}."
-                )
-                .ValidateOnStart();
-            return services;
-        }
     }
 
     extension(IEndpointRouteBuilder endpoints)
     {
         public IEndpointRouteBuilder MapIdentityEndpoints()
         {
-            var group = endpoints.MapGroup(ApiRoutePrefix);
-            group.MapRegistrationEndpoints();
-            group.MapParentEndpoints();
-            endpoints.MapVerifyEmailEndpoints();
+            endpoints.MapGroup(ApiRoutePrefix).MapParentEndpoints();
             return endpoints;
         }
     }
@@ -86,7 +53,7 @@ public static class IdentityModuleBootstrap
         // endpoint or an endpoint filter could not pass it on to the result execution.
         public IApplicationBuilder UseIdentityPages() =>
             app.UseWhen(
-                context => context.Request.Path.StartsWithSegments(VerifyEmailEndpoints.Route),
+                context => IdentityPages.Routes.Any(route => context.Request.Path.StartsWithSegments(route)),
                 pages =>
                 {
                     pages.UseMiddleware<SecurityHeadersMiddleware>();
@@ -94,7 +61,4 @@ public static class IdentityModuleBootstrap
                 }
             );
     }
-
-    private static bool IsInRange(TimeSpan minimumResponseTime) =>
-        minimumResponseTime >= TimeSpan.Zero && minimumResponseTime <= _longestMinimumResponseTime;
 }

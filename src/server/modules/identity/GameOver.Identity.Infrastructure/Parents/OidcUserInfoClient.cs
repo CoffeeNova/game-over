@@ -81,7 +81,8 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
     private static UserInfo ReadUserInfo(JsonElement json)
     {
         var subject = json.GetProperty("sub").GetString() ?? throw new JsonException("Userinfo subject is missing.");
+        var email = json.TryGetProperty("email", out var address) ? address.GetString() : null;
         var verified = json.TryGetProperty("email_verified", out var value) ? value.GetBoolean() : (bool?)null;
-        return new UserInfo(subject, verified);
+        return new UserInfo(subject, email, verified);
     }
 }

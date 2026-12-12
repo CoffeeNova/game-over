@@ -1,7 +1,5 @@
-// Configures the Zitadel of the dev compose to the ADR-0024 baseline and stores the generated client and
-// service account credentials in .NET User Secrets (ADR-0019). Development only.
-// Usage, from src/: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply
-// Steps: docs/operations/local-development.md#identity-provider
+// Configures the dev compose Zitadel to the ADR-0024 baseline and stores the generated credentials. Development only.
+// Usage and steps: docs/operations/local-development.md#identity-provider
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -18,7 +16,9 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine("Usage: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply");
+    Console.Error.WriteLine(
+        "Usage: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init | apply"
+    );
     return 2;
 }
 
@@ -53,8 +53,10 @@ internal static class SecretKeys
 
 internal static class Paths
 {
-    public static string RepositoryRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", ".."));
-    public static string ComposeFile => Path.Combine(RepositoryRoot, "deploy", "compose", "docker-compose.dev.yml");
+    public static string RepositoryRoot =>
+        Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", ".."));
+    public static string ComposeFile =>
+        Path.Combine(RepositoryRoot, "deploy", "compose", "docker-compose.dev.yml");
     public static string EnvFile => Path.Combine(RepositoryRoot, "deploy", "compose", ".env");
 
     private static string ScriptDirectory =>
@@ -69,7 +71,8 @@ internal static class Report
 
 internal static class EnvFile
 {
-    private const string Alphanumeric = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    private const string Alphanumeric =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
     public static async Task<int> Create(CancellationToken cancellationToken)
     {
@@ -86,10 +89,77 @@ internal static class EnvFile
             $"ZITADEL_ADMIN_PASSWORD={RandomNumberGenerator.GetString(Alphanumeric, 24)}aA1-",
             $"ZITADEL_LOGIN_COOKIE_SECRET={RandomNumberGenerator.GetString(Alphanumeric, 48)}",
         ];
-        await File.WriteAllTextAsync(Paths.EnvFile, string.Join('\n', lines) + "\n", cancellationToken);
+        await File.WriteAllTextAsync(
+            Paths.EnvFile,
+            string.Join('\n', lines) + "\n",
+            cancellationToken
+        );
         Report.Line(Paths.EnvFile, "created");
         return 0;
     }
+
+    // The compose api container reads these. Single quotes keep a value literal in a Compose env file.
+    public static async Task SetApiSettings(
+        UserSecrets secrets,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!File.Exists(Paths.EnvFile))
+            throw new InvalidOperationException(
+                $"{Paths.EnvFile} is missing: run the init command first."
+            );
+
+        var settings = ApiSettings(secrets);
+        var lines = await File.ReadAllLinesAsync(Paths.EnvFile, cancellationToken);
+        string[] updated =
+        [
+            .. lines.Where(line =>
+                !settings.Keys.Any(key => line.StartsWith($"{key}=", StringComparison.Ordinal))
+            ),
+            .. settings.Select(pair => $"{pair.Key}={Quoted(pair.Value)}"),
+        ];
+        if (lines.SequenceEqual(updated))
+        {
+            Report.Line($"{Paths.EnvFile} api settings", "unchanged");
+            return;
+        }
+
+        await File.WriteAllTextAsync(
+            Paths.EnvFile,
+            string.Join('\n', updated) + "\n",
+            cancellationToken
+        );
+        Report.Line($"{Paths.EnvFile} api settings", "written");
+    }
+
+    private static Dictionary<string, string> ApiSettings(UserSecrets secrets) =>
+        new()
+        {
+            [EnvKeys.Audience] = Required(secrets, SecretKeys.ApiAudience),
+            [EnvKeys.ParentClientId] = Required(secrets, SecretKeys.ApiParentClientId),
+            // One line: the key file from Zitadel is indented JSON.
+            [EnvKeys.ServiceAccountKey] = JsonNode
+                .Parse(Required(secrets, SecretKeys.ApiServiceAccountKey))!
+                .ToJsonString(),
+        };
+
+    private static string Required(UserSecrets secrets, string key) =>
+        secrets.Get(key)
+        ?? throw new InvalidOperationException($"User Secrets {Target.ApiSecretsId} miss {key}.");
+
+    private static string Quoted(string value) =>
+        value.Contains('\'', StringComparison.Ordinal)
+            ? throw new InvalidOperationException(
+                "A value for the env file contains a single quote."
+            )
+            : $"'{value}'";
+}
+
+internal static class EnvKeys
+{
+    public const string Audience = "IDENTITY_PROVIDER_AUDIENCE";
+    public const string ParentClientId = "IDENTITY_PROVIDER_PARENT_CLIENT_ID";
+    public const string ServiceAccountKey = "IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY";
 }
 
 internal static class Bootstrap
@@ -101,7 +171,13 @@ internal static class Bootstrap
         await Smtp.Ensure(zitadel, cancellationToken);
         var projectId = await Project.Ensure(zitadel, cancellationToken);
         var clientId = await WebPanel.Ensure(zitadel, projectId, cancellationToken);
-        await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
+        var apiSecrets = await ApiServiceAccount.Ensure(
+            zitadel,
+            projectId,
+            clientId,
+            cancellationToken
+        );
+        await EnvFile.SetApiSettings(apiSecrets, cancellationToken);
         return 0;
     }
 }
@@ -115,7 +191,11 @@ internal static class AdminToken
         var file = Path.GetTempFileName();
         try
         {
-            await Command.Run("docker", ["compose", "-f", Paths.ComposeFile, "cp", TokenPath, file], cancellationToken);
+            await Command.Run(
+                "docker",
+                ["compose", "-f", Paths.ComposeFile, "cp", TokenPath, file],
+                cancellationToken
+            );
             return (await File.ReadAllTextAsync(file, cancellationToken)).Trim();
         }
         finally
@@ -134,10 +214,24 @@ internal static class InstanceSettings
 
     public static async Task Apply(ZitadelClient zitadel, CancellationToken cancellationToken)
     {
-        await Ensure(zitadel, "token lifetimes", TokenLifetimesPath, "settings", TokenLifetimes, cancellationToken);
+        await Ensure(
+            zitadel,
+            "token lifetimes",
+            TokenLifetimesPath,
+            "settings",
+            TokenLifetimes,
+            cancellationToken
+        );
         await Ensure(zitadel, "lockout", LockoutPath, "policy", Lockout, cancellationToken);
         await Ensure(zitadel, "login policy", LoginPath, "policy", Login, cancellationToken);
-        await Ensure(zitadel, "password complexity", ComplexityPath, "policy", Complexity, cancellationToken);
+        await Ensure(
+            zitadel,
+            "password complexity",
+            ComplexityPath,
+            "policy",
+            Complexity,
+            cancellationToken
+        );
         await EnsureLanguages(zitadel, cancellationToken);
         await EnsureDefaultLanguage(zitadel, cancellationToken);
     }
@@ -147,7 +241,8 @@ internal static class InstanceSettings
         new() { ["accessTokenLifetime"] = "900s", ["refreshTokenIdleExpiration"] = "1209600s" };
 
     // Zitadel's lockout is permanent until an administrator unlocks the user, so it stays off (ADR-0024).
-    private static JsonObject Lockout => new() { ["maxPasswordAttempts"] = "0", ["maxOtpAttempts"] = "0" };
+    private static JsonObject Lockout =>
+        new() { ["maxPasswordAttempts"] = "0", ["maxOtpAttempts"] = "0" };
 
     private static JsonObject Login =>
         new()
@@ -188,7 +283,10 @@ internal static class InstanceSettings
         Report.Line(item, "updated");
     }
 
-    private static async Task EnsureLanguages(ZitadelClient zitadel, CancellationToken cancellationToken)
+    private static async Task EnsureLanguages(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
         var current = await zitadel.Get("/admin/v1/restrictions", cancellationToken);
         if (Json.SameSet(current["allowedLanguages"], Json.Array(Target.Languages)))
@@ -197,12 +295,18 @@ internal static class InstanceSettings
             return;
         }
 
-        var body = new JsonObject { ["allowedLanguages"] = new JsonObject { ["list"] = Json.Array(Target.Languages) } };
+        var body = new JsonObject
+        {
+            ["allowedLanguages"] = new JsonObject { ["list"] = Json.Array(Target.Languages) },
+        };
         await zitadel.Put("/admin/v1/restrictions", body, cancellationToken);
         Report.Line("allowed languages", "updated");
     }
 
-    private static async Task EnsureDefaultLanguage(ZitadelClient zitadel, CancellationToken cancellationToken)
+    private static async Task EnsureDefaultLanguage(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
         var current = await zitadel.Get("/admin/v1/languages/default", cancellationToken);
         if (current["language"]?.GetValue<string>() == Target.DefaultLanguage)
@@ -211,7 +315,11 @@ internal static class InstanceSettings
             return;
         }
 
-        await zitadel.Put($"/admin/v1/languages/default/{Target.DefaultLanguage}", [], cancellationToken);
+        await zitadel.Put(
+            $"/admin/v1/languages/default/{Target.DefaultLanguage}",
+            [],
+            cancellationToken
+        );
         Report.Line("default language", "updated");
     }
 }
@@ -245,16 +353,27 @@ internal static class Smtp
             ["host"] = "mailpit:1025",
         };
 
-    private static async Task<JsonObject?> Find(ZitadelClient zitadel, CancellationToken cancellationToken)
+    private static async Task<JsonObject?> Find(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
         var response = await zitadel.Post("/admin/v1/email/_search", [], cancellationToken);
         return Json.Results(response)
-            .FirstOrDefault(provider => provider["description"]?.GetValue<string>() == Target.SmtpDescription);
+            .FirstOrDefault(provider =>
+                provider["description"]?.GetValue<string>() == Target.SmtpDescription
+            );
     }
 
-    private static async Task<string> Create(ZitadelClient zitadel, CancellationToken cancellationToken)
+    private static async Task<string> Create(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
-        var body = Json.Overlay(Desired, new JsonObject { ["description"] = Target.SmtpDescription });
+        var body = Json.Overlay(
+            Desired,
+            new JsonObject { ["description"] = Target.SmtpDescription }
+        );
         var response = await zitadel.Post("/admin/v1/email/smtp", body, cancellationToken);
         Report.Line("SMTP provider", "created");
         return response["id"]!.GetValue<string>();
@@ -273,7 +392,10 @@ internal static class Smtp
             return;
         }
 
-        var body = Json.Overlay(Desired, new JsonObject { ["description"] = Target.SmtpDescription });
+        var body = Json.Overlay(
+            Desired,
+            new JsonObject { ["description"] = Target.SmtpDescription }
+        );
         await zitadel.Put($"/admin/v1/email/smtp/{id}", body, cancellationToken);
         Report.Line("SMTP provider", "updated");
     }
@@ -281,13 +403,18 @@ internal static class Smtp
 
 internal static class Project
 {
-    public static async Task<string> Ensure(ZitadelClient zitadel, CancellationToken cancellationToken)
+    public static async Task<string> Ensure(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
         var search = new JsonObject
         {
             ["queries"] = new JsonArray(Json.NameQuery("nameQuery", "name", Target.ProjectName)),
         };
-        var found = Json.Results(await zitadel.Post("/management/v1/projects/_search", search, cancellationToken));
+        var found = Json.Results(
+            await zitadel.Post("/management/v1/projects/_search", search, cancellationToken)
+        );
         if (found.FirstOrDefault()?["id"]?.GetValue<string>() is { } id)
         {
             Report.Line($"project {Target.ProjectName}", "unchanged");
@@ -328,9 +455,14 @@ internal static class WebPanel
         new()
         {
             ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc"]),
-            ["postLogoutRedirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signout-callback-oidc"]),
+            ["postLogoutRedirectUris"] = Json.Array([
+                $"{Target.PanelHostUrl}/signout-callback-oidc",
+            ]),
             ["responseTypes"] = Json.Array(["OIDC_RESPONSE_TYPE_CODE"]),
-            ["grantTypes"] = Json.Array(["OIDC_GRANT_TYPE_AUTHORIZATION_CODE", "OIDC_GRANT_TYPE_REFRESH_TOKEN"]),
+            ["grantTypes"] = Json.Array([
+                "OIDC_GRANT_TYPE_AUTHORIZATION_CODE",
+                "OIDC_GRANT_TYPE_REFRESH_TOKEN",
+            ]),
             ["appType"] = "OIDC_APP_TYPE_WEB",
             ["authMethodType"] = "OIDC_AUTH_METHOD_TYPE_BASIC",
             ["accessTokenType"] = "OIDC_TOKEN_TYPE_JWT",
@@ -362,9 +494,16 @@ internal static class WebPanel
     )
     {
         var body = Json.Overlay(Desired, new JsonObject { ["name"] = Target.WebPanelName });
-        var created = await zitadel.Post($"/management/v1/projects/{projectId}/apps/oidc", body, cancellationToken);
+        var created = await zitadel.Post(
+            $"/management/v1/projects/{projectId}/apps/oidc",
+            body,
+            cancellationToken
+        );
         Report.Line($"client {Target.WebPanelName}", "created");
-        return new(created["clientId"]!.GetValue<string>(), created["clientSecret"]!.GetValue<string>());
+        return new(
+            created["clientId"]!.GetValue<string>(),
+            created["clientSecret"]!.GetValue<string>()
+        );
     }
 
     private static async Task<WebPanelClient> Converge(
@@ -378,11 +517,20 @@ internal static class WebPanel
         var appId = app["id"]!.GetValue<string>();
         var config = app["oidcConfig"]!.AsObject();
         var clientId = config["clientId"]!.GetValue<string>();
-        await UpdateConfig(zitadel, $"/management/v1/projects/{projectId}/apps/{appId}", config, cancellationToken);
-        if (secrets.Get(SecretKeys.PanelClientId) == clientId && secrets.Get(SecretKeys.PanelClientSecret) is not null)
+        await UpdateConfig(
+            zitadel,
+            $"/management/v1/projects/{projectId}/apps/{appId}",
+            config,
+            cancellationToken
+        );
+        if (
+            secrets.Get(SecretKeys.PanelClientId) == clientId
+            && secrets.Get(SecretKeys.PanelClientSecret) is not null
+        )
             return new(clientId, null);
 
-        var path = $"/management/v1/projects/{projectId}/apps/{appId}/oidc_config/_generate_client_secret";
+        var path =
+            $"/management/v1/projects/{projectId}/apps/{appId}/oidc_config/_generate_client_secret";
         var generated = await zitadel.Post(path, [], cancellationToken);
         Report.Line($"client {Target.WebPanelName} secret", "regenerated: not in User Secrets");
         return new(clientId, generated["clientSecret"]!.GetValue<string>());
@@ -412,7 +560,7 @@ internal static class ApiServiceAccount
 {
     private const string MembersPath = "/management/v1/orgs/me/members";
 
-    public static async Task Ensure(
+    public static async Task<UserSecrets> Ensure(
         ZitadelClient zitadel,
         string projectId,
         string clientId,
@@ -426,22 +574,32 @@ internal static class ApiServiceAccount
         await secrets.Set(SecretKeys.ApiAuthority, Target.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.ApiAudience, projectId, cancellationToken);
         await secrets.Set(SecretKeys.ApiParentClientId, clientId, cancellationToken);
+        return secrets;
     }
 
     private static string Item => $"service account {Target.ApiServiceAccount}";
 
-    private static async Task<string> EnsureUser(ZitadelClient zitadel, CancellationToken cancellationToken)
+    private static async Task<string> EnsureUser(
+        ZitadelClient zitadel,
+        CancellationToken cancellationToken
+    )
     {
         var query = Json.NameQuery("userNameQuery", "userName", Target.ApiServiceAccount);
         var search = new JsonObject { ["queries"] = new JsonArray(query) };
-        var found = Json.Results(await zitadel.Post("/management/v1/users/_search", search, cancellationToken));
+        var found = Json.Results(
+            await zitadel.Post("/management/v1/users/_search", search, cancellationToken)
+        );
         if (found.FirstOrDefault()?["id"]?.GetValue<string>() is { } id)
         {
             Report.Line(Item, "unchanged");
             return id;
         }
 
-        var created = await zitadel.Post("/management/v1/users/machine", NewUser, cancellationToken);
+        var created = await zitadel.Post(
+            "/management/v1/users/machine",
+            NewUser,
+            cancellationToken
+        );
         Report.Line(Item, "created");
         return created["userId"]!.GetValue<string>();
     }
@@ -451,13 +609,18 @@ internal static class ApiServiceAccount
         {
             ["userName"] = Target.ApiServiceAccount,
             ["name"] = "Game Over API",
-            ["description"] = "Management API calls of the Game Over API (E02-F05-S03, E02-F05-S06)",
+            ["description"] =
+                "Management API calls of the Game Over API (E02-F05-S03, E02-F05-S06)",
             ["accessTokenType"] = "ACCESS_TOKEN_TYPE_JWT",
         };
 
     // ORG_USER_MANAGER grants user.write (machine users, metadata, keys, deactivation), user.delete, and
     // session.delete in the organization of the parents and devices, and nothing on the instance.
-    private static async Task EnsureRole(ZitadelClient zitadel, string userId, CancellationToken cancellationToken)
+    private static async Task EnsureRole(
+        ZitadelClient zitadel,
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
         var roles = new JsonObject { ["roles"] = Json.Array([Target.ApiServiceAccountRole]) };
         var member = await FindMember(zitadel, userId, cancellationToken);
@@ -499,7 +662,9 @@ internal static class ApiServiceAccount
     )
     {
         var keysPath = $"/management/v1/users/{userId}/keys";
-        var existing = Json.Results(await zitadel.Post($"{keysPath}/_search", [], cancellationToken))
+        var existing = Json.Results(
+                await zitadel.Post($"{keysPath}/_search", [], cancellationToken)
+            )
             .Select(key => key["id"]!.GetValue<string>())
             .ToList();
         var storedKeyId = StoredKeyId(secrets);
@@ -529,7 +694,9 @@ internal static class ApiServiceAccount
     {
         var body = new JsonObject { ["type"] = "KEY_TYPE_JSON" };
         var created = await zitadel.Post(keysPath, body, cancellationToken);
-        var keyFile = Encoding.UTF8.GetString(Convert.FromBase64String(created["keyDetails"]!.GetValue<string>()));
+        var keyFile = Encoding.UTF8.GetString(
+            Convert.FromBase64String(created["keyDetails"]!.GetValue<string>())
+        );
         await secrets.Set(SecretKeys.ApiServiceAccountKey, keyFile, cancellationToken);
         Report.Line($"{Item} key", "created");
         return created["keyId"]!.GetValue<string>();
@@ -549,11 +716,17 @@ internal sealed class ZitadelClient : IDisposable
     public Task<JsonObject> Get(string path, CancellationToken cancellationToken) =>
         Send(HttpMethod.Get, path, null, cancellationToken);
 
-    public Task<JsonObject> Post(string path, JsonObject body, CancellationToken cancellationToken) =>
-        Send(HttpMethod.Post, path, body, cancellationToken);
+    public Task<JsonObject> Post(
+        string path,
+        JsonObject body,
+        CancellationToken cancellationToken
+    ) => Send(HttpMethod.Post, path, body, cancellationToken);
 
-    public Task<JsonObject> Put(string path, JsonObject body, CancellationToken cancellationToken) =>
-        Send(HttpMethod.Put, path, body, cancellationToken);
+    public Task<JsonObject> Put(
+        string path,
+        JsonObject body,
+        CancellationToken cancellationToken
+    ) => Send(HttpMethod.Put, path, body, cancellationToken);
 
     public Task<JsonObject> Delete(string path, CancellationToken cancellationToken) =>
         Send(HttpMethod.Delete, path, null, cancellationToken);
@@ -569,12 +742,18 @@ internal sealed class ZitadelClient : IDisposable
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
         if (body is not null)
-            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+            request.Content = new StringContent(
+                body.ToJsonString(),
+                Encoding.UTF8,
+                "application/json"
+            );
 
         using var response = await _http.SendAsync(request, cancellationToken);
         var text = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"{method} {path} failed with {(int)response.StatusCode}: {text}");
+            throw new InvalidOperationException(
+                $"{method} {path} failed with {(int)response.StatusCode}: {text}"
+            );
 
         return JsonNode.Parse(text)?.AsObject() ?? [];
     }
@@ -595,7 +774,11 @@ internal sealed class UserSecrets
 
     public static async Task<UserSecrets> Load(string id, CancellationToken cancellationToken)
     {
-        var output = await Command.Run("dotnet", ["user-secrets", "list", "--json", "--id", id], cancellationToken);
+        var output = await Command.Run(
+            "dotnet",
+            ["user-secrets", "list", "--json", "--id", id],
+            cancellationToken
+        );
         var start = output.IndexOf(BeginMarker, StringComparison.Ordinal);
         var end = output.IndexOf(EndMarker, StringComparison.Ordinal);
         var json = start < 0 || end < start ? "{}" : output[(start + BeginMarker.Length)..end];
@@ -609,7 +792,11 @@ internal sealed class UserSecrets
         if (Get(key) == value)
             return;
 
-        await Command.Run("dotnet", ["user-secrets", "set", key, value, "--id", _id], cancellationToken);
+        await Command.Run(
+            "dotnet",
+            ["user-secrets", "set", key, value, "--id", _id],
+            cancellationToken
+        );
         _values[key] = value;
         Report.Line($"User Secrets {_id} {key}", "written");
     }
@@ -635,7 +822,9 @@ internal static class Command
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{fileName} exited with {process.ExitCode}: {await error}");
+            throw new InvalidOperationException(
+                $"{fileName} exited with {process.ExitCode}: {await error}"
+            );
 
         return await output;
     }
@@ -663,12 +852,17 @@ internal static class Json
         "idps",
     ];
 
-    public static JsonArray Array(IEnumerable<string> values) => [.. values.Select(value => JsonValue.Create(value))];
+    public static JsonArray Array(IEnumerable<string> values) =>
+        [.. values.Select(value => JsonValue.Create(value))];
 
     public static JsonObject NameQuery(string queryName, string field, string value) =>
         new()
         {
-            [queryName] = new JsonObject { [field] = value, ["method"] = "TEXT_QUERY_METHOD_EQUALS" },
+            [queryName] = new JsonObject
+            {
+                [field] = value,
+                ["method"] = "TEXT_QUERY_METHOD_EQUALS",
+            },
         };
 
     public static IEnumerable<JsonObject> Results(JsonObject response) =>
@@ -677,7 +871,8 @@ internal static class Json
     public static bool Differs(JsonObject current, JsonObject desired) =>
         desired.Any(pair => !Same(current[pair.Key], pair.Value));
 
-    public static bool SameSet(JsonNode? current, JsonNode? desired) => Sorted(current).SequenceEqual(Sorted(desired));
+    public static bool SameSet(JsonNode? current, JsonNode? desired) =>
+        Sorted(current).SequenceEqual(Sorted(desired));
 
     public static JsonObject Overlay(JsonObject current, JsonObject desired)
     {

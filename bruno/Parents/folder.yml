@@ -1,6 +1,7 @@
 info:
   name: Parents
   type: folder
+  seq: 2
 
 request:
   auth:

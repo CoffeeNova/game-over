@@ -2,7 +2,7 @@
 
 Endpoints: `POST /api/v1/parents` and `GET /api/v1/parents/me`. Source: [E02-F05-S06](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md#identity-provider).
 
-Run the API on the host: the compose `api` container cannot validate tokens from the local issuer yet. Obtain a `web-panel` access token using authorization code with PKCE and scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`; exchange the code with the client secret from User Secrets. Do not commit or share the token, client secret, or authorization code.
+Run the API on the host or as the compose `api` container (after the bootstrap's `apply` wrote its settings into `deploy/compose/.env`). Obtain a `web-panel` access token using authorization code with PKCE and scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`; exchange the code with the client secret from User Secrets. Do not commit or share the token, client secret, or authorization code.
 
 ### SRV-PAR-01 Create and read a parent account
 
@@ -52,3 +52,22 @@ Steps:
 - Then each response is `401 Unauthorized`
 
 Observation: HTTP responses from the API.
+
+### SRV-PAR-04 The parent's verified email is copied
+
+Status: Manual
+Source: E02-F01-S06
+
+Preconditions:
+- The dev compose is running and the bootstrap is applied.
+- A provider user whose email is verified has a `web-panel` access token and no Game Over parent account.
+
+Steps:
+- When the client sends `POST /api/v1/parents` with the access token
+- Then the response is `201 Created`
+- And the row of the parent in `identity.parents` holds the user's email
+- When the email of the user is changed and verified again in the provider, a new access token is obtained, and the client sends `POST /api/v1/parents` with it
+- Then the response is `200 OK` with the same parent ID
+- And the row holds the new email
+
+Observation: HTTP responses from the API and a read-only query on `identity.parents` (for example `SELECT email FROM identity.parents WHERE id = '<parent ID>'`). The database read is needed because no endpoint returns the email; it stays until an endpoint shows the parent's email (none is planned yet).

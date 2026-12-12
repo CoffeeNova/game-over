@@ -15,11 +15,21 @@ internal sealed class ParentDatabase
 
     public ParentDatabase(string connectionString) => _connectionString = connectionString;
 
-    public Task<long> CountUsers(CancellationToken cancellationToken) =>
-        Count("SELECT count(*) FROM identity.users", cancellationToken);
+    public Task<long> CountParents(CancellationToken cancellationToken) =>
+        Count("SELECT count(*) FROM identity.parents", cancellationToken);
 
-    public Task<long> CountLogins(CancellationToken cancellationToken) =>
-        Count("SELECT count(*) FROM identity.user_logins", cancellationToken);
+    public async Task<string?> SingleEmail(CancellationToken cancellationToken)
+    {
+        await using var connection = await Open(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT email FROM identity.parents", connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var hasRow = await reader.ReadAsync(cancellationToken);
+        hasRow.ShouldBeTrue("no parent row");
+        var email = await reader.IsDBNullAsync(0, cancellationToken) ? null : reader.GetString(0);
+        var hasMoreRows = await reader.ReadAsync(cancellationToken);
+        hasMoreRows.ShouldBeFalse("more than one parent row");
+        return email;
+    }
 
     public async Task<HttpStatusCode[]> RacePosts(
         HttpClient client,
@@ -30,7 +40,7 @@ internal sealed class ParentDatabase
     {
         await using var blocker = await Open(cancellationToken);
         await using var transaction = await blocker.BeginTransactionAsync(cancellationToken);
-        await using var block = new NpgsqlCommand("LOCK TABLE identity.users IN SHARE MODE", blocker, transaction);
+        await using var block = new NpgsqlCommand("LOCK TABLE identity.parents IN SHARE MODE", blocker, transaction);
         await block.ExecuteNonQueryAsync(cancellationToken);
         var requests = Enumerable.Range(0, count).Select(_ => Post(client, token, cancellationToken)).ToArray();
         await WaitUntilBlocked(count, cancellationToken);
