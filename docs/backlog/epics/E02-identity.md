@@ -191,8 +191,10 @@ Notes: [design](../../superpowers/specs/2026-12-10-parent-tokens-design.md) and 
 
 Gates: CSharpier, full solution build, server and Windows tests, architecture tests, inspection, and the CI NuGet license check passed. The owner accepted a runtime warning about the missing host `wwwroot` during OpenAPI generation; MSBuild reported no warnings or errors. Real-provider e2e scenarios remain for E15. The session revocation consistency follow-up above blocks any caller of `EndSessions`.
 
+E02-F01-S06 later changed two criteria: Identity now stores the parent's verified email, and the cleanup of unverified accounts (with its external-login test) was removed.
+
 ### E02-F01-S06 Remove the built-in registration and keep a copy of the parent email
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S06
+Milestone: M1 | Status: Done | Depends on: E02-F05-S06
 
 Removes the built-in registration of E02-F01-S01 and E02-F01-S02 and stores a copy of the parent's verified email, so the product can find its parents again after moving to another identity provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md), owner decision of 2026-12-11; this replaces the earlier plan to park the code behind a setting).
 
@@ -204,6 +206,8 @@ Acceptance criteria:
 - A token that carries the API's internal claim names cannot inject a parent ID, verification flag, or email (test). The email never appears in logs (test).
 - The Notifications module and the identity page infrastructure of [ADR-0023](../../architecture/decisions/0023-identity-pages-on-api.md) stay without callers (owner decisions). The `cleanup` command stays and has no job.
 - [security and privacy](../../architecture/security-and-privacy.md), ADR-0024, local development, deployment, and the parents e2e scenarios (`SRV-PAR-04`) describe the result.
+
+Notes: shipped in the same pull request as E02-F05-S06 (#23), merged on 2026-12-12 with the `api-breaking-approved` label.
 
 ### E02-F01-S07 Custom registration page
 Milestone: M2 | Priority: Should | Status: Todo | Depends on: E02-F05-S02
