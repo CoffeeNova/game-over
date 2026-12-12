@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using GameOver.Identity.Application.Accounts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute.Core;
@@ -15,14 +14,13 @@ public sealed class UnhandledExceptionTests
     [TestCase("Testing")]
     [TestCase("Development")]
     [TestCase("Production")]
-    public async Task Register_Returns500ProblemWithoutExceptionDetails_WhenEndpointThrows(string environmentName)
+    public async Task Post_Returns500ProblemWithoutExceptionDetails_WhenEndpointThrows(string environmentName)
     {
         // Arrange
-        await using var factory = ThrowingAccounts.CreateFactory(environmentName, Throw);
-        using var client = factory.CreateClient();
+        await using var host = await ThrowingParentHost.Create(environmentName, Throw);
 
         // Act
-        using var response = await client.PostAsJsonAsync(ThrowingAccounts.Registrations, ThrowingAccounts.ValidBody);
+        using var response = await host.Client.PostAsync(ThrowingParentHost.Parents, null);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
@@ -35,39 +33,36 @@ public sealed class UnhandledExceptionTests
     }
 
     [Test]
-    public async Task Register_LogsOneErrorWithTraceId_WhenEndpointThrows()
+    public async Task Post_LogsOneErrorWithTraceId_WhenEndpointThrows()
     {
         // Arrange
-        await using var factory = ThrowingAccounts.CreateFactory("Testing", Throw);
-        using var client = factory.CreateClient();
+        await using var host = await ThrowingParentHost.Create("Testing", Throw);
 
         // Act
-        using var response = await client.PostAsJsonAsync(ThrowingAccounts.Registrations, ThrowingAccounts.ValidBody);
+        using var response = await host.Client.PostAsync(ThrowingParentHost.Parents, null);
 
         // Assert
         var traceId = await TraceIdOf(response);
-        var errors = ThrowingAccounts.Logs(factory).Where(record => record.Level >= LogLevel.Error).ToList();
+        var errors = host.Logs().Where(record => record.Level >= LogLevel.Error).ToList();
         var error = errors.ShouldHaveSingleItem();
         error.Category.ShouldBe("GameOver.Host.ErrorHandling.UnhandledExceptionHandler");
         error.Level.ShouldBe(LogLevel.Error);
         error.Exception.ShouldNotBeNull().Message.ShouldBe(Sentinel);
         error.GetStructuredStateValue("TraceId").ShouldBe(traceId);
         error.GetStructuredStateValue("Method").ShouldBe("POST");
-        error.GetStructuredStateValue("Route").ShouldBe("/api/v1/registrations");
+        error.GetStructuredStateValue("Route").ShouldBe("/api/v1/parents");
     }
 
     [Test]
-    public async Task Register_Returns500WithoutExceptionDetails_WhenClientAcceptsOnlyHtml()
+    public async Task Post_Returns500WithoutExceptionDetails_WhenClientAcceptsOnlyHtml()
     {
         // Arrange
-        await using var factory = ThrowingAccounts.CreateFactory("Testing", Throw);
-        using var client = factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, ThrowingAccounts.Registrations);
-        request.Content = JsonContent.Create(ThrowingAccounts.ValidBody);
+        await using var host = await ThrowingParentHost.Create("Testing", Throw);
+        using var request = new HttpRequestMessage(HttpMethod.Post, ThrowingParentHost.Parents);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
 
         // Act
-        using var response = await client.SendAsync(request);
+        using var response = await host.Client.SendAsync(request);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
@@ -75,43 +70,41 @@ public sealed class UnhandledExceptionTests
     }
 
     [Test]
-    public async Task Register_LogsNoError_WhenClientDisconnects()
+    public async Task Post_LogsNoError_WhenClientDisconnects()
     {
         // Arrange
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var factory = ThrowingAccounts.CreateFactory(
+        await using var host = await ThrowingParentHost.Create(
             "Testing",
             call => WaitForAbort(call, started),
             logRequestLines: true
         );
-        using var client = factory.CreateClient();
         using var disconnect = new CancellationTokenSource();
 
         // Act
-        var post = client.PostAsJsonAsync(ThrowingAccounts.Registrations, ThrowingAccounts.ValidBody, disconnect.Token);
+        var post = host.Client.PostAsync(ThrowingParentHost.Parents, null, disconnect.Token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(20));
         await disconnect.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(post);
-        await WaitUntilRequestFinished(factory);
+        await WaitUntilRequestFinished(host);
 
         // Assert
-        ThrowingAccounts.Logs(factory).ShouldNotContain(record => record.Level >= LogLevel.Error);
+        host.Logs().ShouldNotContain(record => record.Level >= LogLevel.Error);
     }
 
-    private static Task<ParentAccount?> Throw(CallInfo call) => throw new InvalidOperationException(Sentinel);
+    private static Task Throw(CallInfo call) => throw new InvalidOperationException(Sentinel);
 
-    private static async Task<ParentAccount?> WaitForAbort(CallInfo call, TaskCompletionSource started)
+    private static async Task WaitForAbort(CallInfo call, TaskCompletionSource started)
     {
         started.SetResult();
         await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
-        return null;
     }
 
     // The client sees the cancellation before the server pipeline has finished; hosting logs this record last.
-    private static async Task WaitUntilRequestFinished(GameOverFactory factory)
+    private static async Task WaitUntilRequestFinished(ThrowingParentHost host)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        while (!ThrowingAccounts.Logs(factory).Any(IsRequestFinished))
+        while (!host.Logs().Any(IsRequestFinished))
             await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
     }
 

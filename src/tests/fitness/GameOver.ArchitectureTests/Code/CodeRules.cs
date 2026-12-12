@@ -1,6 +1,9 @@
 using System.Text.RegularExpressions;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Conditions;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using GameOver.ArchitectureTests.Graph;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -66,6 +69,79 @@ public static partial class CodeRules
         }
 
         return violations;
+    }
+
+    public static IReadOnlyList<Violation> ProviderAdapterViolations(Architecture architecture, string namespaceRoot)
+    {
+        var adapter = $@"^{Regex.Escape(namespaceRoot)}\..+\.Zitadel(\..*)?$";
+        var bootstrap = $@"^{Regex.Escape(namespaceRoot)}\.[^.]+\.Infrastructure\.Bootstrap(\..*)?$";
+        var rule = Types()
+            .That()
+            .DoNotResideInNamespaceMatching(adapter)
+            .And()
+            .DoNotResideInNamespaceMatching(bootstrap)
+            .Should()
+            .NotDependOnAnyTypesThat()
+            .ResideInNamespaceMatching(adapter);
+        return [.. Evaluate(rule, architecture)];
+    }
+
+    public static IReadOnlyList<Violation> OutboundHttpViolations(Architecture architecture, string namespaceRoot)
+    {
+        var moduleCode = $@"^{Regex.Escape(namespaceRoot)}\.(?!BuildingBlocks\.)[^.]+\..+$";
+        return
+        [
+            .. Evaluate(MessageTypeRule(moduleCode), architecture),
+            .. Evaluate(ClientCallRule(moduleCode), architecture),
+        ];
+    }
+
+    // ArchUnitNET cannot say "not assignable to an external type", so the handler check is a custom predicate.
+    private static GivenTypesConjunction ModuleTypesExceptHandlers(string moduleCode) =>
+        Types()
+            .That()
+            .ResideInNamespaceMatching(moduleCode)
+            .And()
+            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers");
+
+    private static ArchRule<IType> MessageTypeRule(string moduleCode) =>
+        ModuleTypesExceptHandlers(moduleCode)
+            .Should()
+            .NotDependOnAnyTypesThat()
+            .HaveFullNameMatching(@"^System\.Net\.Http\.Http(Request|Response)Message$")
+            .WithoutRequiringPositiveResults();
+
+    private static ArchRule<IType> ClientCallRule(string moduleCode) =>
+        ModuleTypesExceptHandlers(moduleCode)
+            .Should()
+            .FollowCustomCondition(
+                type => new ConditionResult(
+                    type,
+                    !CallsHttpClientMember(type),
+                    "calls HttpClient or HttpMessageInvoker"
+                ),
+                "not call HttpClient or HttpMessageInvoker members"
+            )
+            .WithoutRequiringPositiveResults();
+
+    private static bool CallsHttpClientMember(IType type) =>
+        type
+            .Members.SelectMany(member => member.GetMethodCallDependencies())
+            .Any(call =>
+                call.TargetMember.DeclaringType.FullName
+                    is "System.Net.Http.HttpClient"
+                        or "System.Net.Http.HttpMessageInvoker"
+            );
+
+    private static bool IsDelegatingHandler(IType type)
+    {
+        for (var current = type as Class; current is not null; current = current.BaseClass)
+        {
+            if (current.FullName == "System.Net.Http.DelegatingHandler")
+                return true;
+        }
+
+        return false;
     }
 
     private static string Alternatives(params string[] namespaces) =>

@@ -13,3 +13,4 @@ AI agent documentation. Start at `/AGENTS.md`.
 | `rules/web.md` | Parent web panel |
 | `rules/deploy.md` | Containers, CI, infrastructure |
 | `skills/pr-review/SKILL.md` | Manual PR review (`@pr-review [PR number]`): architecture, rules, naming, performance; posts a COMMENT review after owner approval |
+| `skills/manual-test-plan/SKILL.md` | Manual test plan for a story or PR (`@manual-test-plan [PR number or story ID]`): scenarios for another agent to run, written to `.scratch/` |

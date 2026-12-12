@@ -16,19 +16,19 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208095315_AddEmailVerification";
+    public override string LastMigrationId => "20261211172158_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("identity")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("GameOver.Identity.Domain.Verification.PendingRegistration", b =>
+        modelBuilder.Entity("GameOver.Identity.Domain.Parents.Parent", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -36,290 +36,33 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("expires_at");
-
-                b.Property<string>("Locale")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("locale");
-
-                b.Property<string>("PasswordHash")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("password_hash");
-
-                b.Property<string>("TokenHash")
-                    .IsRequired()
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("token_hash");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_pending_registrations");
-
-                b.HasIndex("TokenHash")
-                    .IsUnique()
-                    .HasDatabaseName("ix_pending_registrations_token_hash");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_pending_registrations_user_id");
-
-                b.ToTable("pending_registrations", "identity");
-            });
-
-        modelBuilder.Entity("GameOver.Identity.Domain.Verification.SentEmail", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("kind");
-
-                b.Property<DateTimeOffset>("SentAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("sent_at");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_sent_emails");
-
-                b.HasIndex("SentAt")
-                    .HasDatabaseName("ix_sent_emails_sent_at");
-
-                b.HasIndex("UserId", "SentAt")
-                    .HasDatabaseName("ix_sent_emails_user_id_sent_at");
-
-                b.ToTable("sent_emails", "identity");
-            });
-
-        modelBuilder.Entity("GameOver.Identity.Infrastructure.Accounts.ParentUser", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("AccessFailedCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("access_failed_count");
-
-                b.Property<string>("ConcurrencyStamp")
-                    .IsConcurrencyToken()
-                    .HasColumnType("text")
-                    .HasColumnName("concurrency_stamp");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp with time zone")
-                    .HasDefaultValue(new DateTimeOffset(new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)))
                     .HasColumnName("created_at");
 
                 b.Property<string>("Email")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
                     .HasColumnName("email");
 
-                b.Property<bool>("EmailConfirmed")
-                    .HasColumnType("boolean")
-                    .HasColumnName("email_confirmed");
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("issuer");
 
-                b.Property<string>("Locale")
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("locale");
-
-                b.Property<bool>("LockoutEnabled")
-                    .HasColumnType("boolean")
-                    .HasColumnName("lockout_enabled");
-
-                b.Property<DateTimeOffset?>("LockoutEnd")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("lockout_end");
-
-                b.Property<string>("NormalizedEmail")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("normalized_email");
-
-                b.Property<string>("NormalizedUserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("normalized_user_name");
-
-                b.Property<string>("PasswordHash")
-                    .HasColumnType("text")
-                    .HasColumnName("password_hash");
-
-                b.Property<string>("PhoneNumber")
-                    .HasColumnType("text")
-                    .HasColumnName("phone_number");
-
-                b.Property<bool>("PhoneNumberConfirmed")
-                    .HasColumnType("boolean")
-                    .HasColumnName("phone_number_confirmed");
-
-                b.Property<string>("SecurityStamp")
-                    .HasColumnType("text")
-                    .HasColumnName("security_stamp");
-
-                b.Property<bool>("TwoFactorEnabled")
-                    .HasColumnType("boolean")
-                    .HasColumnName("two_factor_enabled");
-
-                b.Property<string>("UserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("user_name");
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
 
                 b.HasKey("Id")
-                    .HasName("pk_users");
+                    .HasName("pk_parents");
 
-                b.HasIndex("NormalizedEmail")
+                b.HasIndex("Issuer", "Subject")
                     .IsUnique()
-                    .HasDatabaseName("email_index");
+                    .HasDatabaseName("ix_parents_issuer_subject");
 
-                b.HasIndex("NormalizedUserName")
-                    .IsUnique()
-                    .HasDatabaseName("user_name_index");
-
-                b.ToTable("users", "identity");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
-            {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("ClaimType")
-                    .HasColumnType("text")
-                    .HasColumnName("claim_type");
-
-                b.Property<string>("ClaimValue")
-                    .HasColumnType("text")
-                    .HasColumnName("claim_value");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_user_claims");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_user_claims_user_id");
-
-                b.ToTable("user_claims", "identity");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
-            {
-                b.Property<string>("LoginProvider")
-                    .HasColumnType("text")
-                    .HasColumnName("login_provider");
-
-                b.Property<string>("ProviderKey")
-                    .HasColumnType("text")
-                    .HasColumnName("provider_key");
-
-                b.Property<string>("ProviderDisplayName")
-                    .HasColumnType("text")
-                    .HasColumnName("provider_display_name");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("LoginProvider", "ProviderKey")
-                    .HasName("pk_user_logins");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_user_logins_user_id");
-
-                b.ToTable("user_logins", "identity");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
-            {
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.Property<string>("LoginProvider")
-                    .HasColumnType("text")
-                    .HasColumnName("login_provider");
-
-                b.Property<string>("Name")
-                    .HasColumnType("text")
-                    .HasColumnName("name");
-
-                b.Property<string>("Value")
-                    .HasColumnType("text")
-                    .HasColumnName("value");
-
-                b.HasKey("UserId", "LoginProvider", "Name")
-                    .HasName("pk_user_tokens");
-
-                b.ToTable("user_tokens", "identity");
-            });
-
-        modelBuilder.Entity("GameOver.Identity.Domain.Verification.PendingRegistration", b =>
-            {
-                b.HasOne("GameOver.Identity.Infrastructure.Accounts.ParentUser", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_pending_registrations_users_user_id");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
-            {
-                b.HasOne("GameOver.Identity.Infrastructure.Accounts.ParentUser", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_user_claims_users_user_id");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
-            {
-                b.HasOne("GameOver.Identity.Infrastructure.Accounts.ParentUser", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_user_logins_users_user_id");
-            });
-
-        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
-            {
-                b.HasOne("GameOver.Identity.Infrastructure.Accounts.ParentUser", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_user_tokens_users_user_id");
+                b.ToTable("parents", "identity");
             });
 #pragma warning restore 612, 618
     }

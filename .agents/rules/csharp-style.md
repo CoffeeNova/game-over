@@ -39,6 +39,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Structure
 
 - Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014). Exception: Mediator handlers are `public sealed` (ADR-0014).
+- Every non-static class resolved from DI that is not a data type (model, DTO, record, options class) implements an interface: its own, or a framework interface it exists to fulfil (`IValidateOptions<T>`, `IHttpClientLogger`, a Mediator handler interface). Register it as that interface (`services.AddSingleton<IZitadelClient, ZitadelClient>()`, also for keyed services) and inject the interface, never the implementation: a constructor parameter, `[FromKeyedServices]` parameter, or `GetRequiredService<T>` call never names a concrete service class (owner decision). Exception: types a framework resolves by their concrete type (`DbContext`, a `DelegatingHandler` for `AddHttpMessageHandler<T>`, a `JwtBearerEvents` subclass set through `EventsType`, an `IHttpClientLogger` for `AddLogger<T>`, an EF Core interceptor passed to `AddInterceptors`); only `Bootstrap` code may name them.
 - Never make a type or member more visible only for tests. Give the test project access with `<InternalsVisibleTo Include="<TestAssembly>" />` in the production project file (owner decision).
 - Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
 - Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
@@ -75,6 +76,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - No XML documentation on `private` or `internal` members and types. Document a `public` member only when its name and signature leave its behavior unclear (units, null meaning, side effects, thrown exceptions). Most do not need it.
 - A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
+- Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
 
@@ -92,6 +94,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Group related constants in one static class. When code checks membership, expose the group as a read-only collection next to the constants (`GenericFontFamilies.All`), not as a copy in the consumer.
 - Build derived text (usage strings, error messages, references) from the constants with interpolation, so it cannot drift from the values.
 - Empty string: `string.Empty`, not `""`. Keep `""` only where a constant is required and `string.Empty` does not compile: attribute arguments (`[TestCase("")]`), `const` values, default parameter values, and patterns.
+- A message fragment passed to an exception or factory (failure reasons, error texts) counts as a literal: when the same text appears twice in a class, it is a `private const`.
 - Keep a literal when it is used once and its meaning is obvious at the call site: well-known vocabulary written by a single serializer (JSON Schema keywords, XAML element names), lookup tables in a `switch` expression, format strings, log message templates.
 - Tests assert contract values (error codes, generated output, CLI arguments) with literals, not with the production constants, so a wrong constant fails a test.
 
@@ -109,7 +112,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Tests
 
 - NUnit, Shouldly for assertions, NSubstitute for test doubles, AutoFixture with `AutoNSubstituteCustomization` for test data. Testcontainers for integration tests against PostgreSQL.
-- Test name: `Method_Outcome_WhenCondition`, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`.
+- Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.

@@ -23,7 +23,7 @@ Milestone: M1 | Status: Done | Depends on: E02-F01-S01
 
 Acceptance criteria:
 - The catalog README defines the layout (`server/`, `web/`), the scenario format, the ID scheme, the status values, and the observation rule.
-- The scenarios of E02-F01-S01 are written in `server/registration.md` (`SRV-REG-01` to `SRV-REG-05`).
+- The scenarios of E02-F01-S01 are written in `server/registration.md` (`SRV-REG-01` to `SRV-REG-05`). The file was removed with the built-in registration on 2026-12-11 (E02-F01-S06); the IDs are not reused.
 - The definition of done in `.agents/workflow.md` requires every story that adds or changes a user flow to write or update its scenarios.
 
 ### E15-F02-S01 Server e2e harness

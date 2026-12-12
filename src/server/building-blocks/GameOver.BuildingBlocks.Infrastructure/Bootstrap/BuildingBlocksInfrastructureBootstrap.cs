@@ -1,9 +1,12 @@
 using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Bootstrap;
@@ -18,6 +21,34 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddSingleton<AuditInterceptor>();
             services.TryAddScoped<DomainEventDispatcher>();
             return services;
+        }
+
+        public IHttpClientBuilder AddApiClient(
+            string name,
+            Action<HttpStandardResilienceOptions>? configureResilience = null
+        )
+        {
+            services.TryAddSingleton<ApiHttpLogger>();
+            var builder = services.AddHttpClient(name);
+            builder.RemoveAllLoggers().AddLogger<ApiHttpLogger>();
+            builder.AddStandardResilienceHandler(options =>
+            {
+                options.Retry.ShouldHandle = ApiRetryPolicy.ShouldRetry;
+                configureResilience?.Invoke(options);
+            });
+            // The response body is buffered after the resilience pipeline returns, so only HttpClient.Timeout bounds a
+            // body that stalls after the headers.
+            builder.ConfigureHttpClient(
+                (serviceProvider, client) =>
+                    client.Timeout = serviceProvider
+                        .GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+                        .Get($"{name}-standard")
+                        .TotalRequestTimeout.Timeout
+            );
+            services.AddKeyedSingleton<IApiClient>(name, (serviceProvider, _) =>
+                new ApiClient(serviceProvider.GetRequiredService<IHttpClientFactory>(), name)
+            );
+            return builder;
         }
 
         /// <summary>

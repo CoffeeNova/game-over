@@ -27,7 +27,7 @@ Owner decisions of 2026-12-09 and 2026-12-10: parents and devices authenticate w
 A provider switch changes configuration and one adapter, nothing else:
 
 - Only standard protocols cross the boundary. The panel host is an OpenID Connect client (authorization code with PKCE, confidential client `web-panel`, [ADR-0016](0016-web-panel-bff.md)). PCs use the JWT profile grant ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)). The API is an OAuth resource server: it validates JWT access tokens by issuer, audience, and the signing keys the provider publishes. Authority, audience, client ID, scopes, and secrets come from configuration.
-- Our IDs are ours. The Identity module maps the provider's issuer and subject to our parent ID (`ParentUser`, a `Guid`, created at the first valid token) and to our device ID. Other modules know only our IDs through Identity `Contracts`; no table outside Identity stores a provider subject.
+- Our IDs are ours. The Identity module maps the provider's issuer and subject to our parent ID (`ParentUser`, a `Guid`, created by an explicit `POST /api/v1/parents`) and to our device ID. Authentication only reads the mapping. Other modules know only our IDs through Identity `Contracts`; no table outside Identity stores a provider subject.
 - Parent family membership is not a token claim. The API resolves it per request from Families (E03-F01-S02).
 - Profile facts the product needs (email, email verified, locale) come from standard OIDC claims or the userinfo endpoint.
 - Operations the product starts at the provider (create or deactivate a device identity, delete a parent account for erasure, end sessions) go through ports in `Identity.Application`, with one adapter per provider in `Identity.Infrastructure`. Nothing outside the adapter calls a provider API or uses provider-specific claim or scope names.
@@ -42,10 +42,19 @@ A provider switch changes configuration and one adapter, nothing else:
 - Unpairing deactivates the machine identity, so the provider refuses new tokens at once, and marks the device unpaired, so the API refuses tokens already issued until they expire.
 - The public keys of all devices are stored with us. A provider switch can re-create the device identities without pairing PCs again, provided the PCs learn their new identity before the old provider stops; the switching story plans this.
 
-### Built-in parent accounts are parked
+### Built-in parent accounts are removed
 
-- Registration and email verification of E02-F01-S01 and E02-F01-S02 (`POST /api/v1/registrations`, `/verify-email`, pending registrations, deletion of unverified accounts) stay in the code as the base of a built-in provider. They are switched off while an external provider is configured (E02-F01-S06).
+- Update of 2026-12-11 (owner decision, E02-F01-S06): registration and email verification of E02-F01-S01 and E02-F01-S02 (`POST /api/v1/registrations`, `/verify-email`, pending registrations, the send log, deletion of unverified accounts) and ASP.NET Core Identity's user store are removed from the code instead of being parked. The project is at its start and nothing is deployed, so keeping unused code had only cost. The code is in git history.
 - A later switch to a built-in provider adds an OpenID Connect server to the API (OpenIddict, [ADR-0008](0008-identity-openiddict.md)) with the authorization code flow for `web-panel`, a key-based grant for devices, and the sign-in and reset pages of [ADR-0023](0023-identity-pages-on-api.md).
+
+### Parent accounts and the email copy
+
+Update of 2026-12-11 (owner decision). The Identity module stores each parent in its own table `identity.parents`: our parent ID, the provider issuer and subject (unique together), the creation time, and a copy of the parent's email.
+
+- Why the copy: the provider subject is the only link between our parent and the person. Another provider (Zitadel Cloud, Entra ID, Auth0) issues different subjects, and a provider we leave may not give access to its data. The email is the key that lets a migration match the new provider's accounts to our parents. Copying names or passwords is not needed for that and is not done; passwords move through a reset or the new provider's import.
+- Source: the standard OIDC claims `email` and `email_verified`, from the access token when it has them, otherwise from userinfo. Only an email the provider marks verified is stored, so nobody can claim another person's address in our table before a migration.
+- Update: `POST /api/v1/parents` creates the parent or, for an existing one, replaces the copy when the verified email changed. The web panel is to call it after every sign-in, so the copy follows email changes. An unverified or missing email keeps the last verified copy. The email index is not unique: the copy lags behind the provider, so two rows may briefly hold the same address.
+- Privacy: the email is personal data in our database; [security and privacy](../security-and-privacy.md) section 7 lists it. It is never logged.
 
 ### Zitadel baseline
 
@@ -98,7 +107,7 @@ Resources and load (VM unless noted):
 
 ## Alternatives
 
-- Built-in provider, as planned in [ADR-0008](0008-identity-openiddict.md): ASP.NET Core Identity with pages on the API and OpenIddict for the panel and the PCs. No extra service, patched through CI/CD, no deviations from the product's password, lockout, and enumeration rules. Rejected by the owner for now because the project would own all authentication code. It stays the fallback, and the parked code keeps the way back short.
+- Built-in provider, as planned in [ADR-0008](0008-identity-openiddict.md): ASP.NET Core Identity with pages on the API and OpenIddict for the panel and the PCs. No extra service, patched through CI/CD, no deviations from the product's password, lockout, and enumeration rules. Rejected by the owner for now because the project would own all authentication code. It stays the fallback; the code of E02-F01-S01 and E02-F01-S02 was removed on 2026-12-11 and is in git history.
 - A hosted provider (Zitadel Cloud, Auth0, Entra External ID): candidates for the hosting decision in E02-F05-S07, with free-tier limits, EU data residency, a new sub-processor, and the export of password hashes on leaving as the trade-offs.
 - Devices on OpenIddict in the API, next to the external provider for parents (proposed on 2026-12-09): two token issuers; rejected by the owner, who wants one identity provider for everything.
 - Zitadel's device authorization grant for PCs: the PC would hold a token of the parent who confirmed the code, with the parent's rights.
@@ -116,5 +125,5 @@ Resources and load (VM unless noted):
 - The pre-hijacking and enumeration measures of E02-F01 hold only for the built-in provider. For Zitadel they are checked as scenarios (E02-F02-S01).
 - Invite-only registration for the beta (E14-F01) is designed for the provider: either provider sign-up stays open and the API gates product access, or sign-up is closed and accounts are created on invitation.
 - Sign-in pages use Zitadel branding (colors, logo, font), not the design tokens of [ADR-0009](0009-design-tokens-theming.md).
-- Switching off the built-in registration removes `POST /api/v1/registrations` from the API contract: a breaking change under [ADR-0017](0017-independent-web-panel.md) that needs the owner's approval label. No client uses the endpoint yet.
-- This ADR replaces ADR-0008 for parents and devices; the API keeps ASP.NET Core Identity's user store for our parent accounts and the provider mapping. [ADR-0023](0023-identity-pages-on-api.md) applies only to a built-in provider.
+- Removing the built-in registration removes `POST /api/v1/registrations` from the API contract: a breaking change under [ADR-0017](0017-independent-web-panel.md) that needs the owner's approval label. No client uses the endpoint yet.
+- This ADR replaces ADR-0008 for parents and devices. The API no longer uses ASP.NET Core Identity: our parent accounts and the provider mapping live in `identity.parents` (see "Parent accounts and the email copy"). [ADR-0023](0023-identity-pages-on-api.md) applies only to a built-in provider; its page infrastructure stays without pages.

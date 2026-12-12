@@ -19,7 +19,7 @@ Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verif
 - A job is idempotent: overlapping or repeated runs are harmless. Deletes are by age or by a condition, never by "what the last run saw".
 - When a job needs exclusive access, it uses a PostgreSQL advisory lock, which is free and needs no extra service. A job that touches rows a request may also lock (an account that a registration or confirmation is working on) uses the same advisory key as the request path, takes it with a try-lock, and skips the row when the lock is held. It never waits, so it cannot block a request or fail one with a foreign key error.
 - A job that does bulk deletes may use `ExecuteDelete` or raw SQL (ADR-0014: infrastructure jobs). It processes rows in batches so the number of held locks stays bounded.
-- The commands read the same options as the API and validate every start-validated option, so a job needs the same settings as the API, including settings it does not use (for example the SMTP settings and `Identity__EmailVerification__PublicBaseUrl`). Deployment must give them to every job (E01-F05).
+- The commands read the same options as the API and validate every start-validated option, so a job needs the same settings as the API, including settings it does not use (for example the SMTP settings). Deployment must give them to every job (E01-F05).
 
 ## Alternatives
 

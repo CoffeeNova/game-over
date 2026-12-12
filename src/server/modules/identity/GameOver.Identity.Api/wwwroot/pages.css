@@ -1,0 +1,60 @@
+/* Layout for the identity pages. Colors, spacing, and type come only from the theme variables of themes/light.css. */
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-on-background);
+    font-family: var(--font-family-base);
+    font-size: var(--font-body-size);
+    font-weight: var(--font-body-weight);
+    line-height: var(--font-body-line-height);
+}
+
+main {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 28rem;
+    margin: var(--space-4);
+    padding: var(--space-6);
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    box-shadow: var(--elevation-2);
+}
+
+h1 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-title-size);
+    font-weight: var(--font-title-weight);
+    line-height: var(--font-title-line-height);
+}
+
+p {
+    margin: 0 0 var(--space-5);
+}
+
+form {
+    margin: 0;
+}
+
+button {
+    padding: var(--space-3) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-family: inherit;
+    font-size: var(--font-label-size);
+    font-weight: var(--font-label-weight);
+    line-height: var(--font-label-line-height);
+    cursor: pointer;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}

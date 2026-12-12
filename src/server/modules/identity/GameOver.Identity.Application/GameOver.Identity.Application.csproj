@@ -4,13 +4,11 @@
     <ProjectReference Include="..\GameOver.Identity.Contracts\GameOver.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
-    <ProjectReference Include="..\..\notifications\GameOver.Notifications.Contracts\GameOver.Notifications.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Accounts\Passwords\common-passwords.txt" />
     <InternalsVisibleTo Include="GameOver.Identity.UnitTests" />
   </ItemGroup>
 </Project>
