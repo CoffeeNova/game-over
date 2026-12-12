@@ -1,5 +1,4 @@
 using GameOver.Identity.Application.IdentityProvider;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -8,13 +7,9 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 internal sealed class ProviderMetadata : IProviderMetadata
 {
-    public ProviderMetadata(
-        IOptions<IdentityProviderOptions> options,
-        IHttpClientFactory clients,
-        IHostEnvironment environment
-    )
+    public ProviderMetadata(IOptions<IdentityProviderOptions> options, IHttpClientFactory clients)
     {
-        RequireHttps = !environment.AllowsHttp();
+        RequireHttps = !options.Value.AllowInsecureHttp;
         var documentRetriever = new HttpDocumentRetriever(clients.CreateClient(IdentityProviderHttpClient.Name))
         {
             RequireHttps = RequireHttps,

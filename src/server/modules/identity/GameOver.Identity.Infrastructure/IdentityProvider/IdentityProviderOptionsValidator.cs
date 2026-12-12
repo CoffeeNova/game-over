@@ -1,34 +1,29 @@
 using GameOver.Identity.Application.IdentityProvider;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 internal sealed class IdentityProviderOptionsValidator : IValidateOptions<IdentityProviderOptions>
 {
-    private readonly IHostEnvironment _environment;
-
-    public IdentityProviderOptionsValidator(IHostEnvironment environment)
-    {
-        _environment = environment;
-    }
+    private const string AllowInsecureHttpSetting =
+        $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.AllowInsecureHttp)}";
 
     public ValidateOptionsResult Validate(string? name, IdentityProviderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        List<string> failures = [.. CheckAuthority(options.Authority), .. CheckRequiredSettings(options)];
+        List<string> failures = [.. CheckAuthority(options), .. CheckRequiredSettings(options)];
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
-    private List<string> CheckAuthority(Uri? authority)
+    private static List<string> CheckAuthority(IdentityProviderOptions options)
     {
         const string Setting = $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.Authority)}";
-        if (authority is not { IsAbsoluteUri: true })
+        if (options.Authority is not { IsAbsoluteUri: true } authority)
             return [$"{Setting} is required and must be an absolute URL."];
 
         List<string> failures = [];
-        if (!IsSchemeAllowed(authority))
-            failures.Add($"{Setting} must use https outside Development and Testing.");
+        if (!IsSchemeAllowed(authority, options.AllowInsecureHttp))
+            failures.Add($"{Setting} must use https unless {AllowInsecureHttpSetting} is true.");
 
         if (authority.Query.Length > 0 || authority.Fragment.Length > 0 || authority.UserInfo.Length > 0)
             failures.Add($"{Setting} must not contain a query, fragment, or user information.");
@@ -36,10 +31,10 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
         return failures;
     }
 
-    private bool IsSchemeAllowed(Uri authority) =>
-        authority.Scheme == Uri.UriSchemeHttps || (authority.Scheme == Uri.UriSchemeHttp && IsLocalEnvironment);
+    private static bool IsSchemeAllowed(Uri authority, bool allowInsecureHttp) =>
+        authority.Scheme == Uri.UriSchemeHttps || (authority.Scheme == Uri.UriSchemeHttp && allowInsecureHttp);
 
-    private IEnumerable<string> CheckRequiredSettings(IdentityProviderOptions options)
+    private static IEnumerable<string> CheckRequiredSettings(IdentityProviderOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.Audience))
             yield return $"{IdentityProviderOptions.SectionName}:{nameof(options.Audience)} is required.";
@@ -50,23 +45,21 @@ internal sealed class IdentityProviderOptionsValidator : IValidateOptions<Identi
         if (options.BackchannelAddress is not { } backchannel)
             yield break;
 
-        if (!IsLocalEnvironment)
-            yield return BackchannelOutsideLocal();
+        if (!options.AllowInsecureHttp)
+            yield return BackchannelWithoutInsecureHttp();
 
-        if (IsLocalEnvironment && !IsOrigin(backchannel))
+        if (options.AllowInsecureHttp && !IsOrigin(backchannel))
             yield return BackchannelNotOrigin();
     }
-
-    private bool IsLocalEnvironment => _environment.AllowsHttp();
 
     private static bool IsOrigin(Uri address) =>
         address.IsAbsoluteUri
         && address is { AbsolutePath: "/", Query: "", Fragment: "", UserInfo: "" }
         && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
-    private static string BackchannelOutsideLocal() =>
+    private static string BackchannelWithoutInsecureHttp() =>
         $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.BackchannelAddress)} is allowed only "
-        + "in Development and Testing.";
+        + $"when {AllowInsecureHttpSetting} is true.";
 
     private static string BackchannelNotOrigin() =>
         $"{IdentityProviderOptions.SectionName}:{nameof(IdentityProviderOptions.BackchannelAddress)} must be an "

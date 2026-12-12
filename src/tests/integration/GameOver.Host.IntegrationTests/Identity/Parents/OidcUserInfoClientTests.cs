@@ -165,16 +165,13 @@ public sealed class OidcUserInfoClientTests
         exception.Message.ShouldNotContain(_token);
     }
 
-    [TestCase("Production")]
-    [TestCase("Staging")]
-    public async Task Get_ThrowsWithoutSending_WhenUserInfoUsesHttpOutsideLocalEnvironments(string environment)
+    [Test]
+    public async Task Get_ThrowsWithoutSending_WhenUserInfoUsesHttpAndInsecureHttpIsNotAllowed()
     {
         // Arrange
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
-        await using var factory = new GameOverFactory(
-            PostgresFixture.ConnectionString,
-            services => services.UseIdentityProviderHandler(() => _handler),
-            environmentName: environment
+        await using var factory = new GameOverFactory(PostgresFixture.ConnectionString, services =>
+            services.UseIdentityProviderHandler(() => _handler)
         );
         var client = factory.Services.GetRequiredService<IUserInfoClient>();
 
@@ -187,16 +184,16 @@ public sealed class OidcUserInfoClientTests
         _handler.UserInfoCalls.ShouldBe(0);
     }
 
-    [TestCase("Development")]
-    [TestCase("Testing")]
-    public async Task Get_SendsRequest_WhenUserInfoUsesHttpInLocalEnvironment(string environment)
+    [Test]
+    public async Task Get_SendsRequest_WhenUserInfoUsesHttpAndInsecureHttpIsAllowed()
     {
         // Arrange
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
+        Dictionary<string, string?> settings = new() { ["IdentityProvider:AllowInsecureHttp"] = "true" };
         await using var factory = new GameOverFactory(
             PostgresFixture.ConnectionString,
             services => services.UseIdentityProviderHandler(() => _handler),
-            environmentName: environment
+            settings
         );
         var client = factory.Services.GetRequiredService<IUserInfoClient>();
 

@@ -7,6 +7,7 @@ public sealed class IdentityProviderOptionsTests
     private const string Authority = "IdentityProvider:Authority";
     private const string Audience = "IdentityProvider:Audience";
     private const string ParentClientId = "IdentityProvider:ParentClientId";
+    private const string AllowInsecureHttp = "IdentityProvider:AllowInsecureHttp";
 
     [Test]
     public async Task Start_Fails_WhenAuthorityIsMissing() => await AssertInvalid(Authority, null, Authority);
@@ -19,8 +20,8 @@ public sealed class IdentityProviderOptionsTests
         await AssertInvalid(ParentClientId, null, ParentClientId);
 
     [Test]
-    public async Task Start_Fails_WhenAuthorityIsHttpOutsideDevelopment() =>
-        await AssertInvalid(Authority, "http://issuer.test", Authority, "Production");
+    public async Task Start_Fails_WhenAuthorityIsHttpAndInsecureHttpIsNotAllowed() =>
+        await AssertInvalid(Authority, "http://issuer.test", Authority);
 
     [TestCase("https://issuer.test?query=value")]
     [TestCase("https://issuer.test#fragment")]
@@ -29,10 +30,15 @@ public sealed class IdentityProviderOptionsTests
         await AssertInvalid(Authority, value, Authority);
 
     [Test]
-    public async Task Start_Succeeds_WhenAuthorityIsHttpInTesting()
+    public async Task Start_Succeeds_WhenAuthorityIsHttpAndInsecureHttpIsAllowed()
     {
         // Arrange
-        await using var factory = CreateFactory(Authority, "http://issuer.test");
+        Dictionary<string, string?> settings = new()
+        {
+            [Authority] = "http://issuer.test",
+            [AllowInsecureHttp] = "true",
+        };
+        await using var factory = new GameOverFactory(PostgresFixture.ConnectionString, settings: settings);
 
         // Act
         using var client = factory.CreateClient();

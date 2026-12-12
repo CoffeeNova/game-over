@@ -51,14 +51,14 @@ dotnet run --project server/host/GameOver.Host --launch-profile migrate
 Without launch profiles, set the variables yourself. These examples use the provider audience and parent client ID written to User Secrets by the [bootstrap](#identity-provider):
 
 ```bash
-export ASPNETCORE_ENVIRONMENT=Development IdentityProvider__Authority=http://localhost:8080
+export ASPNETCORE_ENVIRONMENT=Development IdentityProvider__Authority=http://localhost:8080 IdentityProvider__AllowInsecureHttp=true
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
 ```
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"; $env:IdentityProvider__Authority = "http://localhost:8080"
+$env:ASPNETCORE_ENVIRONMENT = "Development"; $env:IdentityProvider__Authority = "http://localhost:8080"; $env:IdentityProvider__AllowInsecureHttp = "true"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile -- migrate
@@ -91,7 +91,7 @@ The profile sets `ASPNETCORE_ENVIRONMENT=Development`, the URL, the dev connecti
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5432;Username=postgres;Database=gameover"
-export IdentityProvider__Authority=http://localhost:8080
+export IdentityProvider__Authority=http://localhost:8080 IdentityProvider__AllowInsecureHttp=true
 export Notifications__Smtp__Host=localhost Notifications__Smtp__Security=None Notifications__Smtp__SenderAddress=no-reply@gameover.local
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
@@ -99,7 +99,7 @@ dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"; $env:ASPNETCORE_URLS = "http://localhost:5080"
 $env:Database__ConnectionString = "Host=localhost;Port=5432;Username=postgres;Database=gameover"
-$env:IdentityProvider__Authority = "http://localhost:8080"
+$env:IdentityProvider__Authority = "http://localhost:8080"; $env:IdentityProvider__AllowInsecureHttp = "true"
 $env:Notifications__Smtp__Host = "localhost"; $env:Notifications__Smtp__Security = "None"; $env:Notifications__Smtp__SenderAddress = "no-reply@gameover.local"
 dotnet run --project server/host/GameOver.Host --no-launch-profile
 ```
@@ -108,7 +108,7 @@ Required settings (no default; the host does not start without a valid value):
 
 | Variable | Meaning |
 |---|---|
-| `IdentityProvider__Authority` | Provider issuer URL. Absolute and HTTPS outside Development and Testing. The launch profiles use `http://localhost:8080` |
+| `IdentityProvider__Authority` | Provider issuer URL. Absolute and HTTPS unless `IdentityProvider__AllowInsecureHttp` is `true`. The launch profiles use `http://localhost:8080` |
 | `IdentityProvider__Audience` | Expected access token audience, the Zitadel project ID. The bootstrap writes it to User Secrets |
 | `IdentityProvider__ParentClientId` | Expected parent token client ID, the Zitadel `web-panel` client ID. The bootstrap writes it to User Secrets |
 | `Notifications__Smtp__Host` | SMTP server host. Locally: `localhost` (Mailpit) |
@@ -119,7 +119,8 @@ Optional settings:
 | Variable | Default | Meaning |
 |---|---|---|
 | `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set (empty counts as unset) and required only for provider management operations |
-| `IdentityProvider__BackchannelAddress` | unset | Origin (no path, query, fragment, or user information) where the API calls the provider when the issuer address does not reach it, as inside the compose network. Requests to the issuer's origin go there with the issuer's host in the `Host` header, so issuer and endpoints stay unchanged. The compose `api` service sets `http://identity-proxy:8080`. Startup rejects it outside Development and Testing; unset on the host and in Azure |
+| `IdentityProvider__AllowInsecureHttp` | `false` | Allows plain `http` for the provider authority, discovery, and userinfo endpoints, and allows `IdentityProvider__BackchannelAddress`. Local runs only: the launch profiles and the compose `api` service set `true`; leave it unset in deployed environments, where startup then requires `https` |
+| `IdentityProvider__BackchannelAddress` | unset | Origin (no path, query, fragment, or user information) where the API calls the provider when the issuer address does not reach it, as inside the compose network. Requests to the issuer's origin go there with the issuer's host in the `Host` header, so issuer and endpoints stay unchanged. The compose `api` service sets `http://identity-proxy:8080`. Startup rejects it unless `IdentityProvider__AllowInsecureHttp` is `true`; unset on the host and in Azure |
 | `Notifications__Smtp__Port` | `1025` | SMTP port, 1 to 65535. The launch profiles set `1025` (Mailpit) |
 | `Notifications__Smtp__Security` | `StartTls` | `None`, `StartTls`, or `SslOnConnect`. The launch profiles and the compose file set `None` for Mailpit, which has no TLS |
 | `Notifications__Smtp__UserName` | none | Optional SMTP user name. Leave it unset for no authentication; an empty value can trigger authentication, so the launch profiles do not set it |

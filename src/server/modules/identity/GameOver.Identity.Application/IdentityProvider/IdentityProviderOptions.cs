@@ -13,6 +13,9 @@ public sealed class IdentityProviderOptions
 
     public required string ParentClientId { get; set; }
 
+    // Plain http to the provider is a local convenience only. Off by default; set it only for local runs.
+    public bool AllowInsecureHttp { get; set; }
+
     // Where the API reaches the provider when its public address (the token issuer) does not resolve to it from
     // here, for example inside the dev compose network. Null: the API calls the provider at Authority.
     public Uri? BackchannelAddress { get; set; }
