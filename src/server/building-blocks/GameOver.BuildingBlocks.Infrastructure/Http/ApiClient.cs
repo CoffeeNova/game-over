@@ -49,6 +49,15 @@ public sealed class ApiClient
         if (!request.Uri.IsAbsoluteUri)
             throw new ArgumentException("The request URI must be absolute.", nameof(request));
         using var message = CreateMessage(request);
+        return await SendMessage(request, message, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendMessage(
+        ApiRequest request,
+        HttpRequestMessage message,
+        CancellationToken cancellationToken
+    )
+    {
         try
         {
             return await _clients.CreateClient(_name).SendAsync(message, cancellationToken);

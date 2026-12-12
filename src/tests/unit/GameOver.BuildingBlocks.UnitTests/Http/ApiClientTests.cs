@@ -108,7 +108,7 @@ public sealed class ApiClientTests
 
         // Assert
         var exception = await Should.ThrowAsync<OperationCanceledException>(action);
-        exception.ShouldNotBeOfType<ExternalApiException>();
+        exception.CancellationToken.ShouldBe(cancellation.Token);
     }
 
     [Test]

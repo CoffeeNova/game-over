@@ -28,7 +28,11 @@ public static class BuildingBlocksInfrastructureBootstrap
         )
         {
             var builder = services.AddHttpClient(name);
-            builder.AddStandardResilienceHandler(options => configureResilience?.Invoke(options));
+            builder.AddStandardResilienceHandler(options =>
+            {
+                options.Retry.ShouldHandle = ApiRetryPolicy.ShouldRetry;
+                configureResilience?.Invoke(options);
+            });
             services.AddKeyedSingleton(name, (serviceProvider, _) =>
                 new ApiClient(serviceProvider.GetRequiredService<IHttpClientFactory>(), name)
             );
