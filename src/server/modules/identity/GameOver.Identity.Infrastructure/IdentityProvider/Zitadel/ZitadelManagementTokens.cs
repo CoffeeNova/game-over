@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net;
 using System.Security.Cryptography;
 using GameOver.BuildingBlocks.Domain.Errors;
 using GameOver.BuildingBlocks.Infrastructure.Http;
@@ -67,7 +66,7 @@ internal sealed class ZitadelManagementTokens : IZitadelManagementTokens, IDispo
             Content = ApiContent.Form([new("grant_type", GrantType), new("scope", Scope), new("assertion", assertion)]),
         };
         var response = await _api.Send(request, ZitadelJsonContext.Default.TokenResponse, cancellationToken);
-        return Remember(response);
+        return Remember(request, response);
     }
 
     private ZitadelServiceAccountKey ReadKey()
@@ -82,24 +81,15 @@ internal sealed class ZitadelManagementTokens : IZitadelManagementTokens, IDispo
         };
     }
 
-    private string Remember(TokenResponse response)
+    private string Remember(ApiRequest request, TokenResponse response)
     {
         if (string.IsNullOrEmpty(response.AccessToken) || response.ExpiresIn <= 0)
-            throw InvalidTokenResponse();
+            throw _api.InvalidResponse(request, "token response is invalid");
 
         _cacheUntil = _time.GetUtcNow().AddSeconds(response.ExpiresIn).AddMinutes(-1);
         _token = response.AccessToken;
         return response.AccessToken;
     }
-
-    private static ExternalApiException InvalidTokenResponse() =>
-        new(
-            IdentityProviderHttpClient.Management,
-            HttpMethod.Post,
-            Operation,
-            HttpStatusCode.OK,
-            "token response is invalid"
-        );
 
     private static string CreateAssertion(ZitadelServiceAccountKey key, string audience, DateTimeOffset now)
     {

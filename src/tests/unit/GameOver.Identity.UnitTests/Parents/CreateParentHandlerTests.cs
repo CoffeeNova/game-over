@@ -95,7 +95,7 @@ public sealed class CreateParentHandlerTests
     }
 
     [Test]
-    public async Task Handle_LocksBeforeFinding()
+    public async Task Handle_LocksBeforeFinding_WhenCommandIsHandled()
     {
         // Arrange
         var command = new CreateParentCommand(_account, Email);

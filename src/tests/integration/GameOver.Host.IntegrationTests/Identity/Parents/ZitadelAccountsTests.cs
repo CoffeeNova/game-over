@@ -152,7 +152,7 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
-    public async Task DeleteAccount_SendsDeleteWithManagementToken()
+    public async Task DeleteAccount_SendsDeleteWithManagementToken_WhenAccountExists()
     {
         // Arrange
         var account = new ProviderAccount(Authority, _subject);
@@ -202,7 +202,7 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
-    public async Task EndSessions_DeletesEverySessionOfUser()
+    public async Task EndSessions_DeletesEverySessionOfUser_WhenUserHasSessions()
     {
         // Arrange
         var first = Guid.NewGuid().ToString();
@@ -354,7 +354,7 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
-    public async Task ManagementToken_AssertionIsSignedByKeyWithExpectedClaims()
+    public async Task DeleteAccount_SignsAssertionWithKeyAndExpectedClaims_WhenTokenIsRequested()
     {
         // Arrange
         var account = new ProviderAccount(Authority, _subject);
@@ -408,9 +408,15 @@ public sealed class ZitadelAccountsTests
         var accounts = factory.Services.GetRequiredService<IIdentityProviderAccounts>();
         var account = new ProviderAccount(Authority, _subject);
 
-        // Act and assert
-        await Should.ThrowAsync<InvalidOperationException>(() => accounts.DeleteAccount(account, Cancellation));
-        await Should.ThrowAsync<InvalidOperationException>(() => accounts.EndSessions(account, Cancellation));
+        // Act
+        var delete = await Should.ThrowAsync<InvalidOperationException>(() =>
+            accounts.DeleteAccount(account, Cancellation)
+        );
+        var end = await Should.ThrowAsync<InvalidOperationException>(() => accounts.EndSessions(account, Cancellation));
+
+        // Assert
+        delete.ShouldNotBeNull();
+        end.ShouldNotBeNull();
     }
 
     [Test]
@@ -419,9 +425,17 @@ public sealed class ZitadelAccountsTests
         // Arrange
         var account = new ProviderAccount("https://other-issuer.test", _subject);
 
-        // Act and assert
-        await Should.ThrowAsync<InvalidOperationException>(() => _accounts.DeleteAccount(account, Cancellation));
-        await Should.ThrowAsync<InvalidOperationException>(() => _accounts.EndSessions(account, Cancellation));
+        // Act
+        var delete = await Should.ThrowAsync<InvalidOperationException>(() =>
+            _accounts.DeleteAccount(account, Cancellation)
+        );
+        var end = await Should.ThrowAsync<InvalidOperationException>(() =>
+            _accounts.EndSessions(account, Cancellation)
+        );
+
+        // Assert
+        delete.ShouldNotBeNull();
+        end.ShouldNotBeNull();
         _handler.Requests.ShouldBeEmpty();
     }
 

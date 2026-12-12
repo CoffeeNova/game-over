@@ -47,7 +47,7 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 
 ### Enforcement
 
-- Architecture rule `CodeRules.OutboundHttpViolations` in `GameOver.ArchitectureTests`: types in module namespaces (not building blocks) may not depend on `HttpRequestMessage` or `HttpResponseMessage`. Types deriving from `DelegatingHandler` are exempt through a custom predicate, because ArchUnitNET cannot express assignability to an external type. The rule only adds a check; no existing rule is weakened.
+- Architecture rule `CodeRules.OutboundHttpViolations` in `GameOver.ArchitectureTests`: types in module namespaces (not building blocks) may not depend on `HttpRequestMessage` or `HttpResponseMessage`, and may not call members of `HttpClient` or `HttpMessageInvoker`; passing a raw `HttpClient` to a framework consumer stays allowed. Types deriving from `DelegatingHandler` are exempt through a custom predicate, because ArchUnitNET cannot express assignability to an external type. The rule only adds a check; no existing rule is weakened.
 - [Backend rules](../../../.agents/rules/backend.md) carry the outbound HTTP rule.
 
 ### Package and licenses

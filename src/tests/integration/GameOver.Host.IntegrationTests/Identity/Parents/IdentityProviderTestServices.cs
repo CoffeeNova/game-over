@@ -14,8 +14,8 @@ public static class IdentityProviderTestServices
 
     extension(IServiceCollection services)
     {
-        // Replaces the primary handler of both identity provider clients and removes the retry delay, so a retried
-        // request does not slow a test down.
+        // Zero retry delay: a retried request must not slow a test down.
+
         public IServiceCollection UseIdentityProviderHandler(Func<HttpMessageHandler> handler)
         {
             foreach (var name in _clientNames)

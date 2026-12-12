@@ -12,6 +12,8 @@ namespace GameOver.BuildingBlocks.Infrastructure.Http;
 internal sealed class ApiClient : IApiClient
 {
     private const string AcceptedStatusesWithBody = "Accepted statuses are not supported when a body is read.";
+    private const string UnexpectedStatus = "unexpected status code";
+    private const string TimedOut = "request timed out";
 
     private readonly IHttpClientFactory _clients;
     private readonly string _name;
@@ -27,7 +29,7 @@ internal sealed class ApiClient : IApiClient
         using var response = await Execute(request, cancellationToken);
         if (response.IsSuccessStatusCode || request.AcceptedStatuses.Contains(response.StatusCode))
             return response.StatusCode;
-        throw Failure(request, response.StatusCode, "unexpected status code");
+        throw Failure(request, response.StatusCode, UnexpectedStatus);
     }
 
     public async Task<TResponse> Send<TResponse>(
@@ -40,7 +42,7 @@ internal sealed class ApiClient : IApiClient
             throw new ArgumentException(AcceptedStatusesWithBody, nameof(request));
         using var response = await Execute(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw Failure(request, response.StatusCode, "unexpected status code");
+            throw Failure(request, response.StatusCode, UnexpectedStatus);
         return await ReadBody(request, response, responseType, cancellationToken);
     }
 
@@ -62,23 +64,22 @@ internal sealed class ApiClient : IApiClient
         {
             return await _clients.CreateClient(_name).SendAsync(message, cancellationToken);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (FailureReason(exception, cancellationToken) is { } reason)
         {
-            throw Failure(request, null, "network failure", exception);
-        }
-        catch (TimeoutRejectedException exception)
-        {
-            throw Failure(request, null, "request timed out", exception);
-        }
-        catch (BrokenCircuitException exception)
-        {
-            throw Failure(request, null, "circuit breaker is open", exception);
-        }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw Failure(request, null, "request timed out", exception);
+            throw Failure(request, null, reason, exception);
         }
     }
+
+    // Null for an exception that is not an outbound failure; the caller's own cancellation stays as it is.
+    private static string? FailureReason(Exception exception, CancellationToken cancellationToken) =>
+        exception switch
+        {
+            HttpRequestException => "network failure",
+            TimeoutRejectedException => TimedOut,
+            BrokenCircuitException => "circuit breaker is open",
+            OperationCanceledException when !cancellationToken.IsCancellationRequested => TimedOut,
+            _ => null,
+        };
 
     private async Task<TResponse> ReadBody<TResponse>(
         ApiRequest request,
@@ -120,6 +121,9 @@ internal sealed class ApiClient : IApiClient
             EmptyJsonObjectApiContent => new StringContent("{}", Encoding.UTF8, "application/json"),
             null => throw new UnreachableException(),
         };
+
+    public ExternalApiException InvalidResponse(ApiRequest request, string reason) =>
+        Failure(request, HttpStatusCode.OK, reason);
 
     private ExternalApiException Failure(
         ApiRequest request,

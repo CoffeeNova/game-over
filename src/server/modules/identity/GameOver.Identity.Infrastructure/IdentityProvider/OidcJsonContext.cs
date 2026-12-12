@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using GameOver.Identity.Infrastructure.IdentityProvider.Models;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider;
 

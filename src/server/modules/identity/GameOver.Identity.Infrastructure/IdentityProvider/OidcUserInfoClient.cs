@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using GameOver.BuildingBlocks.Infrastructure.Http;
@@ -75,25 +74,17 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
         };
         var response = await _client.Send(request, OidcJsonContext.Default.UserInfoResponse, cancellationToken);
         if (response.Sub is not { } subject)
-            throw MissingSubject();
+            throw _client.InvalidResponse(request, "userinfo subject is missing");
         return new UserInfo(subject, response.Email, response.EmailVerified);
     }
-
-    private static ExternalApiException MissingSubject() =>
-        new(
-            IdentityProviderHttpClient.Name,
-            HttpMethod.Get,
-            Operation,
-            HttpStatusCode.OK,
-            "userinfo subject is missing"
-        );
 
     private async Task<Uri> GetEndpoint(CancellationToken cancellationToken)
     {
         var configuration = await _metadata.Manager.GetConfigurationAsync(cancellationToken);
-        var isAbsolute = Uri.TryCreate(configuration.UserInfoEndpoint, UriKind.Absolute, out var endpoint);
-        if (!isAbsolute || (_metadata.RequireHttps && endpoint!.Scheme != Uri.UriSchemeHttps))
+        if (!Uri.TryCreate(configuration.UserInfoEndpoint, UriKind.Absolute, out var endpoint))
+            throw new InvalidOperationException("The identity provider has no absolute userinfo endpoint.");
+        if (_metadata.RequireHttps && endpoint.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("The identity provider userinfo endpoint must use HTTPS.");
-        return endpoint!;
+        return endpoint;
     }
 }

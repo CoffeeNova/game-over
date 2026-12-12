@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace GameOver.Identity.Infrastructure.IdentityProvider;
+namespace GameOver.Identity.Infrastructure.IdentityProvider.Models;
 
 internal sealed record UserInfoResponse(
     string? Sub,

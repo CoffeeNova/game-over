@@ -3,6 +3,7 @@ using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Fluent.Conditions;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using GameOver.ArchitectureTests.Graph;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -88,21 +89,30 @@ public static partial class CodeRules
     public static IReadOnlyList<Violation> OutboundHttpViolations(Architecture architecture, string namespaceRoot)
     {
         var moduleCode = $@"^{Regex.Escape(namespaceRoot)}\.(?!BuildingBlocks\.)[^.]+\..+$";
-        // ArchUnitNET cannot say "not assignable to an external type", so the handler check is a custom predicate.
-        var rule = Types()
+        return
+        [
+            .. Evaluate(MessageTypeRule(moduleCode), architecture),
+            .. Evaluate(ClientCallRule(moduleCode), architecture),
+        ];
+    }
+
+    // ArchUnitNET cannot say "not assignable to an external type", so the handler check is a custom predicate.
+    private static GivenTypesConjunction ModuleTypesExceptHandlers(string moduleCode) =>
+        Types()
             .That()
             .ResideInNamespaceMatching(moduleCode)
             .And()
-            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers")
+            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers");
+
+    private static ArchRule<IType> MessageTypeRule(string moduleCode) =>
+        ModuleTypesExceptHandlers(moduleCode)
             .Should()
             .NotDependOnAnyTypesThat()
             .HaveFullNameMatching(@"^System\.Net\.Http\.Http(Request|Response)Message$")
             .WithoutRequiringPositiveResults();
-        var clientCalls = Types()
-            .That()
-            .ResideInNamespaceMatching(moduleCode)
-            .And()
-            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers")
+
+    private static ArchRule<IType> ClientCallRule(string moduleCode) =>
+        ModuleTypesExceptHandlers(moduleCode)
             .Should()
             .FollowCustomCondition(
                 type => new ConditionResult(
@@ -113,8 +123,6 @@ public static partial class CodeRules
                 "not call HttpClient or HttpMessageInvoker members"
             )
             .WithoutRequiringPositiveResults();
-        return [.. Evaluate(rule, architecture), .. Evaluate(clientCalls, architecture)];
-    }
 
     private static bool CallsHttpClientMember(IType type) =>
         type

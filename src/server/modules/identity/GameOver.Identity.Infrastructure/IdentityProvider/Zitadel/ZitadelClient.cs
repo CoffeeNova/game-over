@@ -51,7 +51,12 @@ internal sealed class ZitadelClient : IZitadelClient
             Retryable = true,
         };
         var response = await _api.Send(request, ZitadelJsonContext.Default.SessionSearchResponse, cancellationToken);
-        return [.. (response.Sessions ?? []).Select(session => session.Id ?? throw MissingSessionId(request))];
+        return
+        [
+            .. (response.Sessions ?? []).Select(session =>
+                session.Id ?? throw _api.InvalidResponse(request, "session has no id")
+            ),
+        ];
     }
 
     public async Task DeleteSession(string sessionId, CancellationToken cancellationToken)
@@ -68,15 +73,6 @@ internal sealed class ZitadelClient : IZitadelClient
         };
         await _api.Send(request, cancellationToken);
     }
-
-    private static ExternalApiException MissingSessionId(ApiRequest request) =>
-        new(
-            IdentityProviderHttpClient.Management,
-            request.Method,
-            request.Operation,
-            HttpStatusCode.OK,
-            "session has no id"
-        );
 
     private static string EscapePathSegment(string identifier)
     {
