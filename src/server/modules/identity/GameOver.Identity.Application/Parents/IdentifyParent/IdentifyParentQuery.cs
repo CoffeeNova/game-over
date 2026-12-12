@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Identity.Application.IdentityProvider;
 using Mediator;
 

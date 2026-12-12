@@ -2,7 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;

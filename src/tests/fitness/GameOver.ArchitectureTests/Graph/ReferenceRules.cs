@@ -5,7 +5,7 @@ public static class ReferenceRules
     // A module layer may reference the building block of its own layer and the ones that block references.
     private static readonly Dictionary<string, string[]> _buildingBlockLayersOfModuleLayer = new()
     {
-        ["Domain"] = ["Domain"],
+        ["Domain"] = ["Domain", "Contracts"],
         ["Contracts"] = ["Contracts"],
         ["Application"] = ["Application", "Domain", "Contracts"],
         ["Infrastructure"] = ["Infrastructure", "Application", "Domain", "Contracts"],
@@ -106,6 +106,7 @@ public static class ReferenceRules
     private static bool BuildingBlockMayReference(string layer, ProjectInfo to) =>
         layer switch
         {
+            "Domain" => to.Kind is BuildingBlockKind { Layer: "Contracts" },
             "Application" => to.Kind is BuildingBlockKind { Layer: "Domain" or "Contracts" },
             "Infrastructure" => to.Kind is BuildingBlockKind { Layer: "Application" },
             "Api" => to.Kind is BuildingBlockKind { Layer: "Application" } or SharedKind { Name: "Contracts" },

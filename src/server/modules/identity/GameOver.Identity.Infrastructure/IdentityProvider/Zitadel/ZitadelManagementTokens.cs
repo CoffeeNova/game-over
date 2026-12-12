@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
-using GameOver.BuildingBlocks.Domain.Errors;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel.Models;

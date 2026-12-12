@@ -78,6 +78,7 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Devices.Contracts", "GameOver.BuildingBlocks.Domain")]
     [TestCase("GameOver.Devices.Api", "GameOver.BuildingBlocks.Infrastructure")]
     [TestCase("GameOver.BuildingBlocks.Domain", "GameOver.BuildingBlocks.Application")]
+    [TestCase("GameOver.BuildingBlocks.Contracts", "GameOver.BuildingBlocks.Domain")]
     [TestCase("GameOver.BuildingBlocks.Application", "GameOver.Devices.Contracts")]
     [TestCase("GameOver.Shared.Policy", "GameOver.Windows.Contracts")]
     [TestCase("GameOver.Shared.Policy", "GameOver.Web.Panel")]
@@ -126,6 +127,7 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Windows.Infrastructure", "GameOver.Windows.Domain")]
     [TestCase("GameOver.Windows.Application", "GameOver.Shared.Policy")]
     [TestCase("GameOver.Host", "GameOver.Devices.Api")]
+    [TestCase("GameOver.Devices.Domain", "GameOver.BuildingBlocks.Contracts")]
     public void DisallowedReferences_ReturnsNone_WhenAllowedReferenceIsPlanted(string from, string to)
     {
         // Arrange
