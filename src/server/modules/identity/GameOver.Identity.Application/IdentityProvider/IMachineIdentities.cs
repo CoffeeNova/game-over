@@ -8,7 +8,6 @@ public interface IMachineIdentities
 {
     Task<MachineUser?> FindMachineUser(Guid deviceId, CancellationToken cancellationToken);
 
-    // Creates the machine user with the family already set; returns its subject.
     Task<string> CreateMachineUser(Guid deviceId, Guid familyId, CancellationToken cancellationToken);
 
     Task SetFamily(string subject, Guid familyId, CancellationToken cancellationToken);

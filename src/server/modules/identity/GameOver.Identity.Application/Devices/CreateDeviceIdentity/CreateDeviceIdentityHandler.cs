@@ -80,7 +80,7 @@ public sealed class CreateDeviceIdentityHandler
             return new ConflictError();
 
         var signIn = await _provider.GetSignIn(cancellationToken);
-        return DeviceIdentityMapping.ToModel(identity, signIn);
+        return DeviceIdentityMapper.ToModel(identity, signIn.TokenEndpoint, signIn.AssertionAudience, signIn.Scopes);
     }
 
     private async Task<CreateDeviceIdentityResult> Create(
@@ -100,7 +100,7 @@ public sealed class CreateDeviceIdentityHandler
         var identity = DeviceIdentity.Create(command.DeviceId, command.FamilyId, publicKey, account, Now);
         _identities.Add(identity);
         _logger.LogInformation("Creating device identity {DeviceId}.", identity.Id);
-        return DeviceIdentityMapping.ToModel(identity, signIn);
+        return DeviceIdentityMapper.ToModel(identity, signIn.TokenEndpoint, signIn.AssertionAudience, signIn.Scopes);
     }
 
     private DateTimeOffset Now => _time.GetUtcNow();

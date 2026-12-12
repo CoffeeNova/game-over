@@ -94,7 +94,7 @@ internal sealed class ZitadelClient : IZitadelClient
         }
     }
 
-    public async Task<bool> Create(CreateUserRequest request, CancellationToken cancellationToken)
+    public async Task<bool> CreateUser(CreateUserRequest request, CancellationToken cancellationToken)
     {
         var apiRequest = await Request(HttpMethod.Post, "/v2/users/new", "zitadel.users.create", cancellationToken);
         apiRequest = apiRequest with
@@ -105,7 +105,7 @@ internal sealed class ZitadelClient : IZitadelClient
         return await _api.Send(apiRequest, cancellationToken) != HttpStatusCode.Conflict;
     }
 
-    public async Task SetMetadata(string userId, SetMetadataRequest request, CancellationToken cancellationToken)
+    public async Task SetUserMetadata(string userId, SetMetadataRequest request, CancellationToken cancellationToken)
     {
         var path = $"/v2/users/{ZitadelPaths.Segment(userId)}/metadata";
         var apiRequest = await Request(HttpMethod.Post, path, "zitadel.users.metadata.set", cancellationToken);
@@ -117,7 +117,7 @@ internal sealed class ZitadelClient : IZitadelClient
         await _api.Send(apiRequest, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<string>> ListKeyIds(string userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> ListUserKeyIds(string userId, CancellationToken cancellationToken)
     {
         var body = new KeySearchRequest([new KeyFilter(new IdFilter(userId))]);
         var request = await Request(HttpMethod.Post, "/v2/users/keys/search", "zitadel.keys.search", cancellationToken);
@@ -130,14 +130,14 @@ internal sealed class ZitadelClient : IZitadelClient
         return [.. (response.Result ?? []).Select(key => key.Id ?? throw _api.InvalidResponse(request, NoId))];
     }
 
-    public async Task RemoveKey(string userId, string keyId, CancellationToken cancellationToken)
+    public async Task RemoveUserKey(string userId, string keyId, CancellationToken cancellationToken)
     {
         var path = $"/v2/users/{ZitadelPaths.Segment(userId)}/keys/{ZitadelPaths.Segment(keyId)}";
         var request = await Request(HttpMethod.Delete, path, "zitadel.keys.remove", cancellationToken);
         await _api.Send(request with { AcceptedStatuses = [HttpStatusCode.NotFound] }, cancellationToken);
     }
 
-    public async Task<string> AddKey(string userId, AddKeyRequest request, CancellationToken cancellationToken)
+    public async Task<string> AddUserKey(string userId, AddKeyRequest request, CancellationToken cancellationToken)
     {
         var path = $"/v2/users/{ZitadelPaths.Segment(userId)}/keys";
         var apiRequest = await Request(HttpMethod.Post, path, "zitadel.keys.add", cancellationToken);
@@ -146,7 +146,7 @@ internal sealed class ZitadelClient : IZitadelClient
         return response.KeyId ?? throw _api.InvalidResponse(apiRequest, NoId);
     }
 
-    public async Task<bool> Deactivate(string userId, CancellationToken cancellationToken)
+    public async Task<bool> DeactivateUser(string userId, CancellationToken cancellationToken)
     {
         var path = $"/v2/users/{ZitadelPaths.Segment(userId)}/deactivate";
         var request = await Request(HttpMethod.Post, path, "zitadel.users.deactivate", cancellationToken);

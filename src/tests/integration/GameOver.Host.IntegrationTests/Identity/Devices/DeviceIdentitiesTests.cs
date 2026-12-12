@@ -138,8 +138,8 @@ public sealed class DeviceIdentitiesTests
         // Assert
         result.Value.ShouldBeOfType<DeviceIdentityDeactivated>();
         _provider.Users[_deviceId].IsActive.ShouldBeFalse();
-        var storedRow = await Row();
-        var row = storedRow!;
+        var row = await Row();
+        row.ShouldNotBeNull();
         row[5].ShouldBe("Deactivated");
         row[6].ShouldBe(true);
         var found = await Call(identities => identities.Find(_deviceId, Cancellation));

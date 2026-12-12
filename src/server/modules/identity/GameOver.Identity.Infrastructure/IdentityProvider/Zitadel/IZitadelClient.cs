@@ -16,16 +16,16 @@ internal interface IZitadelClient
     Task<UserItem?> GetUser(string userId, CancellationToken cancellationToken);
 
     // False when a user with this ID already exists.
-    Task<bool> Create(CreateUserRequest request, CancellationToken cancellationToken);
+    Task<bool> CreateUser(CreateUserRequest request, CancellationToken cancellationToken);
 
-    Task SetMetadata(string userId, SetMetadataRequest request, CancellationToken cancellationToken);
+    Task SetUserMetadata(string userId, SetMetadataRequest request, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<string>> ListKeyIds(string userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> ListUserKeyIds(string userId, CancellationToken cancellationToken);
 
-    Task RemoveKey(string userId, string keyId, CancellationToken cancellationToken);
+    Task RemoveUserKey(string userId, string keyId, CancellationToken cancellationToken);
 
-    Task<string> AddKey(string userId, AddKeyRequest request, CancellationToken cancellationToken);
+    Task<string> AddUserKey(string userId, AddKeyRequest request, CancellationToken cancellationToken);
 
     // True also for a user that does not exist. False when Zitadel answered bad request, as for an inactive user.
-    Task<bool> Deactivate(string userId, CancellationToken cancellationToken);
+    Task<bool> DeactivateUser(string userId, CancellationToken cancellationToken);
 }

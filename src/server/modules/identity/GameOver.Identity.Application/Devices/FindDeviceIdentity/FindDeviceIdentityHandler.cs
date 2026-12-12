@@ -29,6 +29,6 @@ public sealed class FindDeviceIdentityHandler : IQueryHandler<FindDeviceIdentity
             return new NotFoundError();
 
         var signIn = await _provider.GetSignIn(cancellationToken);
-        return DeviceIdentityMapping.ToModel(identity, signIn);
+        return DeviceIdentityMapper.ToModel(identity, signIn.TokenEndpoint, signIn.AssertionAudience, signIn.Scopes);
     }
 }
