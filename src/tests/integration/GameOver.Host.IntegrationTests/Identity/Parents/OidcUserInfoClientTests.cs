@@ -33,7 +33,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_ReadsSubjectAndFlag_WhenProviderAnswers()
+    public async Task GetUserInfo_ReadsSubjectAndFlag_WhenProviderAnswers()
     {
         // Arrange
         _handler.Verified = true;
@@ -47,7 +47,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_ReturnsNullFlag_WhenClaimIsAbsent()
+    public async Task GetUserInfo_ReturnsNullFlag_WhenClaimIsAbsent()
     {
         // Arrange
         _handler.Verified = null;
@@ -60,7 +60,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_ReturnsNullFlag_WhenClaimIsNotBoolean()
+    public async Task GetUserInfo_ReturnsNullFlag_WhenClaimIsNotBoolean()
     {
         // Arrange
         _handler.VerifiedText = "true";
@@ -74,7 +74,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_CallsProviderOnce_WhenSameTokenIsUsedTwice()
+    public async Task GetUserInfo_CallsProviderOnce_WhenSameTokenIsUsedTwice()
     {
         // Arrange
         await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
@@ -87,7 +87,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_CallsProviderOnce_WhenSameTokenIsUsedConcurrently()
+    public async Task GetUserInfo_CallsProviderOnce_WhenSameTokenIsUsedConcurrently()
     {
         // Arrange
         _handler.BlockUserInfo();
@@ -104,7 +104,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_CallsAgain_WhenTokenDiffers()
+    public async Task GetUserInfo_CallsAgain_WhenTokenDiffers()
     {
         // Arrange
         await _client.GetUserInfo(_token, _expiresAt, CancellationToken.None);
@@ -118,7 +118,7 @@ public sealed class OidcUserInfoClientTests
 
     [TestCase(HttpStatusCode.Unauthorized)]
     [TestCase(HttpStatusCode.InternalServerError)]
-    public async Task Get_Throws_WhenProviderAnswersError(HttpStatusCode status)
+    public async Task GetUserInfo_Throws_WhenProviderAnswersError(HttpStatusCode status)
     {
         // Arrange
         _handler.UserInfoStatus = status;
@@ -134,7 +134,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_RetriesWithoutDelay_WhenProviderAnswersServerError()
+    public async Task GetUserInfo_RetriesWithoutDelay_WhenProviderAnswersServerError()
     {
         // Arrange
         _handler.UserInfoStatus = HttpStatusCode.InternalServerError;
@@ -151,7 +151,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_Throws_WhenSubjectIsMissing()
+    public async Task GetUserInfo_Throws_WhenSubjectIsMissing()
     {
         // Arrange
         _handler.OmitSubject = true;
@@ -166,7 +166,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_ThrowsWithoutSending_WhenUserInfoUsesHttpAndInsecureHttpIsNotAllowed()
+    public async Task GetUserInfo_ThrowsWithoutSending_WhenUserInfoUsesHttpAndInsecureHttpIsNotAllowed()
     {
         // Arrange
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
@@ -185,7 +185,7 @@ public sealed class OidcUserInfoClientTests
     }
 
     [Test]
-    public async Task Get_SendsRequest_WhenUserInfoUsesHttpAndInsecureHttpIsAllowed()
+    public async Task GetUserInfo_SendsRequest_WhenUserInfoUsesHttpAndInsecureHttpIsAllowed()
     {
         // Arrange
         _handler.UserInfoEndpoint = "http://issuer.test/userinfo";
