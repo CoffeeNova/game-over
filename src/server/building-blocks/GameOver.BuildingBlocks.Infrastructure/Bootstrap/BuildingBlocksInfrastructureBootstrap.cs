@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Bootstrap;
@@ -35,6 +36,15 @@ public static class BuildingBlocksInfrastructureBootstrap
                 options.Retry.ShouldHandle = ApiRetryPolicy.ShouldRetry;
                 configureResilience?.Invoke(options);
             });
+            // The response body is buffered after the resilience pipeline returns, so only HttpClient.Timeout bounds a
+            // body that stalls after the headers.
+            builder.ConfigureHttpClient(
+                (serviceProvider, client) =>
+                    client.Timeout = serviceProvider
+                        .GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+                        .Get($"{name}-standard")
+                        .TotalRequestTimeout.Timeout
+            );
             services.AddKeyedSingleton(name, (serviceProvider, _) =>
                 new ApiClient(serviceProvider.GetRequiredService<IHttpClientFactory>(), name)
             );

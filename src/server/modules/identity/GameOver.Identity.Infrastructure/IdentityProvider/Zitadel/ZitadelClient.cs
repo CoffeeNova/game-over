@@ -65,6 +65,7 @@ internal sealed class ZitadelClient
             Operation = "zitadel.sessions.delete",
             BearerToken = await _tokens.Get(cancellationToken),
             Content = ApiContent.EmptyJsonObject,
+            AcceptedStatuses = [HttpStatusCode.NotFound],
         };
         await _api.Send(request, cancellationToken);
     }

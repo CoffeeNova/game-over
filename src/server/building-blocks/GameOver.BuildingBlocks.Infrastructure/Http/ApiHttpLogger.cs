@@ -41,6 +41,24 @@ internal sealed class ApiHttpLogger : IHttpClientLogger
             LogRejected(request, response, elapsed);
     }
 
+    public void LogRequestFailed(
+        object? context,
+        HttpRequestMessage request,
+        HttpResponseMessage? response,
+        Exception exception,
+        TimeSpan elapsed
+    )
+    {
+        _logger.LogWarning(
+            exception,
+            "Outbound {Method} {Operation} to {Host} failed after {ElapsedMilliseconds} ms.",
+            request.Method.Method,
+            Operation(request),
+            request.RequestUri?.Host,
+            elapsed.TotalMilliseconds
+        );
+    }
+
     private void LogCompleted(HttpRequestMessage request, HttpResponseMessage response, TimeSpan elapsed) =>
         _logger.LogInformation(
             "Outbound {Method} {Operation} to {Host} returned {StatusCode} in {ElapsedMilliseconds} ms.",
@@ -60,24 +78,6 @@ internal sealed class ApiHttpLogger : IHttpClientLogger
             (int)response.StatusCode,
             elapsed.TotalMilliseconds
         );
-
-    public void LogRequestFailed(
-        object? context,
-        HttpRequestMessage request,
-        HttpResponseMessage? response,
-        Exception exception,
-        TimeSpan elapsed
-    )
-    {
-        _logger.LogWarning(
-            exception,
-            "Outbound {Method} {Operation} to {Host} failed after {ElapsedMilliseconds} ms.",
-            request.Method.Method,
-            Operation(request),
-            request.RequestUri?.Host,
-            elapsed.TotalMilliseconds
-        );
-    }
 
     private static string? Operation(HttpRequestMessage request) =>
         request.Options.TryGetValue(ApiRequestOptions.Operation, out var operation)

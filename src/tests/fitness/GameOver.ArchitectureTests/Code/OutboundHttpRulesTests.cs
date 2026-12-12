@@ -24,6 +24,10 @@ public sealed class OutboundHttpRulesTests
         // Assert
         violations
             .Select(violation => violation.Project)
-            .ShouldBe([$"{FixtureArchitecture.Root}.Shop.Infrastructure.Payments.ShopHttpLeak"]);
+            .Order(StringComparer.Ordinal)
+            .ShouldBe([
+                $"{FixtureArchitecture.Root}.Shop.Infrastructure.Payments.ShopHttpClientLeak",
+                $"{FixtureArchitecture.Root}.Shop.Infrastructure.Payments.ShopHttpLeak",
+            ]);
     }
 }

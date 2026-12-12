@@ -231,6 +231,21 @@ public sealed class ZitadelAccountsTests
     }
 
     [Test]
+    public async Task EndSessions_Succeeds_WhenSessionIsAlreadyGone()
+    {
+        // Arrange
+        _handler.DeleteSessionStatus = HttpStatusCode.NotFound;
+        _handler.SessionBatches.Enqueue([Guid.NewGuid().ToString()]);
+        _handler.SessionBatches.Enqueue([]);
+
+        // Act
+        await _accounts.EndSessions(new ProviderAccount(Authority, _subject), Cancellation);
+
+        // Assert
+        _handler.Requests.Count(item => item.Method == HttpMethod.Delete).ShouldBe(1);
+    }
+
+    [Test]
     public async Task EndSessions_Succeeds_WhenTenthBatchWasLast()
     {
         // Arrange
@@ -463,6 +478,8 @@ public sealed class ZitadelAccountsTests
 
         public HttpStatusCode DeleteUserStatus { get; set; } = HttpStatusCode.OK;
 
+        public HttpStatusCode DeleteSessionStatus { get; set; } = HttpStatusCode.OK;
+
         public bool OmitEmptySessions { get; set; }
 
         public bool SessionWithoutId { get; set; }
@@ -490,7 +507,7 @@ public sealed class ZitadelAccountsTests
             if (path.StartsWith("/v2/users/", StringComparison.Ordinal))
                 return new HttpResponseMessage(DeleteUserStatus);
             if (path.StartsWith("/v2/sessions/", StringComparison.Ordinal))
-                return new HttpResponseMessage(HttpStatusCode.OK);
+                return new HttpResponseMessage(DeleteSessionStatus);
             throw new InvalidOperationException("Unexpected management request.");
         }
 

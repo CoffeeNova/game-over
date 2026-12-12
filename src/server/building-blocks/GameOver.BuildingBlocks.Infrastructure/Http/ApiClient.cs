@@ -87,6 +87,8 @@ public sealed class ApiClient
         CancellationToken cancellationToken
     )
     {
+        // HttpRequestException is not caught here: the body is already buffered inside SendAsync (ResponseContentRead),
+        // so mid-body network errors are mapped in SendMessage.
         try
         {
             var body = await response.Content.ReadFromJsonAsync(responseType, cancellationToken);

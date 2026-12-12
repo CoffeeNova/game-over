@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Conditions;
 using GameOver.ArchitectureTests.Graph;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -96,8 +98,32 @@ public static partial class CodeRules
             .NotDependOnAnyTypesThat()
             .HaveFullNameMatching(@"^System\.Net\.Http\.Http(Request|Response)Message$")
             .WithoutRequiringPositiveResults();
-        return [.. Evaluate(rule, architecture)];
+        var clientCalls = Types()
+            .That()
+            .ResideInNamespaceMatching(moduleCode)
+            .And()
+            .FollowCustomPredicate(type => !IsDelegatingHandler(type), "are not DelegatingHandlers")
+            .Should()
+            .FollowCustomCondition(
+                type => new ConditionResult(
+                    type,
+                    !CallsHttpClientMember(type),
+                    "calls HttpClient or HttpMessageInvoker"
+                ),
+                "not call HttpClient or HttpMessageInvoker members"
+            )
+            .WithoutRequiringPositiveResults();
+        return [.. Evaluate(rule, architecture), .. Evaluate(clientCalls, architecture)];
     }
+
+    private static bool CallsHttpClientMember(IType type) =>
+        type
+            .Members.SelectMany(member => member.GetMethodCallDependencies())
+            .Any(call =>
+                call.TargetMember.DeclaringType.FullName
+                    is "System.Net.Http.HttpClient"
+                        or "System.Net.Http.HttpMessageInvoker"
+            );
 
     private static bool IsDelegatingHandler(IType type)
     {
