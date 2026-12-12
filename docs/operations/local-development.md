@@ -143,7 +143,7 @@ Parents and devices sign in with Zitadel ([ADR-0024](../architecture/decisions/0
 
 From `src/`, with Docker running:
 
-1. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored; it is not overwritten when it exists.
+1. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init` creates `deploy/compose/.env` with a random masterkey (`ZITADEL_MASTERKEY`), console admin password (`ZITADEL_ADMIN_PASSWORD`), and Login V2 cookie secret (`ZITADEL_LOGIN_COOKIE_SECRET`). The file is git-ignored. `init` only adds the settings that are missing and never changes a line that exists, so run it again after an update that needs a new setting. It refuses to generate a masterkey or admin password while the Docker volume `gameover-dev_zitadel-bootstrap` exists, because Zitadel already ran and a new value does not fit its data: see [When .env is lost](#when-env-is-lost).
 2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
 3. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
 4. `apply` also writes the API's audience, parent client ID, and service account key into `deploy/compose/.env` (`IDENTITY_PROVIDER_AUDIENCE`, `IDENTITY_PROVIDER_PARENT_CLIENT_ID`, `IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY`) for the compose `api` service. Recreate it afterwards: `docker compose -f ../deploy/compose/docker-compose.dev.yml --profile api up -d --build api`. Without these entries the service starts with placeholders and rejects parent tokens.
@@ -184,8 +184,25 @@ The API reads its keys; the panel host binds its keys in E09-F11-S01.
 ### Troubleshooting
 
 - `required variable ZITADEL_MASTERKEY is missing a value`: run the `init` step.
-- Never change `ZITADEL_MASTERKEY` while Zitadel's data exists: Zitadel cannot read its encrypted secrets with another key. If `.env` was lost, run `down -v` and set up again; that also deletes the application data.
+- Never change `ZITADEL_MASTERKEY` while Zitadel's data exists: Zitadel cannot read its encrypted secrets with another key. The symptom is `zitadel-login` exiting with `Errors.Token.Invalid (AUTH-7fs1e)` in its logs, because the token files in the Docker volumes were encrypted with the old key. See [When .env is lost](#when-env-is-lost).
+- Removing containers (in Docker Desktop or with `docker rm`) does not remove volumes: the database and the token files stay, and so do their old keys.
 - `apply` fails with `docker exited with 1`: the stack is not running, or it was started from another directory with another project name.
+
+### When .env is lost
+
+Restore the old file if you have it. Otherwise the Zitadel data has to go, because no new masterkey fits it. This deletes the application database, the Zitadel users, and the token volumes. `docker compose` needs the three variables even for `down`, so give them dummy values for that one command (bash, then PowerShell):
+
+```bash
+ZITADEL_MASTERKEY=x ZITADEL_ADMIN_PASSWORD=x ZITADEL_LOGIN_COOKIE_SECRET=x docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v
+```
+
+```powershell
+$env:ZITADEL_MASTERKEY = "x"; $env:ZITADEL_ADMIN_PASSWORD = "x"; $env:ZITADEL_LOGIN_COOKIE_SECRET = "x"
+docker compose -f deploy/compose/docker-compose.dev.yml --profile api down -v
+Remove-Item Env:ZITADEL_MASTERKEY, Env:ZITADEL_ADMIN_PASSWORD, Env:ZITADEL_LOGIN_COOKIE_SECRET
+```
+
+Then run `init`, start the stack, and run `apply` as in [Set up](#set-up). Deploying new code never needs this: `up -d --wait --build` keeps the volumes.
 
 ## Local secrets
 
