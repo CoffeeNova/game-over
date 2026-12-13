@@ -52,13 +52,13 @@ Never weaken architecture tests, the inspection gate, or rule severities to make
 
 ## 4. Fix
 
-Apply the fixes. Add or update tests for security-sensitive changes, including negative and cross-family cases. Format changed C# files with CSharpier. Before finishing, run the checks that match the touched code from `AGENTS.md` (the affected test solution, the architecture tests, and the inspection gate `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj` from `src/`) and read their output. Do not commit or push unless the owner asked or you work in a dedicated worktree.
+Apply the fixes. Add or update tests for security-sensitive changes, including negative and cross-family cases. Format changed C# files with CSharpier. Before finishing, run the checks that match the touched code from `AGENTS.md` (the affected test solution, the architecture tests, and the inspection gate `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj` from `src/`) and read their output. Commit the fixes yourself: invoking this skill is the owner's request to commit. Use the commit message format from the user-level instructions (subject `<type>: <headline>`, past-tense bullets), one commit per logical fix or one for the whole round if the fixes are small. Do not push.
 
 ## 5. Reply and resolve
 
 Reply to every comment, in English, without em-dashes and without any `<!-- ai-review ... -->` marker (markers are for reviews and drive recurrence counts).
 
-- **Fixed:** say what changed in one or two sentences, and the commit SHA if you committed.
+- **Fixed:** say what changed in one or two sentences, and the commit SHA. Say nothing about branches, worktrees, or the working tree: readers of the PR do not care where the change was made.
 - **Disagree:** the argument from step 3, and what would change your mind.
 - **Answered:** the answer.
 
@@ -70,7 +70,7 @@ gh api 'repos/{owner}/{repo}/pulls/<n>/comments/<commentId>/replies' --method PO
 
 Use a body file (`-F body=@<file>`) for multiline text, written to the session scratch directory.
 
-Resolve a thread only after you replied and the point is dealt with: the fix is in the working tree (or pushed), or the reviewer has no open question left. Do not resolve a thread you disagreed on or asked a question in; leave it for the reviewer.
+Resolve a thread only after you replied and the point is dealt with: the fix is committed, or the reviewer has no open question left. Do not resolve a thread you disagreed on or asked a question in; leave it for the reviewer.
 
 ```
 gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<threadId>
@@ -78,4 +78,4 @@ gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$
 
 ## 6. Report
 
-End with a table of every comment: `path:line`, outcome (fixed, argued, answered, asked), thread state (resolved, open), plus the checks you ran and their results, and anything uncommitted or unpushed. Rule gaps from the review body are proposals for the owner: list them as pending and do not edit `.agents/` or ADRs unless the owner asks.
+End with a table of every comment: `path:line`, outcome (fixed, argued, answered, asked), thread state (resolved, open), plus the checks you ran and their results, and the commits made (not pushed). Rule gaps from the review body are proposals for the owner: list them as pending and do not edit `.agents/` or ADRs unless the owner asks.
