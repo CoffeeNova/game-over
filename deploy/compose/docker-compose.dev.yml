@@ -211,6 +211,9 @@ services:
   identity-proxy:
     image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
     user: "65532:65532"
+    # The image entrypoint first runs `traefik traefik --help`, which takes minutes under the 64m memory limit
+    # (5 s at 1g) and leaves the container without a listener. Starting the binary directly skips that probe.
+    entrypoint: ["traefik"]
     command:
       - --entryPoints.web.address=:8080
       - --entryPoints.traefik.address=:8081
@@ -230,7 +233,8 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *slow-healthcheck
-      test: ["CMD", "traefik", "healthcheck", "--ping", "--entryPoints.traefik.address=:8081"]
+      # Not `traefik healthcheck`: starting the binary again takes minutes under the 64m memory limit.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/ping"]
     deploy:
       resources:
         limits:
