@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
@@ -11,6 +12,7 @@ internal sealed class TestIssuer : IDisposable
     public const string Authority = "https://issuer.test";
     public const string Audience = "gameover-api-test";
     public const string ParentClientId = "web-panel-test";
+    public const string MetadataClaim = "urn:zitadel:iam:user:metadata";
 
     private readonly RSA _key = RSA.Create(2048);
     private readonly RSA _otherKey = RSA.Create(2048);
@@ -46,6 +48,34 @@ internal sealed class TestIssuer : IDisposable
         return token;
     }
 
+    // The access token Zitadel v4.22.0 issues to a PC through the JWT profile grant, as recorded on 2026-12-13.
+    public string IssueDevice(string subject, Guid familyId, Action<TokenShape>? configure = null)
+    {
+        var shape = new TokenShape { AuthorizedParty = null, ClientId = subject };
+        shape.Claims[MetadataClaim] = Metadata(familyId);
+        configure?.Invoke(shape);
+        return MakeToken(subject, shape);
+    }
+
+    // The ID token of the same grant: azp, a second audience, at_hash, auth_time, and a lifetime of 0 seconds.
+    public string IssueDeviceIdToken(string subject, Guid familyId)
+    {
+        var shape = new TokenShape
+        {
+            AuthorizedParty = subject,
+            ClientId = subject,
+            ExpiresAt = DateTimeOffset.UtcNow,
+        };
+        shape.ExtraAudiences.Add(subject);
+        shape.Claims["at_hash"] = "recorded-hash";
+        shape.Claims["auth_time"] = EpochTime.GetIntDate(DateTime.UtcNow.AddMinutes(-2));
+        shape.Claims[MetadataClaim] = Metadata(familyId);
+        return MakeToken(subject, shape);
+    }
+
+    public static Dictionary<string, string> Metadata(Guid familyId) =>
+        new() { ["family_id"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(familyId.ToString("D"))) };
+
     public void Dispose()
     {
         Handler.Dispose();
@@ -59,7 +89,7 @@ internal sealed class TestIssuer : IDisposable
         {
             ["iss"] = shape.Issuer,
             ["sub"] = subject,
-            ["aud"] = shape.Audience,
+            ["aud"] = Audiences(shape),
             ["exp"] = EpochTime.GetIntDate(shape.ExpiresAt.UtcDateTime),
             ["nbf"] = EpochTime.GetIntDate(shape.NotBefore.UtcDateTime),
             ["iat"] = EpochTime.GetIntDate(DateTime.UtcNow.AddMinutes(-2)),
@@ -74,6 +104,14 @@ internal sealed class TestIssuer : IDisposable
         JwtHeader header = [with(Credentials(shape.Signing))];
         var token = new JwtSecurityToken(header, payload);
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static object Audiences(TokenShape shape)
+    {
+        if (shape.ExtraAudiences.Count == 0)
+            return shape.Audience;
+        List<string> audiences = [shape.Audience, .. shape.ExtraAudiences];
+        return audiences;
     }
 
     private SigningCredentials? Credentials(TokenSigning signing) =>
@@ -173,6 +211,8 @@ internal sealed class TokenShape
     public string Issuer { get; set; } = TestIssuer.Authority;
 
     public string Audience { get; set; } = TestIssuer.Audience;
+
+    public List<string> ExtraAudiences { get; } = [];
 
     public string? AuthorizedParty { get; set; } = TestIssuer.ParentClientId;
 

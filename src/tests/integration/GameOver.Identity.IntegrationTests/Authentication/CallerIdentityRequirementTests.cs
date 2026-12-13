@@ -61,6 +61,30 @@ public sealed class CallerIdentityRequirementTests
         result.Succeeded.ShouldBeFalse();
     }
 
+    [Test]
+    public async Task Handle_Fails_WhenOnlyOneOfTwoCombinedCallerIdentitiesExists()
+    {
+        // Arrange
+        var principal = Principal("GameOver.Parent");
+        var services = new ServiceCollection().AddLogging();
+        services.AddAuthorization(options =>
+            options.AddPolicy(PolicyName, policy =>
+                policy.AddRequirements(
+                    new CallerIdentityRequirement("GameOver.Parent"),
+                    new CallerIdentityRequirement("GameOver.Device")
+                )
+            )
+        );
+        await using var provider = services.BuildServiceProvider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+
+        // Act
+        var result = await authorization.AuthorizeAsync(principal, PolicyName);
+
+        // Assert
+        result.Succeeded.ShouldBeFalse();
+    }
+
     private static ClaimsPrincipal Principal(string identityType) => new(new ClaimsIdentity([], identityType));
 
     private static async Task<AuthorizationResult> Authorize(ClaimsPrincipal principal, string identityType)
