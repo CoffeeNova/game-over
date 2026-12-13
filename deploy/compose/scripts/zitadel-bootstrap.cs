@@ -24,6 +24,9 @@ internal static class Target
 {
     public const string ZitadelUrl = "http://localhost:8080";
     public const string PanelHostUrl = "http://localhost:5090";
+
+    // Bruno's default System Browser callback: its hosted page forwards the code to the Bruno app (PKCE protects the code).
+    public const string BrunoCallbackUrl = "https://oauth.usebruno.com/callback";
     public const string ProjectName = "GameOver";
     public const string WebPanelName = "web-panel";
     public const string ApiServiceAccount = "gameover-api";
@@ -475,7 +478,7 @@ internal static class WebPanel
     private static JsonObject Desired =>
         new()
         {
-            ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc"]),
+            ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc", Target.BrunoCallbackUrl]),
             ["postLogoutRedirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signout-callback-oidc"]),
             ["responseTypes"] = Json.Array(["OIDC_RESPONSE_TYPE_CODE"]),
             ["grantTypes"] = Json.Array(["OIDC_GRANT_TYPE_AUTHORIZATION_CODE", "OIDC_GRANT_TYPE_REFRESH_TOKEN"]),
