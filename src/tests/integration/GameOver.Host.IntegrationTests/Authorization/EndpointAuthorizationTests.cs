@@ -1,5 +1,6 @@
 using GameOver.Identity.Contracts.Devices;
 using GameOver.Identity.Contracts.Parents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,8 @@ public sealed class EndpointAuthorizationTests
     private const string NoPolicyPath = "/planted/no-policy";
     private const string BothPath = "/planted/both";
     private const string AnonymousPath = "/planted/anonymous";
+    private const string BuiltPolicyPath = "/planted/built-policy";
+    private const string FallbackPattern = "{**path:file}";
 
     [Test]
     public void Violations_ReturnsNone_WhenProductionHostIsBuilt()
@@ -32,7 +35,7 @@ public sealed class EndpointAuthorizationTests
     public void Violations_ReportsBoth_WhenPlantedEndpointsAreMapped()
     {
         // Arrange
-        using var factory = PlantedFactory();
+        using var factory = PlantedFactory(MapPlanted);
         using var client = factory.CreateClient();
 
         // Act
@@ -50,40 +53,87 @@ public sealed class EndpointAuthorizationTests
     public void Violations_AllowsAnonymous_WhenEndpointAllowsAnonymous()
     {
         // Arrange
-        using var factory = PlantedFactory();
+        using var factory = PlantedFactory(MapPlanted);
         using var client = factory.CreateClient();
-        var endpoints = Endpoints(factory).Where(endpoint => endpoint.DisplayName?.Contains(AnonymousPath) == true);
+        var endpoints = Endpoints(factory)
+            .Where(endpoint => endpoint.DisplayName?.Contains(AnonymousPath) == true)
+            .ToList();
 
         // Act
         var violations = EndpointAuthorization.Violations(endpoints);
 
         // Assert
+        endpoints.Count.ShouldBe(1);
         violations.ShouldBeEmpty();
     }
 
-    private static GameOverFactory PlantedFactory() =>
-        new(PostgresFixture.ConnectionString, services => services.AddTransient<IStartupFilter, PlantedFilter>());
+    [Test]
+    public void Violations_ReportsNoPolicy_WhenAppMapsTheStaticAssetFallbackPattern()
+    {
+        // Arrange
+        using var factory = PlantedFactory(endpoints => endpoints.MapFallback(FallbackPattern, () => "x"));
+        using var client = factory.CreateClient();
+
+        // Act
+        var violations = EndpointAuthorization.Violations(Endpoints(factory));
+
+        // Assert
+        violations.Count.ShouldBe(1);
+        violations.Single().ShouldEndWith(": no policy");
+    }
+
+    [Test]
+    public void Violations_ReportsBoth_WhenBuiltPolicyHasParentAndDeviceSchemes()
+    {
+        // Arrange
+        var policy = new AuthorizationPolicyBuilder(ParentPolicies.Scheme, DevicePolicies.Scheme)
+            .RequireAuthenticatedUser()
+            .Build();
+        using var factory = PlantedFactory(endpoints =>
+            endpoints.MapGet(BuiltPolicyPath, () => "x").RequireAuthorization(policy)
+        );
+        using var client = factory.CreateClient();
+
+        // Act
+        var violations = EndpointAuthorization.Violations(Endpoints(factory));
+
+        // Assert
+        violations.Count.ShouldBe(1);
+        violations.Single().ShouldEndWith(": parent and device");
+    }
+
+    private static GameOverFactory PlantedFactory(Action<IEndpointRouteBuilder> map) =>
+        new(PostgresFixture.ConnectionString, services =>
+            services.AddSingleton<IStartupFilter>(new PlantedFilter(map))
+        );
 
     private static IReadOnlyList<Endpoint> Endpoints(GameOverFactory factory) =>
         [.. factory.Services.GetRequiredService<EndpointDataSource>().Endpoints];
 
+    private static void MapPlanted(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet(NoPolicyPath, () => "x").RequireAuthorization();
+        endpoints
+            .MapGet(BothPath, () => "x")
+            .RequireAuthorization(ParentPolicies.ParentToken, DevicePolicies.DeviceToken);
+        endpoints.MapGet(AnonymousPath, () => "x").AllowAnonymous();
+    }
+
     private sealed class PlantedFilter : IStartupFilter
     {
+        private readonly Action<IEndpointRouteBuilder> _map;
+
+        public PlantedFilter(Action<IEndpointRouteBuilder> map)
+        {
+            _map = map;
+        }
+
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
             app =>
             {
                 next(app);
                 app.UseRouting();
-                app.UseEndpoints(MapPlanted);
+                app.UseEndpoints(_map);
             };
-
-        private static void MapPlanted(IEndpointRouteBuilder endpoints)
-        {
-            endpoints.MapGet(NoPolicyPath, () => "x").RequireAuthorization();
-            endpoints
-                .MapGet(BothPath, () => "x")
-                .RequireAuthorization(ParentPolicies.ParentToken, DevicePolicies.DeviceToken);
-            endpoints.MapGet(AnonymousPath, () => "x").AllowAnonymous();
-        }
     }
 }
