@@ -10,15 +10,14 @@ public static partial class CodeRules
 {
     private const string IgnoreQueryFiltersMethod = "IgnoreQueryFilters(";
     private const string FamilyScopeFullName = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
+    private const string DbContextFullName = "Microsoft.EntityFrameworkCore.DbContext";
+    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Persistence.ModuleDbContext";
 
     private static readonly Regex _optOutMemberName = new(
         @"^(AcrossFamilies(<[^>]*>)?|<AcrossFamilies>b__[0-9_]+)\(",
         RegexOptions.None,
         TimeSpan.FromSeconds(1)
     );
-
-    private const string DbContextFullName = "Microsoft.EntityFrameworkCore.DbContext";
-    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Persistence.ModuleDbContext";
 
     private static readonly Regex _dbContextRegistrationName = new(
         @"^AddDbContext(Pool|Factory)?(<[^>]*>)?\(",
@@ -32,19 +31,12 @@ public static partial class CodeRules
     /// </summary>
     public static IReadOnlyList<Violation> DbContextBaseViolations(Architecture architecture)
     {
-        if (!architecture.Types.Any())
-            throw new InvalidOperationException("The architecture contains no types.");
-
+        RequireTypes(architecture);
         return
         [
             .. architecture
-                .Classes.Where(type => type.FullName != ModuleDbContextFullName)
-                .Select(type => (Type: type, Chain: BaseChain(type)))
-                .Where(item => item.Chain.Contains(DbContextFullName) && !item.Chain.Contains(ModuleDbContextFullName))
-                .Select(item => new Violation(
-                    item.Type.FullName,
-                    "derives from DbContext but not from ModuleDbContext."
-                )),
+                .Classes.Where(type => type.FullName != ModuleDbContextFullName && IsPlainDbContext(type))
+                .Select(type => new Violation(type.FullName, "derives from DbContext but not from ModuleDbContext.")),
         ];
     }
 
@@ -57,71 +49,29 @@ public static partial class CodeRules
         string namespaceRoot
     )
     {
-        var subjects = architecture.Types.ToList();
-        if (subjects.Count == 0)
-            throw new InvalidOperationException("The architecture contains no types.");
-
         var allowed = new Regex(
             $@"^{Regex.Escape(namespaceRoot)}\.BuildingBlocks\.Infrastructure(\..+)?$",
             RegexOptions.None,
             TimeSpan.FromSeconds(1)
         );
-        return
-        [
-            .. subjects
-                .Where(type => !allowed.IsMatch(type.Namespace.FullName))
-                .SelectMany(type =>
-                    type.Members.SelectMany(member => member.GetMethodCallDependencies())
-                        .Where(call => _dbContextRegistrationName.IsMatch(call.TargetMember.Name))
-                        .Select(call => new Violation(
-                            type.FullName.Split('+')[0],
-                            $"calls {call.TargetMember.FullName} outside BuildingBlocks Infrastructure."
-                        ))
-                )
-                .Distinct(),
-        ];
-    }
-
-    private static HashSet<string> BaseChain(Class type)
-    {
-        HashSet<string> chain = [];
-        for (var current = type.BaseClass; current is not null; current = current.BaseClass)
-            chain.Add(current.FullName);
-        return chain;
-    }
-
-    public static IReadOnlyList<Violation> FamilyScopeOptOutViolations(Architecture architecture, string namespaceRoot)
-    {
-        var subjects = architecture.Types.ToList();
-        if (subjects.Count == 0)
-            throw new InvalidOperationException("The architecture contains no types.");
-
-        var allowed = new Regex(
-            $@"^{Regex.Escape(namespaceRoot)}\.(?!(BuildingBlocks|Host|Shared|Web|Windows)\.)[A-Za-z]+\.Infrastructure(\..+)?$",
-            RegexOptions.None,
-            TimeSpan.FromSeconds(1)
+        return CallViolations(
+            architecture,
+            type => !allowed.IsMatch(type.Namespace.FullName),
+            (_, call) => _dbContextRegistrationName.IsMatch(call.TargetMember.Name),
+            " outside BuildingBlocks Infrastructure"
         );
-        return
-        [
-            .. subjects
-                .Where(type => !allowed.IsMatch(type.Namespace.FullName))
-                .SelectMany(type =>
-                    type.Members.SelectMany(member => member.GetMethodCallDependencies())
-                        .Where(IsAcrossFamiliesCall)
-                        .Select(call => new Violation(
-                            type.FullName.Split('+')[0],
-                            $"calls {call.TargetMember.FullName} outside module Infrastructure."
-                        ))
-                )
-                .Distinct(),
-        ];
     }
 
-    private static bool IsAcrossFamiliesCall(MethodCallDependency call) =>
-        IsFamilyScopeOptOutMember(call.TargetMember.DeclaringType.FullName, call.TargetMember.Name);
-
-    private static bool IsFamilyScopeOptOutDefinition(IType type, MethodCallDependency call) =>
-        IsFamilyScopeOptOutMember(type.FullName, call.OriginMember.Name);
+    public static IReadOnlyList<Violation> FamilyScopeOptOutViolations(
+        Architecture architecture,
+        string namespaceRoot
+    ) =>
+        CallViolations(
+            architecture,
+            type => ModuleLayers.LayerOf(type.Namespace.FullName, namespaceRoot) is not { Layer: "Infrastructure" },
+            (_, call) => IsAcrossFamiliesCall(call),
+            " outside module Infrastructure"
+        );
 
     // ArchUnitNET names the method "AcrossFamilies(Microsoft.EntityFrameworkCore.DbSet`1<T>)"; a lambda or closure inside
     // it is "<AcrossFamilies>b__N(...)" in a nested type of FamilyScope.
@@ -133,27 +83,44 @@ public static partial class CodeRules
     /// specification builder extension and both EF Core overloads are matched by name. The only exemption is the opt-out
     /// FamilyScope.AcrossFamilies, matched by full name.
     /// </summary>
-    public static IReadOnlyList<Violation> IgnoreQueryFiltersViolations(Architecture architecture)
-    {
-        var subjects = architecture.Types.ToList();
-        if (subjects.Count == 0)
-            throw new InvalidOperationException("The architecture contains no types.");
+    public static IReadOnlyList<Violation> IgnoreQueryFiltersViolations(Architecture architecture) =>
+        CallViolations(
+            architecture,
+            _ => true,
+            (type, call) =>
+                call.TargetMember.Name.StartsWith(IgnoreQueryFiltersMethod, StringComparison.Ordinal)
+                && !IsFamilyScopeOptOutDefinition(type, call),
+            string.Empty
+        );
 
-        return
+    private static IReadOnlyList<Violation> CallViolations(
+        Architecture architecture,
+        Func<IType, bool> isScanned,
+        Func<IType, MethodCallDependency, bool> isForbidden,
+        string location
+    ) =>
         [
-            .. subjects
+            .. RequireTypes(architecture)
+                .Where(isScanned)
                 .SelectMany(type =>
                     type.Members.SelectMany(member => member.GetMethodCallDependencies())
-                        .Where(call =>
-                            call.TargetMember.Name.StartsWith(IgnoreQueryFiltersMethod, StringComparison.Ordinal)
-                            && !IsFamilyScopeOptOutDefinition(type, call)
-                        )
+                        .Where(call => isForbidden(type, call))
                         .Select(call => new Violation(
                             type.FullName.Split('+')[0],
-                            $"calls {call.TargetMember.FullName}."
+                            $"calls {call.TargetMember.FullName}{location}."
                         ))
                 )
                 .Distinct(),
         ];
-    }
+
+    private static bool IsPlainDbContext(Class type) =>
+        type.BaseClass is { } baseClass
+        && InheritsFrom(baseClass, DbContextFullName)
+        && !InheritsFrom(baseClass, ModuleDbContextFullName);
+
+    private static bool IsAcrossFamiliesCall(MethodCallDependency call) =>
+        IsFamilyScopeOptOutMember(call.TargetMember.DeclaringType.FullName, call.TargetMember.Name);
+
+    private static bool IsFamilyScopeOptOutDefinition(IType type, MethodCallDependency call) =>
+        IsFamilyScopeOptOutMember(type.FullName, call.OriginMember.Name);
 }

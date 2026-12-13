@@ -12,6 +12,7 @@ namespace GameOver.ArchitectureTests.Code;
 public static partial class CodeRules
 {
     private const string AnyLayerOfOtherModule = "(Domain|Application|Infrastructure|Api|Contracts)";
+    private const string NoTypesMessage = "The architecture contains no types.";
 
     public static IReadOnlyList<Violation> LayerDependencyViolations(Architecture architecture, string namespaceRoot)
     {
@@ -31,6 +32,7 @@ public static partial class CodeRules
                 "Application" => Alternatives("Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "Npgsql")
                     + "|"
                     + OtherModules(namespaceRoot, module, "(Domain|Application|Infrastructure|Api)"),
+                "Api" or "Infrastructure" => OtherModules(namespaceRoot, module, AnyLayerOfOtherModule),
                 _ => null,
             };
             if (forbidden is null)
@@ -133,15 +135,24 @@ public static partial class CodeRules
                         or "System.Net.Http.HttpMessageInvoker"
             );
 
-    private static bool IsDelegatingHandler(IType type)
+    private static bool IsDelegatingHandler(IType type) => InheritsFrom(type, "System.Net.Http.DelegatingHandler");
+
+    // Includes the type itself.
+    private static bool InheritsFrom(IType type, string baseFullName)
     {
         for (var current = type as Class; current is not null; current = current.BaseClass)
         {
-            if (current.FullName == "System.Net.Http.DelegatingHandler")
+            if (current.FullName == baseFullName)
                 return true;
         }
 
         return false;
+    }
+
+    private static List<IType> RequireTypes(Architecture architecture)
+    {
+        var types = architecture.Types.ToList();
+        return types.Count > 0 ? types : throw new InvalidOperationException(NoTypesMessage);
     }
 
     private static string Alternatives(params string[] namespaces) =>

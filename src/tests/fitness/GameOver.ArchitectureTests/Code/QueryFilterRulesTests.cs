@@ -7,6 +7,8 @@ public sealed class QueryFilterRulesTests
     private const string Root = FixtureArchitecture.QueryFilterRoot;
 
     private const string OptOutRoot = "GameOver.ArchitectureTests.OptOutFixtures";
+    private const string DbContextRoot = "GameOver.ArchitectureTests.DbContextFixtures";
+    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
 
     private static readonly string[] _brokenFixtures =
     [
@@ -64,8 +66,6 @@ public sealed class QueryFilterRulesTests
         violations.Select(violation => violation.Project).Distinct().Order().ShouldBe(_brokenFixtures.Order());
     }
 
-    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
-
     [TestCase(RealFamilyScope, "AcrossFamilies(Microsoft.EntityFrameworkCore.DbSet`1<T>)", true)]
     [TestCase(RealFamilyScope, "AcrossFamilies<T>(Microsoft.EntityFrameworkCore.DbSet`1<T>)", true)]
     [TestCase(RealFamilyScope + "+<>c", "<AcrossFamilies>b__0_0(T)", true)]
@@ -116,8 +116,6 @@ public sealed class QueryFilterRulesTests
                 $"{OptOutRoot}.Host.Infrastructure.HostInfrastructureOptOutCaller",
             ]);
     }
-
-    private const string DbContextRoot = "GameOver.ArchitectureTests.DbContextFixtures";
 
     [Test]
     public void DbContextBaseViolations_ReturnsNone_WhenRealCodeIsScanned()

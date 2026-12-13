@@ -31,6 +31,15 @@ namespace GameOver.FamilyOwnedFixtures.Domain
     }
 }
 
+// Host is not a module, so its Domain namespace is not checked.
+namespace GameOver.Host.Domain
+{
+    public sealed class HostEntityWithoutMarker
+    {
+        public required Guid FamilyId { get; init; }
+    }
+}
+
 namespace GameOver.FamilyOwnedFixtures.Application
 {
     public sealed class UnmarkedOutsideDomain
