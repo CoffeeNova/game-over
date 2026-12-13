@@ -132,6 +132,12 @@ public sealed class ParentTokenRejectionTests
             case TokenProblem.IdTokenAccessTokenHash:
                 shape.Claims["at_hash"] = "hash-value";
                 break;
+            case TokenProblem.Actor:
+                shape.Claims["act"] = new Dictionary<string, string> { ["sub"] = "someone" };
+                break;
+            case TokenProblem.MayAct:
+                shape.Claims["may_act"] = new Dictionary<string, string> { ["sub"] = "someone" };
+                break;
             case TokenProblem.Missing or TokenProblem.UserInfoSubject:
                 break;
             default:
@@ -155,5 +161,7 @@ public sealed class ParentTokenRejectionTests
         UserInfoSubject,
         IdTokenNonce,
         IdTokenAccessTokenHash,
+        Actor,
+        MayAct,
     }
 }
