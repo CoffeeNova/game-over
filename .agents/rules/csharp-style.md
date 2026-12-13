@@ -60,6 +60,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
 - A helper returns its result instead of filling a collection passed in. When it can fail, return a `union` of the value and the problem (`union TokenValueResult(TokenValue, ValueProblem)`); only the top-level method collects problems.
 - Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement.
+- No Boolean parameters that select behavior (`Refusal(pair: true, deactivate: false)`); use an enum or separate methods.
 - Performance wins over these limits only when the cost of splitting is measurable: do not allocate in a hot loop or add an extra pass over data just to shorten a method.
 
 ## Asynchronous calls
@@ -115,6 +116,8 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
+- A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
+- An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.
 - Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 
 ## Inspections
