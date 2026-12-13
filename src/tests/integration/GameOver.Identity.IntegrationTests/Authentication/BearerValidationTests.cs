@@ -11,7 +11,7 @@ public sealed class BearerValidationTests
     private const string Audience = "aud";
 
     [Test]
-    public async Task TokenIdentity_HasNoCallerIdentityType_WhenTokenIsValidated()
+    public async Task Parameters_LeaveCallerIdentityTypeUnset_WhenTokenIsValidated()
     {
         // Arrange
         using var rsa = RSA.Create(2048);

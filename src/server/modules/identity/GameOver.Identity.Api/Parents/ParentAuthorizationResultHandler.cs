@@ -1,3 +1,4 @@
+using GameOver.Identity.Contracts;
 using GameOver.Identity.Contracts.Parents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
@@ -34,9 +35,7 @@ internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewar
 
     private static bool IsMissingParent(HttpContext context, PolicyAuthorizationResult result) =>
         context.User.Identity?.IsAuthenticated == true
-        && context.User.Identities.Any(identity =>
-            string.Equals(identity.AuthenticationType, ParentClaims.IdentityType, StringComparison.Ordinal)
-        )
+        && context.User.CallerIdentity(ParentClaims.IdentityType) is not null
         && result.Forbidden
         && result
             .AuthorizationFailure?.FailedRequirements.OfType<ClaimsAuthorizationRequirement>()

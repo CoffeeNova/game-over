@@ -1,3 +1,4 @@
+using GameOver.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
 
 namespace GameOver.Identity.Api.Authentication;
@@ -27,7 +28,5 @@ internal sealed class CallerIdentityRequirement
     // Every instance is a handler for every instance in the same evaluation, so the check must use the requirement
     // being handled, not this instance. Otherwise the parent instance would approve the device requirement.
     private static bool HasIdentity(AuthorizationHandlerContext context, CallerIdentityRequirement requirement) =>
-        context.User.Identities.Any(identity =>
-            string.Equals(identity.AuthenticationType, requirement.IdentityType, StringComparison.Ordinal)
-        );
+        context.User.CallerIdentity(requirement.IdentityType) is not null;
 }

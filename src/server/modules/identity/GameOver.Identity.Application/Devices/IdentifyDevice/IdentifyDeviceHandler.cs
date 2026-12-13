@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Contracts.Errors;
+using GameOver.Identity.Application.Devices.Models;
 using GameOver.Identity.Application.Devices.Specifications;
 using GameOver.Identity.Domain.Devices;
 using Mediator;

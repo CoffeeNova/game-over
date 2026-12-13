@@ -14,12 +14,6 @@ public static class ParentPrincipalExtensions
         public string? VerifiedEmail => ParentClaim(principal, ParentClaims.VerifiedEmail);
     }
 
-    // Only the identity our events class adds is trusted: a claim of the same name in the token identity is ignored.
     private static string? ParentClaim(ClaimsPrincipal principal, string type) =>
-        principal
-            .Identities.FirstOrDefault(identity =>
-                string.Equals(identity.AuthenticationType, ParentClaims.IdentityType, StringComparison.Ordinal)
-            )
-            ?.FindFirst(type)
-            ?.Value;
+        principal.CallerIdentity(ParentClaims.IdentityType)?.FindFirst(type)?.Value;
 }

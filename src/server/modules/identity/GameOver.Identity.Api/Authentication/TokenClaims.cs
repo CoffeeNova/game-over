@@ -16,8 +16,7 @@ internal static class TokenClaims
     public const string Actor = "act";
     public const string MayAct = "may_act";
 
-    // Only an ID token carries these. An access token for the parent client never does, so a token that has one
-    // is an ID token presented as an access token.
+    // Only an ID token carries these, so a token that has one is an ID token presented as an access token.
     public static IReadOnlyList<string> IdTokenOnly { get; } = ["nonce", "at_hash", "c_hash"];
 
     extension(ClaimsPrincipal principal)

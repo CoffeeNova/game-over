@@ -12,12 +12,6 @@ public static class DevicePrincipalExtensions
             Guid.TryParse(DeviceClaim(principal, DeviceClaims.FamilyId), out var id) ? id : null;
     }
 
-    // Only the identity our events class adds is trusted: a claim of the same name in the token identity is ignored.
     private static string? DeviceClaim(ClaimsPrincipal principal, string type) =>
-        principal
-            .Identities.FirstOrDefault(identity =>
-                string.Equals(identity.AuthenticationType, DeviceClaims.IdentityType, StringComparison.Ordinal)
-            )
-            ?.FindFirst(type)
-            ?.Value;
+        principal.CallerIdentity(DeviceClaims.IdentityType)?.FindFirst(type)?.Value;
 }

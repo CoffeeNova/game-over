@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Host.IntegrationTests.Migrations;
+using GameOver.Identity.Application.Devices.Models;
 using GameOver.Identity.Application.Devices.Specifications;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Domain.Devices;

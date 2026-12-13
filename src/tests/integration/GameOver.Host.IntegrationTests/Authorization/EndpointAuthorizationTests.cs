@@ -124,7 +124,7 @@ public sealed class EndpointAuthorizationTests
 
     private static GameOverFactory PlantedFactory(Action<IEndpointRouteBuilder> map) =>
         new(PostgresFixture.ConnectionString, services =>
-            services.AddSingleton<IStartupFilter>(new PlantedFilter(map))
+            services.AddSingleton<IStartupFilter>(new ProbeStartupFilter(map))
         );
 
     private static IReadOnlyList<Endpoint> Endpoints(GameOverFactory factory) =>
@@ -140,22 +140,4 @@ public sealed class EndpointAuthorizationTests
 
     private static void MapAnonymous(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(AnonymousPath, () => "x").AllowAnonymous();
-
-    private sealed class PlantedFilter : IStartupFilter
-    {
-        private readonly Action<IEndpointRouteBuilder> _map;
-
-        public PlantedFilter(Action<IEndpointRouteBuilder> map)
-        {
-            _map = map;
-        }
-
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                next(app);
-                app.UseRouting();
-                app.UseEndpoints(_map);
-            };
-    }
 }

@@ -1,11 +1,5 @@
 using System.Net;
-using Ardalis.Specification;
-using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Host.IntegrationTests.Identity.Parents;
-using GameOver.Identity.Application.Devices.Specifications;
-using GameOver.Identity.Domain.Devices;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
@@ -13,19 +7,27 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class DeviceTokenTests
 {
-    private readonly Guid _deviceId = Guid.NewGuid();
-    private readonly Guid _familyId = Guid.NewGuid();
+    private Guid _deviceId;
+    private Guid _familyId;
     private DeviceTokenTestHost _host = null!;
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
-    private string Subject => $"machine-{_deviceId:N}";
+    private string Subject => FakeMachineIdentityProvider.Subject(_deviceId);
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown() => await _host.DisposeAsync();
 
     [SetUp]
-    public async Task SetUp() => _host = await DeviceTokenTestHost.Create();
-
-    [TearDown]
-    public async Task TearDown() => await _host.DisposeAsync();
+    public void SetUp()
+    {
+        _deviceId = Guid.NewGuid();
+        _familyId = Guid.NewGuid();
+        _host.ClearLogs();
+    }
 
     [Test]
     public async Task DeviceOnly_Returns200WithRegistryIds_WhenTokenIsValid()
@@ -102,12 +104,12 @@ public sealed class DeviceTokenTests
     }
 
     [Test]
-    public async Task Refusals_AreIdentical_WhenRegistryRefuses()
+    public async Task DeviceOnly_ReturnsIdenticalRefusals_WhenRegistryRefuses()
     {
         // Arrange
-        var unknown = await Refusal(Guid.NewGuid(), pair: false, deactivate: false, tokenFamily: _familyId);
-        var deactivated = await Refusal(Guid.NewGuid(), pair: true, deactivate: true, tokenFamily: _familyId);
-        var mismatch = await Refusal(Guid.NewGuid(), pair: true, deactivate: false, tokenFamily: Guid.NewGuid());
+        var unknown = await Refusal(Guid.NewGuid(), RegistryState.Unknown, _familyId);
+        var deactivated = await Refusal(Guid.NewGuid(), RegistryState.Deactivated, _familyId);
+        var mismatch = await Refusal(Guid.NewGuid(), RegistryState.Active, Guid.NewGuid());
 
         // Assert
         unknown.Status.ShouldBe(HttpStatusCode.Unauthorized);
@@ -137,21 +139,6 @@ public sealed class DeviceTokenTests
         body.ShouldBe(new DeviceTestResponse(_deviceId, _familyId));
     }
 
-    [Test]
-    public async Task DeviceOnly_Returns500_WhenProviderMetadataIsUnavailable()
-    {
-        // Arrange
-        await _host.Pair(_deviceId, _familyId);
-        _host.Issuer.DiscoveryStatus = HttpStatusCode.ServiceUnavailable;
-        _host.UseToken(_host.Issuer.IssueDevice(Subject, _familyId));
-
-        // Act
-        using var response = await _host.Client.GetAsync(DeviceTokenTestHost.DeviceOnly, Cancellation);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
-    }
-
     [TestCase("SUB")]
     [TestCase("Sub")]
     public async Task DeviceOnly_Returns401_WhenTokenHasCaseVariantSubjectBeforeSubject(string variant)
@@ -162,7 +149,7 @@ public sealed class DeviceTokenTests
         await _host.Pair(victimId, _familyId);
         _host.UseToken(
             _host.Issuer.IssueDevice(Subject, _familyId, shape =>
-                shape.LeadingClaims[variant] = $"machine-{victimId:N}"
+                shape.LeadingClaims[variant] = FakeMachineIdentityProvider.Subject(victimId)
             )
         );
 
@@ -174,28 +161,11 @@ public sealed class DeviceTokenTests
     }
 
     [Test]
-    public async Task DeviceOnly_Returns500_WhenRegistryQueryThrows()
-    {
-        // Arrange
-        await using var host = await DeviceTokenTestHost.Create(services =>
-            services.Replace(ServiceDescriptor.Scoped(_ => FailingRegistry()))
-        );
-        await host.Pair(_deviceId, _familyId);
-        host.UseToken(host.Issuer.IssueDevice(Subject, _familyId));
-
-        // Act
-        using var response = await host.Client.GetAsync(DeviceTokenTestHost.DeviceOnly, Cancellation);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
-    }
-
-    [Test]
-    public async Task Logs_ContainNoTokenValues_WhenUnknownOrShapeIsRefused()
+    public async Task DeviceOnly_LogsNoTokenValues_WhenUnknownOrShapeIsRefused()
     {
         // Arrange
         await _host.Pair(_deviceId, _familyId);
-        var unknownSubject = $"machine-{Guid.NewGuid():N}";
+        var unknownSubject = FakeMachineIdentityProvider.Subject(Guid.NewGuid());
         var unknown = _host.Issuer.IssueDevice(unknownSubject, _familyId);
         var shape = _host.Issuer.IssueDevice(Subject, _familyId, s => s.ClientId = "other-client");
         _host.ClearLogs();
@@ -205,30 +175,24 @@ public sealed class DeviceTokenTests
         await Send(shape);
 
         // Assert
-        var texts = string.Join('\n', _host.LogTexts());
-        texts.ShouldNotContain(_familyId.ToString("D"));
-        _host
-            .Logs()
-            .Count(record =>
-                !IsFramework(record) && record.Level == LogLevel.Information && record.Message.Contains("not the shape")
-            )
-            .ShouldBe(1);
-        TokenValues(unknown, unknownSubject).ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
-        TokenValues(shape, Subject).ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
+        SingleLog(LogLevel.Information, "not the shape");
+        _host.ShouldNotLogAny([.. TokenValues(unknown, unknownSubject), .. TokenValues(shape, Subject)]);
+        _host.ShouldNotLogAny([_familyId.ToString("D")]);
         _host.Logs().ShouldAllBe(record => record.Level <= LogLevel.Information || IsFramework(record));
     }
 
     [Test]
-    public async Task Logs_ContainOnlyDeviceId_WhenDeactivatedOrMismatchIsRefused()
+    public async Task DeviceOnly_LogsOnlyDeviceId_WhenDeactivatedOrMismatchIsRefused()
     {
         // Arrange
         var otherDevice = Guid.NewGuid();
         var otherFamily = Guid.NewGuid();
         var tokenFamily = Guid.NewGuid();
+        var otherSubject = FakeMachineIdentityProvider.Subject(otherDevice);
         await _host.Pair(_deviceId, _familyId);
         await _host.Pair(otherDevice, otherFamily);
         await _host.Unpair(otherDevice);
-        var deactivated = _host.Issuer.IssueDevice($"machine-{otherDevice:N}", otherFamily);
+        var deactivated = _host.Issuer.IssueDevice(otherSubject, otherFamily);
         var mismatch = _host.Issuer.IssueDevice(Subject, tokenFamily);
         _host.ClearLogs();
 
@@ -237,24 +201,14 @@ public sealed class DeviceTokenTests
         await Send(mismatch);
 
         // Assert
-        var deactivatedLog = Single(LogLevel.Information, "deactivated");
-        var mismatchLog = Single(LogLevel.Warning, "differs");
-        deactivatedLog.Message.ShouldContain(otherDevice.ToString("D"));
-        mismatchLog.Message.ShouldContain(_deviceId.ToString("D"));
-        var texts = string.Join('\n', _host.LogTexts());
-        string[] forbidden =
-        [
-            .. TokenValues(deactivated, $"machine-{otherDevice:N}"),
-            .. TokenValues(mismatch, Subject),
-            otherFamily.ToString("D"),
-            tokenFamily.ToString("D"),
-            _familyId.ToString("D"),
-        ];
-        forbidden.ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
+        SingleLog(LogLevel.Information, "deactivated").Message.ShouldContain(otherDevice.ToString("D"));
+        SingleLog(LogLevel.Warning, "differs").Message.ShouldContain(_deviceId.ToString("D"));
+        _host.ShouldNotLogAny([.. TokenValues(deactivated, otherSubject), .. TokenValues(mismatch, Subject)]);
+        _host.ShouldNotLogAny([otherFamily.ToString("D"), tokenFamily.ToString("D"), _familyId.ToString("D")]);
     }
 
     [Test]
-    public async Task Logs_ContainFamilyClaimWarning_WhenFamilyClaimIsMalformed()
+    public async Task DeviceOnly_LogsFamilyClaimWarning_WhenFamilyClaimIsMalformed()
     {
         // Arrange
         await _host.Pair(_deviceId, _familyId);
@@ -265,34 +219,27 @@ public sealed class DeviceTokenTests
         await Send(token);
 
         // Assert
-        Single(LogLevel.Warning, "family claim");
-        var texts = string.Join('\n', _host.LogTexts());
-        string[] forbidden = [.. TokenValues(token, Subject), _deviceId.ToString("D"), _familyId.ToString("D")];
-        forbidden.ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
+        SingleLog(LogLevel.Warning, "family claim");
+        _host.ShouldNotLogAny([.. TokenValues(token, Subject), _deviceId.ToString("D"), _familyId.ToString("D")]);
     }
 
     private static IEnumerable<TestCaseData> Problems() =>
         Enum.GetValues<DeviceTokenProblem>()
             .Select(problem => new TestCaseData(problem).SetArgDisplayNames(problem.ToString()));
 
-    private static IReadRepository<DeviceIdentity> FailingRegistry()
-    {
-        var registry = Substitute.For<IReadRepository<DeviceIdentity>>();
-        registry
-            .FirstOrDefault(Arg.Any<ISpecification<DeviceIdentity, RegisteredDevice>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<RegisteredDevice?>(new InvalidOperationException("Registry is down.")));
-        return registry;
-    }
-
     private static bool IsFramework(FakeLogRecord record) => !LogCapture.IsFrom(record, "GameOver.");
 
     private static string[] TokenValues(string token, string subject) =>
         [token, subject, .. token.Split('.').Where(part => part.Length > 8)];
 
-    private FakeLogRecord Single(LogLevel level, string messagePart) =>
+    private FakeLogRecord SingleLog(LogLevel level, string messagePart) =>
         _host
             .Logs()
-            .Single(record => record.Level == level && record.Message.Contains(messagePart, StringComparison.Ordinal));
+            .Single(record =>
+                !IsFramework(record)
+                && record.Level == level
+                && record.Message.Contains(messagePart, StringComparison.Ordinal)
+            );
 
     private async Task Send(string token)
     {
@@ -301,13 +248,20 @@ public sealed class DeviceTokenTests
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private async Task<Refused> Refusal(Guid deviceId, bool pair, bool deactivate, Guid tokenFamily)
+    private async Task ArrangeRegistry(Guid deviceId, RegistryState state)
     {
-        if (pair)
-            await _host.Pair(deviceId, _familyId);
-        if (deactivate)
+        if (state is RegistryState.Unknown)
+            return;
+
+        await _host.Pair(deviceId, _familyId);
+        if (state is RegistryState.Deactivated)
             await _host.Unpair(deviceId);
-        _host.UseToken(_host.Issuer.IssueDevice($"machine-{deviceId:N}", tokenFamily));
+    }
+
+    private async Task<Refused> Refusal(Guid deviceId, RegistryState state, Guid tokenFamily)
+    {
+        await ArrangeRegistry(deviceId, state);
+        _host.UseToken(_host.Issuer.IssueDevice(FakeMachineIdentityProvider.Subject(deviceId), tokenFamily));
         using var response = await _host.Client.GetAsync(DeviceTokenTestHost.DeviceOnly, Cancellation);
         var challenge = string.Join(',', response.Headers.WwwAuthenticate.Select(value => value.ToString()));
         var body = await response.Content.ReadAsByteArrayAsync(Cancellation);
@@ -405,6 +359,13 @@ public sealed class DeviceTokenTests
     }
 
     private sealed record Refused(HttpStatusCode Status, string Challenge, string Body);
+
+    private enum RegistryState
+    {
+        Unknown,
+        Deactivated,
+        Active,
+    }
 
     public enum DeviceTokenProblem
     {

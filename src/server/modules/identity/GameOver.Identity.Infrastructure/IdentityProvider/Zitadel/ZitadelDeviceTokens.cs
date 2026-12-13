@@ -5,9 +5,7 @@ using GameOver.Identity.Application.IdentityProvider;
 
 namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 
-// The shape of a device access token is provider knowledge (ADR-0024): Zitadel issues a JWT profile grant token with
-// client_id equal to sub and no azp. The ID token of the same grant has azp, so it is refused here. The metadata
-// claim is an object in the observed v4.22.0 tokens, although Zitadel's claims page shows an array.
+// Device access token shape of Zitadel v4.22.0: ADR-0024, implementation note E02-F05-S04.
 internal sealed class ZitadelDeviceTokens : IDeviceTokens
 {
     private const string ClientIdClaim = "client_id";

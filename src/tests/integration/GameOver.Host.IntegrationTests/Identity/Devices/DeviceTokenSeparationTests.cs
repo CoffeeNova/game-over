@@ -7,20 +7,28 @@ public sealed class DeviceTokenSeparationTests
     private const string Parents = "/api/v1/parents";
     private const string ParentAccountRequired = "parent-account-required";
 
-    private readonly Guid _deviceId = Guid.NewGuid();
-    private readonly Guid _familyId = Guid.NewGuid();
-    private readonly string _parentSubject = Guid.NewGuid().ToString();
+    private Guid _deviceId;
+    private Guid _familyId;
+    private string _parentSubject = null!;
     private DeviceTokenTestHost _host = null!;
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
-    private string DeviceSubject => $"machine-{_deviceId:N}";
+    private string DeviceSubject => FakeMachineIdentityProvider.Subject(_deviceId);
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown() => await _host.DisposeAsync();
 
     [SetUp]
-    public async Task SetUp() => _host = await DeviceTokenTestHost.Create();
-
-    [TearDown]
-    public async Task TearDown() => await _host.DisposeAsync();
+    public void SetUp()
+    {
+        _deviceId = Guid.NewGuid();
+        _familyId = Guid.NewGuid();
+        _parentSubject = Guid.NewGuid().ToString();
+    }
 
     [Test]
     public async Task DeviceOnly_Returns401_WhenParentTokenWithAccountIsUsed()
@@ -37,7 +45,7 @@ public sealed class DeviceTokenSeparationTests
 
     [TestCase("GET", Parents + "/me")]
     [TestCase("POST", Parents)]
-    [TestCase("GET", DeviceTokenTestHost.ParentOnly)]
+    [TestCase("GET", TokenTestHost.ParentOnly)]
     public async Task ParentEndpoints_Return401_WhenDeviceTokenIsUsed(string method, string path)
     {
         // Arrange
