@@ -78,6 +78,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
+- A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
 

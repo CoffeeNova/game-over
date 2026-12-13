@@ -67,7 +67,7 @@ public sealed class ParentEndpointsTests
         var database = new ParentDatabase(_host.Database.ConnectionString);
 
         // Act
-        var statuses = await database.RacePosts(_host.Client, _token, 5, Cancellation);
+        var statuses = await database.RacePosts(_host, _token, 5, Cancellation);
 
         // Assert
         statuses.Count(status => status == HttpStatusCode.Created).ShouldBe(1);

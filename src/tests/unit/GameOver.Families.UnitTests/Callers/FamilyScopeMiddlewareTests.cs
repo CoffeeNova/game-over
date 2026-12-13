@@ -1,5 +1,5 @@
 using GameOver.Families.Api.Callers;
-using GameOver.Families.Application.Callers;
+using GameOver.Families.Contracts.Callers;
 using Microsoft.AspNetCore.Http;
 
 namespace GameOver.Families.UnitTests.Callers;
@@ -48,7 +48,7 @@ public sealed class FamilyScopeMiddlewareTests
         await _middleware.InvokeAsync(context, _resolver);
 
         // Assert
-        await _resolver.Received(1).Resolve(new CallerClaims(null, null, null), context.RequestAborted);
+        await _resolver.Received(1).Resolve(context.User, context.RequestAborted);
         _nextCalled.ShouldBeTrue();
     }
 }

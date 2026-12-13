@@ -6,13 +6,13 @@ using Npgsql;
 
 namespace GameOver.BuildingBlocks.IntegrationTests;
 
-public sealed class ModelCustomizerTests
+public sealed class FamilyScopeModelCustomizerTests
 {
     // The model is built without connecting, so any connection string works.
     private const string UnusedConnectionString = "Host=localhost;Database=unused";
 
     [Test]
-    public async Task BuildModel_Throws_WhenFamilyOwnedTypeHasNoFamilyOwnedRoot()
+    public async Task Customize_Throws_WhenFamilyOwnedTypeHasNoFamilyOwnedRoot()
     {
         // Arrange
         await using var dataSource = NpgsqlDataSource.Create(UnusedConnectionString);

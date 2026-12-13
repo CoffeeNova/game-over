@@ -16,5 +16,5 @@ public abstract class ModuleDbContext : DbContext
         _callerContext = callerContext;
     }
 
-    public IReadOnlyList<Guid> FamilyScopeIds => _callerContext.FamilyIds;
+    internal IReadOnlyList<Guid> FamilyScopeIds => _callerContext.FamilyIds;
 }

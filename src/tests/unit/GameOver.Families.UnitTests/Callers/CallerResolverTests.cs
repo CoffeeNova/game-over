@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.Families.Application.Callers;
 using Microsoft.Extensions.Logging;
@@ -28,10 +29,10 @@ public sealed class CallerResolverTests
     public async Task Resolve_SetsAnonymous_WhenNoCallerIdentity()
     {
         // Arrange
-        var claims = new CallerClaims(null, null, null);
+        var user = new ClaimsPrincipal();
 
         // Act
-        await _resolver.Resolve(claims, CancellationToken);
+        await _resolver.Resolve(user, CancellationToken);
 
         // Assert
         _writer.Received(1).Initialize(Arg.Any<AnonymousCaller>(), Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 0));
@@ -46,7 +47,7 @@ public sealed class CallerResolverTests
         _memberships.ListFamilyIdsOfParent(parentId, CancellationToken).Returns([]);
 
         // Act
-        await _resolver.Resolve(new CallerClaims(parentId, null, null), CancellationToken);
+        await _resolver.Resolve(Parent(parentId), CancellationToken);
 
         // Assert
         _writer.Received(1).Initialize(new ParentCaller(parentId), Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 0));
@@ -61,7 +62,7 @@ public sealed class CallerResolverTests
         _memberships.ListFamilyIdsOfParent(parentId, CancellationToken).Returns(families);
 
         // Act
-        await _resolver.Resolve(new CallerClaims(parentId, null, null), CancellationToken);
+        await _resolver.Resolve(Parent(parentId), CancellationToken);
 
         // Assert
         _writer
@@ -77,7 +78,7 @@ public sealed class CallerResolverTests
         var familyId = Guid.NewGuid();
 
         // Act
-        await _resolver.Resolve(new CallerClaims(null, deviceId, familyId), CancellationToken);
+        await _resolver.Resolve(Device(deviceId, familyId), CancellationToken);
 
         // Assert
         Guid[] expected = [familyId];
@@ -92,10 +93,10 @@ public sealed class CallerResolverTests
     {
         // Arrange
         var deviceId = Guid.NewGuid();
-        var claims = new CallerClaims(null, deviceId, null);
+        var user = Device(deviceId, null);
 
         // Act
-        await _resolver.Resolve(claims, CancellationToken);
+        await _resolver.Resolve(user, CancellationToken);
 
         // Assert
         _writer.Received(1).Initialize(Arg.Any<AnonymousCaller>(), Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 0));
@@ -109,10 +110,10 @@ public sealed class CallerResolverTests
         // Arrange
         var parentId = Guid.NewGuid();
         var deviceId = Guid.NewGuid();
-        var claims = new CallerClaims(parentId, deviceId, Guid.NewGuid());
+        var user = new ClaimsPrincipal([ParentIdentity(parentId), DeviceIdentity(deviceId, Guid.NewGuid())]);
 
         // Act
-        await _resolver.Resolve(claims, CancellationToken);
+        await _resolver.Resolve(user, CancellationToken);
 
         // Assert
         _writer.Received(1).Initialize(Arg.Any<AnonymousCaller>(), Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 0));
@@ -120,5 +121,20 @@ public sealed class CallerResolverTests
         var warning = _logger.Collector.GetSnapshot().Single(record => record.Level == LogLevel.Warning);
         warning.Message.ShouldContain(parentId.ToString());
         warning.Message.ShouldContain(deviceId.ToString());
+    }
+
+    private static ClaimsPrincipal Parent(Guid parentId) => new(ParentIdentity(parentId));
+
+    private static ClaimsPrincipal Device(Guid deviceId, Guid? familyId) => new(DeviceIdentity(deviceId, familyId));
+
+    private static ClaimsIdentity ParentIdentity(Guid parentId) =>
+        new([new Claim("gameover_parent_id", parentId.ToString())], "GameOver.Parent");
+
+    private static ClaimsIdentity DeviceIdentity(Guid deviceId, Guid? familyId)
+    {
+        List<Claim> claims = [new("gameover_device_id", deviceId.ToString())];
+        if (familyId is { } id)
+            claims.Add(new Claim("gameover_device_family_id", id.ToString()));
+        return new ClaimsIdentity(claims, "GameOver.Device");
     }
 }

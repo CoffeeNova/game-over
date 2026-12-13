@@ -1,4 +1,5 @@
 using GameOver.Families.Application.Callers;
+using GameOver.Families.Contracts.Callers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Families.Application.Bootstrap;

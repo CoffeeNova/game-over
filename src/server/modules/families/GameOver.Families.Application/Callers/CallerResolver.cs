@@ -1,4 +1,8 @@
+using System.Security.Claims;
 using GameOver.BuildingBlocks.Application.Callers;
+using GameOver.Families.Contracts.Callers;
+using GameOver.Identity.Contracts.Devices;
+using GameOver.Identity.Contracts.Parents;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Families.Application.Callers;
@@ -16,14 +20,14 @@ internal sealed class CallerResolver : ICallerResolver
         _logger = logger;
     }
 
-    public async Task Resolve(CallerClaims claims, CancellationToken cancellationToken)
+    public async Task Resolve(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (claims is { ParentId: { } bothParent, DeviceId: { } bothDevice })
+        if (user is { ParentId: { } bothParent, DeviceId: { } bothDevice })
             Refuse(bothParent, bothDevice);
-        else if (claims.ParentId is { } parentId)
+        else if (user.ParentId is { } parentId)
             await ResolveParent(parentId, cancellationToken);
-        else if (claims.DeviceId is { } deviceId)
-            ResolveDevice(deviceId, claims.DeviceFamilyId);
+        else if (user.DeviceId is { } deviceId)
+            ResolveDevice(deviceId, user.DeviceFamilyId);
         else
             _writer.Initialize(new AnonymousCaller(), []);
     }

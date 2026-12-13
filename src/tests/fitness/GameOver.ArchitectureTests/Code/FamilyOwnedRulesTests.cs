@@ -10,7 +10,7 @@ public sealed class FamilyOwnedRulesTests
     public void FamilyOwnedMarkerViolations_ReturnsNone_WhenRealCodeIsScanned()
     {
         // Act
-        var violations = CodeRules.FamilyOwnedMarkerViolations(ServerArchitecture.Instance);
+        var violations = CodeRules.FamilyOwnedMarkerViolations(ServerArchitecture.Instance, "GameOver");
 
         // Assert
         violations.ShouldBeEmpty();
@@ -20,7 +20,7 @@ public sealed class FamilyOwnedRulesTests
     public void FamilyOwnedMarkerViolations_ReportsOnlyUnmarkedDomainTypes_WhenFixturesAreScanned()
     {
         // Act
-        var violations = CodeRules.FamilyOwnedMarkerViolations(FixtureArchitecture.Instance);
+        var violations = CodeRules.FamilyOwnedMarkerViolations(FixtureArchitecture.Instance, "GameOver");
 
         // Assert
         violations
@@ -36,7 +36,7 @@ public sealed class FamilyOwnedRulesTests
         var empty = new ArchLoader().Build();
 
         // Act
-        var act = () => CodeRules.FamilyOwnedMarkerViolations(empty);
+        var act = () => CodeRules.FamilyOwnedMarkerViolations(empty, "GameOver");
 
         // Assert
         act.ShouldThrow<InvalidOperationException>();

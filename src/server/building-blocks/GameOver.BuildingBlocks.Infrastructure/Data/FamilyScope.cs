@@ -5,12 +5,12 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
 public static class FamilyScope
 {
-    public const string FilterName = "FamilyScope";
+    internal const string FilterName = "FamilyScope";
 
     extension<T>(DbSet<T> set)
         where T : class, IFamilyOwned
     {
-        // The only IgnoreQueryFilters call in server code. It skips the family scope and keeps every other filter.
+        // Names the filter so every other filter stays (ADR-0014).
         public IQueryable<T> AcrossFamilies() => set.IgnoreQueryFilters([FilterName]);
     }
 }

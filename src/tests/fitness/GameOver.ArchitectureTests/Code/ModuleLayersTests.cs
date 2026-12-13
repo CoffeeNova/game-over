@@ -26,6 +26,29 @@ public sealed class ModuleLayersTests
         module.ShouldBe("Devices");
     }
 
+    [TestCase("GameOver.Host.Infrastructure")]
+    [TestCase("GameOver.Shared.Domain.Models")]
+    [TestCase("GameOver.BuildingBlocks.Infrastructure.Data")]
+    [TestCase("GameOver.Devices.Bootstrap")]
+    public void LayerOf_ReturnsNull_WhenNamespaceIsNotAModuleLayer(string namespaceFullName)
+    {
+        // Act
+        var layer = ModuleLayers.LayerOf(namespaceFullName, "GameOver");
+
+        // Assert
+        layer.ShouldBeNull();
+    }
+
+    [Test]
+    public void LayerOf_ReturnsModuleAndLayer_WhenNamespaceIsAModuleLayer()
+    {
+        // Act
+        var layer = ModuleLayers.LayerOf("GameOver.Devices.Infrastructure.Data", "GameOver");
+
+        // Assert
+        layer.ShouldBe(new ModuleLayer("Devices", "Infrastructure"));
+    }
+
     [Test]
     public void Discover_SkipsBuildingBlocksAndShared_WhenFixturesAreScanned()
     {

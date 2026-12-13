@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Families.ScopeTest;
 using GameOver.Host.IntegrationTests.Identity;
 
@@ -24,7 +23,7 @@ public sealed class FamilyScopeTests
         // Arrange
         var familyId = Guid.NewGuid();
         var itemId = await _host.SeedItem(familyId);
-        var parent = await MemberParent(familyId);
+        var parent = await _host.CreateMemberParent(familyId);
 
         // Act
         using var response = await Get(ItemUrl(itemId), parent.Token);
@@ -66,7 +65,7 @@ public sealed class FamilyScopeTests
         // Arrange
         var familyId = Guid.NewGuid();
         var itemId = await _host.SeedItem(familyId);
-        var parent = await MemberParent(familyId);
+        var parent = await _host.CreateMemberParent(familyId);
         using var before = await Get(ItemUrl(itemId), parent.Token);
         before.StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -152,14 +151,6 @@ public sealed class FamilyScopeTests
 
     private static HttpRequestMessage Request(string url) => new(HttpMethod.Get, url);
 
-    private async Task<TestParent> MemberParent(Guid familyId)
-    {
-        var parent = await _host.CreateParent();
-        await FamilyMemberDatabase.Add(_host.Database.ConnectionString, familyId, parent.ParentId, Cancellation);
-        return parent;
-    }
-
-    // Returns the parent, the IDs of one item in each of the parent's two families, and the ID of another family's item.
     private async Task<(TestParent Parent, Guid[] OwnItems, Guid OtherItem)> ParentOfTwoFamiliesWithOneOtherItem()
     {
         Guid[] families = [Guid.NewGuid(), Guid.NewGuid()];
@@ -174,10 +165,5 @@ public sealed class FamilyScopeTests
         return (parent, [.. own], await _host.SeedItem(Guid.NewGuid()));
     }
 
-    private async Task<HttpResponseMessage> Get(string url, string token)
-    {
-        using var request = Request(url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await _host.Client.SendAsync(request, Cancellation);
-    }
+    private Task<HttpResponseMessage> Get(string url, string token) => _host.Send(Request(url), token);
 }
