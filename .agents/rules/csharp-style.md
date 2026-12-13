@@ -115,10 +115,12 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 - NUnit, Shouldly for assertions, NSubstitute for test doubles, AutoFixture with `AutoNSubstituteCustomization` for test data. Testcontainers for integration tests against PostgreSQL.
 - Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
+- For a test that checks a side effect of a call (logs, events, identical responses), `Method` is still the call (`PostParents_LogsNoLogin_...`), never the side effect (`Logs_...`, `Events_...`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.
+- A test does not need empty tables when it can read its own rows by a fresh ID or subject: write the test helper to filter by them instead of asserting a single row in the table.
 - Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 
 ## Inspections
