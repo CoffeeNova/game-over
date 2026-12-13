@@ -50,10 +50,10 @@ public sealed class EndpointAuthorizationTests
     }
 
     [Test]
-    public void Violations_AllowsAnonymous_WhenEndpointAllowsAnonymous()
+    public void Violations_ReportsNotAllowlisted_WhenUnlistedEndpointAllowsAnonymous()
     {
         // Arrange
-        using var factory = PlantedFactory(MapPlanted);
+        using var factory = PlantedFactory(MapAnonymous);
         using var client = factory.CreateClient();
         var endpoints = Endpoints(factory)
             .Where(endpoint => endpoint.DisplayName?.Contains(AnonymousPath) == true)
@@ -64,6 +64,26 @@ public sealed class EndpointAuthorizationTests
 
         // Assert
         endpoints.Count.ShouldBe(1);
+        violations.Count.ShouldBe(1);
+        violations.Single().ShouldEndWith(": anonymous but not allowlisted");
+    }
+
+    [Test]
+    public void Violations_ReturnsNone_WhenProductionHostMapsHealthEndpoints()
+    {
+        // Arrange
+        using var factory = new GameOverFactory(PostgresFixture.ConnectionString);
+        using var client = factory.CreateClient();
+        var endpoints = Endpoints(factory)
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/health/", StringComparison.Ordinal) == true)
+            .ToList();
+
+        // Act
+        var violations = EndpointAuthorization.Violations(endpoints);
+
+        // Assert
+        endpoints.Count.ShouldBe(2);
         violations.ShouldBeEmpty();
     }
 
@@ -116,8 +136,10 @@ public sealed class EndpointAuthorizationTests
         endpoints
             .MapGet(BothPath, () => "x")
             .RequireAuthorization(ParentPolicies.ParentToken, DevicePolicies.DeviceToken);
-        endpoints.MapGet(AnonymousPath, () => "x").AllowAnonymous();
     }
+
+    private static void MapAnonymous(IEndpointRouteBuilder endpoints) =>
+        endpoints.MapGet(AnonymousPath, () => "x").AllowAnonymous();
 
     private sealed class PlantedFilter : IStartupFilter
     {

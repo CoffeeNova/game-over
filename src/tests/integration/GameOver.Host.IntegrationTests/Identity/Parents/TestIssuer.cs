@@ -85,15 +85,15 @@ internal sealed class TestIssuer : IDisposable
 
     private string MakeToken(string subject, TokenShape shape)
     {
-        var payload = new JwtPayload
-        {
-            ["iss"] = shape.Issuer,
-            ["sub"] = subject,
-            ["aud"] = Audiences(shape),
-            ["exp"] = EpochTime.GetIntDate(shape.ExpiresAt.UtcDateTime),
-            ["nbf"] = EpochTime.GetIntDate(shape.NotBefore.UtcDateTime),
-            ["iat"] = EpochTime.GetIntDate(DateTime.UtcNow.AddMinutes(-2)),
-        };
+        var payload = new JwtPayload();
+        foreach (var claim in shape.LeadingClaims)
+            payload[claim.Key] = claim.Value;
+        payload["iss"] = shape.Issuer;
+        payload["sub"] = subject;
+        payload["aud"] = Audiences(shape);
+        payload["exp"] = EpochTime.GetIntDate(shape.ExpiresAt.UtcDateTime);
+        payload["nbf"] = EpochTime.GetIntDate(shape.NotBefore.UtcDateTime);
+        payload["iat"] = EpochTime.GetIntDate(DateTime.UtcNow.AddMinutes(-2));
         if (shape.AuthorizedParty is not null)
             payload["azp"] = shape.AuthorizedParty;
         if (shape.ClientId is not null)
@@ -225,4 +225,7 @@ internal sealed class TokenShape
     public TokenSigning Signing { get; set; }
 
     public Dictionary<string, object> Claims { get; } = [with(StringComparer.Ordinal)];
+
+    // Written before the standard claims, so a case variant such as SUB comes first in the payload.
+    public Dictionary<string, object> LeadingClaims { get; } = [with(StringComparer.Ordinal)];
 }

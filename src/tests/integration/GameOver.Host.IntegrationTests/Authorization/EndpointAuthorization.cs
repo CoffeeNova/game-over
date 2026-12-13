@@ -22,8 +22,11 @@ internal static class EndpointAuthorization
 
     private static string? Violation(RouteEndpoint endpoint)
     {
+        var anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
         if (IsAllowedAnonymous(endpoint))
             return null;
+        if (anonymous)
+            return $"{endpoint.DisplayName}: anonymous but not allowlisted";
 
         var (parent, device) = Kinds(endpoint);
         if (parent && device)
@@ -33,8 +36,7 @@ internal static class EndpointAuthorization
     }
 
     private static bool IsAllowedAnonymous(RouteEndpoint endpoint) =>
-        endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
-        || _anonymousEndpoints.Contains(endpoint.RoutePattern.RawText ?? string.Empty)
+        _anonymousEndpoints.Contains(endpoint.RoutePattern.RawText ?? string.Empty)
         // MapStaticAssets attaches a StaticAssetDescriptor to every asset endpoint.
         || endpoint.Metadata.GetMetadata<StaticAssetDescriptor>() is not null
         || IsStaticAssetFallback(endpoint);

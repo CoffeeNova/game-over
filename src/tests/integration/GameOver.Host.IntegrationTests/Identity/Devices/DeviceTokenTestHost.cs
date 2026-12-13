@@ -40,7 +40,7 @@ internal sealed class DeviceTokenTestHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public static async Task<DeviceTokenTestHost> Create()
+    public static async Task<DeviceTokenTestHost> Create(Action<IServiceCollection>? configure = null)
     {
         var database = await MigratedDatabase.Create();
         var issuer = new TestIssuer();
@@ -51,6 +51,7 @@ internal sealed class DeviceTokenTestHost : IAsyncDisposable
             services.Replace(ServiceDescriptor.Singleton<IMachineIdentities>(provider));
             services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
             services.AddTransient<IStartupFilter, DeviceProbeFilter>();
+            configure?.Invoke(services);
         });
         return new DeviceTokenTestHost(issuer, factory);
     }

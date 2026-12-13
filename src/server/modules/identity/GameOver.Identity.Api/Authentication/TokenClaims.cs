@@ -23,8 +23,8 @@ internal static class TokenClaims
     extension(ClaimsPrincipal principal)
     {
         public ProviderAccount? ToProviderAccount() =>
-            principal.FindFirst(Issuer)?.Value is { Length: > 0 } issuer
-            && principal.FindFirst(Subject)?.Value is { Length: > 0 } subject
+            SingleValue(principal, Issuer) is { Length: > 0 } issuer
+            && SingleValue(principal, Subject) is { Length: > 0 } subject
                 ? new ProviderAccount(issuer, subject)
                 : null;
 
@@ -44,6 +44,16 @@ internal static class TokenClaims
                     identity.RemoveClaim(claim);
             }
         }
+    }
+
+    // FindFirst matches the claim type case-insensitively, so a token with SUB and sub would be read as either. The
+    // adapter's shape check compares exact types, so here the exact claim must be the only one up to case.
+    private static string? SingleValue(ClaimsPrincipal principal, string type)
+    {
+        var claims = principal.Claims.Where(claim =>
+            string.Equals(claim.Type, type, StringComparison.OrdinalIgnoreCase)
+        );
+        return claims.Take(2).ToList() is [{ } only] && only.Type == type ? only.Value : null;
     }
 
     private static bool IsInternal(string type) => ParentClaims.All.Contains(type) || DeviceClaims.All.Contains(type);

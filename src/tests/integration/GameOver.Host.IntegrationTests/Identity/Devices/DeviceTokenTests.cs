@@ -1,5 +1,11 @@
 using System.Net;
+using Ardalis.Specification;
+using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.Host.IntegrationTests.Identity.Parents;
+using GameOver.Identity.Application.Devices.Specifications;
+using GameOver.Identity.Domain.Devices;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
@@ -146,6 +152,44 @@ public sealed class DeviceTokenTests
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
 
+    [TestCase("SUB")]
+    [TestCase("Sub")]
+    public async Task DeviceOnly_Returns401_WhenTokenHasCaseVariantSubjectBeforeSubject(string variant)
+    {
+        // Arrange
+        var victimId = Guid.NewGuid();
+        await _host.Pair(_deviceId, _familyId);
+        await _host.Pair(victimId, _familyId);
+        _host.UseToken(
+            _host.Issuer.IssueDevice(Subject, _familyId, shape =>
+                shape.LeadingClaims[variant] = $"machine-{victimId:N}"
+            )
+        );
+
+        // Act
+        using var response = await _host.Client.GetAsync(DeviceTokenTestHost.DeviceOnly, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task DeviceOnly_Returns500_WhenRegistryQueryThrows()
+    {
+        // Arrange
+        await using var host = await DeviceTokenTestHost.Create(services =>
+            services.Replace(ServiceDescriptor.Scoped(_ => FailingRegistry()))
+        );
+        await host.Pair(_deviceId, _familyId);
+        host.UseToken(host.Issuer.IssueDevice(Subject, _familyId));
+
+        // Act
+        using var response = await host.Client.GetAsync(DeviceTokenTestHost.DeviceOnly, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+    }
+
     [Test]
     public async Task Logs_ContainNoTokenValues_WhenUnknownOrShapeIsRefused()
     {
@@ -230,6 +274,15 @@ public sealed class DeviceTokenTests
     private static IEnumerable<TestCaseData> Problems() =>
         Enum.GetValues<DeviceTokenProblem>()
             .Select(problem => new TestCaseData(problem).SetArgDisplayNames(problem.ToString()));
+
+    private static IReadRepository<DeviceIdentity> FailingRegistry()
+    {
+        var registry = Substitute.For<IReadRepository<DeviceIdentity>>();
+        registry
+            .FirstOrDefault(Arg.Any<ISpecification<DeviceIdentity, RegisteredDevice>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<RegisteredDevice?>(new InvalidOperationException("Registry is down.")));
+        return registry;
+    }
 
     private static bool IsFramework(FakeLogRecord record) => !LogCapture.IsFrom(record, "GameOver.");
 
