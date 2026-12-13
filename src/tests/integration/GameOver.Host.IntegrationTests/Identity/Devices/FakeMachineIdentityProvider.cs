@@ -22,6 +22,8 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
 
     public int CreateCalls => _createCalls;
 
+    public static string Subject(Guid deviceId) => $"machine-{deviceId:N}";
+
     public Task<MachineUser?> FindMachineUser(Guid deviceId, CancellationToken cancellationToken) =>
         Task.FromResult(
             Users.TryGetValue(deviceId, out var user) ? new MachineUser(user.Subject, user.IsActive) : null
@@ -31,7 +33,7 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
     {
         Interlocked.Increment(ref _createCalls);
         await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
-        var user = new FakeMachineUser($"machine-{deviceId:N}") { FamilyId = familyId };
+        var user = new FakeMachineUser(Subject(deviceId)) { FamilyId = familyId };
         Users[deviceId] = user;
         return user.Subject;
     }

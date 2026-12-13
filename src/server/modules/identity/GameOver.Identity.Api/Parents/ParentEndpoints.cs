@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using GameOver.Identity.Api.Authentication;
 using GameOver.Identity.Application.Parents.CreateParent;
 using GameOver.Identity.Contracts.Parents;
 using GameOver.Shared.Contracts.Identity.Parents;

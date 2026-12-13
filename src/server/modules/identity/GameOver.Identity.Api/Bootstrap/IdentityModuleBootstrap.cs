@@ -24,7 +24,8 @@ public static class IdentityModuleBootstrap
                 .AddIdentityProviderOptions()
                 .AddIdentityApplication()
                 .AddIdentityInfrastructure()
-                .AddParentAuthentication();
+                .AddParentAuthentication()
+                .AddDeviceAuthentication();
 
         private IServiceCollection AddIdentityProviderOptions()
         {

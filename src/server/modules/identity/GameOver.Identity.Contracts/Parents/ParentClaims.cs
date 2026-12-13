@@ -2,6 +2,7 @@ namespace GameOver.Identity.Contracts.Parents;
 
 public static class ParentClaims
 {
+    public const string IdentityType = "GameOver.Parent";
     public const string ParentId = "gameover_parent_id";
     public const string EmailVerified = "gameover_email_verified";
     public const string VerifiedEmail = "gameover_verified_email";

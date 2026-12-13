@@ -61,6 +61,38 @@ public sealed class ParentPrincipalExtensionsTests
         result.ShouldBeFalse();
     }
 
+    [Test]
+    public void ParentId_ReturnsNull_WhenClaimIsOnlyInTokenIdentity()
+    {
+        // Arrange
+        var principal = WithClaimInIdentityOfType("Federation");
+
+        // Act
+        var result = principal.ParentId;
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    [Test]
+    public void ParentId_ReturnsNull_WhenIdentityTypeDiffersInCase()
+    {
+        // Arrange
+        var principal = WithClaimInIdentityOfType("gameover.parent");
+
+        // Act
+        var result = principal.ParentId;
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    private static ClaimsPrincipal WithClaimInIdentityOfType(string identityType)
+    {
+        var claim = new Claim("gameover_parent_id", Guid.NewGuid().ToString());
+        return new ClaimsPrincipal(new ClaimsIdentity([claim], identityType));
+    }
+
     private static ClaimsPrincipal WithClaim(string type, string? value) =>
-        new(new ClaimsIdentity(value is null ? [] : [new Claim(type, value)]));
+        new(new ClaimsIdentity(value is null ? [] : [new Claim(type, value)], "GameOver.Parent"));
 }

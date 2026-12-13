@@ -11,12 +11,10 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 // into tokens with the metadata scope.
 internal sealed class ZitadelMachineIdentities : IMachineIdentities
 {
-    private const string FamilyMetadataKey = "family_id";
     private const string MachineName = "Game Over device";
     private const string JwtAccessTokens = "ACCESS_TOKEN_TYPE_JWT";
     private const string ActiveState = "USER_STATE_ACTIVE";
     private const string InactiveState = "USER_STATE_INACTIVE";
-    private const string MetadataScope = "urn:zitadel:iam:user:metadata";
 
     // Zitadel requires an expiry; the PC keeps its key until it is unpaired.
     private static readonly DateTimeOffset _keyExpiry = new(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
@@ -88,12 +86,12 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
         return new MachineSignIn(
             new Uri(configuration.TokenEndpoint),
             configuration.Issuer,
-            ["openid", projectScope, MetadataScope]
+            ["openid", projectScope, ZitadelMetadata.Scope]
         );
     }
 
     private static string UserId(Guid deviceId) => deviceId.ToString("D");
 
     private static MetadataEntry Family(Guid familyId) =>
-        new(FamilyMetadataKey, Encoding.ASCII.GetBytes(familyId.ToString("D")));
+        new(ZitadelMetadata.FamilyKey, Encoding.ASCII.GetBytes(familyId.ToString("D")));
 }
