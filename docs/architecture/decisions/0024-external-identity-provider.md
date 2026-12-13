@@ -65,6 +65,8 @@ Update of 2026-12-13 (owner decision, E02-F01-S08): `identity.parents` also keep
 - Update: like the email, a missing login keeps the last copy and a different one replaces it. `GET /api/v1/parents/me` returns the stored login; other modules read login and verified email by parent ID through `IParentProfiles` in Identity `Contracts`.
 - Privacy: the login is personal data (for now a first name); section 7 of security and privacy lists it. It is never logged.
 
+Update of 2026-12-14 (owner decision, E02-F01-S07): registration stays on the Zitadel Login V2 page, which requires first and last name and cannot hide them; branding does not change the fields and a fork is rejected. A custom registration page is not built for now. The login copy keeps the `given_name` source above.
+
 ### Zitadel baseline
 
 Owner decisions of 2026-12-09 and spike findings, applied in every environment:
