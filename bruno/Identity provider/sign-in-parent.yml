@@ -11,7 +11,7 @@ http:
     flow: authorization_code
     authorizationUrl: "{{identityProviderUrl}}/oauth/v2/authorize"
     accessTokenUrl: "{{identityProviderUrl}}/oauth/v2/token"
-    callbackUrl: http://localhost:5090/signin-oidc
+    callbackUrl: https://oauth.usebruno.com/callback
     credentials:
       clientId: "{{webPanelClientId}}"
       clientSecret: "{{webPanelClientSecret}}"
