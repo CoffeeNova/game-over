@@ -2,8 +2,6 @@
 
 Status: Accepted
 
-Design: [spec](../../superpowers/specs/2026-12-06-local-run-configuration-design.md).
-
 ## Context
 
 The API reads configuration only from environment variables ([backend.md](../../../.agents/rules/backend.md), [ADR-0018](0018-azure-container-apps-shared-vm-postgresql.md)). On a developer machine this meant looking up and setting every variable by hand before running or debugging the API. Secrets will be needed locally sooner or later (token signing keys, client secrets, SMTP credentials); they must never be committed, and the repository is public.

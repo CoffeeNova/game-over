@@ -2,7 +2,7 @@
 
 Status: Accepted
 
-Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one generic client, resilience is added now, and the identity provider gets two named clients. Design: [outbound HTTP client design](../../superpowers/specs/2026-12-12-outbound-http-client-design.md), written during E02-F05-S06.
+Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one generic client, resilience is added now, and the identity provider gets two named clients. Written during E02-F05-S06.
 
 ## Context
 

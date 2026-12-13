@@ -18,6 +18,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 
 - All code, comments, and documentation in English.
 - Never use em-dashes. Never hard-wrap Markdown paragraphs.
+- Specs and plans under `docs/superpowers/` are temporary working documents that will be removed or archived. Nothing outside that folder (code comments, ADRs, backlog, architecture docs, rules, skills, Dockerfiles, workflows) may link to or mention them. Put every lasting decision, rationale, and note into an ADR, the architecture docs, or the backlog story itself.
 - Follow `.editorconfig` for formatting. It wins over surrounding code.
 - Hosting budget is $20/month for all Game Over resources (dev and prod together). Never add a paid resource or cloud-proprietary runtime service without owner approval, an ADR, and an update to `docs/architecture/cost-model.md`.
 - Every server-side component runs in a container and must stay portable between clouds.

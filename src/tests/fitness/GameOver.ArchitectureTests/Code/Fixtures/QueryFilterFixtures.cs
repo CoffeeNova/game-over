@@ -54,6 +54,12 @@ public sealed class NestedIgnoringHolder
     }
 }
 
+// Same simple name as the real opt-out, but another full name: the exemption does not apply.
+public static class FamilyScope
+{
+    public static IQueryable<string> AcrossFamilies(IQueryable<string> query) => query.IgnoreQueryFilters();
+}
+
 public sealed class CleanQueryService
 {
     public static IQueryable<string> Run(IQueryable<string> query) => query.Take(1);

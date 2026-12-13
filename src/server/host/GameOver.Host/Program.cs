@@ -1,3 +1,4 @@
+using GameOver.Families.Api.Bootstrap;
 using GameOver.Host.Bootstrap;
 using GameOver.Host.Jobs;
 using GameOver.Host.Migrations;
@@ -43,6 +44,7 @@ app.UseExceptionHandler();
 app.UseIdentityPages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseFamilyScope();
 app.MapStaticAssets();
 app.MapGameOverEndpoints();
 await app.RunAsync();

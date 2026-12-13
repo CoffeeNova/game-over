@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +10,18 @@ public static class BuildingBlocksApplicationBootstrap
 {
     extension(IServiceCollection services)
     {
+        /// <summary>
+        /// Registers one caller context per scope, readable and writable through the same instance.
+        /// </summary>
+        public IServiceCollection AddCallerContext()
+        {
+            services.TryAddScoped<ICallerContext, CallerContext>();
+            services.TryAddScoped<ICallerContextWriter>(provider =>
+                (ICallerContextWriter)provider.GetRequiredService<ICallerContext>()
+            );
+            return services;
+        }
+
         /// <summary>
         /// Registers a domain event handler and the typed invoker for its event, so dispatch needs no reflection.
         /// </summary>

@@ -1,15 +1,16 @@
+using GameOver.BuildingBlocks.Application.Callers;
+using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.TestModel;
 
-public sealed class TestDbContext : DbContext
+public sealed class TestDbContext : ModuleDbContext
 {
     public const string Schema = "test";
+    public const string NotArchivedFilter = "NotArchived";
 
-    public TestDbContext(DbContextOptions<TestDbContext> options)
-        : base(options) { }
-
-    public Guid CurrentFamilyId { get; set; }
+    public TestDbContext(DbContextOptions<TestDbContext> options, ICallerContext callerContext)
+        : base(options, callerContext) { }
 
     public DbSet<TestItem> Items => Set<TestItem>();
 
@@ -22,7 +23,7 @@ public sealed class TestDbContext : DbContext
             item.HasKey(e => e.Id);
             item.Property(e => e.Id).ValueGeneratedNever();
             item.Property(e => e.Name).HasMaxLength(100);
-            item.HasQueryFilter(e => e.FamilyId == CurrentFamilyId);
+            item.HasQueryFilter(NotArchivedFilter, e => !e.IsArchived);
         });
     }
 }

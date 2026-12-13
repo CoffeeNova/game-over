@@ -1,3 +1,4 @@
+using GameOver.Families.Api.Bootstrap;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
@@ -20,6 +21,7 @@ internal sealed class ProbeStartupFilter : IStartupFilter
             next(app);
             app.UseRouting();
             app.UseAuthorization();
+            app.UseFamilyScope();
             app.UseEndpoints(_map);
         };
 }

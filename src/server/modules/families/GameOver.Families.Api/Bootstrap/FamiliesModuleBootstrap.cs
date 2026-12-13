@@ -1,5 +1,7 @@
+using GameOver.Families.Api.Callers;
 using GameOver.Families.Application.Bootstrap;
 using GameOver.Families.Infrastructure.Bootstrap;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +15,12 @@ public static class FamiliesModuleBootstrap
     extension(IServiceCollection services)
     {
         public IServiceCollection AddFamiliesModule() => services.AddFamiliesApplication().AddFamiliesInfrastructure();
+    }
+
+    extension(IApplicationBuilder app)
+    {
+        // Call right after UseAuthorization.
+        public IApplicationBuilder UseFamilyScope() => app.UseMiddleware<FamilyScopeMiddleware>();
     }
 
     extension(IEndpointRouteBuilder endpoints)

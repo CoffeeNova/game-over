@@ -2,7 +2,7 @@
 
 Goal: user journeys are written down as human-readable scenarios and checked automatically in CI against the built Docker images, separately for the server and the parent web panel.
 
-Scenarios: [catalog](../../operations/test-scenarios/e2e/README.md). Design: [spec](../../superpowers/specs/2026-12-06-e2e-scenarios-design.md). Architecture: [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md) (server and panel are independent applications).
+Scenarios: [catalog](../../operations/test-scenarios/e2e/README.md). Architecture: [ADR-0017](../../architecture/decisions/0017-independent-web-panel.md) (server and panel are independent applications).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|

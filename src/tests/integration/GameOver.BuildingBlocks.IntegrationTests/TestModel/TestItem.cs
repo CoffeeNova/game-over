@@ -2,7 +2,7 @@ using GameOver.BuildingBlocks.Domain;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.TestModel;
 
-public sealed class TestItem : AggregateRoot, IAuditable
+public sealed class TestItem : AggregateRoot, IAuditable, IFamilyOwned
 {
     private TestItem(string name, Guid familyId)
     {
@@ -13,6 +13,8 @@ public sealed class TestItem : AggregateRoot, IAuditable
     public string Name { get; private set; }
 
     public Guid FamilyId { get; private set; }
+
+    public bool IsArchived { get; private set; }
 
     // ReSharper disable once UnusedAutoPropertyAccessor.Local : Set by AuditInterceptor through EF Core.
     public DateTimeOffset CreatedAt { get; private set; }
@@ -26,6 +28,8 @@ public sealed class TestItem : AggregateRoot, IAuditable
         item.RaiseDomainEvent(new TestItemCreated(item.Id));
         return item;
     }
+
+    public void Archive() => IsArchived = true;
 
     public void Rename(string name)
     {
