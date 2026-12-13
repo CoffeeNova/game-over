@@ -176,6 +176,19 @@ public sealed class ZitadelDeviceTokensTests
     }
 
     [Test]
+    public void Read_ReturnsFamilyClaimError_WhenFamilyIsTooLong()
+    {
+        // Arrange
+        var claims = WithFamily(Base64(new string('a', 100_000)));
+
+        // Act
+        var result = _tokens.Read(claims);
+
+        // Assert
+        result.Value.ShouldBeOfType<FamilyClaimError>();
+    }
+
+    [Test]
     public void Read_ReturnsFamilyClaimError_WhenFamilyKeyIsMissing()
     {
         // Arrange

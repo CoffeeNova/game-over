@@ -27,7 +27,6 @@ public sealed class BearerValidationTests
         // Assert
         result.IsValid.ShouldBeTrue();
         var type = result.ClaimsIdentity.AuthenticationType;
-        TestContext.Out.WriteLine($"AuthenticationType is '{type}'");
         type.ShouldNotBe("GameOver.Parent", $"AuthenticationType is '{type}'");
         type.ShouldNotBe("GameOver.Device", $"AuthenticationType is '{type}'");
     }

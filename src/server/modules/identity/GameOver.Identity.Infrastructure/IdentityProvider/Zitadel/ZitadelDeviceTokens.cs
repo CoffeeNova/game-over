@@ -14,6 +14,9 @@ internal sealed class ZitadelDeviceTokens : IDeviceTokens
     private const string AuthorizedPartyClaim = "azp";
     private const string SubjectClaim = "sub";
 
+    // Base64 of a 36 character D-format GUID. A longer claim cannot hold a family ID and must not size the stack buffer.
+    private const int MaxEncodedFamilyLength = 48;
+
     public ReadDeviceTokenResult Read(IEnumerable<Claim> claims)
     {
         ArgumentNullException.ThrowIfNull(claims);
@@ -80,6 +83,9 @@ internal sealed class ZitadelDeviceTokens : IDeviceTokens
     private static bool TryDecodeFamily(string encoded, out Guid familyId)
     {
         familyId = Guid.Empty;
+        if (encoded.Length > MaxEncodedFamilyLength)
+            return false;
+
         Span<byte> buffer = stackalloc byte[encoded.Length];
         if (!Convert.TryFromBase64String(encoded, buffer, out var written))
             return false;

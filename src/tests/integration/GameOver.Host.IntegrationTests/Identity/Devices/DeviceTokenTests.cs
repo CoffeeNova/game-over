@@ -215,8 +215,7 @@ public sealed class DeviceTokenTests
         await Send(token);
 
         // Assert
-        var warning = Single(LogLevel.Warning, "family claim");
-        warning.Level.ShouldBe(LogLevel.Warning);
+        Single(LogLevel.Warning, "family claim");
         var texts = string.Join('\n', _host.LogTexts());
         string[] forbidden = [.. TokenValues(token, Subject), _deviceId.ToString("D"), _familyId.ToString("D")];
         forbidden.ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));

@@ -30,7 +30,7 @@ A paired PC calls the API with the access token it got from the provider through
 - Any cache of the device lookup: it would let a deactivated device through until the entry expires.
 - Provider claim names or provider token shapes outside the Zitadel adapter.
 - Trusting the token's family without the registry check, or the registry without the token's family.
-- Values read from token claims in logs (token, subject, family, client). A log line may carry only our device ID taken from the registry row. In Zitadel that value equals the token's `sub`; this is accepted, because the rule against provider subjects outside Identity exists for portability (ADR-0024), not secrecy, and the device ID is pseudonymous.
+- Values read from token claims in our own log lines (token, subject, family, client). The JwtBearer handler's own validation-failure logs can contain the token's issuer or audience (for example the IDX10205 and IDX10206 messages); that is an observation about the library's messages, not verified here. An own log line may carry only our device ID taken from the registry row. In Zitadel that value equals the token's `sub`; this is accepted, because the rule against provider subjects outside Identity exists for portability (ADR-0024), not secrecy, and the device ID is pseudonymous.
 
 ## Constraints
 
@@ -138,7 +138,7 @@ A parent token on a device endpoint fails the positive shape check (its `azp` is
 
 - Port `IDeviceTokens` in `Identity.Application/IdentityProvider/`: `ReadDeviceTokenResult Read(IEnumerable<Claim> claims)`, `union ReadDeviceTokenResult(DeviceTokenFamily, ForeignTokenShapeError, FamilyClaimError)`. Takes BCL `Claim`s so the application layer needs no ASP.NET or JWT library. Why the shape check is in the adapter: `client_id = sub` is how Zitadel issues JWT profile grant tokens; another provider issues device tokens differently (for example client credentials with an application client ID), so the shape is provider knowledge (ADR-0024).
 - Query `Identity.Application/Devices/IdentifyDevice/`: `IdentifyDeviceQuery`, `IdentifyDeviceHandler`, `union IdentifyDeviceResult(IdentifiedDevice, NotFoundError, FamilyMismatchError)`, spec `DeviceIdentityByProviderAccount` (issuer, subject; projects device ID, family ID, status; backed by the existing unique index). The handler decides: no row or not active gives `NotFoundError`; a different family gives `FamilyMismatchError`. One query per request, no cache, no write.
-- Logging of refusals (owner decisions Q2, Q3). Only the device ID from the registry row is ever logged, never a value read from token claims. Success logs nothing per request. No sampling: a deactivated user gets no new tokens, so a flood lasts at most one token lifetime.
+- Logging of refusals (owner decisions Q2, Q3). Our own log lines carry only the device ID from the registry row, never a value read from token claims. Success logs nothing per request. No sampling: a deactivated user gets no new tokens, so a flood lasts at most one token lifetime.
 
   | Refusal | Level | Content |
   |---|---|---|
