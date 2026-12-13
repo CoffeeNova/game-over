@@ -72,7 +72,7 @@ Owner decisions of 2026-12-09 and spike findings, applied in every environment:
 
 ## Implementation note: API accepts device tokens (E02-F05-S04, 2026-12-13)
 
-This note records how the decision above was implemented. It does not change it. Design: [device tokens](../../superpowers/specs/2026-12-13-device-tokens-design.md).
+This note records how the decision above was implemented. It does not change it.
 
 - Two bearer schemes without a default: `ParentBearer` and `DeviceBearer`. Every policy names its scheme, so only that scheme runs. An endpoint with no named policy fails with a 500 instead of a 401; an endpoint authorization test over the production host catches it before it ships.
 - Caller identities: each scheme's events add the API's claims in a separate identity with `AuthenticationType` `GameOver.Parent` or `GameOver.Device`. Every policy requires its own identity, compared ordinally, so combining parent and device policies on one endpoint cannot let one token kind pass as the other. Internal claim names are stripped case-insensitively, and the `Contracts` extensions read only from the caller's identity.

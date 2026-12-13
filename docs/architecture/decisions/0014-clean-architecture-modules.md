@@ -30,10 +30,10 @@ Code shared by several modules lives in building-block projects, one per layer, 
 
 | Project | Contents | May reference |
 |---|---|---|
-| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable` | `BuildingBlocks.Contracts`, no packages |
+| `GameOver.BuildingBlocks.Domain` | Shared kernel: `Entity` (`Guid` ID created with `Guid.CreateVersion7()`), `AggregateRoot` (collects domain events), `IDomainEvent` (plain marker, not a Mediator type), `IAuditable`, `IFamilyOwned` | `BuildingBlocks.Contracts`, no packages |
 | `GameOver.BuildingBlocks.Contracts` | `IIntegrationEvent`, the `IError` marker interface, shared error records `NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError` (namespace `GameOver.BuildingBlocks.Contracts.Errors`), and other types that module `Contracts` projects share | nothing |
-| `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
-| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`) | `BuildingBlocks.Application` |
+| `GameOver.BuildingBlocks.Application` | `IRepository<T>`, `IReadRepository<T>`, `IUnitOfWork`, `IDomainEventHandler<TEvent>` and `AddDomainEventHandler`, Mediator pipeline behaviors, `ICallerContext`, `ICallerContextWriter`, and the caller kinds (`Caller`) | `BuildingBlocks.Domain`, `BuildingBlocks.Contracts` |
+| `GameOver.BuildingBlocks.Infrastructure` | EF Core repository implementation, the restricted specification evaluator, unit of work base, interceptors, domain and integration event dispatch, module migrator (`IModuleMigrator`), `ModuleDbContext` (base class of every module `DbContext`), the `FamilyScope` query filter and its `AcrossFamilies` opt-out | `BuildingBlocks.Application` |
 | `GameOver.BuildingBlocks.Api` | Shared helpers for translating common errors to HTTP, endpoint registration helpers | `BuildingBlocks.Application`, `GameOver.Shared.Contracts` |
 
 Rules:
@@ -47,6 +47,8 @@ Rules:
 Shared errors move from `src/shared/contracts/Errors` ([ADR-0013](0013-expected-errors-as-unions.md)) to `BuildingBlocks.Domain`, so that `Domain` can return them without seeing API DTOs. Clean Architecture does not require a separate project for them; the shared kernel is the innermost shared layer. Errors never cross the wire (endpoints translate them to HTTP), so clients do not need them. If the Windows client later needs the same error types, they move to a dependency-free shared project.
 
 Update of 2026-12-12 (owner decision, E02-F05-S03): `IError` and the shared errors move again, from `BuildingBlocks.Domain` to `BuildingBlocks.Contracts`, because a module `Contracts` interface returns them (for example `IDeviceIdentities.Create` returns `ValidationError` or `ConflictError`) and a `Contracts` project may reference only `BuildingBlocks.Contracts`. `BuildingBlocks.Domain` references `BuildingBlocks.Contracts`, which has no dependencies, so `Domain` still sees the errors and nothing else outward. Rejected: error records per `Contracts` project without `IError`, which would split the error vocabulary and lose the generic error check of the transaction behavior.
+
+Update of 2026-12-13 (owner decision, E03-F01-S02): the one exception to "no domain concepts" is the family scope: `IFamilyOwned`, `ICallerContext` and the caller kinds, `ModuleDbContext`, and the `FamilyScope` filter with its opt-out. It is a cross-cutting security boundary that every module needs identically, not domain behavior. The family concept itself (memberships, who belongs to which family) stays in the Families module.
 
 Not every module needs all five projects. A module creates only the layers it has: for example, Realtime has no tables, so it has no `DbContext` and may have no `Domain` project. Architecture tests apply to whichever layers exist.
 
@@ -127,9 +129,12 @@ Modules are treated as if they were already separate services. A `Contracts` cal
 
 ### Family isolation
 
-- Every family-owned entity has `FamilyId`; each module `DbContext` applies a global query filter from the current family context (see [backend.md](../../../.agents/rules/backend.md)).
-- `Application` cannot disable the filter: it has no EF reference, and the specification evaluator in `BuildingBlocks.Infrastructure` is built without Ardalis's `IgnoreQueryFiltersEvaluator`. An architecture test also fails when any server code calls `IgnoreQueryFilters` (Ardalis or EF Core), with no exemption.
-- Jobs that legitimately work across families (for example retention) use a dedicated infrastructure service, designed in the story that introduces the first such job. That story updates this ADR and adds a narrow, named exemption to the architecture test, covered by its own fixture.
+- Every family-owned entity has `FamilyId`; `AddModuleDbContext` applies the `FamilyScope` filter to every `IFamilyOwned` entity of a `ModuleDbContext`, from the current family context (see [backend.md](../../../.agents/rules/backend.md)).
+- `Application` cannot disable the filter: it has no EF reference, and the specification evaluator in `BuildingBlocks.Infrastructure` is built without Ardalis's `IgnoreQueryFiltersEvaluator`. An architecture test also fails when any server code calls `IgnoreQueryFilters` (Ardalis or EF Core), with one exemption, `FamilyScope.AcrossFamilies` (see below).
+- Jobs that legitimately work across families (for example retention) use a dedicated infrastructure service.
+- Residual risk: raw SQL (`Database.SqlQuery`, `ExecuteSql`, `GetDbConnection`) does not go through the query filters. No rule checks it; it is reviewed by hand and allowed only in module `Infrastructure`.
+
+Update of 2026-12-13 (owner decision, E03-F01-S02): `AddModuleDbContext` applies the named query filter `FamilyScope` to every `IFamilyOwned` entity of a `ModuleDbContext`. The filter reads the caller's families from `ICallerContext` at query time, so a context created before the caller is known still sees the families set later, and it fails closed: an unset caller means no families, never all families. `FamilyScope.AcrossFamilies` is the only bypass. It skips only the `FamilyScope` filter (other filters stay) and may be called only from module `Infrastructure`. The Families `FamilyMemberships` lookup is the first caller. This replaces the earlier plan that the first cross-family job adds the exemption.
 
 ### Events
 
@@ -185,17 +190,24 @@ Architecture tests (E01-F01-S04) fail when:
 
 - `Domain` references EF Core, ASP.NET Core, Ardalis.Specification, Mediator, or any other module.
 - `Application` references EF Core, Npgsql, ASP.NET Core, or another module's `Domain`, `Application`, `Infrastructure`, or `Api`.
+- `Api` or `Infrastructure` references any type of another module, including that module's `Contracts` (a type of `GameOver.BuildingBlocks` and `GameOver.Shared` is not another module). Calls to another module go through `Application`, so only `Application` may use other modules' `Contracts`.
 - `Api` uses `Infrastructure` types (its module's or `GameOver.BuildingBlocks.Infrastructure`) outside its `Bootstrap` namespace.
 - A type outside a `*.Zitadel` namespace or module `Infrastructure.Bootstrap` depends on a type in a `*.Zitadel` namespace.
 - A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
 - A module layer references a building block of a more outer layer, or a building block references a module. `BuildingBlocks.Domain` may reference only `BuildingBlocks.Contracts`, and `BuildingBlocks.Contracts` nothing.
-- Any server code, in any namespace, calls `IgnoreQueryFilters`.
+- Any server code, in any namespace, calls `IgnoreQueryFilters`. The only exemption is the body of `GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope.AcrossFamilies`, matched by full name, so a type with the same simple name elsewhere is still reported.
+- A type outside module `Infrastructure` namespaces (`GameOver.<Module>.Infrastructure`, where `<Module>` is a real module: not `BuildingBlocks`, `Host`, `Shared`, `Web`, or `Windows`) calls `FamilyScope.AcrossFamilies`.
+- A class in a module `Domain` namespace (`GameOver.<Module>.Domain`, not `BuildingBlocks`) has a `Guid` property named `FamilyId` but does not implement `IFamilyOwned`, because the family query filter applies only to `IFamilyOwned` entities. The one exception is `GameOver.Identity.Domain.Devices.DeviceIdentity`, matched by full name: the device registry row is read before any caller exists ([ADR-0024](0024-external-identity-provider.md)).
+- A class derives from `DbContext` without deriving from `ModuleDbContext` (`ModuleDbContext` itself is exempt by full name).
+- `AddDbContext`, `AddDbContextPool`, or `AddDbContextFactory` is called from outside `GameOver.BuildingBlocks.Infrastructure`, so every context is registered through `AddModuleDbContext`.
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
 - A web project (the panel or the panel host) references a server project or `GameOver.Shared.Policy` ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md); added by E09-F11-S01).
 - A type of a layer assembly (`GameOver.<Module>.<Layer>` or a building block) is declared outside the namespace of that assembly, which would let it escape the namespace-based rules. The only exemption is the logging code that `stbychkov.AutoLoggerMessage` emits ([csharp-style.md](../../../.agents/rules/csharp-style.md), Logging): exactly the types `Microsoft.Extensions.Logging.AutoLoggerMessage.AutoLoggerMessage`, `Microsoft.Extensions.Logging.AutoLoggerMessage.LoggerInterceptors`, and `System.Runtime.CompilerServices.InterceptsLocationAttribute`, matched by full name. The generator's namespaces are not configurable, its types only forward log calls to `ILogger`, and ArchUnitNET does not see the `[Microsoft.CodeAnalysis.Embedded]` attribute the generator puts on them, so the names are the narrowest available match.
 - A project under `src/` (outside `src/tests/`) fits no known project kind (host, building block, module layer, Shared, Web, Windows layer), so a new project cannot escape the rules. The kind is derived from the folder path and the project name; the folders above a project must be the kebab-case of the name parts they stand for ([ADR-0021](0021-repository-layout.md)), so `server/modules/Devices/` or `server/modules/auditlog/` for `GameOver.AuditLog.*` fit no kind.
+
+That `AcrossFamilies` skips only the `FamilyScope` filter, by using the `IgnoreQueryFilters` overload that names it, is guaranteed by code review of the single `FamilyScope.AcrossFamilies` method, not by a rule.
 
 Project references make most violations compile errors; the tests cover what references cannot express.
 
@@ -244,7 +256,7 @@ How the tests work:
 
 - **ArchUnitNET 0.13.5 reads the .NET 11 server assemblies, including C# 15 unions: works.** Calls to methods of libraries that are not loaded (EF Core, Ardalis.Specification) are visible as method-call dependencies, so `IgnoreQueryFilters` calls are found by method name without loading those libraries.
 - **Generated Mediator code in the host: exempt by attribute.** The generator emits the handler registration into namespace `Microsoft.Extensions.DependencyInjection`, not only `Mediator`, so the handler rule exempts host-assembly types (and their nested types) marked `[GeneratedCode("Mediator.SourceGenerator", ...)]` instead of a namespace.
-- **Cross-family jobs: the `IgnoreQueryFilters` ban has no exemption yet.** The story of the first such job adds a narrow named exemption and a fixture (see Family isolation).
+- **Cross-family jobs: the `IgnoreQueryFilters` ban had no exemption yet.** E03-F01-S02 added the narrow named exemption (`FamilyScope.AcrossFamilies`) and its fixtures (see Family isolation).
 
 ## Open points resolved in E02-F01-S01
 

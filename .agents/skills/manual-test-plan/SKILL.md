@@ -31,7 +31,7 @@ Read code and docs at the PR's head: the worktree that has `headRefName` checked
 |---|---|
 | PR data, reviews, and file list | Tested commit, changed files, review summaries with "not verified" lists |
 | PR review comments | Known defects |
-| The story in `docs/backlog/epics/`, its spec in `docs/superpowers/specs/`, the ADRs they link | Acceptance criteria, accepted risks, what later stories cover |
+| The story in `docs/backlog/epics/`, the ADRs they link | Acceptance criteria, accepted risks, what later stories cover |
 | All changed production code, deploy files, and scripts, in full | Behavior, and where it can break |
 | The tests of the change: names, and what their fakes hide | What is already covered |
 | `docs/operations/local-development.md`, `docs/operations/test-scenarios/e2e/` for the area | Setup, existing scenarios |

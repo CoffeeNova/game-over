@@ -1,0 +1,49 @@
+using ArchUnitNET.Domain;
+using GameOver.ArchitectureTests.Graph;
+
+namespace GameOver.ArchitectureTests.Code;
+
+public static partial class CodeRules
+{
+    private const string FamilyOwnedMarkerFullName = "GameOver.BuildingBlocks.Domain.IFamilyOwned";
+    private const string FamilyIdPropertyName = "FamilyId";
+    private const string GuidFullName = "System.Guid";
+
+    // The registry row is read before any caller exists to scope it (ADR-0024), so it is deliberately not family-owned.
+    private static readonly HashSet<string> _familyIdWithoutMarker =
+    [
+        "GameOver.Identity.Domain.Devices.DeviceIdentity",
+    ];
+
+    /// <summary>
+    /// A class in a module Domain namespace with a Guid property named FamilyId implements IFamilyOwned, because the
+    /// family query filter is applied only to IFamilyOwned entities. The only exception is the allowlisted type.
+    /// </summary>
+    public static IReadOnlyList<Violation> FamilyOwnedMarkerViolations(
+        Architecture architecture,
+        string namespaceRoot
+    ) =>
+        [
+            .. RequireTypes(architecture)
+                .Where(type => ModuleLayers.LayerOf(type.Namespace.FullName, namespaceRoot) is { Layer: "Domain" })
+                .Where(type => !type.IsCompilerGenerated)
+                .Where(HasGuidFamilyId)
+                .Where(type => !IsFamilyOwned(type) && !IsFamilyOwnedExemption(type.FullName))
+                .Select(type => new Violation(
+                    type.FullName,
+                    "has a Guid FamilyId but does not implement IFamilyOwned."
+                )),
+        ];
+
+    public static bool IsFamilyOwnedExemption(string typeFullName) => _familyIdWithoutMarker.Contains(typeFullName);
+
+    private static bool HasGuidFamilyId(IType type) =>
+        type
+            .Members.OfType<PropertyMember>()
+            .Any(property =>
+                property.Name.Split(' ', ':')[0] == FamilyIdPropertyName && property.Type.FullName == GuidFullName
+            );
+
+    private static bool IsFamilyOwned(IType type) =>
+        type.ImplementedInterfaces.Any(contract => contract.FullName == FamilyOwnedMarkerFullName);
+}

@@ -1,4 +1,4 @@
-# API image (GameOver.Host). Design: docs/superpowers/specs/2026-12-03-container-images-design.md
+# API image (GameOver.Host).
 # Build from the repository root: docker buildx build -f deploy/docker/api.Dockerfile .
 # Base images are pinned by multi-arch index digest; the tag is named in the comment above each FROM.
 

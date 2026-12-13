@@ -26,9 +26,13 @@ Acceptance criteria:
 - `GET` returns the caller's family with members and children.
 
 ### E03-F01-S02 Family scope enforcement
-Milestone: M1 | Status: Todo | Depends on: E01-F01-S02
+Milestone: M1 | Status: In progress | Depends on: E01-F01-S02
 
 The central guard against cross-family access, built before the first family-scoped endpoint.
+
+Notes:
+- Decisions: recorded in [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (Family isolation) and [security and privacy](../../architecture/security-and-privacy.md) section 4. Approach A (`IFamilyOwned`, caller context, `ModuleDbContext`, and the `FamilyScope` filter live in the building blocks; the Families module resolves the caller). The context is filled with `ICallerContextWriter.Initialize`. Families stores a minimal membership table (`families.family_members`) until E03-F01-S01 adds the family aggregate.
+- Deferred: the write guard (rejecting a write with a foreign `FamilyId`) moves to E03-F01-S01.
 
 Acceptance criteria:
 - A request context exposes the caller (parent or device) and its family IDs, resolved from the access token and checked against current membership. Tokens come from the identity provider ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)); Identity maps their subject to our parent or device ID. Parent tokens carry no family claim. Device tokens carry the family set at pairing, which is checked against the device registry.

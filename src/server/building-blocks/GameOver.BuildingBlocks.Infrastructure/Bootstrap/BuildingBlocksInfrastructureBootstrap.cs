@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
@@ -58,8 +59,9 @@ public static class BuildingBlocksInfrastructureBootstrap
         /// gets a snake_case name (ADR-0020).
         /// </summary>
         public IServiceCollection AddModuleDbContext<TContext>(string schema, string moduleKey)
-            where TContext : DbContext
+            where TContext : ModuleDbContext
         {
+            services.AddCallerContext();
             services.AddDbContext<TContext>(
                 (serviceProvider, options) =>
                     options
@@ -67,7 +69,7 @@ public static class BuildingBlocksInfrastructureBootstrap
                             npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema)
                         )
                         .UseSnakeCaseNamingConvention()
-                        .ReplaceService<IModelCustomizer, SnakeCaseModelCustomizer>()
+                        .ReplaceService<IModelCustomizer, FamilyScopeModelCustomizer>()
                         .AddInterceptors(serviceProvider.GetRequiredService<AuditInterceptor>())
             );
             services.AddKeyedScoped<IUnitOfWork, UnitOfWork<TContext>>(moduleKey);

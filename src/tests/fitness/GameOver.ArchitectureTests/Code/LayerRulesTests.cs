@@ -1,3 +1,5 @@
+using ArchUnitNET.Loader;
+
 namespace GameOver.ArchitectureTests.Code;
 
 public sealed class LayerRulesTests
@@ -22,6 +24,9 @@ public sealed class LayerRulesTests
         $"{Fixtures}.Shop.Application.CrossApplicationApplication",
         $"{Fixtures}.Shop.Application.CrossInfrastructureApplication",
         $"{Fixtures}.Shop.Application.CrossApiApplication",
+        $"{Fixtures}.Shop.Api.Endpoints.CrossModuleContractsEndpoint",
+        $"{Fixtures}.Shop.Infrastructure.CrossModuleInfrastructure",
+        $"{Fixtures}.Shop.Infrastructure.CrossModuleContractsInfrastructure",
     ];
 
     private static readonly string[] _compliantLayerFixtures =
@@ -31,6 +36,8 @@ public sealed class LayerRulesTests
         $"{Fixtures}.Shop.Domain.SharedDomain",
         $"{Fixtures}.Shop.Application.ContractsApplication",
         $"{Fixtures}.Shop.Application.OwnModuleApplication",
+        $"{Fixtures}.Shop.Api.Endpoints.OwnModuleEndpoint",
+        $"{Fixtures}.Shop.Infrastructure.OwnModuleInfrastructure",
     ];
 
     [Test]
@@ -41,6 +48,19 @@ public sealed class LayerRulesTests
 
         // Assert
         violations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void LayerDependencyViolations_Throws_WhenArchitectureHasNoTypes()
+    {
+        // Arrange
+        var empty = new ArchLoader().Build();
+
+        // Act
+        var act = () => CodeRules.LayerDependencyViolations(empty, "GameOver");
+
+        // Assert
+        act.ShouldThrow<InvalidOperationException>();
     }
 
     [Test]

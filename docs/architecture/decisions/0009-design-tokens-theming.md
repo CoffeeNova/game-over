@@ -16,7 +16,7 @@ The MVP requires an easily changeable UI design that can be switched at runtime.
 
 ### Implementation (E10-F01-S01)
 
-Details for builders: [theming.md](../theming.md). Design: [2026-12-05-theme-tokens-design.md](../../superpowers/specs/2026-12-05-theme-tokens-design.md).
+Details for builders: [theming.md](../theming.md).
 
 - **Generator.** `GameOver.Shared.Theming` is a `net11.0` console application without packages. Consumers reference it with `ReferenceOutputAssembly="false"`, `Private="false"`, and `GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"` (built first as a plain tool, never shipped) and import `build/GameOver.Shared.Theming.targets`, which runs it during the build, incrementally. The panel gets `themes/<id>.css` as a static web asset; the agent gets `Themes/<id>.axaml` as an Avalonia resource, so Avalonia's XAML compiler also checks the output. `ShouldBeValidatedAsExecutableReference=false` on the generator lets the self-contained WebAssembly panel reference it (NETSDK1150).
 - **Catalog in C#.** The token catalog in code is the single source of truth. The generator validates themes itself on `System.Text.Json` and reports every problem as an MSBuild error, which fails the build. The JSON schema for editors is generated from the catalog; a test keeps the committed schema in sync. The validator is a library API returning a union, so server-delivered themes (E10-F05) can reuse it at runtime.

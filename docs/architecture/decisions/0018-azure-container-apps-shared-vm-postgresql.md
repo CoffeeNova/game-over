@@ -2,7 +2,7 @@
 
 Status: Accepted
 
-Supersedes [ADR-0003](0003-single-vm-docker-compose.md). Design: [spec](../../superpowers/specs/2026-12-05-azure-container-apps-hosting-design.md).
+Supersedes [ADR-0003](0003-single-vm-docker-compose.md).
 
 ## Context
 

@@ -1,4 +1,5 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
+using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Persistence;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Persistence;
@@ -60,18 +61,23 @@ public abstract class PersistenceTestBase
             await _dataSource.DisposeAsync();
     }
 
-    protected AsyncServiceScope CreateScope(Guid? familyId = null)
+    protected AsyncServiceScope CreateScope(params Guid[] familyIds)
     {
         var scope = Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<TestDbContext>().CurrentFamilyId = familyId ?? FamilyId;
+        var ids = familyIds.Length == 0 ? [FamilyId] : familyIds;
+        scope
+            .ServiceProvider.GetRequiredService<ICallerContextWriter>()
+            .Initialize(new ParentCaller(Guid.NewGuid()), ids);
         return scope;
     }
+
+    protected AsyncServiceScope CreateAnonymousScope() => Services.CreateAsyncScope();
 
     protected Task Seed(params IEnumerable<TestItem> items) => Seed(CancellationToken.None, items);
 
     protected async Task Seed(CancellationToken cancellationToken, params IEnumerable<TestItem> items)
     {
-        await using var scope = CreateScope();
+        await using var scope = CreateAnonymousScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRepository<TestItem>>();
         foreach (var item in items)
             repository.Add(item);

@@ -2,7 +2,7 @@
 
 Status: Accepted
 
-Design: [email verification spec](../../superpowers/specs/2026-12-07-email-verification-design.md). First user: the `cleanup` command of E02-F01-S02.
+First user: the `cleanup` command of E02-F01-S02.
 
 ## Context
 
