@@ -210,15 +210,17 @@ Acceptance criteria:
 Notes: shipped in the same pull request as E02-F05-S06 (#23), merged on 2026-12-12 with the `api-breaking-approved` label.
 
 ### E02-F01-S07 Custom registration page
-Milestone: M2 | Priority: Should | Status: Todo | Depends on: E02-F05-S02
+Milestone: M2 | Priority: Should | Status: Blocked | Depends on: E02-F05-S02
 
 Provide a registration page consistent with the product design using Zitadel branding or a maintained Login V2 fork.
+
+Notes: owner decision of 2026-12-14: registration stays on the Zitadel Login V2 page, so the login-instead-of-names criterion is blocked. Login V2 requires first and last name, and branding cannot hide them. A fork is rejected. A custom registration page with the login only is the remaining option; it would call Zitadel through a narrow endpoint of the API (the key stays in the API) and needs ADR-0016, ADR-0017, and ADR-0024 updates. Google and Microsoft sign-up gives Zitadel the same names from the provider.
 
 Acceptance criteria:
 - The owner chooses between provider branding and a Login V2 fork; document the choice and its upgrade and maintenance costs.
 - The page supports the product languages and the provider's registration and email verification flow without moving password handling into the Game Over API.
 - The user journey is covered by an end-to-end scenario and complies with the privacy requirements in [security-and-privacy](../../architecture/security-and-privacy.md).
-- Registration asks for a login chosen by the parent instead of first and last name (owner decision of 2026-12-13: real names are not needed). The login replaces the first name in the login copy of E02-F01-S08.
+- Registration asks for a login chosen by the parent instead of first and last name (owner decision of 2026-12-13: real names are not needed). The login replaces the first name in the login copy of E02-F01-S08. Blocked by the owner decision of 2026-12-14 (see Notes).
 
 ### E02-F01-S08 Keep a copy of the parent login
 Milestone: M1 | Status: Done | Depends on: E02-F01-S06
@@ -235,6 +237,25 @@ Notes:
 - Owner decisions of 2026-12-13: the login is `given_name` only (no family name). No stored raw token and no extra userinfo call for the name; no Zitadel Action to put profile claims into access tokens. Zitadel never puts `given_name` into a JWT access token ([claims](https://zitadel.com/docs/apis/openidoauth/claims)), so with Zitadel it comes from the userinfo answer authentication already fetches for the email. Details: ADR-0024 (update of 2026-12-13), [security and privacy](../../architecture/security-and-privacy.md) sections 4 and 7.
 - Architect's calls: the login is trimmed and cut to 200 characters; a `given_name` that is not a JSON string counts as missing; `IParentProfiles.List` leaves out unknown IDs; `GET /api/v1/parents/me` reads the login from the database.
 - The e2e scenario `SRV-PAR-05` is written and was not run against the dev compose in this story.
+
+### E02-F01-S09 Choose a login after sign-in
+Milestone: M2 | Priority: Should | Status: Todo | Depends on: E02-F01-S08, E02-F05-S02
+
+Registration stays on the Zitadel Login V2 page, which asks for first and last name (owner decision of 2026-12-14, see E02-F01-S07). After the first sign-in the parent chooses a login in the panel, and the login becomes the sign-in name in Zitadel.
+
+Acceptance criteria:
+- After the first sign-in, a parent without a chosen login sees one field in the panel to choose it. The page is in the product languages and gives the rules for a valid login.
+- The login is saved as the Zitadel username through the API. The web host calls a narrow API endpoint; the service account key stays in the API (owner decision of 2026-12-14, the proxy option).
+- The login is unique in the instance; a taken login gets a clear error without revealing other accounts.
+- Sign-in accepts the chosen login and the email while email sign-in stays enabled (test on the dev compose).
+- The login copy of E02-F01-S08 takes the chosen login from then on.
+- The endpoint names the parent authorization policy (the caller is signed in) and is rate limited per account and per IP.
+- [Security and privacy](../../architecture/security-and-privacy.md) and [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) describe the result; ADR-0016 and ADR-0017 are updated for the web host call.
+
+Notes:
+- Not verified: that `UpdateUser` in the Zitadel User API accepts a new `username` for an existing user. Check on the dev compose before the design.
+- Not verified: whether Zitadel lets the user change the username in its own settings.
+- The login is visible to family members as the copy from E02-F01-S08, so a login shown in the panel is never the email.
 
 ### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Done | Depends on: E02-F05-S06
