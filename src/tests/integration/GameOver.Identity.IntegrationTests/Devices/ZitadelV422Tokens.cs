@@ -4,8 +4,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Identity.IntegrationTests.Devices;
 
-// Payloads recorded on 2026-12-13 from Zitadel v4.22.0 in the dev compose, JWT profile grant with the scopes of
-// DeviceIdentityModel. When a Zitadel upgrade changes the token shape, record new payloads next to these.
+// Payload shapes taken from tokens observed on 2026-12-13 from Zitadel v4.22.0 in the dev compose (JWT profile grant
+// with the scopes of DeviceIdentityModel). The volatile values (iat, exp, jti, at_hash) are synthetic. When a Zitadel
+// upgrade changes the token shape, add new payloads next to these.
 internal static class ZitadelV422Tokens
 {
     public const string DeviceId = "e371975e-4d71-462d-9d0a-a64296d2533f";

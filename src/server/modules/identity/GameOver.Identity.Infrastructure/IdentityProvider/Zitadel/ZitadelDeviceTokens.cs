@@ -31,9 +31,11 @@ internal sealed class ZitadelDeviceTokens : IDeviceTokens
 
         var clientId = Single(claims, ClientIdClaim);
         var subject = Single(claims, SubjectClaim);
-        return clientId is not null && string.Equals(clientId, subject, StringComparison.Ordinal);
+        return !string.IsNullOrEmpty(clientId) && string.Equals(clientId, subject, StringComparison.Ordinal);
     }
 
+    // A single-entry array cannot be told apart from the object at the Claim level: the JWT library flattens arrays
+    // into one claim per element.
     private static ReadDeviceTokenResult ReadFamily(List<Claim> claims)
     {
         var metadata = Single(claims, ZitadelMetadata.Scope);

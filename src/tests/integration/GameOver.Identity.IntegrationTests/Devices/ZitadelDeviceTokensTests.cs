@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
 using GameOver.Identity.Application.IdentityProvider;
@@ -75,6 +76,23 @@ public sealed class ZitadelDeviceTokensTests
         result.Value.ShouldBeOfType<ForeignTokenShapeError>();
     }
 
+    [Test]
+    public void Read_ReturnsForeignShape_WhenClientIdAndSubjectAreEmpty()
+    {
+        // Arrange
+        var claims = Claims(payload =>
+        {
+            payload["client_id"] = string.Empty;
+            payload["sub"] = string.Empty;
+        });
+
+        // Act
+        var result = _tokens.Read(claims);
+
+        // Assert
+        result.Value.ShouldBeOfType<ForeignTokenShapeError>();
+    }
+
     [TestCase(ZitadelV422Tokens.DeviceId)]
     [TestCase("web-panel")]
     public void Read_ReturnsForeignShape_WhenAzpIsPresent(string azp)
@@ -103,7 +121,7 @@ public sealed class ZitadelDeviceTokensTests
     }
 
     [Test]
-    public void Read_ReturnsFamilyClaimError_WhenMetadataIsArray()
+    public void Read_ReturnsFamilyClaimError_WhenMetadataIsArrayOfSeveralEntries()
     {
         // Arrange
         // The JWT library turns each array element into its own claim, so only an array of several entries is
@@ -172,10 +190,10 @@ public sealed class ZitadelDeviceTokensTests
 
     private static string Base64(string value) => Convert.ToBase64String(Encoding.ASCII.GetBytes(value));
 
-    private static IReadOnlyList<System.Security.Claims.Claim> WithFamily(string family) =>
+    private static IReadOnlyList<Claim> WithFamily(string family) =>
         Claims(payload => payload[MetadataClaim] = new JsonObject { ["family_id"] = family });
 
-    private static IReadOnlyList<System.Security.Claims.Claim> Claims(Action<JsonObject> edit)
+    private static IReadOnlyList<Claim> Claims(Action<JsonObject> edit)
     {
         var payload = JsonNode.Parse(ZitadelV422Tokens.AccessTokenPayload)!.AsObject();
         edit(payload);
