@@ -162,7 +162,13 @@ public sealed class DeviceTokenTests
 
         // Assert
         var texts = string.Join('\n', _host.LogTexts());
-        texts.ShouldContain("refused");
+        texts.ShouldNotContain(_familyId.ToString("D"));
+        _host
+            .Logs()
+            .Count(record =>
+                !IsFramework(record) && record.Level == LogLevel.Information && record.Message.Contains("not the shape")
+            )
+            .ShouldBe(1);
         TokenValues(unknown, unknownSubject).ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
         TokenValues(shape, Subject).ShouldAllBe(value => !texts.Contains(value, StringComparison.Ordinal));
         _host.Logs().ShouldAllBe(record => record.Level <= LogLevel.Information || IsFramework(record));

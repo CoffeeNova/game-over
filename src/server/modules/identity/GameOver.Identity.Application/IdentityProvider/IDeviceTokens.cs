@@ -3,8 +3,7 @@ using GameOver.BuildingBlocks.Contracts.Errors;
 
 namespace GameOver.Identity.Application.IdentityProvider;
 
-// Which tokens a PC gets and how they carry the family is provider knowledge (ADR-0024): Zitadel issues a JWT profile
-// grant token with client_id equal to sub, another provider issues client credentials tokens differently.
+// Which tokens a PC gets and how they carry the family is provider knowledge (ADR-0024).
 public interface IDeviceTokens
 {
     ReadDeviceTokenResult Read(IEnumerable<Claim> claims);

@@ -27,6 +27,8 @@ public sealed class BearerValidationTests
         // Assert
         result.IsValid.ShouldBeTrue();
         var type = result.ClaimsIdentity.AuthenticationType;
+        // The JWT handler's default is the literal text below; the constant is not public on this target.
+        type.ShouldBe("AuthenticationTypes.Federation");
         type.ShouldNotBe("GameOver.Parent", $"AuthenticationType is '{type}'");
         type.ShouldNotBe("GameOver.Device", $"AuthenticationType is '{type}'");
     }
