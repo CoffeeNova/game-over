@@ -218,6 +218,23 @@ Acceptance criteria:
 - The owner chooses between provider branding and a Login V2 fork; document the choice and its upgrade and maintenance costs.
 - The page supports the product languages and the provider's registration and email verification flow without moving password handling into the Game Over API.
 - The user journey is covered by an end-to-end scenario and complies with the privacy requirements in [security-and-privacy](../../architecture/security-and-privacy.md).
+- Registration asks for a login chosen by the parent instead of first and last name (owner decision of 2026-12-13: real names are not needed). The login replaces the first name in the login copy of E02-F01-S08.
+
+### E02-F01-S08 Keep a copy of the parent login
+Milestone: M1 | Status: Done | Depends on: E02-F01-S06
+
+Family members are shown by login, not by ID or email (owner decision of 2026-12-13, raised in E03-F01-S01).
+
+Acceptance criteria:
+- `identity.parents` gets a nullable `login` column. `POST /api/v1/parents` writes it on creation and replaces it when it changed, like the email copy.
+- Until E02-F01-S07 adds a login to registration, the login is the parent's first name, the standard OIDC claim `given_name` (the panel and Bruno request the `profile` scope). It comes only from data authentication already has (the token, or the userinfo answer it fetched); no extra provider call and no stored token. `GET /api/v1/parents/me` returns the stored login.
+- Identity `Contracts` expose the login and the verified email by parent ID for other modules.
+- [Security and privacy](../../architecture/security-and-privacy.md) section 7 and [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) record the copy. The login never appears in logs (test).
+
+Notes:
+- Owner decisions of 2026-12-13: the login is `given_name` only (no family name). No stored raw token and no extra userinfo call for the name; no Zitadel Action to put profile claims into access tokens. Zitadel never puts `given_name` into a JWT access token ([claims](https://zitadel.com/docs/apis/openidoauth/claims)), so with Zitadel it comes from the userinfo answer authentication already fetches for the email. Details: ADR-0024 (update of 2026-12-13), [security and privacy](../../architecture/security-and-privacy.md) sections 4 and 7.
+- Architect's calls: the login is trimmed and cut to 200 characters; a `given_name` that is not a JSON string counts as missing; `IParentProfiles.List` leaves out unknown IDs; `GET /api/v1/parents/me` reads the login from the database.
+- The e2e scenario `SRV-PAR-05` is written and was not run against the dev compose in this story.
 
 ### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Done | Depends on: E02-F05-S06

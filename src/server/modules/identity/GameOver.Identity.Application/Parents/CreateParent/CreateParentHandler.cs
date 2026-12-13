@@ -32,21 +32,29 @@ public sealed class CreateParentHandler : ICommandHandler<CreateParentCommand, C
         await _lock.Acquire(command.Account, cancellationToken);
         var existing = await _parents.FirstOrDefault(new ParentByProviderAccount(command.Account), cancellationToken);
         if (existing is not null)
-            return Update(existing, command.VerifiedEmail);
+            return Update(existing, command);
 
-        var parent = Parent.Create(command.Account.Issuer, command.Account.Subject, command.VerifiedEmail, Now);
+        var parent = Parent.Create(
+            command.Account.Issuer,
+            command.Account.Subject,
+            command.VerifiedEmail,
+            command.Login,
+            Now
+        );
         _parents.Add(parent);
         _logger.LogInformation("Creating parent {ParentId}.", parent.Id);
-        return new CreateParentResult(parent.Id, true);
+        return new CreateParentResult(parent.Id, true, parent.Login);
     }
 
     private DateTimeOffset Now => _time.GetUtcNow();
 
-    private CreateParentResult Update(Parent parent, string? verifiedEmail)
+    private CreateParentResult Update(Parent parent, CreateParentCommand command)
     {
-        if (parent.UpdateEmail(verifiedEmail))
+        if (parent.UpdateEmail(command.VerifiedEmail))
             _logger.LogInformation("Parent {ParentId} email updated.", parent.Id);
+        if (parent.UpdateLogin(command.Login))
+            _logger.LogInformation("Parent {ParentId} login updated.", parent.Id);
 
-        return new CreateParentResult(parent.Id, false);
+        return new CreateParentResult(parent.Id, false, parent.Login);
     }
 }

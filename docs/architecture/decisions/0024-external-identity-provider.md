@@ -57,6 +57,14 @@ Update of 2026-12-11 (owner decision). The Identity module stores each parent in
 - Update: `POST /api/v1/parents` creates the parent or, for an existing one, replaces the copy when the verified email changed. The web panel is to call it after every sign-in, so the copy follows email changes. An unverified or missing email keeps the last verified copy. The email index is not unique: the copy lags behind the provider, so two rows may briefly hold the same address.
 - Privacy: the email is personal data in our database; [security and privacy](../security-and-privacy.md) section 7 lists it. It is never logged.
 
+Update of 2026-12-13 (owner decision, E02-F01-S08): `identity.parents` also keeps a copy of the parent's login, so family members can be shown by login instead of ID or email (E03-F01-S01).
+
+- Value: until registration asks for a login (E02-F01-S07), the login is the standard OIDC claim `given_name` alone, trimmed and cut to 200 characters. Clients request the `profile` scope.
+- Source: only data parent authentication already has. The token's `given_name` wins; otherwise the `given_name` of the userinfo answer that authentication fetched for the email. No provider call is made for the name alone and the raw token is not kept. Zitadel never puts profile claims into a JWT access token ([claims](https://zitadel.com/docs/apis/openidoauth/claims), v4.22), so with Zitadel the name always comes from userinfo. Putting it into the token with a Zitadel Action was rejected: provider-specific configuration against the provider neutrality above. A provider whose token answers the email alone but has no `given_name` leaves the login unchanged.
+- Transport: authentication adds the internal claim `gameover_given_name`; `POST /api/v1/parents` stores it. A token's own claim with that name is removed like the other internal claims.
+- Update: like the email, a missing login keeps the last copy and a different one replaces it. `GET /api/v1/parents/me` returns the stored login; other modules read login and verified email by parent ID through `IParentProfiles` in Identity `Contracts`.
+- Privacy: the login is personal data (for now a first name); section 7 of security and privacy lists it. It is never logged.
+
 ### Zitadel baseline
 
 Owner decisions of 2026-12-09 and spike findings, applied in every environment:

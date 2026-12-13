@@ -24,4 +24,4 @@ internal sealed class ParentTokenTestHost : TokenTestHost
     }
 }
 
-internal sealed record ParentTestResponse(Guid ParentId, bool EmailVerified);
+internal sealed record ParentTestResponse(Guid ParentId, bool EmailVerified, string? Login);

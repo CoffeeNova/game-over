@@ -18,6 +18,7 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
         builder.Property(parent => parent.Issuer).HasMaxLength(ProviderIdentifierLengths.IssuerLength).IsRequired();
         builder.Property(parent => parent.Subject).HasMaxLength(ProviderIdentifierLengths.SubjectLength).IsRequired();
         builder.Property(parent => parent.Email).HasMaxLength(EmailLength);
+        builder.Property(parent => parent.Login).HasMaxLength(ParentLogin.MaxLength);
         builder.HasIndex(parent => new { parent.Issuer, parent.Subject }).IsUnique();
     }
 }

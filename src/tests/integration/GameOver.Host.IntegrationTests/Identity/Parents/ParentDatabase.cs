@@ -17,18 +17,11 @@ internal sealed class ParentDatabase
     public Task<long> CountParents(CancellationToken cancellationToken) =>
         Count("SELECT count(*) FROM identity.parents", cancellationToken);
 
-    public async Task<string?> SingleEmail(CancellationToken cancellationToken)
-    {
-        await using var connection = await Open(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT email FROM identity.parents", connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var hasRow = await reader.ReadAsync(cancellationToken);
-        hasRow.ShouldBeTrue("no parent row");
-        var email = await reader.IsDBNullAsync(0, cancellationToken) ? null : reader.GetString(0);
-        var hasMoreRows = await reader.ReadAsync(cancellationToken);
-        hasMoreRows.ShouldBeFalse("more than one parent row");
-        return email;
-    }
+    public Task<string?> SingleEmail(CancellationToken cancellationToken) =>
+        SingleValue("SELECT email FROM identity.parents", cancellationToken);
+
+    public Task<string?> SingleLogin(CancellationToken cancellationToken) =>
+        SingleValue("SELECT login FROM identity.parents", cancellationToken);
 
     public async Task<HttpStatusCode[]> RacePosts(
         TokenTestHost host,
@@ -45,6 +38,19 @@ internal sealed class ParentDatabase
         await WaitUntilBlocked(count, cancellationToken);
         await transaction.RollbackAsync(cancellationToken);
         return await Task.WhenAll(requests);
+    }
+
+    private async Task<string?> SingleValue(string sql, CancellationToken cancellationToken)
+    {
+        await using var connection = await Open(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var hasRow = await reader.ReadAsync(cancellationToken);
+        hasRow.ShouldBeTrue("no parent row");
+        var value = await reader.IsDBNullAsync(0, cancellationToken) ? null : reader.GetString(0);
+        var hasMoreRows = await reader.ReadAsync(cancellationToken);
+        hasMoreRows.ShouldBeFalse("more than one parent row");
+        return value;
     }
 
     private static async Task<HttpStatusCode> Post(TokenTestHost host, string token)

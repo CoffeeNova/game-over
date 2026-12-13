@@ -8,19 +8,20 @@ public sealed record IdentifyParentQuery(
     ProviderAccount Account,
     string AccessToken,
     DateTimeOffset CacheUntil,
-    TokenEmail TokenEmail
+    TokenProfile Token
 ) : IQuery<IdentifyParentResult>
 {
     public override string ToString() => nameof(IdentifyParentQuery);
 }
 
-// Verified is null when the token has no Boolean email_verified claim.
-public sealed record TokenEmail(string? Email, bool? Verified)
+// Verified is null when the token has no Boolean email_verified claim; GivenName is null when the token has no string
+// given_name claim.
+public sealed record TokenProfile(string? Email, bool? Verified, string? GivenName)
 {
-    public override string ToString() => nameof(TokenEmail);
+    public override string ToString() => nameof(TokenProfile);
 }
 
-public sealed record ParentIdentity(Guid? ParentId, bool EmailVerified, string? VerifiedEmail)
+public sealed record ParentIdentity(Guid? ParentId, bool EmailVerified, string? VerifiedEmail, string? GivenName)
 {
     public override string ToString() => $"{nameof(ParentIdentity)} {ParentId}";
 }

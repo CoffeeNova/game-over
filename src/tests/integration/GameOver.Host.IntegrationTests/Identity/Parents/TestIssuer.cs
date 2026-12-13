@@ -31,6 +31,9 @@ internal sealed class TestIssuer : IDisposable
 
     public string? Name { get; set; }
 
+    // An object, so a test can send a value that is not a JSON string.
+    public object? GivenName { get; set; }
+
     public string? UserInfoSubject { get; set; }
 
     public HttpStatusCode UserInfoStatus { get; set; } = HttpStatusCode.OK;
@@ -170,6 +173,8 @@ internal sealed class TestIssuer : IDisposable
             claims["email"] = Email;
         if (Name is not null)
             claims["name"] = Name;
+        if (GivenName is not null)
+            claims["given_name"] = GivenName;
         if (EmailVerified is not null)
             claims["email_verified"] = EmailVerified;
         return ProviderResponses.Json(claims);

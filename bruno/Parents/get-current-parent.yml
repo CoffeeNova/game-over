@@ -12,10 +12,10 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Reads the caller's parent ID and current email verification flag.
+  Reads the caller's parent ID, current email verification flag, and stored login (`null` until one is known).
 
   - 200: account found.
   - 404: no account exists yet; call `POST /api/v1/parents`.
   - 401: missing or invalid parent access token.
 
-  Obtain a `web-panel` access token through the authorization code flow with scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`. Supply it as `parentAccessToken` without committing it. In the Bruno app, `Identity provider/Sign in parent` does both.
+  Obtain a `web-panel` access token through the authorization code flow with scopes `openid profile email urn:zitadel:iam:org:project:id:<project ID>:aud`. Supply it as `parentAccessToken` without committing it. In the Bruno app, `Identity provider/Sign in parent` does both.

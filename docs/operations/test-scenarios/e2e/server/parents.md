@@ -2,7 +2,7 @@
 
 Endpoints: `POST /api/v1/parents` and `GET /api/v1/parents/me`. Source: [E02-F05-S06](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md#identity-provider).
 
-Run the API on the host or as the compose `api` container (after the bootstrap's `apply` wrote its settings into `deploy/compose/.env`). Obtain a `web-panel` access token using authorization code with PKCE and scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`; exchange the code with the client secret from User Secrets. Do not commit or share the token, client secret, or authorization code.
+Run the API on the host or as the compose `api` container (after the bootstrap's `apply` wrote its settings into `deploy/compose/.env`). Obtain a `web-panel` access token using authorization code with PKCE and scopes `openid profile email urn:zitadel:iam:org:project:id:<project ID>:aud`; exchange the code with the client secret from User Secrets. Do not commit or share the token, client secret, or authorization code.
 
 ### SRV-PAR-01 Create and read a parent account
 
@@ -71,3 +71,24 @@ Steps:
 - And the row holds the new email
 
 Observation: HTTP responses from the API and a read-only query on `identity.parents` (for example `SELECT email FROM identity.parents WHERE id = '<parent ID>'`). The database read is needed because no endpoint returns the email; it stays until an endpoint shows the parent's email (none is planned yet).
+
+### SRV-PAR-05 The parent's login is copied
+
+Status: Manual
+Source: E02-F01-S08
+
+Preconditions:
+- The dev compose is running and the bootstrap is applied.
+- A provider user with first name `Pat` and no Game Over parent account has a `web-panel` access token obtained with the `profile` scope.
+
+Steps:
+- When the client sends `POST /api/v1/parents` with the access token
+- Then the response is `201 Created` and the body contains `login: "Pat"`
+- When the client sends `GET /api/v1/parents/me` with the same access token
+- Then the response is `200 OK` with `login: "Pat"`
+- When the user's first name is changed to `Sam` in the provider, a new access token is obtained, and the client sends `POST /api/v1/parents` with it
+- Then the response is `200 OK` with the same parent ID and `login: "Sam"`
+- When a new access token is obtained without the `profile` scope and the client sends `POST /api/v1/parents` with it
+- Then the response is `200 OK` with `login: "Sam"` (the copy is kept)
+
+Observation: HTTP responses from the API. Zitadel documents that `given_name` is never in its access tokens ([claims](https://zitadel.com/docs/apis/openidoauth/claims)), so the API reads it from userinfo; decoding the access token shows no `given_name`.

@@ -12,10 +12,10 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Creates the caller's parent account, or returns the existing account.
+  Creates the caller's parent account, or returns the existing account. Stores the verified email and the login (the provider's `given_name`, which needs the `profile` scope) and returns the login.
 
   - 201: account created; `Location` points to `/api/v1/parents/me`.
   - 200: account already exists.
   - 401: missing or invalid parent access token.
 
-  Obtain a `web-panel` access token through the authorization code flow with scopes `openid email urn:zitadel:iam:org:project:id:<project ID>:aud`. Supply it as `parentAccessToken` without committing it. In the Bruno app, `Identity provider/Sign in parent` does both.
+  Obtain a `web-panel` access token through the authorization code flow with scopes `openid profile email urn:zitadel:iam:org:project:id:<project ID>:aud`. Supply it as `parentAccessToken` without committing it. In the Bruno app, `Identity provider/Sign in parent` does both.
