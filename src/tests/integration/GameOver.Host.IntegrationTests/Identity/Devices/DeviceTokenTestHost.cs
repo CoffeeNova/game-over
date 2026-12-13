@@ -50,7 +50,6 @@ internal sealed class DeviceTokenTestHost : IAsyncDisposable
             services.UseIdentityProviderHandler(() => issuer.Handler);
             services.Replace(ServiceDescriptor.Singleton<IMachineIdentities>(provider));
             services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
-            services.AddAuthorization();
             services.AddTransient<IStartupFilter, DeviceProbeFilter>();
         });
         return new DeviceTokenTestHost(issuer, factory);

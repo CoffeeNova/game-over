@@ -49,12 +49,13 @@ internal sealed class DeviceTokenEvents : ProviderTokenEvents
 
     private async Task<ClaimsIdentity?> Identify(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
-        if (principal.HasForbiddenMarkers())
-            return RefuseMarkers();
-        if (ReadFamily(principal) is not { } familyId)
+        if (!TryReadFamily(principal, out var familyId))
             return null;
         if (principal.ToProviderAccount() is not { } account)
-            return RefuseAccount();
+        {
+            _logger.LogInformation("Device token refused: issuer or subject is missing.");
+            return null;
+        }
 
         var result = await _mediator.Send(new IdentifyDeviceQuery(account, familyId), cancellationToken);
         return result switch
@@ -65,37 +66,39 @@ internal sealed class DeviceTokenEvents : ProviderTokenEvents
         };
     }
 
-    private Guid? ReadFamily(ClaimsPrincipal principal) =>
-        _tokens.Read(principal.Claims) switch
+    private bool TryReadFamily(ClaimsPrincipal principal, out Guid familyId)
+    {
+        familyId = default;
+        if (principal.HasForbiddenMarkers())
         {
-            DeviceTokenFamily family => family.FamilyId,
-            ForeignTokenShapeError => RefuseShape(),
-            FamilyClaimError => RefuseFamilyClaim(),
-            null => throw new UnreachableException(),
-        };
+            _logger.LogInformation("Device token refused: it carries a claim that no device access token has.");
+            return false;
+        }
 
-    private ClaimsIdentity? RefuseMarkers()
-    {
-        _logger.LogInformation("Device token refused: it carries a claim that no device access token has.");
-        return null;
+        return TryReadFamilyClaim(principal, out familyId);
     }
 
-    private ClaimsIdentity? RefuseAccount()
+    private bool TryReadFamilyClaim(ClaimsPrincipal principal, out Guid familyId)
     {
-        _logger.LogInformation("Device token refused: issuer or subject is missing.");
-        return null;
-    }
+        familyId = default;
+        var read = _tokens.Read(principal.Claims);
+        if (read is ForeignTokenShapeError)
+        {
+            _logger.LogInformation("Device token refused: not the shape of a device access token.");
+            return false;
+        }
 
-    private Guid? RefuseShape()
-    {
-        _logger.LogInformation("Device token refused: not the shape of a device access token.");
-        return null;
-    }
+        if (read is FamilyClaimError)
+        {
+            _logger.LogWarning("Device token refused: the family claim is missing or malformed.");
+            return false;
+        }
 
-    private Guid? RefuseFamilyClaim()
-    {
-        _logger.LogWarning("Device token refused: the family claim is missing or malformed.");
-        return null;
+        if (read is not DeviceTokenFamily family)
+            throw new UnreachableException();
+
+        familyId = family.FamilyId;
+        return true;
     }
 
     private static ClaimsIdentity ToIdentity(IdentifiedDevice device) =>
