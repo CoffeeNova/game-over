@@ -220,7 +220,7 @@ Acceptance criteria:
 - The user journey is covered by an end-to-end scenario and complies with the privacy requirements in [security-and-privacy](../../architecture/security-and-privacy.md).
 
 ### E02-F05-S03 Device machine identities
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S06
+Milestone: M1 | Status: Done | Depends on: E02-F05-S06
 
 Each PC is a machine identity at the identity provider, bound to the public key the PC generated ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). Pairing codes and their endpoints are E04-F01-S01 and E04-F01-S02.
 
