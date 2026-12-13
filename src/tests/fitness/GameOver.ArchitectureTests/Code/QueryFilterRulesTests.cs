@@ -8,7 +8,7 @@ public sealed class QueryFilterRulesTests
 
     private const string OptOutRoot = "GameOver.ArchitectureTests.OptOutFixtures";
     private const string DbContextRoot = "GameOver.ArchitectureTests.DbContextFixtures";
-    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
+    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
 
     private static readonly string[] _brokenFixtures =
     [

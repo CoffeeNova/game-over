@@ -1,6 +1,6 @@
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Policies.Application;
-using GameOver.Policies.Infrastructure.Persistence;
+using GameOver.Policies.Infrastructure.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Policies.Infrastructure.Bootstrap;

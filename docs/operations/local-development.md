@@ -217,10 +217,10 @@ The values are stored in plain text in `%APPDATA%\Microsoft\UserSecrets\gameover
 
 ## Add a migration
 
-Each module keeps its migrations in `src/server/modules/<module>/GameOver.<Module>.Infrastructure/Persistence/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):
+Each module keeps its migrations in `src/server/modules/<module>/GameOver.<Module>.Infrastructure/Data/Migrations`. After changing a module's entities or their configuration, with `Database__ConnectionString` set as above (no connection is made):
 
 ```
-dotnet ef migrations add <Name> --project server/modules/<module>/GameOver.<Module>.Infrastructure --startup-project server/host/GameOver.Host --context <Module>DbContext --output-dir Persistence/Migrations
+dotnet ef migrations add <Name> --project server/modules/<module>/GameOver.<Module>.Infrastructure --startup-project server/host/GameOver.Host --context <Module>DbContext --output-dir Data/Migrations
 ```
 
 Migrations must keep the previous release working (expand/contract): see the migration rules in [backend.md](../../.agents/rules/backend.md).

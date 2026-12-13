@@ -1,10 +1,10 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.IntegrationTests;
 
-public sealed class UnitOfWorkTests : PersistenceTestBase
+public sealed class UnitOfWorkTests : DataTestBase
 {
     [Test]
     public async Task SaveChanges_SetsAuditTimestamps_WhenAddedAndModified()

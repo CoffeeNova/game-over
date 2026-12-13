@@ -1,5 +1,5 @@
 using GameOver.BuildingBlocks.Application.Callers;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

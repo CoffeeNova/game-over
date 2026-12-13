@@ -58,7 +58,7 @@ Large PR (more than about 30 changed files): split the files by area (one server
 5. **Naming** of folders, namespaces, types, members, tests that this PR adds or renames (existing names are out of scope).
    - Flag generic or AI-typical names that say nothing about the domain: `Persistence`, `Infrastructure` inside a project already named `.Infrastructure`, `Helpers`, `Utils`, `Common`, `Shared`, `Core`, `Misc`, `Extensions` as a dumping ground, `*Manager`, `*Processor`, `*Handler` or `*Service` without a domain word, `Data`/`Info`/`Item` suffixes, `Base*` prefixes. If the name holds code that could be general, it is a reuse hint (lens 4), not a naming finding.
    - Flag names that mislead about the content (a constant group called `AccountLifetime` that holds a log retention period).
-   - Offer 2 to 3 concrete alternatives (for `Persistence`: `Data`, `Database`, `Storage`). The fixer chooses.
+   - Offer 2 to 3 concrete alternatives (for `Persistence`: `Data`, the name this repository uses for the DbContext, configurations, and migrations folder). The fixer chooses.
    - Before proposing a rename, search the old name in `src/.editorconfig`, `*.props`, `*.csproj`, `*.slnx`, `*.slnf`, `docs/`, `.agents/`, `bruno/`, `deploy/`, `build/`. List every hit in the comment. If an ADR or rules file fixes the name, do not comment on the code: add a Rule gaps entry instead.
 6. **Performance**, by estimate. Say why it costs and when it starts to matter.
    - EF Core: N+1, unbounded queries, missing pagination, tracking where read-only is enough, filters on columns without an index, client-side evaluation.

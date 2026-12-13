@@ -28,7 +28,7 @@ public sealed class ModuleLayersTests
 
     [TestCase("GameOver.Host.Infrastructure")]
     [TestCase("GameOver.Shared.Domain.Models")]
-    [TestCase("GameOver.BuildingBlocks.Infrastructure.Persistence")]
+    [TestCase("GameOver.BuildingBlocks.Infrastructure.Data")]
     [TestCase("GameOver.Devices.Bootstrap")]
     public void LayerOf_ReturnsNull_WhenNamespaceIsNotAModuleLayer(string namespaceFullName)
     {
@@ -43,7 +43,7 @@ public sealed class ModuleLayersTests
     public void LayerOf_ReturnsModuleAndLayer_WhenNamespaceIsAModuleLayer()
     {
         // Act
-        var layer = ModuleLayers.LayerOf("GameOver.Devices.Infrastructure.Persistence", "GameOver");
+        var layer = ModuleLayers.LayerOf("GameOver.Devices.Infrastructure.Data", "GameOver");
 
         // Assert
         layer.ShouldBe(new ModuleLayer("Devices", "Infrastructure"));

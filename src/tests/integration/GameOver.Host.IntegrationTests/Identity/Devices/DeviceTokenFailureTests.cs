@@ -1,6 +1,6 @@
 using System.Net;
 using Ardalis.Specification;
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Identity.Application.Devices.Models;
 using GameOver.Identity.Domain.Devices;
 using Microsoft.Extensions.DependencyInjection;

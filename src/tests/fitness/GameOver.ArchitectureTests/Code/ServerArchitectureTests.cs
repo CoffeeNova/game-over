@@ -30,7 +30,7 @@ public sealed class ServerArchitectureTests
         // Assert
         types.ShouldContain(type => type.FullName == "GameOver.Devices.Application.Diagnostics.Ping.PingHandler");
         types.ShouldContain(type =>
-            type.FullName == "GameOver.BuildingBlocks.Infrastructure.Persistence.RestrictedSpecificationEvaluator"
+            type.FullName == "GameOver.BuildingBlocks.Infrastructure.Data.RestrictedSpecificationEvaluator"
         );
         types.ShouldContain(type => type.FullName == "GameOver.Devices.Api.Bootstrap.DevicesModuleBootstrap");
         types.ShouldContain(type => type.Assembly.Name.StartsWith("GameOver.Host", StringComparison.Ordinal));

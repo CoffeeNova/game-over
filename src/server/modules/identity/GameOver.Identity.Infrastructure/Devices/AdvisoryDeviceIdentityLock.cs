@@ -1,5 +1,5 @@
 using GameOver.Identity.Application.Devices;
-using GameOver.Identity.Infrastructure.Persistence;
+using GameOver.Identity.Infrastructure.Data;
 
 namespace GameOver.Identity.Infrastructure.Devices;
 

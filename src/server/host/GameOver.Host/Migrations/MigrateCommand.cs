@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Host.Bootstrap;
 
 namespace GameOver.Host.Migrations;

@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Identity.Domain.Devices;
 
 namespace GameOver.Identity.UnitTests.Devices;

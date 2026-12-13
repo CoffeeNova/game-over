@@ -1,8 +1,8 @@
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Notifications.Application;
 using GameOver.Notifications.Application.Email;
+using GameOver.Notifications.Infrastructure.Data;
 using GameOver.Notifications.Infrastructure.Email;
-using GameOver.Notifications.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Notifications.Infrastructure.Bootstrap;

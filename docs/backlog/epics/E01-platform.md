@@ -161,7 +161,7 @@ Acceptance criteria:
 Notes:
 - `AddModuleDbContext` registers an `IModuleMigrator` per module; `migrate` validates options (`IAsyncStartupValidator`, since the web host is not started), runs the migrators in registration order, and exits without starting the web server. Exit codes: 0 success, non-zero on any failure, 2 for an unknown first argument (arguments starting with `-` pass through for `WebApplicationFactory` and `dotnet ef`).
 - Each module with a database has an empty `Initial` migration (owner decision); `dotnet-ef` 11.0.0 is a local tool and `Microsoft.EntityFrameworkCore.Design` a private host reference (both MIT, transitive packages MIT). The Release publish output contains no design-time assemblies.
-- EF Core 11 names migration classes `_<timestamp>_<Name>`, which CA1707 rejects; `.editorconfig` marks `src/server/modules/**/Persistence/Migrations/*.cs` as `generated_code` (owner decision).
+- EF Core 11 names migration classes `_<timestamp>_<Name>`, which CA1707 rejects; `.editorconfig` marks `src/server/modules/**/Data/Migrations/*.cs` as `generated_code` (owner decision).
 - Migrations are backward compatible with the previous release (expand/contract), recorded in ADR-0002, `backend.md`, and `deployment.md` (owner decision).
 - Two `migrate` runs started at the same time against one fresh database both exited 0: EF Core 11 locks each history table (`LOCK TABLE ... IN ACCESS EXCLUSIVE MODE`), so one applied all seven migrations and the other found nothing pending. No pending-model-changes warning was logged.
 - Tests run the built host as a process (`dotnet exec GameOver.Host.dll migrate`), each against its own database in the shared Testcontainers PostgreSQL.
