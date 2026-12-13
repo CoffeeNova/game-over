@@ -70,6 +70,16 @@ Owner decisions of 2026-12-09 and spike findings, applied in every environment:
 - Token lifetimes: access tokens 15 minutes for parents and devices (Zitadel's default is 12 hours); parent refresh tokens rotate with a 14-day idle lifetime. Devices renew by signing a new assertion.
 - Password complexity: the closest Zitadel policy. Zitadel offers a minimum length and character classes only ([password complexity](https://zitadel.com/docs/guides/manage/console/default-settings#password-complexity)). The product policy (a letter and a digit below 15 characters, at most 128 characters, not the email, not a common password) cannot be expressed; the owner accepted the deviation. Zitadel is set to at least 8 characters with a digit (owner decision of 2026-12-10).
 
+## Implementation note: API accepts device tokens (E02-F05-S04, 2026-12-13)
+
+This note records how the decision above was implemented. It does not change it. Design: [device tokens](../../superpowers/specs/2026-12-13-device-tokens-design.md).
+
+- Two bearer schemes without a default: `ParentBearer` and `DeviceBearer`. Every policy names its scheme, so only that scheme runs. An endpoint with no named policy fails with a 500 instead of a 401; an endpoint authorization test over the production host catches it before it ships.
+- Caller identities: each scheme's events add the API's claims in a separate identity with `AuthenticationType` `GameOver.Parent` or `GameOver.Device`. Every policy requires its own identity, compared ordinally, so combining parent and device policies on one endpoint cannot let one token kind pass as the other. Internal claim names are stripped case-insensitively, and the `Contracts` extensions read only from the caller's identity.
+- Registry check per request, no cache: the API maps issuer and subject to an active row in `identity.device_identities` and compares the token's family with the stored one. An unknown subject, a deactivated identity, and a family mismatch give the same 401, so a token issued before unpairing is refused at once.
+- Positive token shape in the adapter: `client_id` equals `sub`, no `azp`, one metadata claim holding a `family_id`. The shape is Zitadel's way of issuing JWT profile grant tokens, so it lives in the Zitadel adapter behind the `IDeviceTokens` port. `act`, `may_act`, and ID-token-only claims are refused in the events for device tokens, and `act` and `may_act` for parent tokens too.
+- Metadata shape, observed versus documented: Zitadel v4.22.0 puts `urn:zitadel:iam:user:metadata` into tokens as an object, while its [claims page](https://zitadel.com/docs/apis/openidoauth/claims) shows an array. The adapter follows the observed object and accepts a single-entry array, because the JWT library flattens arrays into one claim per element. Fixtures are named with the version, and a manual scenario (`SRV-DID-04`) observes the shape again on upgrades.
+
 ## Spike findings (E02-F05-S05, 2026-12-09 and 2026-12-10)
 
 Setup: Zitadel v4.22.0 (API and Login V2) behind Traefik, PostgreSQL 17 accepting only TLS 1.3 with password plus client certificate (`clientcert=verify-full`, as planned for the VM), Mailpit. Run on a developer PC and on the owner's VM (Standard_B1ms, 1 vCPU, 1.9 GB RAM). Scripts and raw notes stayed in the git-ignored `.scratch/` ([ADR-0021](0021-repository-layout.md)).

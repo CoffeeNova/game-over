@@ -54,3 +54,21 @@ Steps:
 - Then the provider answers with an error status (not `200`) and no access token
 
 Observation: HTTP response of the provider. Tokens issued before the deactivation stay valid until they expire; the API refuses them through its device registry (E02-F05-S04).
+
+### SRV-DID-04 A device token is accepted until unpairing
+
+Status: Manual
+Source: E02-F05-S04
+
+Runnable once a device endpoint exists (E04-F01-S01 `GET /api/v1/devices/me`) and the unpair endpoint exists (E04-F04). Until then the story's integration tests cover the same behavior with a local test issuer.
+
+Preconditions:
+- SRV-DID-01 paired a PC and the client holds an access token from the JWT profile grant.
+
+Steps:
+- When the client calls a device endpoint with the access token as a bearer token
+- Then the response is `200 OK` with our device ID and family ID
+- When the parent unpairs the device (E04-F04), and the client calls the same endpoint again with the same, still unexpired token
+- Then the response is `401` with `WWW-Authenticate: Bearer error="invalid_token"` and an empty body
+
+Observation: HTTP responses of the API, and the decoded access token. Also decode the token and check its metadata claim: this scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). If the shape changed, the API refuses every device token and logs a distinct warning for the family claim; update the adapter and its version-pinned fixtures.
