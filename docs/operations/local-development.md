@@ -147,6 +147,7 @@ From `src/`, with Docker running:
 2. Start the stack (see [Dev environment](#dev-environment)). On the first start Zitadel creates its database, the organization `GameOver`, the console user `admin`, and two machine users with tokens in Docker volumes: `bootstrap` (instance owner, used only by the next step) and `login-client` (used by Login V2).
 3. `dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply` configures the instance and writes the generated values into User Secrets (table below). Run it again whenever you like: it changes only what differs and prints `unchanged` for the rest.
 4. `apply` also writes the API's audience, parent client ID, and service account key into `deploy/compose/.env` (`IDENTITY_PROVIDER_AUDIENCE`, `IDENTITY_PROVIDER_PARENT_CLIENT_ID`, `IDENTITY_PROVIDER_SERVICE_ACCOUNT_KEY`) for the compose `api` service. Recreate it afterwards: `docker compose -f ../deploy/compose/docker-compose.dev.yml --profile api up -d --build api`. Without these entries the service starts with placeholders and rejects parent tokens.
+5. `apply` also writes `bruno/.env` (git-ignored) with `IDENTITY_PROVIDER_PROJECT_ID`, `WEB_PANEL_CLIENT_ID`, and `WEB_PANEL_CLIENT_SECRET` for the Bruno `Identity provider` requests. Other lines in that file stay as they are. Bruno reads these values from it, so after a new bootstrap nothing needs copying by hand.
 
 `apply` sets:
 
