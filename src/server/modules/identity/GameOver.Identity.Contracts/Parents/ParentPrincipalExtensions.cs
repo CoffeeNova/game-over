@@ -12,6 +12,8 @@ public static class ParentPrincipalExtensions
             bool.TryParse(ParentClaim(principal, ParentClaims.EmailVerified), out var verified) && verified;
 
         public string? VerifiedEmail => ParentClaim(principal, ParentClaims.VerifiedEmail);
+
+        public string? GivenName => ParentClaim(principal, ParentClaims.GivenName);
     }
 
     private static string? ParentClaim(ClaimsPrincipal principal, string type) =>

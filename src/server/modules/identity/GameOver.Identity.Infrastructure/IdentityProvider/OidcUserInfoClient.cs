@@ -75,7 +75,7 @@ internal sealed class OidcUserInfoClient : IUserInfoClient
         var response = await _client.Send(request, OidcJsonContext.Default.UserInfoResponse, cancellationToken);
         if (response.Sub is not { } subject)
             throw _client.InvalidResponse(request, "userinfo subject is missing");
-        return new UserInfo(subject, response.Email, response.EmailVerified);
+        return new UserInfo(subject, response.Email, response.EmailVerified, response.GivenName);
     }
 
     private async Task<Uri> GetEndpoint(CancellationToken cancellationToken)

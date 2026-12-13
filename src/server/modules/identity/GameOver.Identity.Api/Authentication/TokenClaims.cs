@@ -13,6 +13,7 @@ internal static class TokenClaims
     public const string ClientId = "client_id";
     public const string Email = "email";
     public const string EmailVerified = "email_verified";
+    public const string GivenName = "given_name";
     public const string Actor = "act";
     public const string MayAct = "may_act";
 

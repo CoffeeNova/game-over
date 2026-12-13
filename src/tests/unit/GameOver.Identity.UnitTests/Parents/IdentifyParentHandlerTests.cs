@@ -10,6 +10,7 @@ public sealed class IdentifyParentHandlerTests
 {
     private const string TokenEmailAddress = "token@example.com";
     private const string UserInfoEmail = "userinfo@example.com";
+    private const string UserInfoGivenName = "Pat";
     private static readonly DateTimeOffset _expiresAt = new(2099, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly ProviderAccount _account = new("https://issuer.test", Guid.NewGuid().ToString());
     private readonly string _accessToken = Guid.NewGuid().ToString();
@@ -22,7 +23,7 @@ public sealed class IdentifyParentHandlerTests
     {
         _parents = Substitute.For<IReadRepository<Parent>>();
         _userInfo = Substitute.For<IUserInfoClient>();
-        ReturnUserInfo(new UserInfo(_account.Subject, UserInfoEmail, true));
+        ReturnUserInfo(new UserInfo(_account.Subject, UserInfoEmail, true, UserInfoGivenName));
         _handler = new IdentifyParentHandler(_parents, _userInfo);
     }
 
@@ -31,7 +32,7 @@ public sealed class IdentifyParentHandlerTests
     public async Task Handle_UsesTokenClaims_WhenTokenIsComplete(bool verified)
     {
         // Arrange
-        var query = Query(new TokenEmail(TokenEmailAddress, verified));
+        var query = Query(new TokenProfile(TokenEmailAddress, verified, null));
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -47,7 +48,7 @@ public sealed class IdentifyParentHandlerTests
     public async Task Handle_UsesUserInfo_WhenTokenIsVerifiedButHasNoEmail()
     {
         // Arrange
-        var query = Query(new TokenEmail(null, true));
+        var query = Query(new TokenProfile(null, true, null));
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -60,7 +61,7 @@ public sealed class IdentifyParentHandlerTests
     public async Task Handle_ReturnsUserInfoEmail_WhenTokenHasNoFlag()
     {
         // Arrange
-        var query = Query(new TokenEmail(TokenEmailAddress, null));
+        var query = Query(new TokenProfile(TokenEmailAddress, null, null));
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -76,7 +77,7 @@ public sealed class IdentifyParentHandlerTests
     public async Task Handle_ReturnsNoEmail_WhenUserInfoDoesNotMarkItVerified(bool? verified)
     {
         // Arrange
-        ReturnUserInfo(new UserInfo(_account.Subject, UserInfoEmail, verified));
+        ReturnUserInfo(new UserInfo(_account.Subject, UserInfoEmail, verified, null));
 
         // Act
         var result = await _handler.Handle(Query(NoTokenEmail), CancellationToken.None);
@@ -91,7 +92,7 @@ public sealed class IdentifyParentHandlerTests
     public async Task Handle_ReturnsSubjectMismatch_WhenUserInfoSubjectDiffers()
     {
         // Arrange
-        ReturnUserInfo(new UserInfo(Guid.NewGuid().ToString(), UserInfoEmail, true));
+        ReturnUserInfo(new UserInfo(Guid.NewGuid().ToString(), UserInfoEmail, true, null));
 
         // Act
         var result = await _handler.Handle(Query(NoTokenEmail), CancellationToken.None);
@@ -130,22 +131,62 @@ public sealed class IdentifyParentHandlerTests
     }
 
     [Test]
-    public void ToString_OmitsEmail()
+    public async Task Handle_ReturnsUserInfoGivenName_WhenUserInfoIsCalled()
     {
         // Arrange
-        var identity = new ParentIdentity(Guid.NewGuid(), true, UserInfoEmail);
+
+        // Act
+        var result = await _handler.Handle(Query(NoTokenEmail), CancellationToken.None);
+
+        // Assert
+        result.Value.ShouldBeOfType<ParentIdentity>().GivenName.ShouldBe(UserInfoGivenName);
+    }
+
+    [Test]
+    public async Task Handle_ReturnsTokenGivenName_WhenTokenCarriesIt()
+    {
+        // Arrange
+        var query = Query(new TokenProfile(null, null, "Tok"));
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.Value.ShouldBeOfType<ParentIdentity>().GivenName.ShouldBe("Tok");
+    }
+
+    [Test]
+    public async Task Handle_ReturnsNoGivenNameWithoutUserInfoCall_WhenTokenAnswersEmailAlone()
+    {
+        // Arrange
+        var query = Query(new TokenProfile(TokenEmailAddress, true, null));
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.Value.ShouldBeOfType<ParentIdentity>().GivenName.ShouldBeNull();
+        await _userInfo.DidNotReceiveWithAnyArgs().GetUserInfo(default!, default, default);
+    }
+
+    [Test]
+    public void ToString_OmitsEmailAndGivenName_WhenBothAreSet()
+    {
+        // Arrange
+        var identity = new ParentIdentity(Guid.NewGuid(), true, UserInfoEmail, UserInfoGivenName);
 
         // Act
         var text = identity.ToString();
 
         // Assert
         text.ShouldNotContain(UserInfoEmail);
+        text.ShouldNotContain(UserInfoGivenName);
     }
 
-    private static TokenEmail NoTokenEmail => new(null, null);
+    private static TokenProfile NoTokenEmail => new(null, null, null);
 
     private void ReturnUserInfo(UserInfo info) =>
         _userInfo.GetUserInfo(_accessToken, _expiresAt, Arg.Any<CancellationToken>()).Returns(info);
 
-    private IdentifyParentQuery Query(TokenEmail tokenEmail) => new(_account, _accessToken, _expiresAt, tokenEmail);
+    private IdentifyParentQuery Query(TokenProfile token) => new(_account, _accessToken, _expiresAt, token);
 }

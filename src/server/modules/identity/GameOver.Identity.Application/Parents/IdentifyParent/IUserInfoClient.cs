@@ -9,7 +9,7 @@ public interface IUserInfoClient
 
 // Immutable, so the cache keeps the instance instead of serializing it.
 [ImmutableObject(true)]
-public sealed record UserInfo(string Subject, string? Email, bool? EmailVerified)
+public sealed record UserInfo(string Subject, string? Email, bool? EmailVerified, string? GivenName)
 {
     public override string ToString() => nameof(UserInfo);
 }

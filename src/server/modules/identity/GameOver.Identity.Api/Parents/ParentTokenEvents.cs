@@ -44,7 +44,7 @@ internal sealed class ParentTokenEvents : ProviderTokenEvents
             account,
             EncodedToken(context),
             CacheUntil(context),
-            ReadTokenEmail(principal)
+            ReadTokenProfile(principal)
         );
         var result = await _mediator.Send(query, context.HttpContext.RequestAborted);
         ApplyResult(context, principal, result);
@@ -70,13 +70,19 @@ internal sealed class ParentTokenEvents : ProviderTokenEvents
             context.Options.TokenValidationParameters.ClockSkew
         );
 
-    private static TokenEmail ReadTokenEmail(ClaimsPrincipal principal)
+    private static TokenProfile ReadTokenProfile(ClaimsPrincipal principal)
     {
         var claim = principal.FindFirst(TokenClaims.EmailVerified);
         bool? verified =
             claim?.ValueType == ClaimValueTypes.Boolean && bool.TryParse(claim.Value, out var value) ? value : null;
-        return new TokenEmail(principal.FindFirst(TokenClaims.Email)?.Value, verified);
+        return new TokenProfile(principal.FindFirst(TokenClaims.Email)?.Value, verified, ReadGivenName(principal));
     }
+
+    // A JSON array becomes several claims; only a single string value counts, the same as for the userinfo answer.
+    private static string? ReadGivenName(ClaimsPrincipal principal) =>
+        principal.FindAll(TokenClaims.GivenName).ToList() is [{ ValueType: ClaimValueTypes.String } claim]
+            ? claim.Value
+            : null;
 
     private static void ApplyResult(
         TokenValidatedContext context,
@@ -107,6 +113,8 @@ internal sealed class ParentTokenEvents : ProviderTokenEvents
             identity.AddClaim(new Claim(ParentClaims.ParentId, id.ToString()));
         if (parent.VerifiedEmail is { } email)
             identity.AddClaim(new Claim(ParentClaims.VerifiedEmail, email));
+        if (parent.GivenName is { } givenName)
+            identity.AddClaim(new Claim(ParentClaims.GivenName, givenName));
         return identity;
     }
 }

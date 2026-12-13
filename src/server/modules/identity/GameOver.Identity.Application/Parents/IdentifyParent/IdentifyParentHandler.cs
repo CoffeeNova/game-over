@@ -20,18 +20,21 @@ public sealed class IdentifyParentHandler : IQueryHandler<IdentifyParentQuery, I
     {
         ArgumentNullException.ThrowIfNull(query);
         var parentId = await _parents.FirstOrDefault(new ParentIdByProviderAccount(query.Account), cancellationToken);
-        if (TokenAnswersAlone(query.TokenEmail))
-            return Identity(parentId, query.TokenEmail.Email, query.TokenEmail.Verified ?? false);
+        var token = query.Token;
+        if (TokenAnswersAlone(token))
+            return Identity(parentId, token.Email, token.Verified ?? false, token.GivenName);
 
+        // The given name comes from this answer only because the email needs the call anyway: no call is made for the
+        // name alone (ADR-0024).
         var info = await _userInfo.GetUserInfo(query.AccessToken, query.CacheUntil, cancellationToken);
         return string.Equals(info.Subject, query.Account.Subject, StringComparison.Ordinal)
-            ? Identity(parentId, info.Email, info.EmailVerified ?? false)
+            ? Identity(parentId, info.Email, info.EmailVerified ?? false, token.GivenName ?? info.GivenName)
             : new SubjectMismatchError();
     }
 
-    private static bool TokenAnswersAlone(TokenEmail token) =>
+    private static bool TokenAnswersAlone(TokenProfile token) =>
         token.Verified == false || (token.Verified == true && !string.IsNullOrEmpty(token.Email));
 
-    private static ParentIdentity Identity(Guid? parentId, string? email, bool verified) =>
-        new(parentId, verified, verified && !string.IsNullOrEmpty(email) ? email : null);
+    private static ParentIdentity Identity(Guid? parentId, string? email, bool verified, string? givenName) =>
+        new(parentId, verified, verified && !string.IsNullOrEmpty(email) ? email : null, givenName);
 }

@@ -49,7 +49,7 @@ public sealed class IdentitySchemaTests
         var database = await MigratedDatabase.Create();
         await using var factory = new GameOverFactory(database.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
-        var parent = Parent.Create("https://issuer.test", "subject-1", "parent@example.com", _createdAt);
+        var parent = Parent.Create("https://issuer.test", "subject-1", "parent@example.com", null, _createdAt);
 
         // Act
         scope.ServiceProvider.GetRequiredService<IRepository<Parent>>().Add(parent);

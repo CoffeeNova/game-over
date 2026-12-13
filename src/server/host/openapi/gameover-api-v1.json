@@ -68,7 +68,8 @@
       "ParentResponse": {
         "required": [
           "parentId",
-          "emailVerified"
+          "emailVerified",
+          "login"
         ],
         "type": "object",
         "properties": {
@@ -78,6 +79,12 @@
           },
           "emailVerified": {
             "type": "boolean"
+          },
+          "login": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

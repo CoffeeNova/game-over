@@ -24,6 +24,9 @@ internal static class Target
 {
     public const string ZitadelUrl = "http://localhost:8080";
     public const string PanelHostUrl = "http://localhost:5090";
+
+    // Bruno's default System Browser callback: its hosted page forwards the code to the Bruno app (PKCE protects the code).
+    public const string BrunoCallbackUrl = "https://oauth.usebruno.com/callback";
     public const string ProjectName = "GameOver";
     public const string WebPanelName = "web-panel";
     public const string ApiServiceAccount = "gameover-api";
@@ -54,6 +57,7 @@ internal static class Paths
     public static string RepositoryRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", ".."));
     public static string ComposeFile => Path.Combine(RepositoryRoot, "deploy", "compose", "docker-compose.dev.yml");
     public static string EnvFile => Path.Combine(RepositoryRoot, "deploy", "compose", ".env");
+    public static string BrunoEnv => Path.Combine(RepositoryRoot, "bruno", ".env");
 
     private static string ScriptDirectory =>
         AppContext.GetData("EntryPointFileDirectoryPath") as string
@@ -146,7 +150,7 @@ internal static class EnvFile
     private static string Required(UserSecrets secrets, string key) =>
         secrets.Get(key) ?? throw new InvalidOperationException($"User Secrets {Target.ApiSecretsId} miss {key}.");
 
-    private static string Quoted(string value) =>
+    internal static string Quoted(string value) =>
         value.Contains('\'', StringComparison.Ordinal)
             ? throw new InvalidOperationException("A value for the env file contains a single quote.")
             : $"'{value}'";
@@ -183,6 +187,52 @@ internal static class EnvFile
     private sealed record GeneratedSetting(string Key, Func<string> Generate, bool BoundToData);
 }
 
+// Bruno reads these from bruno/.env (gitignored), so the client secret stays out of the repository.
+internal static class BrunoSettings
+{
+    public static async Task Set(
+        string projectId,
+        string clientId,
+        UserSecrets panelSecrets,
+        CancellationToken cancellationToken
+    )
+    {
+        var settings = new Dictionary<string, string>
+        {
+            [BrunoKeys.ProjectId] = projectId,
+            [BrunoKeys.ClientId] = clientId,
+            [BrunoKeys.ClientSecret] = Required(panelSecrets),
+        };
+        var lines = File.Exists(Paths.BrunoEnv) ? await File.ReadAllLinesAsync(Paths.BrunoEnv, cancellationToken) : [];
+        string[] updated =
+        [
+            .. lines.Where(line => !settings.Keys.Any(key => line.StartsWith($"{key}=", StringComparison.Ordinal))),
+            .. settings.Select(pair => $"{pair.Key}={EnvFile.Quoted(pair.Value)}"),
+        ];
+        if (lines.SequenceEqual(updated))
+        {
+            Report.Line($"{Paths.BrunoEnv} settings", "unchanged");
+            return;
+        }
+
+        await File.WriteAllTextAsync(Paths.BrunoEnv, string.Join('\n', updated) + "\n", cancellationToken);
+        Report.Line($"{Paths.BrunoEnv} settings", "written");
+    }
+
+    private static string Required(UserSecrets panelSecrets) =>
+        panelSecrets.Get(SecretKeys.PanelClientSecret)
+        ?? throw new InvalidOperationException(
+            $"User Secrets {Target.PanelSecretsId} miss {SecretKeys.PanelClientSecret}."
+        );
+}
+
+internal static class BrunoKeys
+{
+    public const string ProjectId = "IDENTITY_PROVIDER_PROJECT_ID";
+    public const string ClientId = "WEB_PANEL_CLIENT_ID";
+    public const string ClientSecret = "WEB_PANEL_CLIENT_SECRET";
+}
+
 internal static class EnvKeys
 {
     public const string Audience = "IDENTITY_PROVIDER_AUDIENCE";
@@ -201,6 +251,8 @@ internal static class Bootstrap
         var clientId = await WebPanel.Ensure(zitadel, projectId, cancellationToken);
         var apiSecrets = await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
         await EnvFile.SetApiSettings(apiSecrets, cancellationToken);
+        var panelSecrets = await UserSecrets.Load(Target.PanelSecretsId, cancellationToken);
+        await BrunoSettings.Set(projectId, clientId, panelSecrets, cancellationToken);
         return 0;
     }
 }
@@ -426,7 +478,7 @@ internal static class WebPanel
     private static JsonObject Desired =>
         new()
         {
-            ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc"]),
+            ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc", Target.BrunoCallbackUrl]),
             ["postLogoutRedirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signout-callback-oidc"]),
             ["responseTypes"] = Json.Array(["OIDC_RESPONSE_TYPE_CODE"]),
             ["grantTypes"] = Json.Array(["OIDC_GRANT_TYPE_AUTHORIZATION_CODE", "OIDC_GRANT_TYPE_REFRESH_TOKEN"]),

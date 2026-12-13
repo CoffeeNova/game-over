@@ -38,7 +38,7 @@ public sealed class CreateParentHandlerTests
         var existing = Existing(Email);
 
         // Act
-        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email, null), CancellationToken.None);
 
         // Assert
         result.ParentId.ShouldBe(existing.Id);
@@ -54,7 +54,7 @@ public sealed class CreateParentHandlerTests
         Existing(null, exists: false);
 
         // Act
-        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email, null), CancellationToken.None);
 
         // Assert
         result.Created.ShouldBeTrue();
@@ -73,7 +73,7 @@ public sealed class CreateParentHandlerTests
         var existing = Existing("old@example.com");
 
         // Act
-        await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
+        await _handler.Handle(new CreateParentCommand(_account, Email, null), CancellationToken.None);
 
         // Assert
         existing.Email.ShouldBe(Email);
@@ -88,7 +88,7 @@ public sealed class CreateParentHandlerTests
         var existing = Existing(Email);
 
         // Act
-        await _handler.Handle(new CreateParentCommand(_account, null), CancellationToken.None);
+        await _handler.Handle(new CreateParentCommand(_account, null, null), CancellationToken.None);
 
         // Assert
         existing.Email.ShouldBe(Email);
@@ -98,7 +98,7 @@ public sealed class CreateParentHandlerTests
     public async Task Handle_LocksBeforeFinding_WhenCommandIsHandled()
     {
         // Arrange
-        var command = new CreateParentCommand(_account, Email);
+        var command = new CreateParentCommand(_account, Email, null);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -118,7 +118,7 @@ public sealed class CreateParentHandlerTests
         Existing(null, exists: false);
 
         // Act
-        var result = await _handler.Handle(new CreateParentCommand(_account, Email), CancellationToken.None);
+        var result = await _handler.Handle(new CreateParentCommand(_account, Email, null), CancellationToken.None);
 
         // Assert
         var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
@@ -126,10 +126,38 @@ public sealed class CreateParentHandlerTests
     }
 
     [Test]
-    public void ToString_OmitsEmail()
+    public async Task Handle_AddsParentWithLogin_WhenNoParent()
     {
         // Arrange
-        var command = new CreateParentCommand(_account, Email);
+        Existing(null, exists: false);
+
+        // Act
+        await _handler.Handle(new CreateParentCommand(_account, Email, "Pat"), CancellationToken.None);
+
+        // Assert
+        _added.ShouldHaveSingleItem().Login.ShouldBe("Pat");
+    }
+
+    [Test]
+    public async Task Handle_UpdatesLoginAndLogsParentIdOnly_WhenLoginChanged()
+    {
+        // Arrange
+        var existing = Existing(Email);
+
+        // Act
+        await _handler.Handle(new CreateParentCommand(_account, Email, "Pat"), CancellationToken.None);
+
+        // Assert
+        existing.Login.ShouldBe("Pat");
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Message.ShouldBe($"Parent {existing.Id} login updated.");
+    }
+
+    [Test]
+    public void ToString_OmitsEmailAndLogin_WhenBothAreSet()
+    {
+        // Arrange
+        var command = new CreateParentCommand(_account, Email, "Pat");
 
         // Act
         var text = command.ToString();
@@ -140,7 +168,7 @@ public sealed class CreateParentHandlerTests
 
     private Parent Existing(string? email, bool exists = true)
     {
-        var parent = Parent.Create(_account.Issuer, _account.Subject, email, _now);
+        var parent = Parent.Create(_account.Issuer, _account.Subject, email, null, _now);
         _parents
             .FirstOrDefault(Arg.Any<ISpecification<Parent>>(), Arg.Any<CancellationToken>())
             .Returns(exists ? parent : null);

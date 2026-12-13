@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212181957_AddDeviceIdentities";
+    public override string LastMigrationId => "20261213205039_AddParentLogin";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -106,6 +106,11 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(512)
                     .HasColumnType("character varying(512)")
                     .HasColumnName("issuer");
+
+                b.Property<string>("Login")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("login");
 
                 b.Property<string>("Subject")
                     .IsRequired()
