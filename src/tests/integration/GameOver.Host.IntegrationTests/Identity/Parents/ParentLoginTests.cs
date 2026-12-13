@@ -6,36 +6,41 @@ public sealed class ParentLoginTests
 {
     private const string Parents = "/api/v1/parents";
     private const string Me = "/api/v1/parents/me";
-    private readonly string _subject = Guid.NewGuid().ToString();
+    private string _subject = null!;
     private ParentTokenTestHost _host = null!;
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private ParentDatabase Database => new(_host.Database.ConnectionString);
 
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp() => _host = await ParentTokenTestHost.Create();
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown() => await _host.DisposeAsync();
+
     [SetUp]
-    public async Task SetUp()
+    public void SetUp()
     {
-        _host = await ParentTokenTestHost.Create();
+        _subject = Guid.NewGuid().ToString();
+        _host.Issuer.GivenName = null;
         UseFreshToken();
     }
-
-    [TearDown]
-    public async Task TearDown() => await _host.DisposeAsync();
 
     [Test]
     public async Task PostParents_StoresUserInfoGivenName_WhenTokenHasNone()
     {
         // Arrange
         _host.Issuer.GivenName = "Pat";
+        var callsBefore = _host.Issuer.UserInfoCalls;
 
         // Act
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Pat");
-        _host.Issuer.UserInfoCalls.ShouldBe(1);
+        (_host.Issuer.UserInfoCalls - callsBefore).ShouldBe(1);
     }
 
     [Test]
@@ -49,7 +54,7 @@ public sealed class ParentLoginTests
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Tok");
     }
 
@@ -63,14 +68,15 @@ public sealed class ParentLoginTests
                 shape.Claims["email"] = "token@example.com";
                 shape.Claims["email_verified"] = true;
             }));
+        var callsBefore = _host.Issuer.UserInfoCalls;
 
         // Act
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBeNull();
-        _host.Issuer.UserInfoCalls.ShouldBe(0);
+        _host.Issuer.UserInfoCalls.ShouldBe(callsBefore);
     }
 
     [Test]
@@ -87,7 +93,7 @@ public sealed class ParentLoginTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Sam");
     }
 
@@ -104,7 +110,7 @@ public sealed class ParentLoginTests
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Pat");
     }
 
@@ -119,7 +125,7 @@ public sealed class ParentLoginTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBeNull();
     }
 
@@ -134,7 +140,24 @@ public sealed class ParentLoginTests
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
+        login.ShouldBe("Pat");
+    }
+
+    [Test]
+    public async Task PostParents_UsesUserInfoGivenName_WhenTokenGivenNameIsAnArray()
+    {
+        // Arrange
+        _host.Issuer.GivenName = "Pat";
+        _host.UseToken(
+            _host.Issuer.Issue(_subject, shape => shape.Claims["given_name"] = new List<string> { "A", "B" })
+        );
+
+        // Act
+        await Create();
+
+        // Assert
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Pat");
     }
 
@@ -149,12 +172,12 @@ public sealed class ParentLoginTests
         await Create();
 
         // Assert
-        var login = await Database.SingleLogin(Cancellation);
+        var login = await Database.Login(_subject, Cancellation);
         login.ShouldBe("Pat");
     }
 
     [Test]
-    public async Task Logs_ContainNoLogin_WhenLoginIsStoredAndUpdated()
+    public async Task PostParents_LogsNoLogin_WhenLoginIsStoredAndUpdated()
     {
         // Arrange
         _host.Issuer.GivenName = "Patlogin";

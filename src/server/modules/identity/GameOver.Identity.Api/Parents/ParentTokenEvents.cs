@@ -75,13 +75,14 @@ internal sealed class ParentTokenEvents : ProviderTokenEvents
         var claim = principal.FindFirst(TokenClaims.EmailVerified);
         bool? verified =
             claim?.ValueType == ClaimValueTypes.Boolean && bool.TryParse(claim.Value, out var value) ? value : null;
-        var givenName = principal.FindFirst(TokenClaims.GivenName);
-        return new TokenProfile(
-            principal.FindFirst(TokenClaims.Email)?.Value,
-            verified,
-            givenName?.ValueType == ClaimValueTypes.String ? givenName.Value : null
-        );
+        return new TokenProfile(principal.FindFirst(TokenClaims.Email)?.Value, verified, ReadGivenName(principal));
     }
+
+    // A JSON array becomes several claims; only a single string value counts, the same as for the userinfo answer.
+    private static string? ReadGivenName(ClaimsPrincipal principal) =>
+        principal.FindAll(TokenClaims.GivenName).ToList() is [{ ValueType: ClaimValueTypes.String } claim]
+            ? claim.Value
+            : null;
 
     private static void ApplyResult(
         TokenValidatedContext context,

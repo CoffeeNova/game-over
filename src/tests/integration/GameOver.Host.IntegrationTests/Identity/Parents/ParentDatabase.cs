@@ -20,8 +20,18 @@ internal sealed class ParentDatabase
     public Task<string?> SingleEmail(CancellationToken cancellationToken) =>
         SingleValue("SELECT email FROM identity.parents", cancellationToken);
 
-    public Task<string?> SingleLogin(CancellationToken cancellationToken) =>
-        SingleValue("SELECT login FROM identity.parents", cancellationToken);
+    public async Task<string?> Login(string subject, CancellationToken cancellationToken)
+    {
+        await using var connection = await Open(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT login FROM identity.parents WHERE subject = @subject",
+            connection
+        );
+        command.Parameters.AddWithValue("subject", subject);
+        var value = await command.ExecuteScalarAsync(cancellationToken);
+        value.ShouldNotBeNull("no parent row");
+        return value is DBNull ? null : (string)value;
+    }
 
     public async Task<HttpStatusCode[]> RacePosts(
         TokenTestHost host,
