@@ -1,7 +1,7 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Http;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;

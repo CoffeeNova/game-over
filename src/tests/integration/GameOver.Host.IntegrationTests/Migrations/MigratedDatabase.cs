@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Host.IntegrationTests.Migrations;

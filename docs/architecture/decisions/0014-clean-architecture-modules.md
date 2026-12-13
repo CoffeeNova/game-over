@@ -105,10 +105,10 @@ Inside `Application`, folders follow use cases, not technical layers: `Pairing/P
 - Each module's `IUnitOfWork` is a keyed service. The key is the module's Application assembly name, exposed as `<Module>Module.Key`; the transaction behavior resolves it from the command's assembly. A command from an assembly without a registered unit of work throws `InvalidOperationException` (programmer error).
 - Input validation runs at the endpoint before the command is sent (built-in minimal API validation, see Open points resolved in E02-F01-S01), not in a pipeline behavior.
 
-### Persistence
+### Data
 
 - Each module has its own `DbContext`, PostgreSQL schema, and `IUnitOfWork`. No transaction spans modules.
-- `AddModuleDbContext` also registers the module's `IModuleMigrator`. The host's `migrate` command runs all of them; the API never migrates at startup (E01-F03-S02). Migrations are EF Core tool output in `<Module>.Infrastructure/Persistence/Migrations`, marked `generated_code` in `.editorconfig`.
+- `AddModuleDbContext` also registers the module's `IModuleMigrator`. The host's `migrate` command runs all of them; the API never migrates at startup (E01-F03-S02). Migrations are EF Core tool output in `<Module>.Infrastructure/Data/Migrations`, marked `generated_code` in `.editorconfig`.
 - The transaction behavior commits only commands. Code that writes outside a command (integration event handlers, implementations of `Contracts` interfaces) calls its own module's `IUnitOfWork.SaveChanges` explicitly.
 
 ### Consistency across modules
@@ -194,7 +194,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A type outside a `*.Zitadel` namespace or module `Infrastructure.Bootstrap` depends on a type in a `*.Zitadel` namespace.
 - A module `Contracts` project references anything except `GameOver.BuildingBlocks.Contracts` and `GameOver.Shared.Contracts`. This includes any package or framework reference.
 - A module layer references a building block of a more outer layer, or a building block references a module. `BuildingBlocks.Domain` may reference only `BuildingBlocks.Contracts`, and `BuildingBlocks.Contracts` nothing.
-- Any server code, in any namespace, calls `IgnoreQueryFilters`. The only exemption is the body of `GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope.AcrossFamilies`, matched by full name, so a type with the same simple name elsewhere is still reported.
+- Any server code, in any namespace, calls `IgnoreQueryFilters`. The only exemption is the body of `GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope.AcrossFamilies`, matched by full name, so a type with the same simple name elsewhere is still reported.
 - A type outside module `Infrastructure` namespaces (`GameOver.<Module>.Infrastructure`, where `<Module>` is a real module: not `BuildingBlocks`, `Host`, `Shared`, `Web`, or `Windows`) calls `FamilyScope.AcrossFamilies`.
 - A class in a module `Domain` namespace (`GameOver.<Module>.Domain`, not `BuildingBlocks`) has a `Guid` property named `FamilyId` but does not implement `IFamilyOwned`, because the family query filter applies only to `IFamilyOwned` entities. The one exception is `GameOver.Identity.Domain.Devices.DeviceIdentity`, matched by full name: the device registry row is read before any caller exists ([ADR-0024](0024-external-identity-provider.md)).
 - A class derives from `DbContext` without deriving from `ModuleDbContext` (`ModuleDbContext` itself is exempt by full name).

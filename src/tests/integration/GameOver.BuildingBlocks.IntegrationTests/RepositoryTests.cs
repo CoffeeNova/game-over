@@ -1,11 +1,11 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel.Specifications;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.IntegrationTests;
 
-public sealed class RepositoryTests : PersistenceTestBase
+public sealed class RepositoryTests : DataTestBase
 {
     [Test]
     public async Task Add_Persists_WhenUnitOfWorkSaves()

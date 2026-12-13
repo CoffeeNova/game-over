@@ -1,7 +1,7 @@
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Families.Application.Callers;
 using GameOver.Families.Domain.Members;
-using GameOver.Families.Infrastructure.Persistence;
+using GameOver.Families.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.Families.Infrastructure.Members;

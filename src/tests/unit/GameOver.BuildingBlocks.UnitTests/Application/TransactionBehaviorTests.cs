@@ -1,5 +1,5 @@
 using GameOver.BuildingBlocks.Application.Behaviors;
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;

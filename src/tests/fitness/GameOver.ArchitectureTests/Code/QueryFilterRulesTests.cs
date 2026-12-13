@@ -64,7 +64,7 @@ public sealed class QueryFilterRulesTests
         violations.Select(violation => violation.Project).Distinct().Order().ShouldBe(_brokenFixtures.Order());
     }
 
-    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
+    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
 
     [TestCase(RealFamilyScope, "AcrossFamilies(Microsoft.EntityFrameworkCore.DbSet`1<T>)", true)]
     [TestCase(RealFamilyScope, "AcrossFamilies<T>(Microsoft.EntityFrameworkCore.DbSet`1<T>)", true)]

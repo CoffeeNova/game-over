@@ -18,7 +18,7 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 
 ## Other test projects
 
-- `integration/GameOver.BuildingBlocks.IntegrationTests/`: `PersistenceTestBase` (`CreateScope(params Guid[] familyIds)` for a caller with those families, `CreateAnonymousScope()` for none) and `TestModel/` (a test `DbContext`, entity, specifications, and event handler) for building block persistence tests.
+- `integration/GameOver.BuildingBlocks.IntegrationTests/`: `DataTestBase` (`CreateScope(params Guid[] familyIds)` for a caller with those families, `CreateAnonymousScope()` for none) and `TestModel/` (a test `DbContext`, entity, specifications, and event handler) for building block persistence tests.
 - `unit/GameOver.Families.UnitTests/Callers/`: `CallerResolverTests` and `FamilyScopeMiddlewareTests` (resolver and middleware behavior with substitutes).
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.
 - `unit/GameOver.Identity.UnitTests/Devices/`: `FakeMachineIdentities` (fails once before a chosen step, for retry tests), `InMemoryDeviceIdentities` (rows visible after `Commit`), `TestKeys` (RSA PEM keys).

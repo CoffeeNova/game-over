@@ -1,6 +1,6 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Identity.Application;
 using GameOver.Identity.Application.Devices;
 using GameOver.Identity.Application.IdentityProvider;
@@ -8,11 +8,11 @@ using GameOver.Identity.Application.Parents;
 using GameOver.Identity.Application.Parents.IdentifyParent;
 using GameOver.Identity.Domain.Devices;
 using GameOver.Identity.Domain.Parents;
+using GameOver.Identity.Infrastructure.Data;
 using GameOver.Identity.Infrastructure.Devices;
 using GameOver.Identity.Infrastructure.IdentityProvider;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 using GameOver.Identity.Infrastructure.Parents;
-using GameOver.Identity.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 

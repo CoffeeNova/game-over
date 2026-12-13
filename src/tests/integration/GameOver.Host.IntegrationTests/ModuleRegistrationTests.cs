@@ -1,5 +1,5 @@
-using GameOver.BuildingBlocks.Application.Persistence;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Devices.Application;
 using GameOver.Families.Application;
 using GameOver.Identity.Application;
@@ -13,7 +13,7 @@ namespace GameOver.Host.IntegrationTests;
 
 public sealed class ModuleRegistrationTests
 {
-    private static readonly (Type Marker, string Key)[] _modulesWithPersistence =
+    private static readonly (Type Marker, string Key)[] _modulesWithDbContext =
     [
         (typeof(IdentityModule), IdentityModule.Key),
         (typeof(FamiliesModule), FamiliesModule.Key),
@@ -24,8 +24,8 @@ public sealed class ModuleRegistrationTests
         (typeof(NotificationsModule), NotificationsModule.Key),
     ];
 
-    [TestCaseSource(nameof(_modulesWithPersistence))]
-    public async Task ModuleKeys_ResolveUnitOfWork_ForEveryModuleWithPersistence((Type Marker, string Key) module)
+    [TestCaseSource(nameof(_modulesWithDbContext))]
+    public async Task ModuleKeys_ResolveUnitOfWork_ForEveryModuleWithDbContext((Type Marker, string Key) module)
     {
         // Arrange
         await using var factory = new GameOverFactory(PostgresFixture.ConnectionString);
@@ -40,7 +40,7 @@ public sealed class ModuleRegistrationTests
     }
 
     [Test]
-    public async Task ModuleMigrators_CoverEveryModuleWithPersistence_WhenHostIsBuilt()
+    public async Task ModuleMigrators_CoverEveryModuleWithDbContext_WhenHostIsBuilt()
     {
         // Arrange
         await using var factory = new GameOverFactory(PostgresFixture.ConnectionString);

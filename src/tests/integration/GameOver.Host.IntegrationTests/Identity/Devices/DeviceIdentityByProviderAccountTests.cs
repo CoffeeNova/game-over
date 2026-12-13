@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Identity.Application.Devices.Models;
 using GameOver.Identity.Application.Devices.Specifications;

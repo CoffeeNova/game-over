@@ -9,7 +9,7 @@ namespace GameOver.ArchitectureTests.Code;
 public static partial class CodeRules
 {
     private const string IgnoreQueryFiltersMethod = "IgnoreQueryFilters(";
-    private const string FamilyScopeFullName = "GameOver.BuildingBlocks.Infrastructure.Persistence.FamilyScope";
+    private const string FamilyScopeFullName = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
 
     private static readonly Regex _optOutMemberName = new(
         @"^(AcrossFamilies(<[^>]*>)?|<AcrossFamilies>b__[0-9_]+)\(",
@@ -18,7 +18,7 @@ public static partial class CodeRules
     );
 
     private const string DbContextFullName = "Microsoft.EntityFrameworkCore.DbContext";
-    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Persistence.ModuleDbContext";
+    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Data.ModuleDbContext";
 
     private static readonly Regex _dbContextRegistrationName = new(
         @"^AddDbContext(Pool|Factory)?(<[^>]*>)?\(",

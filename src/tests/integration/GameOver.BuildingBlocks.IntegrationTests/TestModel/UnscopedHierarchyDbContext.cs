@@ -1,6 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Domain;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.TestModel;

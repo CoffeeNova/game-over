@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Identity.Application.Devices.IdentifyDevice;
 using GameOver.Identity.Application.Devices.Models;

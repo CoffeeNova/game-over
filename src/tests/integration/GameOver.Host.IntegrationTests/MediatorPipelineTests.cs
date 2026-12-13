@@ -1,4 +1,4 @@
-using GameOver.BuildingBlocks.Application.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Diagnostics.Ping;
 using Mediator;

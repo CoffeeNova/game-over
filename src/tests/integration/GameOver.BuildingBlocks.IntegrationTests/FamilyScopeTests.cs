@@ -1,6 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
-using GameOver.BuildingBlocks.Application.Persistence;
-using GameOver.BuildingBlocks.Infrastructure.Persistence;
+using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel.Specifications;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.IntegrationTests;
 
-public sealed class FamilyScopeTests : PersistenceTestBase
+public sealed class FamilyScopeTests : DataTestBase
 {
     private readonly Guid _otherFamilyId = Guid.CreateVersion7();
 
