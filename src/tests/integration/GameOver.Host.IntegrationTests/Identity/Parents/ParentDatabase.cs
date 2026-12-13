@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
@@ -32,7 +31,7 @@ internal sealed class ParentDatabase
     }
 
     public async Task<HttpStatusCode[]> RacePosts(
-        HttpClient client,
+        TokenTestHost host,
         string token,
         int count,
         CancellationToken cancellationToken
@@ -42,17 +41,15 @@ internal sealed class ParentDatabase
         await using var transaction = await blocker.BeginTransactionAsync(cancellationToken);
         await using var block = new NpgsqlCommand("LOCK TABLE identity.parents IN SHARE MODE", blocker, transaction);
         await block.ExecuteNonQueryAsync(cancellationToken);
-        var requests = Enumerable.Range(0, count).Select(_ => Post(client, token, cancellationToken)).ToArray();
+        var requests = Enumerable.Range(0, count).Select(_ => Post(host, token)).ToArray();
         await WaitUntilBlocked(count, cancellationToken);
         await transaction.RollbackAsync(cancellationToken);
         return await Task.WhenAll(requests);
     }
 
-    private static async Task<HttpStatusCode> Post(HttpClient client, string token, CancellationToken cancellationToken)
+    private static async Task<HttpStatusCode> Post(TokenTestHost host, string token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/parents");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await client.SendAsync(request, cancellationToken);
+        using var response = await host.Send(new HttpRequestMessage(HttpMethod.Post, "/api/v1/parents"), token);
         return response.StatusCode;
     }
 

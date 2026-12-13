@@ -1,6 +1,4 @@
-using GameOver.Families.Application.Callers;
-using GameOver.Identity.Contracts.Devices;
-using GameOver.Identity.Contracts.Parents;
+using GameOver.Families.Contracts.Callers;
 using Microsoft.AspNetCore.Http;
 
 namespace GameOver.Families.Api.Callers;
@@ -16,14 +14,8 @@ internal sealed class FamilyScopeMiddleware
     public async Task InvokeAsync(HttpContext context, ICallerResolver resolver)
     {
         if (context.GetEndpoint() is not null)
-            await resolver.Resolve(ClaimsOf(context), context.RequestAborted);
+            await resolver.Resolve(context.User, context.RequestAborted);
 
         await _next(context);
-    }
-
-    private static CallerClaims ClaimsOf(HttpContext context)
-    {
-        var user = context.User;
-        return new CallerClaims(user.ParentId, user.DeviceId, user.DeviceFamilyId);
     }
 }

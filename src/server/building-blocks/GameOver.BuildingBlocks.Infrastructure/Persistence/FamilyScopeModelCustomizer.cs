@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Persistence;
 
-// Applies the named FamilyScope query filter to every entity type that implements IFamilyOwned, so no module writes
-// filter code. An empty family list matches nothing.
+// An empty family list matches nothing: the scope fails closed (ADR-0014).
 internal sealed class FamilyScopeModelCustomizer : ModelCustomizer
 {
     private static readonly Expression<Func<ModuleDbContext, IFamilyOwned, bool>> _familyScopeTemplate = (

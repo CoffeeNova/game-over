@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using GameOver.Host.IntegrationTests.Identity;
 
 namespace GameOver.Host.IntegrationTests.Families;
@@ -14,7 +13,7 @@ internal static class CrossFamily
     {
         public async Task AssertNotFoundForOtherFamilyParent(Func<HttpRequestMessage> request)
         {
-            var parent = await host.CreateParentOfOtherFamily();
+            var parent = await host.CreateMemberParent(Guid.NewGuid());
 
             using var response = await host.Send(request(), parent.Token);
 
@@ -34,7 +33,7 @@ internal static class CrossFamily
         {
             var ids = ownRowIds.ToList();
             ids.ShouldNotBeEmpty("an empty row list proves nothing");
-            var parent = await host.CreateParentOfOtherFamily();
+            var parent = await host.CreateMemberParent(Guid.NewGuid());
 
             using var response = await host.Send(request(), parent.Token);
             var body = await response.Content.ReadAsStringAsync(Cancellation);
@@ -44,25 +43,11 @@ internal static class CrossFamily
                 body.ShouldNotContain(id.ToString("D"));
         }
 
-        private async Task<TestParent> CreateParentOfOtherFamily()
+        public async Task<TestParent> CreateMemberParent(Guid familyId)
         {
             var parent = await host.CreateParent();
-            await FamilyMemberDatabase.Add(
-                host.Database.ConnectionString,
-                Guid.NewGuid(),
-                parent.ParentId,
-                Cancellation
-            );
+            await FamilyMemberDatabase.Add(host.Database.ConnectionString, familyId, parent.ParentId, Cancellation);
             return parent;
-        }
-
-        private async Task<HttpResponseMessage> Send(HttpRequestMessage message, string token)
-        {
-            using (message)
-            {
-                message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                return await host.Client.SendAsync(message, Cancellation);
-            }
         }
     }
 }

@@ -52,9 +52,7 @@ internal abstract class TokenTestHost : IAsyncDisposable
     public async Task<TestParent> CreateParent()
     {
         var token = Issuer.Issue(Guid.NewGuid().ToString());
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/parents");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await Client.SendAsync(request, Cancellation);
+        using var response = await Send(new HttpRequestMessage(HttpMethod.Post, "/api/v1/parents"), token);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var parent = await response.Content.ReadFromJsonAsync<ParentTestResponse>(Cancellation);
         return new TestParent(parent.ShouldNotBeNull().ParentId, token);
@@ -83,6 +81,16 @@ internal abstract class TokenTestHost : IAsyncDisposable
         var identities = scope.ServiceProvider.GetRequiredService<IDeviceIdentities>();
         var result = await identities.Deactivate(deviceId, Cancellation);
         result.Value.ShouldBeOfType<DeviceIdentityDeactivated>();
+    }
+
+    // Sends one request with its own bearer token and disposes the request. Never touches the default headers of Client.
+    public async Task<HttpResponseMessage> Send(HttpRequestMessage request, string token)
+    {
+        using (request)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await Client.SendAsync(request, Cancellation);
+        }
     }
 
     public void UseToken(string token) =>
