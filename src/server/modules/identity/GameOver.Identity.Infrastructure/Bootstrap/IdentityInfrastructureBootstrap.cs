@@ -50,6 +50,7 @@ public static class IdentityInfrastructureBootstrap
             services.AddSingleton<IZitadelClient, ZitadelClient>();
             services.AddSingleton<IIdentityProviderAccounts, ZitadelAccounts>();
             services.AddSingleton<IMachineIdentities, ZitadelMachineIdentities>();
+            services.AddSingleton<IDeviceTokens, ZitadelDeviceTokens>();
             return services;
         }
     }
