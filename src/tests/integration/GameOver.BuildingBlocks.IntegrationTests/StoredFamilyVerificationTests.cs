@@ -3,6 +3,7 @@ using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -741,12 +742,8 @@ public sealed class StoredFamilyVerificationTests
         await SeedAltRoot(_ownRootId, _callerFamilyId, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId, _otherFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        await using var transaction = await context.Database.BeginTransactionAsync();
         var earlierRootId = Guid.CreateVersion7();
-        context.Roots.Add(new FamilyAltRoot { Id = earlierRootId, FamilyId = _otherFamilyId });
-        await context.SaveChangesAsync();
-        var earlierRoot = await context.Roots.SingleAsync(root => root.Id == _ownRootId);
-        earlierRoot.Lines.Single().Text = "y";
+        await using var transaction = await BeginSaveWithEarlierRoot(context, earlierRootId);
         await prepare(context);
         await using var connection = await _dataSource!.OpenConnectionAsync();
         await using var holder = await connection.BeginTransactionAsync();
@@ -756,15 +753,25 @@ public sealed class StoredFamilyVerificationTests
         var followUpFailure = await Attempt(context.Database.ExecuteSqlRawAsync("SELECT 1"));
         await holder.RollbackAsync();
         var commitFailure = await Attempt(transaction.CommitAsync());
-        TestContext.Out.WriteLine(
-            $"save: {saveFailure?.GetType().Name} / {saveFailure?.InnerException?.GetType().Name}; follow-up: {followUpFailure?.GetType().Name}; commit: {commitFailure?.GetType().Name}"
-        );
         return new LockWaitOutcome(
             saveFailure,
             followUpFailure,
             commitFailure,
             await StoredAltRootCount(earlierRootId)
         );
+    }
+
+    private async Task<IDbContextTransaction> BeginSaveWithEarlierRoot(
+        FamilyAlternateKeyDbContext context,
+        Guid earlierRootId
+    )
+    {
+        var transaction = await context.Database.BeginTransactionAsync();
+        context.Roots.Add(new FamilyAltRoot { Id = earlierRootId, FamilyId = _otherFamilyId });
+        await context.SaveChangesAsync();
+        var ownRoot = await context.Roots.SingleAsync(root => root.Id == _ownRootId);
+        ownRoot.Lines.Single().Text = "y";
+        return transaction;
     }
 
     // The reassignment itself never commits here; the caller holds the transaction open to keep the row locked.
