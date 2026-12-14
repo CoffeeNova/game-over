@@ -20,6 +20,7 @@ public static class BuildingBlocksInfrastructureBootstrap
         {
             services.TryAddSingleton(TimeProvider.System);
             services.TryAddSingleton<AuditInterceptor>();
+            services.TryAddSingleton<FamilyWriteGuard>();
             services.TryAddScoped<DomainEventDispatcher>();
             return services;
         }
@@ -56,7 +57,7 @@ public static class BuildingBlocksInfrastructureBootstrap
         /// Registers a module's <see cref="DbContext"/> on the shared <see cref="NpgsqlDataSource"/> with its own schema,
         /// the module's <see cref="IUnitOfWork"/> keyed by <paramref name="moduleKey"/>, and the module's
         /// <see cref="IModuleMigrator"/> for the host's <c>migrate</c> command. Every table, column, key, and index
-        /// gets a snake_case name (ADR-0020).
+        /// gets a snake_case name (ADR-0020). Saving a family-owned row outside the caller's families throws.
         /// </summary>
         public IServiceCollection AddModuleDbContext<TContext>(string schema, string moduleKey)
             where TContext : ModuleDbContext
@@ -70,7 +71,10 @@ public static class BuildingBlocksInfrastructureBootstrap
                         )
                         .UseSnakeCaseNamingConvention()
                         .ReplaceService<IModelCustomizer, FamilyScopeModelCustomizer>()
-                        .AddInterceptors(serviceProvider.GetRequiredService<AuditInterceptor>())
+                        .AddInterceptors(
+                            serviceProvider.GetRequiredService<FamilyWriteGuard>(),
+                            serviceProvider.GetRequiredService<AuditInterceptor>()
+                        )
             );
             services.AddKeyedScoped<IUnitOfWork, UnitOfWork<TContext>>(moduleKey);
             services.AddScoped<IModuleMigrator>(serviceProvider => new ModuleMigrator<TContext>(

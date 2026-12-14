@@ -1,5 +1,6 @@
 using GameOver.Identity.Contracts.Parents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
@@ -10,7 +11,13 @@ internal sealed class ParentTokenTestHost : TokenTestHost
         : base(parts) { }
 
     public static async Task<ParentTokenTestHost> Create(TimeSpan? clockSkew = null) =>
-        new(await Build(services => Configure(services, clockSkew), MapParentOnly));
+        new(await Build(services => Configure(services, clockSkew), MapProbes));
+
+    private static void MapProbes(IEndpointRouteBuilder endpoints)
+    {
+        MapParentOnly(endpoints);
+        MapVerifiedParentOnly(endpoints);
+    }
 
     private static void Configure(IServiceCollection services, TimeSpan? clockSkew)
     {

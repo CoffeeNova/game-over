@@ -1,0 +1,37 @@
+info:
+  name: Create family
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/families"
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Smith",
+        "timeZone": "Europe/Berlin"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201)
+          bru.setVar("familyId", res.getBody().id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Creates a family and makes the caller its Owner. `name` is 1 to 60 characters after trim; `timeZone` is an IANA time zone ID, at most 64 characters.
+
+  - 201: created; `Location` is `/api/v1/families/{id}`, body is a `FamilyResponse` with one member (role `"Owner"`, the caller's login and email) and an empty `children` array.
+  - 400: invalid `name` or `timeZone`.
+  - 401: missing or invalid parent access token.
+  - 403: `parent-account-required` if no account exists yet (`Parents/Create parent`), `email-verification-required` if the account's email is not verified.
+  - 409: the parent already belongs to a family (MVP limit, one family per parent).
+
+  Needs `parentAccessToken` like the `Parents` requests ("Identity provider/Sign in parent" in the Bruno app). On `201`, the runtime variable `familyId` is set from the response, for `List families` and `Get family`.

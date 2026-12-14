@@ -42,6 +42,39 @@ public sealed class FamilyOwnedRulesTests
         act.ShouldThrow<InvalidOperationException>();
     }
 
+    [Test]
+    public void FamilyRootViolations_ReturnsNone_WhenRealCodeIsScanned()
+    {
+        // Act
+        var violations = CodeRules.FamilyRootViolations(ServerArchitecture.Instance, "GameOver");
+
+        // Assert
+        violations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void FamilyRootViolations_ReportsOnlyRootsOutsideFamiliesDomain_WhenFixturesAreScanned()
+    {
+        // Act
+        var violations = CodeRules.FamilyRootViolations(FixtureArchitecture.Instance, "GameOver.FamilyOwnedFixtures");
+
+        // Assert
+        violations.Select(violation => violation.Project).ShouldBe([$"{Root}.MisplacedFamilyRoot"]);
+    }
+
+    [Test]
+    public void FamilyRootViolations_Throws_WhenArchitectureHasNoTypes()
+    {
+        // Arrange
+        var empty = new ArchLoader().Build();
+
+        // Act
+        var act = () => CodeRules.FamilyRootViolations(empty, "GameOver");
+
+        // Assert
+        act.ShouldThrow<InvalidOperationException>();
+    }
+
     [TestCase("GameOver.Identity.Domain.Devices.DeviceIdentity", true)]
     [TestCase("GameOver.Identity.Domain.Devices.OtherIdentity", false)]
     [TestCase("GameOver.Families.Domain.Members.FamilyMember", false)]

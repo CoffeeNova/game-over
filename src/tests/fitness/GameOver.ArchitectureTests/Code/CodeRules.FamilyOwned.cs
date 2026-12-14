@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ArchUnitNET.Domain;
 using GameOver.ArchitectureTests.Graph;
 
@@ -6,6 +7,7 @@ namespace GameOver.ArchitectureTests.Code;
 public static partial class CodeRules
 {
     private const string FamilyOwnedMarkerFullName = "GameOver.BuildingBlocks.Domain.IFamilyOwned";
+    private const string FamilyRootFullName = "GameOver.BuildingBlocks.Domain.IFamilyRoot";
     private const string FamilyIdPropertyName = "FamilyId";
     private const string GuidFullName = "System.Guid";
 
@@ -34,6 +36,30 @@ public static partial class CodeRules
                     "has a Guid FamilyId but does not implement IFamilyOwned."
                 )),
         ];
+
+    /// <summary>
+    /// Only types in the Families module Domain namespace implement IFamilyRoot, because a root extends the writable
+    /// families of its caller (FamilyWriteGuard).
+    /// </summary>
+    public static IReadOnlyList<Violation> FamilyRootViolations(Architecture architecture, string namespaceRoot)
+    {
+        var allowed = new Regex(
+            $@"^{Regex.Escape(namespaceRoot)}\.Families\.Domain(\..*)?$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)
+        );
+        return
+        [
+            .. RequireTypes(architecture)
+                .Where(type => !type.IsCompilerGenerated)
+                .Where(type => type.ImplementedInterfaces.Any(contract => contract.FullName == FamilyRootFullName))
+                .Where(type => !allowed.IsMatch(type.Namespace.FullName))
+                .Select(type => new Violation(
+                    type.FullName,
+                    "implements IFamilyRoot outside the Families module Domain namespace."
+                )),
+        ];
+    }
 
     public static bool IsFamilyOwnedExemption(string typeFullName) => _familyIdWithoutMarker.Contains(typeFullName);
 

@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Identity.Application.Devices;
 using GameOver.Identity.Infrastructure.Data;
 

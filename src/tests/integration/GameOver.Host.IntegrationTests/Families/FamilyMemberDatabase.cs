@@ -4,9 +4,15 @@ namespace GameOver.Host.IntegrationTests.Families;
 
 internal static class FamilyMemberDatabase
 {
+    private const string InsertFamily = """
+        INSERT INTO families.families (id, family_id, name, time_zone, created_at, updated_at)
+        VALUES (@family_id, @family_id, 'Test family', 'Etc/UTC', now(), now())
+        ON CONFLICT (id) DO NOTHING
+        """;
+
     private const string InsertMember = """
-        INSERT INTO families.family_members (id, family_id, parent_id, created_at, updated_at)
-        VALUES (@id, @family_id, @parent_id, now(), now())
+        INSERT INTO families.family_members (id, family_id, parent_id, role, created_at, updated_at)
+        VALUES (@id, @family_id, @parent_id, 'Admin', now(), now())
         """;
 
     private const string DeleteMember = """
@@ -21,9 +27,11 @@ internal static class FamilyMemberDatabase
     )
     {
         await using var connection = await Open(connectionString, cancellationToken);
-        await using var command = Command(InsertMember, connection, familyId, parentId);
-        command.Parameters.AddWithValue("id", Guid.CreateVersion7());
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await using var family = Command(InsertFamily, connection, familyId);
+        await family.ExecuteNonQueryAsync(cancellationToken);
+        await using var member = Command(InsertMember, connection, familyId, parentId);
+        member.Parameters.AddWithValue("id", Guid.CreateVersion7());
+        await member.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public static async Task Remove(
@@ -46,10 +54,16 @@ internal static class FamilyMemberDatabase
         return connection;
     }
 
-    private static NpgsqlCommand Command(string sql, NpgsqlConnection connection, Guid familyId, Guid parentId)
+    private static NpgsqlCommand Command(string sql, NpgsqlConnection connection, Guid familyId)
     {
         var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("family_id", familyId);
+        return command;
+    }
+
+    private static NpgsqlCommand Command(string sql, NpgsqlConnection connection, Guid familyId, Guid parentId)
+    {
+        var command = Command(sql, connection, familyId);
         command.Parameters.AddWithValue("parent_id", parentId);
         return command;
     }

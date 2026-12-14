@@ -33,6 +33,13 @@ internal static class ParentAuthenticationBootstrap
                         .AddAuthenticationSchemes(ParentPolicies.Scheme)
                         .AddRequirements(new CallerIdentityRequirement(ParentClaims.IdentityType))
                         .RequireClaim(ParentClaims.ParentId)
+                )
+                .AddPolicy(ParentPolicies.VerifiedParent, policy =>
+                    policy
+                        .AddAuthenticationSchemes(ParentPolicies.Scheme)
+                        .AddRequirements(new CallerIdentityRequirement(ParentClaims.IdentityType))
+                        .RequireClaim(ParentClaims.ParentId)
+                        .RequireClaim(ParentClaims.EmailVerified, "true")
                 );
             services.AddSingleton<IAuthorizationMiddlewareResultHandler, ParentAuthorizationResultHandler>();
             return services;

@@ -14,9 +14,17 @@ public sealed class TestDbContext : ModuleDbContext
 
     public DbSet<TestItem> Items => Set<TestItem>();
 
+    public DbSet<TestGroup> Groups => Set<TestGroup>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.Entity<TestGroup>(group =>
+        {
+            group.ToTable("groups");
+            group.HasKey(e => e.Id);
+            group.Property(e => e.Id).ValueGeneratedNever();
+        });
         modelBuilder.Entity<TestItem>(item =>
         {
             item.ToTable("items");

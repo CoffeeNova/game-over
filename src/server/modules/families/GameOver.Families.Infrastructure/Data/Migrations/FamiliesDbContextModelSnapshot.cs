@@ -16,7 +16,7 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213164722_AddFamilyMembers";
+    public override string LastMigrationId => "20261214192041_AddFamilies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,7 +28,7 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("GameOver.Families.Domain.Members.FamilyMember", b =>
+        modelBuilder.Entity("GameOver.Families.Domain.Families.Family", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -39,12 +39,57 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_at");
 
                 b.Property<Guid>("FamilyId")
+                    .IsConcurrencyToken()
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("name");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("time_zone");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_families");
+
+                b.ToTable("families", "families");
+            });
+
+        modelBuilder.Entity("GameOver.Families.Domain.Families.FamilyMember", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("FamilyId")
+                    .IsConcurrencyToken()
                     .HasColumnType("uuid")
                     .HasColumnName("family_id");
 
                 b.Property<Guid>("ParentId")
                     .HasColumnType("uuid")
                     .HasColumnName("parent_id");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Admin")
+                    .HasColumnName("role");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -61,6 +106,21 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_family_members_family_id_parent_id");
 
                 b.ToTable("family_members", "families");
+            });
+
+        modelBuilder.Entity("GameOver.Families.Domain.Families.FamilyMember", b =>
+            {
+                b.HasOne("GameOver.Families.Domain.Families.Family", null)
+                    .WithMany("Members")
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_family_members_families_family_id");
+            });
+
+        modelBuilder.Entity("GameOver.Families.Domain.Families.Family", b =>
+            {
+                b.Navigation("Members");
             });
 #pragma warning restore 612, 618
     }

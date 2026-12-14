@@ -14,6 +14,7 @@ internal sealed class FamiliesDbContext : ModuleDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new FamilyConfiguration());
         modelBuilder.ApplyConfiguration(new FamilyMemberConfiguration());
     }
 }

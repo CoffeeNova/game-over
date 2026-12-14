@@ -49,7 +49,7 @@ public abstract class DataTestBase
         await using var scope = _services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         await context.Database.EnsureCreatedAsync();
-        await context.Database.ExecuteSqlRawAsync("TRUNCATE test.items");
+        await context.Database.ExecuteSqlRawAsync("TRUNCATE test.items, test.groups");
     }
 
     [TearDown]
@@ -63,24 +63,34 @@ public abstract class DataTestBase
 
     protected AsyncServiceScope CreateScope(params Guid[] familyIds)
     {
-        var scope = Services.CreateAsyncScope();
         var ids = familyIds.Length == 0 ? [FamilyId] : familyIds;
-        scope
-            .ServiceProvider.GetRequiredService<ICallerContextWriter>()
-            .Initialize(new ParentCaller(Guid.NewGuid()), ids);
-        return scope;
+        return CreateCallerScope(new ParentCaller(Guid.NewGuid()), ids);
     }
 
     protected AsyncServiceScope CreateAnonymousScope() => Services.CreateAsyncScope();
+
+    // CreateScope falls back to FamilyId when it gets no IDs; this scope has a parent and genuinely no families.
+    protected AsyncServiceScope CreateScopeWithoutFamilies() => CreateCallerScope(new ParentCaller(Guid.NewGuid()), []);
+
+    protected AsyncServiceScope CreateDeviceScope(params Guid[] familyIds) =>
+        CreateCallerScope(new DeviceCaller(Guid.NewGuid()), familyIds);
 
     protected Task Seed(params IEnumerable<TestItem> items) => Seed(CancellationToken.None, items);
 
     protected async Task Seed(CancellationToken cancellationToken, params IEnumerable<TestItem> items)
     {
-        await using var scope = CreateAnonymousScope();
+        var seeded = items.ToList();
+        await using var scope = CreateScope([.. seeded.Select(item => item.FamilyId).Distinct()]);
         var repository = scope.ServiceProvider.GetRequiredService<IRepository<TestItem>>();
-        foreach (var item in items)
+        foreach (var item in seeded)
             repository.Add(item);
         await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey).SaveChanges(cancellationToken);
+    }
+
+    private AsyncServiceScope CreateCallerScope(Caller caller, IReadOnlyList<Guid> familyIds)
+    {
+        var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ICallerContextWriter>().Initialize(caller, familyIds);
+        return scope;
     }
 }

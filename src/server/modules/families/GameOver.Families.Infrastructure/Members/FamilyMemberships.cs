@@ -1,6 +1,6 @@
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Families.Application.Callers;
-using GameOver.Families.Domain.Members;
+using GameOver.Families.Domain.Families;
 using GameOver.Families.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
