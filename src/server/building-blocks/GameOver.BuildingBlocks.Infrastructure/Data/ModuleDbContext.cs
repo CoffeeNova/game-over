@@ -17,4 +17,64 @@ public abstract class ModuleDbContext : DbContext
     }
 
     internal IReadOnlyList<Guid> FamilyScopeIds => _callerContext.FamilyIds;
+
+    // The write guard lets only a parent create a family, so it needs the kind of caller next to its families.
+    internal Caller FamilyScopeCaller => _callerContext.Caller;
+
+    // A save that needs the stored family of a root verified (StoredFamilyVerification) runs the verification and the
+    // write in one transaction. An existing transaction is used and left to its owner; otherwise this save begins one,
+    // commits it after the write, and rolls it back on any failure, so the lock of the verification covers the write.
+    // The guard validates first, so a refused write sends no command.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        var roots = ValidateWrites();
+        if (roots.Count == 0)
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+
+        using var ownTransaction = Database.CurrentTransaction is null ? Database.BeginTransaction() : null;
+        StoredFamilyVerification.Verify(this, roots);
+        if (ownTransaction is null)
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+
+        var saved = base.SaveChanges(acceptAllChangesOnSuccess: false);
+        ownTransaction.Commit();
+        AcceptChanges(acceptAllChangesOnSuccess);
+        return saved;
+    }
+
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var roots = ValidateWrites();
+        if (roots.Count == 0)
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        await using var ownTransaction = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        await StoredFamilyVerification.Verify(this, roots, cancellationToken);
+        if (ownTransaction is null)
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
+        await ownTransaction.CommitAsync(cancellationToken);
+        AcceptChanges(acceptAllChangesOnSuccess);
+        return saved;
+    }
+
+    private IReadOnlyList<KeyFamilyRoot> ValidateWrites()
+    {
+        if (ChangeTracker.AutoDetectChangesEnabled)
+            ChangeTracker.DetectChanges();
+        return FamilyWriteGuard.Validate(this);
+    }
+
+    // The tracker accepts its changes only after the commit, as EF does when it owns the transaction.
+    private void AcceptChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (acceptAllChangesOnSuccess)
+            ChangeTracker.AcceptAllChanges();
+    }
 }

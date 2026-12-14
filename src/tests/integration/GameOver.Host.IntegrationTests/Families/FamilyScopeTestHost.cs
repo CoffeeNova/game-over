@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Host.IntegrationTests.Families.ScopeTest;
 using GameOver.Host.IntegrationTests.Identity;
@@ -35,6 +36,9 @@ internal sealed class FamilyScopeTestHost : TokenTestHost
     public async Task<Guid> SeedItem(Guid familyId)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
+        scope
+            .ServiceProvider.GetRequiredService<ICallerContextWriter>()
+            .Initialize(new ParentCaller(Guid.NewGuid()), [familyId]);
         var context = scope.ServiceProvider.GetRequiredService<ScopeTestDbContext>();
         var item = ScopedItem.Create(familyId);
         context.Items.Add(item);

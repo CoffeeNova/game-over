@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace GameOver.Identity.Infrastructure.Data;
+namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-internal static class TransactionLockExtensions
+public static class TransactionLockExtensions
 {
-    extension(IdentityDbContext context)
+    extension(ModuleDbContext context)
     {
         // A transaction-level advisory lock works before the row exists, where a row lock cannot. The module's unit of
         // work commits the transaction opened here, which releases the lock after all writes; a request that ends
