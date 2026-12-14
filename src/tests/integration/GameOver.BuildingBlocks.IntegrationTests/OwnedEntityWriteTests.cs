@@ -417,8 +417,10 @@ public sealed class OwnedEntityWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredRoot(_callerFamilyId, _rootId)).Lines.ShouldBeEmpty();
-        (await StoredRoot(_callerFamilyId, _ownRootId)).Lines.Select(row => row.Id).ShouldContain(_lineId);
+        var storedSource = await StoredRoot(_callerFamilyId, _rootId);
+        storedSource.Lines.ShouldBeEmpty();
+        var storedTarget = await StoredRoot(_callerFamilyId, _ownRootId);
+        storedTarget.Lines.Select(row => row.Id).ShouldContain(_lineId);
     }
 
     [Test]
@@ -457,7 +459,8 @@ public sealed class OwnedEntityWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredRoot(_callerFamilyId)).Lines.ShouldBeEmpty();
+        var storedRoot = await StoredRoot(_callerFamilyId);
+        storedRoot.Lines.ShouldBeEmpty();
     }
 
     [Test]
@@ -475,7 +478,8 @@ public sealed class OwnedEntityWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredRoot(_otherFamilyId)).Lines.Single().Text.ShouldBe("y");
+        var storedRoot = await StoredRoot(_otherFamilyId);
+        storedRoot.Lines.Single().Text.ShouldBe("y");
     }
 
     private OwnedLinesRoot BuildRoot(Guid familyId) => BuildRoot(familyId, _rootId, _lineId, _noteId);

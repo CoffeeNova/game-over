@@ -16,7 +16,7 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214175343_AddFamilies";
+    public override string LastMigrationId => "20261214192041_AddFamilies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -86,7 +86,6 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Role")
                     .IsRequired()
-                    .ValueGeneratedOnAdd()
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasDefaultValue("Admin")

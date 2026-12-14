@@ -62,7 +62,23 @@ public sealed class FamilyEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await ReadFamily(response)).Name.ShouldBe("Smith");
+        var family = await ReadFamily(response);
+        family.Name.ShouldBe("Smith");
+    }
+
+    [Test]
+    public async Task PostFamilies_StoresCanonicalTimeZone_WhenTimeZoneIsLowercase()
+    {
+        // Arrange
+        var parent = await _host.CreateParent();
+
+        // Act
+        using var response = await PostFamily(_host, parent, "Smith", "europe/berlin");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var family = await ReadFamily(response);
+        family.TimeZone.ShouldBe(ValidTimeZone);
     }
 
     [TestCase("")]
@@ -78,7 +94,8 @@ public sealed class FamilyEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ListFamilies(_host, parent)).ShouldBeEmpty();
+        var families = await ListFamilies(_host, parent);
+        families.ShouldBeEmpty();
     }
 
     [TestCase("Not/AZone")]
@@ -94,25 +111,8 @@ public sealed class FamilyEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ListFamilies(_host, parent)).ShouldBeEmpty();
-    }
-
-    [Test]
-    public async Task PostFamilies_ReturnsForbidden_WhenEmailIsUnverified()
-    {
-        // Arrange
-        await using var host = await ParentTokenTestHost.Create();
-        host.Issuer.EmailVerified = false;
-        var parent = await host.CreateParent();
-
-        // Act
-        using var response = await PostFamily(host, parent, "Smith", ValidTimeZone);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await ProblemType(response)).ShouldBe("email-verification-required");
-        host.Issuer.EmailVerified = true;
-        (await ListFamilies(host, parent)).ShouldBeEmpty();
+        var families = await ListFamilies(_host, parent);
+        families.ShouldBeEmpty();
     }
 
     [Test]
@@ -128,7 +128,8 @@ public sealed class FamilyEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await ListFamilies(_host, parent)).ShouldHaveSingleItem().Name.ShouldBe("Smith");
+        var families = await ListFamilies(_host, parent);
+        families.ShouldHaveSingleItem().Name.ShouldBe("Smith");
     }
 
     [Test]
@@ -150,7 +151,8 @@ public sealed class FamilyEndpointsTests
                 .Select(response => response.StatusCode)
                 .Order()
                 .ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict]);
-            (await ListFamilies(_host, parent)).ShouldHaveSingleItem();
+            var families = await ListFamilies(_host, parent);
+            families.ShouldHaveSingleItem();
         }
         finally
         {
@@ -183,7 +185,8 @@ public sealed class FamilyEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await ProblemType(response)).ShouldBe("parent-account-required");
+        var problemType = await ProblemType(response);
+        problemType.ShouldBe("parent-account-required");
     }
 
     [Test]

@@ -18,14 +18,7 @@ public sealed class FamilyScopeModelCustomizerTests
     public async Task Customize_Throws_WhenFamilyOwnedTypeHasNoFamilyOwnedRoot()
     {
         // Arrange
-        await using var dataSource = NpgsqlDataSource.Create(UnusedConnectionString);
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(dataSource);
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<UnscopedHierarchyDbContext>(UnscopedHierarchyDbContext.Schema, "unscoped");
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildProvider<UnscopedHierarchyDbContext>(UnscopedHierarchyDbContext.Schema);
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<UnscopedHierarchyDbContext>();
 
@@ -40,14 +33,7 @@ public sealed class FamilyScopeModelCustomizerTests
     public async Task Customize_Throws_WhenFamilyOwnedRootDoesNotMapFamilyId()
     {
         // Arrange
-        await using var dataSource = NpgsqlDataSource.Create(UnusedConnectionString);
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(dataSource);
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<UnmappedFamilyIdDbContext>(UnmappedFamilyIdDbContext.Schema, "unmapped");
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildProvider<UnmappedFamilyIdDbContext>(UnmappedFamilyIdDbContext.Schema);
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<UnmappedFamilyIdDbContext>();
 
@@ -63,14 +49,7 @@ public sealed class FamilyScopeModelCustomizerTests
     public async Task Customize_MarksFamilyIdAsConcurrencyToken_WhenEntityIsFamilyOwnedRoot()
     {
         // Arrange
-        await using var dataSource = NpgsqlDataSource.Create(UnusedConnectionString);
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(dataSource);
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, "model");
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildProvider<TestDbContext>(TestDbContext.Schema);
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
@@ -92,14 +71,7 @@ public sealed class FamilyScopeModelCustomizerTests
     public async Task Customize_MarksOwnershipForeignKeyAsConcurrencyToken_WhenOwnedEntityHasOwnTableAndOwnKey()
     {
         // Arrange
-        await using var dataSource = NpgsqlDataSource.Create(UnusedConnectionString);
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(dataSource);
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<OwnedLinesDbContext>(OwnedLinesDbContext.Schema, "owned_model");
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildProvider<OwnedLinesDbContext>(OwnedLinesDbContext.Schema);
         await using var scope = provider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<OwnedLinesDbContext>();
 

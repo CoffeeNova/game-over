@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GameOver.Families.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261214175343_AddFamilies : Migration
+public partial class _20261214192041_AddFamilies : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

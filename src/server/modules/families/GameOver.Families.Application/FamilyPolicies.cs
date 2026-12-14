@@ -2,7 +2,7 @@ using GameOver.Identity.Contracts.Parents;
 
 namespace GameOver.Families.Application;
 
-// The Api layer names another module's policy through these constants, never through that module's Contracts.
+// See ADR-0014, Cross-module authorization policies.
 public static class FamilyPolicies
 {
     public const string ParentAccount = ParentPolicies.ParentAccount;

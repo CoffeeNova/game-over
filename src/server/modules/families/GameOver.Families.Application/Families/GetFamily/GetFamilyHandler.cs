@@ -20,7 +20,7 @@ public sealed class GetFamilyHandler : IQueryHandler<GetFamilyQuery, GetFamilyRe
     public async ValueTask<GetFamilyResult> Handle(GetFamilyQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var family = await _families.FirstOrDefault(new FamilyById(query.FamilyId), cancellationToken);
+        var family = await _families.GetById(query.FamilyId, cancellationToken);
         if (family is null)
             return new NotFoundError();
 

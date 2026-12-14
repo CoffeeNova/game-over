@@ -12,7 +12,7 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Reads one family with its members (role, login, email) and children (always empty until E03-F02).
+  Reads one family with its members (role, login, email) and children (empty until child profiles exist).
 
   - 200: `FamilyResponse`.
   - 401: missing or invalid parent access token.

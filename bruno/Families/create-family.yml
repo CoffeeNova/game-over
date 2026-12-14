@@ -19,7 +19,6 @@ runtime:
   scripts:
     - type: after-response
       code: |-
-        // Lets "List families" and "Get family" run without copying the ID by hand.
         if (res.getStatus() === 201)
           bru.setVar("familyId", res.getBody().id);
 

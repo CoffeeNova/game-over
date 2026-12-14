@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Api;
 using GameOver.Identity.Api.Pages;
 using GameOver.Identity.Api.Parents;
 using GameOver.Identity.Application.Bootstrap;
@@ -14,8 +15,6 @@ namespace GameOver.Identity.Api.Bootstrap;
 /// </summary>
 public static class IdentityModuleBootstrap
 {
-    private const string ApiRoutePrefix = "/api/v1";
-
     extension(IServiceCollection services)
     {
         public IServiceCollection AddIdentityModule() =>
@@ -41,7 +40,7 @@ public static class IdentityModuleBootstrap
     {
         public IEndpointRouteBuilder MapIdentityEndpoints()
         {
-            endpoints.MapGroup(ApiRoutePrefix).MapParentEndpoints();
+            endpoints.MapGroup(ApiRoutes.V1).MapParentEndpoints();
             return endpoints;
         }
     }

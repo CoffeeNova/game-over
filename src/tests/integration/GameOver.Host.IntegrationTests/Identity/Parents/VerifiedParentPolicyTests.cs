@@ -47,7 +47,8 @@ public sealed class VerifiedParentPolicyTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await ProblemType(response)).ShouldBe("email-verification-required");
+        var problemType = await ProblemType(response);
+        problemType.ShouldBe("email-verification-required");
     }
 
     [Test]
@@ -62,7 +63,8 @@ public sealed class VerifiedParentPolicyTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await ProblemType(response)).ShouldBe("parent-account-required");
+        var problemType = await ProblemType(response);
+        problemType.ShouldBe("parent-account-required");
     }
 
     [Test]

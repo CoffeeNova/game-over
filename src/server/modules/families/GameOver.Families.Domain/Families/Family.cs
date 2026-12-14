@@ -33,10 +33,10 @@ public sealed class Family : AggregateRoot, IFamilyRoot, IAuditable
         var trimmed = name.Trim();
         if (trimmed.Length is 0 or > NameMaxLength)
             return InvalidName();
-        if (!FamilyTimeZone.IsValid(timeZone))
+        if (!FamilyTimeZone.TryNormalize(timeZone, out var canonicalTimeZone))
             return InvalidTimeZone();
 
-        var family = new Family { Name = trimmed, TimeZone = timeZone };
+        var family = new Family { Name = trimmed, TimeZone = canonicalTimeZone };
         family.FamilyId = family.Id;
         family._members.Add(FamilyMember.Create(family.Id, ownerParentId, FamilyRole.Owner));
         return family;

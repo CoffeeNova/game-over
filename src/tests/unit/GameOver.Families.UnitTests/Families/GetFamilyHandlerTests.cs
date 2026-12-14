@@ -1,4 +1,3 @@
-using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Families.Application.Families.GetFamily;
@@ -32,7 +31,7 @@ public sealed class GetFamilyHandlerTests
     public async Task Handle_ReturnsMembersWithNullProfile_WhenProfileIsMissing()
     {
         // Arrange
-        _families.FirstOrDefault(Arg.Any<ISpecification<Family>>(), CancellationToken).Returns(_family);
+        _families.GetById(_family.Id, CancellationToken).Returns(_family);
         _profiles.List(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns([]);
 
         // Act
@@ -51,7 +50,7 @@ public sealed class GetFamilyHandlerTests
     public async Task Handle_ReturnsProfileOfMember_WhenProfileExists()
     {
         // Arrange
-        _families.FirstOrDefault(Arg.Any<ISpecification<Family>>(), CancellationToken).Returns(_family);
+        _families.GetById(_family.Id, CancellationToken).Returns(_family);
         _profiles
             .List(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken)
             .Returns([new ParentProfileModel(_ownerId, "login", "owner@example.com")]);
@@ -69,10 +68,11 @@ public sealed class GetFamilyHandlerTests
     public async Task Handle_ReturnsNotFound_WhenFamilyIsNotVisible()
     {
         // Arrange
-        _families.FirstOrDefault(Arg.Any<ISpecification<Family>>(), CancellationToken).Returns((Family?)null);
+        var familyId = Guid.NewGuid();
+        _families.GetById(familyId, CancellationToken).Returns((Family?)null);
 
         // Act
-        var result = await _handler.Handle(new GetFamilyQuery(Guid.NewGuid()), CancellationToken);
+        var result = await _handler.Handle(new GetFamilyQuery(familyId), CancellationToken);
 
         // Assert
         result.Value.ShouldBeOfType<NotFoundError>();
@@ -83,7 +83,7 @@ public sealed class GetFamilyHandlerTests
     public async Task Handle_RequestsProfilesOfFamilyMembersOnly_WhenFamilyIsFound()
     {
         // Arrange
-        _families.FirstOrDefault(Arg.Any<ISpecification<Family>>(), CancellationToken).Returns(_family);
+        _families.GetById(_family.Id, CancellationToken).Returns(_family);
         _profiles.List(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns([]);
 
         // Act

@@ -8,7 +8,7 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
 // The write-side counterpart of the family-scope query filter: a save fails closed when it touches a family-owned row
 // of a family outside the caller's families (ADR-0014).
-public sealed class FamilyWriteGuard : SaveChangesInterceptor
+internal sealed class FamilyWriteGuard : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

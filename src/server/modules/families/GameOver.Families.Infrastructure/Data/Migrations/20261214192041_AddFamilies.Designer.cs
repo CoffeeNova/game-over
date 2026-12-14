@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GameOver.Families.Infrastructure.Data.Migrations;
 
 [DbContext(typeof(FamiliesDbContext))]
-[Migration("20261214175343_AddFamilies")]
-partial class _20261214175343_AddFamilies
+[Migration("20261214192041_AddFamilies")]
+partial class _20261214192041_AddFamilies
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -84,7 +84,6 @@ partial class _20261214175343_AddFamilies
 
                 b.Property<string>("Role")
                     .IsRequired()
-                    .ValueGeneratedOnAdd()
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasDefaultValue("Admin")

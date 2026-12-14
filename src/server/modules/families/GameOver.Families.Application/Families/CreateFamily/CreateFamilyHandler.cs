@@ -40,7 +40,7 @@ public sealed class CreateFamilyHandler : ICommandHandler<CreateFamilyCommand, C
     public async ValueTask<CreateFamilyResult> Handle(CreateFamilyCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var parentId = ParentId();
+        var parentId = _caller.RequiredParentId;
         await _lock.Acquire(parentId, cancellationToken);
         var existing = await _memberships.ListFamilyIdsOfParent(parentId, cancellationToken);
         if (existing.Count > 0)
@@ -61,10 +61,4 @@ public sealed class CreateFamilyHandler : ICommandHandler<CreateFamilyCommand, C
         var profiles = await _profiles.List([parentId], cancellationToken);
         return FamilyMapper.ToModel(family, profiles);
     }
-
-    // The policy guarantees a parent, so anything else is a programming error.
-    private Guid ParentId() =>
-        _caller.Caller is ParentCaller parent
-            ? parent.ParentId
-            : throw new InvalidOperationException("Creating a family needs a parent caller.");
 }

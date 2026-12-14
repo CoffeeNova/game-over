@@ -75,13 +75,15 @@ public sealed class StoredFamilyVerificationTests
         await SeedAltRoot(_ownRootId, _callerFamilyId, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredAltLineText(_ownLineId)).ShouldBe("y");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("y");
     }
 
     [Test]
@@ -97,7 +99,8 @@ public sealed class StoredFamilyVerificationTests
         context.SaveChanges();
 
         // Assert
-        (await StoredAltLineText(_ownLineId)).ShouldBe("y");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("y");
     }
 
     [Test]
@@ -115,8 +118,10 @@ public sealed class StoredFamilyVerificationTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("new");
-        (await StoredAltLineText(_ownLineId)).ShouldBeNull();
+        var foreignLineText = await StoredAltLineText(_foreignLineId);
+        foreignLineText.ShouldBe("new");
+        var ownLineText = await StoredAltLineText(_ownLineId);
+        ownLineText.ShouldBeNull();
     }
 
     [Test]
@@ -137,7 +142,8 @@ public sealed class StoredFamilyVerificationTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredAltLineText(_ownLineId)).ShouldBe("moved");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("moved");
     }
 
     [Test]
@@ -154,7 +160,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
     }
 
     [Test]
@@ -171,7 +178,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         save.ShouldThrow<DbUpdateConcurrencyException>();
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
         context.Database.CurrentTransaction.ShouldBeNull();
     }
 
@@ -190,7 +198,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
     }
 
     [Test]
@@ -210,7 +219,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredAltLineCount(_foreignRootId)).ShouldBe(1);
+        var storedAltLineCount = await StoredAltLineCount(_foreignRootId);
+        storedAltLineCount.ShouldBe(1);
     }
 
     [Test]
@@ -230,8 +240,10 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
-        (await StoredAltRootCount(newRootId)).ShouldBe(0);
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
+        var storedAltRootCount = await StoredAltRootCount(newRootId);
+        storedAltRootCount.ShouldBe(0);
     }
 
     [Test]
@@ -254,7 +266,8 @@ public sealed class StoredFamilyVerificationTests
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
         _probe.Commands.Count.ShouldBe(commands);
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
     }
 
     [Test]
@@ -282,7 +295,8 @@ public sealed class StoredFamilyVerificationTests
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
         _probe.Commands.Count.ShouldBe(commands);
-        (await StoredText(FamilyKeyRootDbContext.Schema, _foreignLineId)).ShouldBe("x");
+        var storedText = await StoredText(FamilyKeyRootDbContext.Schema, _foreignLineId);
+        storedText.ShouldBe("x");
     }
 
     [Test]
@@ -293,13 +307,15 @@ public sealed class StoredFamilyVerificationTests
         await SeedCodeRoot(_callerFamilyId, code, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyCodeRootDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredText(FamilyCodeRootDbContext.Schema, _ownLineId)).ShouldBe("y");
+        var storedText = await StoredText(FamilyCodeRootDbContext.Schema, _ownLineId);
+        storedText.ShouldBe("y");
         context.Roots.Local.Single().Lines.Single().Text.ShouldBe("y");
     }
 
@@ -328,7 +344,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredText(FamilyCodeRootDbContext.Schema, _foreignLineId)).ShouldBe("x");
+        var storedText = await StoredText(FamilyCodeRootDbContext.Schema, _foreignLineId);
+        storedText.ShouldBe("x");
     }
 
     [Test]
@@ -339,16 +356,19 @@ public sealed class StoredFamilyVerificationTests
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
         await using var transaction = await context.Database.BeginTransactionAsync();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
 
         // Assert
         context.Database.CurrentTransaction.ShouldBeSameAs(transaction);
-        (await StoredAltLineText(_ownLineId)).ShouldBe("x");
+        var storedAltLineTextBeforeRollback = await StoredAltLineText(_ownLineId);
+        storedAltLineTextBeforeRollback.ShouldBe("x");
         await transaction.RollbackAsync();
-        (await StoredAltLineText(_ownLineId)).ShouldBe("x");
+        var storedAltLineTextAfterRollback = await StoredAltLineText(_ownLineId);
+        storedAltLineTextAfterRollback.ShouldBe("x");
     }
 
     [Test]
@@ -359,14 +379,16 @@ public sealed class StoredFamilyVerificationTests
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
         await using var transaction = await context.Database.BeginTransactionAsync();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
         await context.SaveChangesAsync();
 
         // Act
         await transaction.CommitAsync();
 
         // Assert
-        (await StoredAltLineText(_ownLineId)).ShouldBe("y");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("y");
     }
 
     [Test]
@@ -386,7 +408,8 @@ public sealed class StoredFamilyVerificationTests
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
         context.Database.CurrentTransaction.ShouldBeSameAs(transaction);
         await transaction.CommitAsync();
-        (await StoredAltLineText(_foreignLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_foreignLineId);
+        storedAltLineText.ShouldBe("x");
     }
 
     [Test]
@@ -396,7 +419,8 @@ public sealed class StoredFamilyVerificationTests
         await SeedAltRoot(_ownRootId, _callerFamilyId, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
@@ -451,7 +475,8 @@ public sealed class StoredFamilyVerificationTests
         await SeedAltRoot(_ownRootId, _callerFamilyId, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
@@ -461,7 +486,8 @@ public sealed class StoredFamilyVerificationTests
         // Assert
         await Should.ThrowAsync<OperationCanceledException>(save);
         context.Database.CurrentTransaction.ShouldBeNull();
-        (await StoredAltLineText(_ownLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("x");
         await ShouldReleaseRootLock(_ownRootId);
     }
 
@@ -473,7 +499,8 @@ public sealed class StoredFamilyVerificationTests
         _probe.HoldWhen(text => text.Contains("UPDATE", StringComparison.Ordinal) && text.Contains(".lines"));
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
         var save = context.SaveChangesAsync();
         await ReachedHeldWrite(save);
 
@@ -486,7 +513,8 @@ public sealed class StoredFamilyVerificationTests
 
         // Assert
         finishedWhileSaving.ShouldBeFalse();
-        (await StoredAltLineText(_ownLineId)).ShouldBe("y");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("y");
     }
 
     [Test]
@@ -496,17 +524,11 @@ public sealed class StoredFamilyVerificationTests
         await SeedAltRoot(_ownRootId, _callerFamilyId, _ownLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var root = await context.Roots.SingleAsync();
+        root.Lines.Single().Text = "y";
         await using var connection = await _dataSource!.OpenConnectionAsync();
         await using var reassignment = await connection.BeginTransactionAsync();
-        await using var update = new NpgsqlCommand(
-            $"UPDATE {FamilyAlternateKeyDbContext.Schema}.roots SET family_id = @family WHERE id = @id",
-            connection,
-            reassignment
-        );
-        update.Parameters.AddWithValue("family", Guid.CreateVersion7());
-        update.Parameters.AddWithValue("id", _ownRootId);
-        await update.ExecuteNonQueryAsync();
+        await UpdateFamilyIdOfRoot(connection, reassignment, _ownRootId);
 
         // Act
         var save = context.SaveChangesAsync();
@@ -516,7 +538,8 @@ public sealed class StoredFamilyVerificationTests
         // Assert
         finishedWhileLocked.ShouldBeFalse();
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save.WaitAsync(_patience));
-        (await StoredAltLineText(_ownLineId)).ShouldBe("x");
+        var storedAltLineText = await StoredAltLineText(_ownLineId);
+        storedAltLineText.ShouldBe("x");
     }
 
     [Test]
@@ -527,22 +550,9 @@ public sealed class StoredFamilyVerificationTests
         await SeedCompositeRoot("a", "b|c", _otherFamilyId, _foreignLineId);
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<CompositeKeyRootDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
-        var claimed = new CompositeKeyRoot
-        {
-            Part1 = "a",
-            Part2 = "b|c",
-            FamilyId = _callerFamilyId,
-        };
-        var foreignLine = new CompositeKeyLine
-        {
-            Id = _foreignLineId,
-            RootPart1 = "a",
-            RootPart2 = "b|c",
-            Text = "x",
-        };
-        claimed.Lines.Add(foreignLine);
-        context.Roots.Attach(claimed);
+        var ownRoot = await context.Roots.SingleAsync();
+        ownRoot.Lines.Single().Text = "y";
+        var foreignLine = ClaimForeignCompositeRoot(context, _foreignLineId);
         foreignLine.Text = "y";
 
         // Act
@@ -666,7 +676,8 @@ public sealed class StoredFamilyVerificationTests
         _time.Advance(TimeSpan.FromHours(1));
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<AuditedRootsDbContext>();
-        (await context.Roots.SingleAsync()).Lines.Single().Text = "y";
+        var storedRoot = await context.Roots.SingleAsync();
+        storedRoot.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
@@ -677,7 +688,8 @@ public sealed class StoredFamilyVerificationTests
             $"plain FamilyId: created {created:O}, saved {_time.GetUtcNow():O}, stored {updated:O}"
         );
         context.Roots.Local.Single().Lines.Single().Text.ShouldBe("y");
-        (await StoredText(AuditedRootsDbContext.Schema, "root_lines", _ownLineId)).ShouldBe("y");
+        var storedText = await StoredText(AuditedRootsDbContext.Schema, "root_lines", _ownLineId);
+        storedText.ShouldBe("y");
     }
 
     [Test]
@@ -692,7 +704,8 @@ public sealed class StoredFamilyVerificationTests
         _time.Advance(TimeSpan.FromHours(1));
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<AuditedRootsDbContext>();
-        (await context.KeyRoots.SingleAsync()).Lines.Single().Text = "y";
+        var keyRoot = await context.KeyRoots.SingleAsync();
+        keyRoot.Lines.Single().Text = "y";
 
         // Act
         await context.SaveChangesAsync();
@@ -702,7 +715,8 @@ public sealed class StoredFamilyVerificationTests
         TestContext.Out.WriteLine(
             $"key FamilyId: created {created:O}, saved {_time.GetUtcNow():O}, stored {updated:O}"
         );
-        (await StoredText(AuditedRootsDbContext.Schema, "key_root_lines", _ownLineId)).ShouldBe("y");
+        var storedText = await StoredText(AuditedRootsDbContext.Schema, "key_root_lines", _ownLineId);
+        storedText.ShouldBe("y");
     }
 
     private static async Task<Exception?> Attempt(Task task)
@@ -731,18 +745,12 @@ public sealed class StoredFamilyVerificationTests
         var earlierRootId = Guid.CreateVersion7();
         context.Roots.Add(new FamilyAltRoot { Id = earlierRootId, FamilyId = _otherFamilyId });
         await context.SaveChangesAsync();
-        (await context.Roots.SingleAsync(root => root.Id == _ownRootId)).Lines.Single().Text = "y";
+        var earlierRoot = await context.Roots.SingleAsync(root => root.Id == _ownRootId);
+        earlierRoot.Lines.Single().Text = "y";
         await prepare(context);
         await using var connection = await _dataSource!.OpenConnectionAsync();
         await using var holder = await connection.BeginTransactionAsync();
-        await using var hold = new NpgsqlCommand(
-            $"UPDATE {FamilyAlternateKeyDbContext.Schema}.roots SET family_id = @family WHERE id = @id",
-            connection,
-            holder
-        );
-        hold.Parameters.AddWithValue("family", Guid.CreateVersion7());
-        hold.Parameters.AddWithValue("id", _ownRootId);
-        await hold.ExecuteNonQueryAsync();
+        await UpdateFamilyIdOfRoot(connection, holder, _ownRootId);
 
         var saveFailure = await Attempt(save(context));
         var followUpFailure = await Attempt(context.Database.ExecuteSqlRawAsync("SELECT 1"));
@@ -757,6 +765,23 @@ public sealed class StoredFamilyVerificationTests
             commitFailure,
             await StoredAltRootCount(earlierRootId)
         );
+    }
+
+    // The reassignment itself never commits here; the caller holds the transaction open to keep the row locked.
+    private static async Task UpdateFamilyIdOfRoot(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid rootId
+    )
+    {
+        await using var update = new NpgsqlCommand(
+            $"UPDATE {FamilyAlternateKeyDbContext.Schema}.roots SET family_id = @family WHERE id = @id",
+            connection,
+            transaction
+        );
+        update.Parameters.AddWithValue("family", Guid.CreateVersion7());
+        update.Parameters.AddWithValue("id", rootId);
+        await update.ExecuteNonQueryAsync();
     }
 
     private static FamilyAltLine AltLine(Guid id, Guid rootId, string text) =>
@@ -791,6 +816,27 @@ public sealed class StoredFamilyVerificationTests
     {
         var claimed = new FamilyAltRoot { Id = _foreignRootId, FamilyId = _callerFamilyId };
         var line = AltLine(_foreignLineId, _foreignRootId, "x");
+        claimed.Lines.Add(line);
+        context.Roots.Attach(claimed);
+        return line;
+    }
+
+    // The claimed root has the key of the own root ("a|b") joined with the key of the foreign root ("b|c"): "a","b|c".
+    private CompositeKeyLine ClaimForeignCompositeRoot(CompositeKeyRootDbContext context, Guid lineId)
+    {
+        var claimed = new CompositeKeyRoot
+        {
+            Part1 = "a",
+            Part2 = "b|c",
+            FamilyId = _callerFamilyId,
+        };
+        var line = new CompositeKeyLine
+        {
+            Id = lineId,
+            RootPart1 = "a",
+            RootPart2 = "b|c",
+            Text = "x",
+        };
         claimed.Lines.Add(line);
         context.Roots.Attach(claimed);
         return line;

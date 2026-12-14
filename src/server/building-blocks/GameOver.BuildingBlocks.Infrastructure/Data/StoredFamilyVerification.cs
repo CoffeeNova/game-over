@@ -24,25 +24,10 @@ internal static class StoredFamilyVerification
     )
     {
         var checks = Plan(context, roots);
-        var transaction = context.Database.CurrentTransaction;
         if (useSavepoint)
-            transaction!.CreateSavepoint(SavepointName);
-        try
-        {
-            foreach (var check in checks)
-            {
-                if (context.Database.SqlQueryRaw<int>(check.Sql, check.Parameters).ToList().Count == 0)
-                    throw StoredFamilyDiffers(check.Root);
-            }
-        }
-        catch when (useSavepoint)
-        {
-            transaction!.RollbackToSavepoint(SavepointName);
-            throw;
-        }
-
-        if (useSavepoint)
-            transaction!.ReleaseSavepoint(SavepointName);
+            RunWithSavepoint(context, checks);
+        else
+            RunChecks(context, checks);
         return KeysOf(checks);
     }
 
@@ -54,30 +39,75 @@ internal static class StoredFamilyVerification
     )
     {
         var checks = Plan(context, roots);
-        var transaction = context.Database.CurrentTransaction;
         if (useSavepoint)
-            await transaction!.CreateSavepointAsync(SavepointName, cancellationToken);
+            await RunWithSavepointAsync(context, checks, cancellationToken);
+        else
+            await RunChecksAsync(context, checks, cancellationToken);
+        return KeysOf(checks);
+    }
+
+    private static void RunWithSavepoint(ModuleDbContext context, List<StoredFamilyCheck> checks)
+    {
+        var transaction = context.Database.CurrentTransaction!;
+        transaction.CreateSavepoint(SavepointName);
         try
         {
-            foreach (var check in checks)
-            {
-                var stored = await context
-                    .Database.SqlQueryRaw<int>(check.Sql, check.Parameters)
-                    .ToListAsync(cancellationToken);
-                if (stored.Count == 0)
-                    throw StoredFamilyDiffers(check.Root);
-            }
+            RunChecks(context, checks);
         }
-        catch when (useSavepoint)
+        catch
         {
-            // The token may be the reason for the failure, so the rollback must not use it.
-            await transaction!.RollbackToSavepointAsync(SavepointName, CancellationToken.None);
+            transaction.RollbackToSavepoint(SavepointName);
             throw;
         }
 
-        if (useSavepoint)
-            await transaction!.ReleaseSavepointAsync(SavepointName, cancellationToken);
-        return KeysOf(checks);
+        transaction.ReleaseSavepoint(SavepointName);
+    }
+
+    private static void RunChecks(ModuleDbContext context, List<StoredFamilyCheck> checks)
+    {
+        foreach (var check in checks)
+        {
+            if (context.Database.SqlQueryRaw<int>(check.Sql, check.Parameters).ToList().Count == 0)
+                throw StoredFamilyDiffers(check.Root);
+        }
+    }
+
+    private static async Task RunWithSavepointAsync(
+        ModuleDbContext context,
+        List<StoredFamilyCheck> checks,
+        CancellationToken cancellationToken
+    )
+    {
+        var transaction = context.Database.CurrentTransaction!;
+        await transaction.CreateSavepointAsync(SavepointName, cancellationToken);
+        try
+        {
+            await RunChecksAsync(context, checks, cancellationToken);
+        }
+        catch
+        {
+            // The token may be the reason for the failure, so the rollback must not use it.
+            await transaction.RollbackToSavepointAsync(SavepointName, CancellationToken.None);
+            throw;
+        }
+
+        await transaction.ReleaseSavepointAsync(SavepointName, cancellationToken);
+    }
+
+    private static async Task RunChecksAsync(
+        ModuleDbContext context,
+        List<StoredFamilyCheck> checks,
+        CancellationToken cancellationToken
+    )
+    {
+        foreach (var check in checks)
+        {
+            var stored = await context
+                .Database.SqlQueryRaw<int>(check.Sql, check.Parameters)
+                .ToListAsync(cancellationToken);
+            if (stored.Count == 0)
+                throw StoredFamilyDiffers(check.Root);
+        }
     }
 
     // The save interceptor runs after the verification and after any SavingChanges handler. A root that needs a check

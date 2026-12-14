@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.Families.Application.Callers;
 using GameOver.Families.Application.Families.Models;
 using GameOver.Families.Domain.Families;
 using Mediator;
@@ -23,9 +24,6 @@ public sealed class ListFamiliesHandler : IQueryHandler<ListFamiliesQuery, IRead
     )
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (_caller.Caller is not ParentCaller parent)
-            throw new InvalidOperationException("Listing families needs a parent caller.");
-
-        return await _families.List(new FamilySummariesOfParent(parent.ParentId), cancellationToken);
+        return await _families.List(new FamilySummariesOfParent(_caller.RequiredParentId), cancellationToken);
     }
 }

@@ -121,7 +121,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -140,7 +141,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -162,7 +164,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -186,8 +189,10 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<DbUpdateException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
-        (await StoredGroupCount(_otherFamilyId)).ShouldBe(1);
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
+        var storedGroupCount = await StoredGroupCount(_otherFamilyId);
+        storedGroupCount.ShouldBe(1);
     }
 
     [Test]
@@ -207,7 +212,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         var exception = await Should.ThrowAsync<InvalidOperationException>(save);
         exception.Message.ShouldContain(nameof(TestGroup));
         exception.Message.ShouldNotContain(_otherFamilyId.ToString());
-        (await StoredGroupCount(group.Id)).ShouldBe(0);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(0);
     }
 
     [Test]
@@ -225,7 +231,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
-        (await StoredGroupCount(group.Id)).ShouldBe(0);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(0);
     }
 
     [Test]
@@ -243,7 +250,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(save);
-        (await StoredGroupCount(group.Id)).ShouldBe(0);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(0);
     }
 
     [Test]
@@ -261,7 +269,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -280,7 +289,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        var storedName = await StoredName(foreign.Id, _otherFamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -297,8 +307,10 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         await Save(scope);
 
         // Assert
-        (await StoredName(item.Id, _otherFamilyId)).ShouldBe("x");
-        (await StoredName(item.Id, FamilyId)).ShouldBeNull();
+        var storedNameInOtherFamily = await StoredName(item.Id, _otherFamilyId);
+        storedNameInOtherFamily.ShouldBe("x");
+        var storedNameInOwnFamily = await StoredName(item.Id, FamilyId);
+        storedNameInOwnFamily.ShouldBeNull();
     }
 
     [Test]
@@ -329,7 +341,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         context.SaveChanges();
 
         // Assert
-        (await StoredName(item.Id, FamilyId)).ShouldBe("x");
+        var storedName = await StoredName(item.Id, FamilyId);
+        storedName.ShouldBe("x");
     }
 
     [Test]
@@ -373,7 +386,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         await Save(scope);
 
         // Assert
-        (await Exists(item.Id, FamilyId)).ShouldBeTrue();
+        var exists = await Exists(item.Id, FamilyId);
+        exists.ShouldBeTrue();
     }
 
     [Test]
@@ -389,7 +403,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         await Save(scope);
 
         // Assert
-        (await Exists(item.Id, group.Id)).ShouldBeTrue();
+        var exists = await Exists(item.Id, group.Id);
+        exists.ShouldBeTrue();
     }
 
     [Test]
@@ -453,7 +468,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         // Assert
         var exception = await Should.ThrowAsync<InvalidOperationException>(save);
         exception.Message.ShouldContain("its own ID");
-        (await StoredGroupCount(group.Id)).ShouldBe(0);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(0);
     }
 
     [Test]
@@ -472,7 +488,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         // Assert
         var exception = await Should.ThrowAsync<InvalidOperationException>(save);
         exception.Message.ShouldContain("its own ID");
-        (await StoredGroupCount(group.Id)).ShouldBe(0);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(0);
     }
 
     [Test]
@@ -487,7 +504,8 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         await Save(scope);
 
         // Assert
-        (await StoredGroupCount(group.Id)).ShouldBe(1);
+        var storedGroupCount = await StoredGroupCount(group.Id);
+        storedGroupCount.ShouldBe(1);
     }
 
     [Test]

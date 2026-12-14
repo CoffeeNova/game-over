@@ -63,20 +63,7 @@ public sealed class OwnershipKeyWriteTests
         await SeedAlternateKeyRoots();
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<AlternateKeyChildrenDbContext>();
-        var spoofed = new AltKeyRoot
-        {
-            Id = _ownRootId,
-            FamilyId = _callerFamilyId,
-            Code = _foreignCode,
-        };
-        var child = new AltKeyChild
-        {
-            Id = _childId,
-            RootCode = _foreignCode,
-            Text = "x",
-        };
-        spoofed.Children.Add(child);
-        context.Roots.Attach(spoofed);
+        var child = AttachSpoofedAlternateKeyRoot(context);
         child.Text = "y";
 
         // Act
@@ -84,7 +71,8 @@ public sealed class OwnershipKeyWriteTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredForeignChildTexts()).ShouldBe(["x"]);
+        var storedForeignChildTexts = await StoredForeignChildTexts();
+        storedForeignChildTexts.ShouldBe(["x"]);
     }
 
     [Test]
@@ -94,12 +82,7 @@ public sealed class OwnershipKeyWriteTests
         await SeedAlternateKeyRoots();
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<AlternateKeyChildrenDbContext>();
-        var spoofed = new AltKeyRoot
-        {
-            Id = _ownRootId,
-            FamilyId = _callerFamilyId,
-            Code = _foreignCode,
-        };
+        var spoofed = SpoofedAlternateKeyRoot();
         context.Roots.Attach(spoofed);
         spoofed.Children.Add(
             new AltKeyChild
@@ -116,7 +99,8 @@ public sealed class OwnershipKeyWriteTests
 
         // Assert
         await Should.ThrowAsync<Exception>(save);
-        (await StoredForeignChildTexts()).ShouldBe(["x"]);
+        var storedForeignChildTexts = await StoredForeignChildTexts();
+        storedForeignChildTexts.ShouldBe(["x"]);
     }
 
     [Test]
@@ -133,7 +117,8 @@ public sealed class OwnershipKeyWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredFamilyKeyLineTexts(_callerFamilyId)).ShouldBe(["y"]);
+        var storedFamilyKeyLineTexts = await StoredFamilyKeyLineTexts(_callerFamilyId);
+        storedFamilyKeyLineTexts.ShouldBe(["y"]);
     }
 
     [Test]
@@ -160,7 +145,8 @@ public sealed class OwnershipKeyWriteTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredFamilyKeyLineTexts(_otherFamilyId)).ShouldBe(["x"]);
+        var storedFamilyKeyLineTexts = await StoredFamilyKeyLineTexts(_otherFamilyId);
+        storedFamilyKeyLineTexts.ShouldBe(["x"]);
     }
 
     [Test]
@@ -177,7 +163,8 @@ public sealed class OwnershipKeyWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredKeyTokenTexts()).ShouldBe(("x", "y"));
+        var storedKeyTokenTexts = await StoredKeyTokenTexts();
+        storedKeyTokenTexts.ShouldBe(("x", "y"));
     }
 
     [Test]
@@ -194,7 +181,8 @@ public sealed class OwnershipKeyWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredKeyTokenTexts()).ShouldBe(("y", "x"));
+        var storedKeyTokenTexts = await StoredKeyTokenTexts();
+        storedKeyTokenTexts.ShouldBe(("y", "x"));
     }
 
     [Test]
@@ -212,7 +200,8 @@ public sealed class OwnershipKeyWriteTests
 
         // Assert
         save.ShouldThrow<DbUpdateConcurrencyException>();
-        (await StoredForeignChildTexts()).ShouldBe(["x"]);
+        var storedForeignChildTexts = await StoredForeignChildTexts();
+        storedForeignChildTexts.ShouldBe(["x"]);
     }
 
     [Test]
@@ -238,8 +227,10 @@ public sealed class OwnershipKeyWriteTests
 
         // Assert
         await Should.ThrowAsync<DbUpdateConcurrencyException>(save);
-        (await StoredForeignChildTexts()).ShouldBe(["x"]);
-        (await StoredOwnRootIds()).ShouldBe([_ownRootId]);
+        var storedForeignChildTexts = await StoredForeignChildTexts();
+        storedForeignChildTexts.ShouldBe(["x"]);
+        var storedOwnRootIds = await StoredOwnRootIds();
+        storedOwnRootIds.ShouldBe([_ownRootId]);
     }
 
     [Test]
@@ -258,34 +249,20 @@ public sealed class OwnershipKeyWriteTests
         await context.SaveChangesAsync();
 
         // Assert
-        (await StoredOwnChildTexts()).Order().ShouldBe(["new", "y"]);
+        var storedOwnChildTexts = await StoredOwnChildTexts();
+        storedOwnChildTexts.Order().ShouldBe(["new", "y"]);
     }
 
     [Test]
     public async Task SaveChanges_ThrowsConcurrencyException_WhenLineIsModifiedThroughRootWithFamilyIdAsAlternateKey()
     {
         // Arrange
-        var foreign = new FamilyAltRoot { Id = _foreignRootId, FamilyId = _otherFamilyId };
-        foreign.Lines.Add(
-            new FamilyAltLine
-            {
-                Id = _childId,
-                RootId = _foreignRootId,
-                Text = "x",
-            }
+        await Seed<FamilyAlternateKeyDbContext>(_otherFamilyId, context =>
+            context.Roots.Add(ForeignFamilyAltRootWithLine())
         );
-        await Seed<FamilyAlternateKeyDbContext>(_otherFamilyId, context => context.Roots.Add(foreign));
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<FamilyAlternateKeyDbContext>();
-        var spoofed = new FamilyAltRoot { Id = _foreignRootId, FamilyId = _callerFamilyId };
-        var line = new FamilyAltLine
-        {
-            Id = _childId,
-            RootId = _foreignRootId,
-            Text = "x",
-        };
-        spoofed.Lines.Add(line);
-        context.Roots.Attach(spoofed);
+        var line = AttachSpoofedFamilyAltRoot(context);
         line.Text = "y";
 
         // Act
@@ -301,14 +278,17 @@ public sealed class OwnershipKeyWriteTests
         stored.Lines.Select(storedLine => storedLine.Text).ShouldBe(["x"]);
     }
 
-    private AltKeyChild AttachSpoofedAlternateKeyRoot(AlternateKeyChildrenDbContext context)
-    {
-        var spoofed = new AltKeyRoot
+    private AltKeyRoot SpoofedAlternateKeyRoot() =>
+        new()
         {
             Id = _ownRootId,
             FamilyId = _callerFamilyId,
             Code = _foreignCode,
         };
+
+    private AltKeyChild AttachSpoofedAlternateKeyRoot(AlternateKeyChildrenDbContext context)
+    {
+        var spoofed = SpoofedAlternateKeyRoot();
         var child = new AltKeyChild
         {
             Id = _childId,
@@ -318,6 +298,34 @@ public sealed class OwnershipKeyWriteTests
         spoofed.Children.Add(child);
         context.Roots.Attach(spoofed);
         return child;
+    }
+
+    private FamilyAltRoot ForeignFamilyAltRootWithLine()
+    {
+        var foreign = new FamilyAltRoot { Id = _foreignRootId, FamilyId = _otherFamilyId };
+        foreign.Lines.Add(
+            new FamilyAltLine
+            {
+                Id = _childId,
+                RootId = _foreignRootId,
+                Text = "x",
+            }
+        );
+        return foreign;
+    }
+
+    private FamilyAltLine AttachSpoofedFamilyAltRoot(FamilyAlternateKeyDbContext context)
+    {
+        var spoofed = new FamilyAltRoot { Id = _foreignRootId, FamilyId = _callerFamilyId };
+        var line = new FamilyAltLine
+        {
+            Id = _childId,
+            RootId = _foreignRootId,
+            Text = "x",
+        };
+        spoofed.Lines.Add(line);
+        context.Roots.Attach(spoofed);
+        return line;
     }
 
     private AltKeyChild OwnChild(string text) =>
@@ -434,7 +442,8 @@ public sealed class OwnershipKeyWriteTests
     {
         await using var scope = CreateScope(_callerFamilyId);
         var context = scope.ServiceProvider.GetRequiredService<KeyTokenLinesDbContext>();
-        var line = (await context.Roots.AsNoTracking().SingleAsync()).Lines.Single();
+        var root = await context.Roots.AsNoTracking().SingleAsync();
+        var line = root.Lines.Single();
         return (line.Text, line.Notes.Single().Text);
     }
 

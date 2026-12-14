@@ -59,6 +59,16 @@ public abstract class ModuleDbContext : DbContext
         await using var ownTransaction = Database.CurrentTransaction is null
             ? await Database.BeginTransactionAsync(cancellationToken)
             : null;
+        return await SaveWithOwnTransactionAsync(roots, ownTransaction, acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private async Task<int> SaveWithOwnTransactionAsync(
+        IReadOnlyList<KeyFamilyRoot> roots,
+        IDbContextTransaction? ownTransaction,
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken
+    )
+    {
         var verified = await StoredFamilyVerification.Verify(
             this,
             roots,

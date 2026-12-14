@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Families.Application;
 using GameOver.Families.Application.Families.CreateFamily;
@@ -17,9 +18,8 @@ namespace GameOver.Families.Api.Families;
 internal static class FamilyEndpoints
 {
     private const string Tag = "Families";
-    internal const string ApiRoutePrefix = "/api/v1";
 
-    private const string FamiliesRoute = $"{ApiRoutePrefix}/families";
+    private const string FamiliesRoute = $"{ApiRoutes.V1}/families";
 
     extension(RouteGroupBuilder group)
     {

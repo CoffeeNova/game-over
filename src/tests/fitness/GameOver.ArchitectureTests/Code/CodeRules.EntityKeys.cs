@@ -31,14 +31,13 @@ public static partial class CodeRules
         ];
 
     /// <summary>
-    /// No server code asks the database to generate a key or a default value. Generated migration code (the Data.Migrations
-    /// namespaces) is excluded: EF Core writes ValueGeneratedOnAdd into every snapshot for a property with a constant
-    /// default, and the model configuration it comes from is scanned.
+    /// No server code, generated migrations and model snapshots included, asks the database to generate a key or a
+    /// default value.
     /// </summary>
     public static IReadOnlyList<Violation> DatabaseGeneratedKeyViolations(Architecture architecture) =>
         CallViolations(
             architecture,
-            type => !type.Namespace.FullName.EndsWith(".Data.Migrations", StringComparison.Ordinal),
+            _ => true,
             (_, call) => _databaseGeneratedKeyMethod.IsMatch(call.TargetMember.Name),
             string.Empty
         );
