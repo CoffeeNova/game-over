@@ -23,6 +23,7 @@ namespace GameOver.Host.IntegrationTests.Identity;
 internal abstract class TokenTestHost : IAsyncDisposable
 {
     public const string ParentOnly = "/test/parent-only";
+    public const string VerifiedParentOnly = "/test/verified-parent-only";
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
@@ -111,6 +112,11 @@ internal abstract class TokenTestHost : IAsyncDisposable
 
     protected static void MapParentOnly(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(ParentOnly, () => TypedResults.Ok()).RequireAuthorization(ParentPolicies.ParentAccount);
+
+    protected static void MapVerifiedParentOnly(IEndpointRouteBuilder endpoints) =>
+        endpoints
+            .MapGet(VerifiedParentOnly, () => TypedResults.Ok())
+            .RequireAuthorization(ParentPolicies.VerifiedParent);
 
     protected static async Task<HostParts> Build(
         Action<IServiceCollection> configure,

@@ -22,4 +22,7 @@ public static class ParentPolicies
 
     // A valid parent token whose account already exists.
     public const string ParentAccount = "ParentAccount";
+
+    // A valid parent token whose account exists and whose email is verified.
+    public const string VerifiedParent = "VerifiedParent";
 }

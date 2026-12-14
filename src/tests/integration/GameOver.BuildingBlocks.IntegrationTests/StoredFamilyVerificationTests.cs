@@ -549,6 +549,7 @@ public sealed class StoredFamilyVerificationTests
         var failure = await Attempt(context.SaveChangesAsync());
 
         // Assert
+        context.Roots.Local.Single(root => root.Part1 == "a|b").Lines.Single().Text.ShouldBe("y");
         var foreignText = await StoredText(CompositeKeyRootDbContext.Schema, _foreignLineId);
         var ownText = await StoredText(CompositeKeyRootDbContext.Schema, _ownLineId);
         failure.ShouldSatisfyAllConditions(
@@ -675,6 +676,7 @@ public sealed class StoredFamilyVerificationTests
         TestContext.Out.WriteLine(
             $"plain FamilyId: created {created:O}, saved {_time.GetUtcNow():O}, stored {updated:O}"
         );
+        context.Roots.Local.Single().Lines.Single().Text.ShouldBe("y");
         (await StoredText(AuditedRootsDbContext.Schema, "root_lines", _ownLineId)).ShouldBe("y");
     }
 

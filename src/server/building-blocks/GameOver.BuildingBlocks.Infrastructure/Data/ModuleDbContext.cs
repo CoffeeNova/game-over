@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
@@ -21,6 +22,12 @@ public abstract class ModuleDbContext : DbContext
     // The write guard lets only a parent create a family, so it needs the kind of caller next to its families.
     internal Caller FamilyScopeCaller => _callerContext.Caller;
 
+    // The stored-family checks of the running save, so the write guard can refuse a root that a SavingChanges handler
+    // added after they ran.
+    private static readonly IReadOnlySet<string> _noChecks = new HashSet<string>();
+
+    internal IReadOnlySet<string> VerifiedStoredFamilies { get; private set; } = _noChecks;
+
     // A save that needs the stored family of a root verified (StoredFamilyVerification) runs the verification and the
     // write in one transaction. An existing transaction is used and left to its owner; otherwise this save begins one,
     // commits it after the write, and rolls it back on any failure, so the lock of the verification covers the write.
@@ -29,16 +36,14 @@ public abstract class ModuleDbContext : DbContext
     {
         var roots = ValidateWrites();
         if (roots.Count == 0)
-            return base.SaveChanges(acceptAllChangesOnSuccess);
+            return SaveVerified(acceptAllChangesOnSuccess, _noChecks);
 
         using var ownTransaction = Database.CurrentTransaction is null ? Database.BeginTransaction() : null;
-        StoredFamilyVerification.Verify(this, roots);
-        if (ownTransaction is null)
-            return base.SaveChanges(acceptAllChangesOnSuccess);
-
-        var saved = base.SaveChanges(acceptAllChangesOnSuccess: false);
-        ownTransaction.Commit();
-        AcceptChanges(acceptAllChangesOnSuccess);
+        var verified = StoredFamilyVerification.Verify(this, roots, useSavepoint: ownTransaction is null);
+        var acceptNow = ownTransaction is null && acceptAllChangesOnSuccess;
+        var saved = SaveVerified(acceptNow, verified);
+        ownTransaction?.Commit();
+        AcceptChanges(ownTransaction is not null && acceptAllChangesOnSuccess);
         return saved;
     }
 
@@ -49,20 +54,56 @@ public abstract class ModuleDbContext : DbContext
     {
         var roots = ValidateWrites();
         if (roots.Count == 0)
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            return await SaveVerifiedAsync(acceptAllChangesOnSuccess, _noChecks, cancellationToken);
 
         await using var ownTransaction = Database.CurrentTransaction is null
             ? await Database.BeginTransactionAsync(cancellationToken)
             : null;
-        await StoredFamilyVerification.Verify(this, roots, cancellationToken);
-        if (ownTransaction is null)
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-
-        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
-        await ownTransaction.CommitAsync(cancellationToken);
-        AcceptChanges(acceptAllChangesOnSuccess);
+        var verified = await StoredFamilyVerification.Verify(
+            this,
+            roots,
+            useSavepoint: ownTransaction is null,
+            cancellationToken
+        );
+        var acceptNow = ownTransaction is null && acceptAllChangesOnSuccess;
+        var saved = await SaveVerifiedAsync(acceptNow, verified, cancellationToken);
+        await CommitAsync(ownTransaction, cancellationToken);
+        AcceptChanges(ownTransaction is not null && acceptAllChangesOnSuccess);
         return saved;
     }
+
+    private int SaveVerified(bool acceptAllChanges, IReadOnlySet<string> verified)
+    {
+        VerifiedStoredFamilies = verified;
+        try
+        {
+            return base.SaveChanges(acceptAllChanges);
+        }
+        finally
+        {
+            VerifiedStoredFamilies = _noChecks;
+        }
+    }
+
+    private async Task<int> SaveVerifiedAsync(
+        bool acceptAllChanges,
+        IReadOnlySet<string> verified,
+        CancellationToken cancellationToken
+    )
+    {
+        VerifiedStoredFamilies = verified;
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChanges, cancellationToken);
+        }
+        finally
+        {
+            VerifiedStoredFamilies = _noChecks;
+        }
+    }
+
+    private static Task CommitAsync(IDbContextTransaction? transaction, CancellationToken cancellationToken) =>
+        transaction?.CommitAsync(cancellationToken) ?? Task.CompletedTask;
 
     private IReadOnlyList<KeyFamilyRoot> ValidateWrites()
     {

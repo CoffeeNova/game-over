@@ -12,6 +12,7 @@ namespace GameOver.Identity.Api.Parents;
 internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private const string ParentAccountRequired = "parent-account-required";
+    private const string EmailVerificationRequired = "email-verification-required";
 
     private readonly AuthorizationMiddlewareResultHandler _defaultHandler = new();
 
@@ -22,22 +23,35 @@ internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewar
         PolicyAuthorizationResult authorizeResult
     )
     {
-        if (IsMissingParent(context, authorizeResult))
+        var problemType = ProblemType(context, authorizeResult);
+        if (problemType is not null)
         {
-            await Results
-                .Problem(statusCode: StatusCodes.Status403Forbidden, type: ParentAccountRequired)
-                .ExecuteAsync(context);
+            await Results.Problem(statusCode: StatusCodes.Status403Forbidden, type: problemType).ExecuteAsync(context);
             return;
         }
 
         await _defaultHandler.HandleAsync(next, context, policy, authorizeResult);
     }
 
-    private static bool IsMissingParent(HttpContext context, PolicyAuthorizationResult result) =>
+    // A missing account takes precedence over an unverified email.
+    private static string? ProblemType(HttpContext context, PolicyAuthorizationResult result)
+    {
+        if (!IsForbiddenParent(context, result))
+            return null;
+
+        var failed = result.AuthorizationFailure?.FailedRequirements.OfType<ClaimsAuthorizationRequirement>().ToList();
+        if (failed is null)
+            return null;
+        if (failed.Any(requirement => requirement.ClaimType == ParentClaims.ParentId))
+            return ParentAccountRequired;
+
+        return failed.Any(requirement => requirement.ClaimType == ParentClaims.EmailVerified)
+            ? EmailVerificationRequired
+            : null;
+    }
+
+    private static bool IsForbiddenParent(HttpContext context, PolicyAuthorizationResult result) =>
         context.User.Identity?.IsAuthenticated == true
         && context.User.CallerIdentity(ParentClaims.IdentityType) is not null
-        && result.Forbidden
-        && result
-            .AuthorizationFailure?.FailedRequirements.OfType<ClaimsAuthorizationRequirement>()
-            .Any(requirement => requirement.ClaimType == ParentClaims.ParentId) == true;
+        && result.Forbidden;
 }

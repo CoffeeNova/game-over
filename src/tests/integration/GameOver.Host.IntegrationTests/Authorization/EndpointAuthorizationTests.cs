@@ -14,6 +14,7 @@ public sealed class EndpointAuthorizationTests
     private const string NoPolicyPath = "/planted/no-policy";
     private const string BothPath = "/planted/both";
     private const string AnonymousPath = "/planted/anonymous";
+    private const string VerifiedPath = "/planted/verified";
     private const string BuiltPolicyPath = "/planted/built-policy";
     private const string FallbackPattern = "{**path:file}";
 
@@ -120,6 +121,26 @@ public sealed class EndpointAuthorizationTests
         // Assert
         violations.Count.ShouldBe(1);
         violations.Single().ShouldEndWith(": parent and device");
+    }
+
+    [Test]
+    public void Violations_ReturnsNone_WhenEndpointHasOnlyVerifiedParentPolicy()
+    {
+        // Arrange
+        using var factory = PlantedFactory(endpoints =>
+            endpoints.MapGet(VerifiedPath, () => "x").RequireAuthorization(ParentPolicies.VerifiedParent)
+        );
+        using var client = factory.CreateClient();
+        var endpoints = Endpoints(factory)
+            .Where(endpoint => endpoint.DisplayName?.Contains(VerifiedPath) == true)
+            .ToList();
+
+        // Act
+        var violations = EndpointAuthorization.Violations(endpoints);
+
+        // Assert
+        endpoints.Count.ShouldBe(1);
+        violations.ShouldBeEmpty();
     }
 
     private static GameOverFactory PlantedFactory(Action<IEndpointRouteBuilder> map) =>

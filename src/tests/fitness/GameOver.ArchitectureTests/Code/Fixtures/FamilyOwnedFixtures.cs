@@ -20,6 +20,12 @@ namespace GameOver.FamilyOwnedFixtures.Domain
         public required Guid FamilyId { get; init; }
     }
 
+    // Implements IFamilyRoot outside Families.Domain.
+    public sealed class MisplacedFamilyRoot : IFamilyRoot
+    {
+        public required Guid FamilyId { get; init; }
+    }
+
     public sealed class StringFamilyId
     {
         public required string FamilyId { get; init; }
@@ -28,6 +34,14 @@ namespace GameOver.FamilyOwnedFixtures.Domain
     public sealed class OtherGuidProperty
     {
         public required Guid OtherFamilyId { get; init; }
+    }
+}
+
+namespace GameOver.FamilyOwnedFixtures.Families.Domain
+{
+    public sealed class AllowedFamilyRoot : IFamilyRoot
+    {
+        public required Guid FamilyId { get; init; }
     }
 }
 

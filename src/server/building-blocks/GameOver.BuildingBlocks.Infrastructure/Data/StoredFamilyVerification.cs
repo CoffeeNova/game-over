@@ -1,3 +1,4 @@
+using System.Globalization;
 using GameOver.BuildingBlocks.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -9,32 +10,90 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 // Verifies the stored family of a tracked root whose FamilyId is a key (see KeyFamilyRoot). The query locks the stored row
 // (FOR SHARE) and runs inside the transaction of the save, so a concurrent change or reassignment of the row waits for
 // the save to finish and a change that is already committed makes the query find nothing. The caller owns that
-// transaction; nothing here begins, commits, or disposes one.
+// transaction; nothing here begins, commits, or disposes one. Inside a transaction of another owner the checks run
+// behind a savepoint, so a failing or cancelled query does not abort that transaction.
 internal static class StoredFamilyVerification
 {
-    public static void Verify(ModuleDbContext context, IReadOnlyList<KeyFamilyRoot> roots)
-    {
-        foreach (var check in Plan(context, roots))
-        {
-            if (context.Database.SqlQueryRaw<int>(check.Sql, check.Parameters).ToList().Count == 0)
-                throw StoredFamilyDiffers(check.Root);
-        }
-    }
+    private const string SavepointName = "family_verification";
 
-    public static async Task Verify(
+    // Returns the identity of every check that ran, so the save interceptor can tell checks that never ran.
+    public static IReadOnlySet<string> Verify(
         ModuleDbContext context,
         IReadOnlyList<KeyFamilyRoot> roots,
+        bool useSavepoint
+    )
+    {
+        var checks = Plan(context, roots);
+        var transaction = context.Database.CurrentTransaction;
+        if (useSavepoint)
+            transaction!.CreateSavepoint(SavepointName);
+        try
+        {
+            foreach (var check in checks)
+            {
+                if (context.Database.SqlQueryRaw<int>(check.Sql, check.Parameters).ToList().Count == 0)
+                    throw StoredFamilyDiffers(check.Root);
+            }
+        }
+        catch when (useSavepoint)
+        {
+            transaction!.RollbackToSavepoint(SavepointName);
+            throw;
+        }
+
+        if (useSavepoint)
+            transaction!.ReleaseSavepoint(SavepointName);
+        return KeysOf(checks);
+    }
+
+    public static async Task<IReadOnlySet<string>> Verify(
+        ModuleDbContext context,
+        IReadOnlyList<KeyFamilyRoot> roots,
+        bool useSavepoint,
         CancellationToken cancellationToken
     )
     {
-        foreach (var check in Plan(context, roots))
+        var checks = Plan(context, roots);
+        var transaction = context.Database.CurrentTransaction;
+        if (useSavepoint)
+            await transaction!.CreateSavepointAsync(SavepointName, cancellationToken);
+        try
         {
-            var stored = await context
-                .Database.SqlQueryRaw<int>(check.Sql, check.Parameters)
-                .ToListAsync(cancellationToken);
-            if (stored.Count == 0)
-                throw StoredFamilyDiffers(check.Root);
+            foreach (var check in checks)
+            {
+                var stored = await context
+                    .Database.SqlQueryRaw<int>(check.Sql, check.Parameters)
+                    .ToListAsync(cancellationToken);
+                if (stored.Count == 0)
+                    throw StoredFamilyDiffers(check.Root);
+            }
         }
+        catch when (useSavepoint)
+        {
+            // The token may be the reason for the failure, so the rollback must not use it.
+            await transaction!.RollbackToSavepointAsync(SavepointName, CancellationToken.None);
+            throw;
+        }
+
+        if (useSavepoint)
+            await transaction!.ReleaseSavepointAsync(SavepointName, cancellationToken);
+        return KeysOf(checks);
+    }
+
+    // The save interceptor runs after the verification and after any SavingChanges handler. A root that needs a check
+    // and was not verified (added by a handler) fails the save before the write.
+    public static void EnsureVerified(
+        ModuleDbContext context,
+        IReadOnlyList<KeyFamilyRoot> roots,
+        IReadOnlySet<string> verified
+    )
+    {
+        var helper = context.GetService<ISqlGenerationHelper>();
+        var unverified = roots
+            .Select(root => Check(root, helper))
+            .FirstOrDefault(check => !verified.Contains(check.Key));
+        if (unverified is not null)
+            throw StoredFamilyDiffers(unverified.Root);
     }
 
     // Roots are locked in a fixed order, so two saves that lock the same roots cannot wait for each other.
@@ -45,11 +104,12 @@ internal static class StoredFamilyVerification
         [
             .. roots
                 .Select(root => Check(root, helper))
-                .DistinctBy(check => (check.Sql, string.Join('|', check.Parameters)))
-                .OrderBy(check => check.Sql, StringComparer.Ordinal)
-                .ThenBy(check => string.Join('|', check.Parameters), StringComparer.Ordinal),
+                .DistinctBy(check => check.Key)
+                .OrderBy(check => check.Key, StringComparer.Ordinal),
         ];
     }
+
+    private static HashSet<string> KeysOf(List<StoredFamilyCheck> checks) => [.. checks.Select(check => check.Key)];
 
     private static StoredFamilyCheck Check(KeyFamilyRoot root, ISqlGenerationHelper helper)
     {
@@ -80,5 +140,13 @@ internal static class StoredFamilyVerification
     private static InvalidOperationException NoTable(Type clrType) =>
         new($"The stored family of {clrType.Name} cannot be verified because it is not mapped to a table.");
 
-    private sealed record StoredFamilyCheck(KeyFamilyRoot Root, string Sql, object[] Parameters);
+    private sealed record StoredFamilyCheck(KeyFamilyRoot Root, string Sql, object[] Parameters)
+    {
+        // Length-prefixed, so different composite keys never produce the same text ("a|b","c" versus "a","b|c").
+        public string Key { get; } =
+            Sql + string.Concat(Parameters.Select(parameter => $"\n{Text(parameter).Length}:{Text(parameter)}"));
+
+        private static string Text(object parameter) =>
+            Convert.ToString(parameter, CultureInfo.InvariantCulture) ?? string.Empty;
+    }
 }

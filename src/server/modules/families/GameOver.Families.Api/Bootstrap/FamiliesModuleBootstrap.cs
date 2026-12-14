@@ -1,4 +1,5 @@
 using GameOver.Families.Api.Callers;
+using GameOver.Families.Api.Families;
 using GameOver.Families.Application.Bootstrap;
 using GameOver.Families.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
@@ -12,9 +13,12 @@ namespace GameOver.Families.Api.Bootstrap;
 /// </summary>
 public static class FamiliesModuleBootstrap
 {
+    private const string ApiRoutePrefix = "/api/v1";
+
     extension(IServiceCollection services)
     {
-        public IServiceCollection AddFamiliesModule() => services.AddFamiliesApplication().AddFamiliesInfrastructure();
+        public IServiceCollection AddFamiliesModule() =>
+            services.AddValidation().AddFamiliesApplication().AddFamiliesInfrastructure();
     }
 
     extension(IApplicationBuilder app)
@@ -25,6 +29,10 @@ public static class FamiliesModuleBootstrap
 
     extension(IEndpointRouteBuilder endpoints)
     {
-        public IEndpointRouteBuilder MapFamiliesEndpoints() => endpoints;
+        public IEndpointRouteBuilder MapFamiliesEndpoints()
+        {
+            endpoints.MapGroup(ApiRoutePrefix).MapFamilyEndpoints();
+            return endpoints;
+        }
     }
 }

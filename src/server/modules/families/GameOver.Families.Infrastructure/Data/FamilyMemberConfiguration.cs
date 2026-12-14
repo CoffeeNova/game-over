@@ -1,4 +1,4 @@
-using GameOver.Families.Domain.Members;
+using GameOver.Families.Domain.Families;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,7 +11,14 @@ internal sealed class FamilyMemberConfiguration : IEntityTypeConfiguration<Famil
         builder.ToTable("family_members");
         builder.HasKey(member => member.Id);
         builder.Property(member => member.Id).ValueGeneratedNever();
-        builder.Ignore(member => member.DomainEvents);
+        // The default keeps rows written before the column existed valid. Admin is also the sentinel: EF omits the
+        // column for it and the database default supplies the same value, so Owner (the CLR default) is still written.
+        builder
+            .Property(member => member.Role)
+            .HasConversion<string>()
+            .HasMaxLength(16)
+            .HasDefaultValue(FamilyRole.Admin)
+            .HasSentinel(FamilyRole.Admin);
         builder.HasIndex(member => new { member.FamilyId, member.ParentId }).IsUnique();
         builder.HasIndex(member => member.ParentId);
     }

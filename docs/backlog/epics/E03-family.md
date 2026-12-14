@@ -17,7 +17,7 @@ Architecture: [overview](../../architecture/overview.md) sections 6.1 and 7.
 ## Stories
 
 ### E03-F01-S01 Create a family
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S06, E03-F01-S02, E02-F01-S08
+Milestone: M1 | Status: In progress | Depends on: E02-F05-S06, E03-F01-S02, E02-F01-S08
 
 Acceptance criteria:
 - A verified parent creates a family with a name (1 to 60 characters) and an IANA time zone; the creator becomes Owner.
@@ -28,6 +28,8 @@ Acceptance criteria:
 
 Notes:
 - Owner decisions of 2026-12-13: the panel shows members by login, never by ID; the endpoint also returns the email. API responses may carry entity IDs, because they are GUIDs and not auto-increment values; a GUID v7 reveals its creation time ([RFC 9562 section 5.7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7)), which is accepted. The write guard deferred from E03-F01-S02 is decided in this story.
+- Owner decisions of 2026-12-14: the write guard has two layers, an in-memory check and a database-side concurrency token, documented in [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (Family isolation) and [security and privacy](../../architecture/security-and-privacy.md) section 4; raw SQL and `ExecuteUpdate`/`ExecuteDelete` stay a residual risk, and no background job has an opt-out yet. Email verification is the Identity policy `VerifiedParent`, used only by `POST /families` so far. The cross-module policy convention (a module's `Api` names another module's policy through a constant of its own `Application`) is recorded in ADR-0014.
+- E2E scenarios: `docs/operations/test-scenarios/e2e/server/families.md` (SRV-FAM-01 to SRV-FAM-04), automated by `FamilyEndpointsTests`. Bruno requests: `bruno/Families/`.
 
 ### E03-F01-S02 Family scope enforcement
 Milestone: M1 | Status: Done | Depends on: E01-F01-S02

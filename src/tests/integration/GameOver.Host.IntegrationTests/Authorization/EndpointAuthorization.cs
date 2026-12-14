@@ -66,6 +66,7 @@ internal static class EndpointAuthorization
         var parent =
             policies.Contains(ParentPolicies.ParentToken)
             || policies.Contains(ParentPolicies.ParentAccount)
+            || policies.Contains(ParentPolicies.VerifiedParent)
             || schemes.Contains(ParentPolicies.Scheme);
         var device = policies.Contains(DevicePolicies.DeviceToken) || schemes.Contains(DevicePolicies.Scheme);
         return (parent, device);

@@ -33,7 +33,8 @@ public sealed class FamilyWriteGuard : SaveChangesInterceptor
         if (context is not ModuleDbContext moduleContext)
             throw NotModuleContext(context);
 
-        Validate(moduleContext);
+        var roots = Validate(moduleContext);
+        StoredFamilyVerification.EnsureVerified(moduleContext, roots, moduleContext.VerifiedStoredFamilies);
     }
 
     // Returns the tracked roots whose stored family the save must still verify in the database.
