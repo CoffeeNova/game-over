@@ -11,12 +11,13 @@ http:
     flow: authorization_code
     authorizationUrl: "{{identityProviderUrl}}/oauth/v2/authorize"
     accessTokenUrl: "{{identityProviderUrl}}/oauth/v2/token"
+    refreshTokenUrl: "{{identityProviderUrl}}/oauth/v2/token"
     callbackUrl: https://oauth.usebruno.com/callback
     credentials:
       clientId: "{{webPanelClientId}}"
       clientSecret: "{{webPanelClientSecret}}"
       placement: basic_auth_header
-    scope: "openid profile email urn:zitadel:iam:org:project:id:{{identityProviderProjectId}}:aud"
+    scope: "openid profile email offline_access urn:zitadel:iam:org:project:id:{{identityProviderProjectId}}:aud"
     pkce: {}
     tokenConfig:
       id: parent
@@ -25,7 +26,7 @@ http:
       source: access_token
     settings:
       autoFetchToken: true
-      autoRefreshToken: false
+      autoRefreshToken: true
 
 runtime:
   scripts:
@@ -41,6 +42,8 @@ settings:
 
 docs: |-
   Signs a parent in through Zitadel and stores the `web-panel` access token in the runtime variable `parentAccessToken`, which the `Parents` requests send.
+
+  Requests the `offline_access` scope, so Zitadel issues a refresh token. When the access token has expired, Bruno refreshes it with that refresh token before sending this request, without opening the browser, and the after-response script stores the new access token.
 
   Bruno app only. Setup and usage: docs/operations/api-requests.md#parent-sign-in.
 

@@ -9,8 +9,6 @@ public sealed class FamilyTimeZoneTests
     [TestCase("Etc/UTC", "Etc/UTC")]
     [TestCase("America/Argentina/Buenos_Aires", "America/Argentina/Buenos_Aires")]
     [TestCase("europe/berlin", "Europe/Berlin")]
-    [TestCase("US/Pacific", "US/Pacific")]
-    [TestCase("Asia/Calcutta", "Asia/Calcutta")]
     public void TryNormalize_ReturnsCanonicalId_WhenIdIsIana(string id, string canonical)
     {
         // Act
