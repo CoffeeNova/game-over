@@ -13,8 +13,6 @@ namespace GameOver.Families.Api.Bootstrap;
 /// </summary>
 public static class FamiliesModuleBootstrap
 {
-    private const string ApiRoutePrefix = "/api/v1";
-
     extension(IServiceCollection services)
     {
         public IServiceCollection AddFamiliesModule() =>
@@ -31,7 +29,7 @@ public static class FamiliesModuleBootstrap
     {
         public IEndpointRouteBuilder MapFamiliesEndpoints()
         {
-            endpoints.MapGroup(ApiRoutePrefix).MapFamilyEndpoints();
+            endpoints.MapGroup(FamilyEndpoints.ApiRoutePrefix).MapFamilyEndpoints();
             return endpoints;
         }
     }

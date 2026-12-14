@@ -166,6 +166,31 @@ public sealed class FamilyWriteGuardTests : DataTestBase
     }
 
     [Test]
+    public async Task SaveChanges_Throws_WhenNewRootClaimsIdOfOtherFamilyAndItemOfThatFamilyIsModified()
+    {
+        // Arrange
+        await SeedGroup(_otherFamilyId);
+        var foreign = TestItem.Create("x", _otherFamilyId);
+        await Seed(foreign);
+        var group = TestGroup.Create();
+        await using var scope = CreateScope(FamilyId);
+        var context = Context(scope);
+        context.Groups.Add(group);
+        context.Entry(group).Property(nameof(TestGroup.Id)).CurrentValue = _otherFamilyId;
+        context.Entry(group).Property(nameof(TestGroup.FamilyId)).CurrentValue = _otherFamilyId;
+        context.Items.Attach(foreign);
+        foreign.Rename("y");
+
+        // Act
+        var save = Save(scope);
+
+        // Assert
+        await Should.ThrowAsync<DbUpdateException>(save);
+        (await StoredName(foreign.Id, _otherFamilyId)).ShouldBe("x");
+        (await StoredGroupCount(_otherFamilyId)).ShouldBe(1);
+    }
+
+    [Test]
     public async Task SaveChanges_Throws_WhenNewRootFamilyIdDiffersFromItsId()
     {
         // Arrange
@@ -502,6 +527,18 @@ public sealed class FamilyWriteGuardTests : DataTestBase
     {
         await using var scope = CreateScope(groupId);
         return await Context(scope).Groups.CountAsync(group => group.Id == groupId);
+    }
+
+    // A stored root with a chosen ID, created through a device scope of that same family.
+    private async Task SeedGroup(Guid id)
+    {
+        await using var scope = CreateDeviceScope(id);
+        var context = Context(scope);
+        var group = TestGroup.Create();
+        context.Groups.Add(group);
+        context.Entry(group).Property(nameof(TestGroup.Id)).CurrentValue = id;
+        context.Entry(group).Property(nameof(TestGroup.FamilyId)).CurrentValue = id;
+        await Save(scope);
     }
 
     // A detached copy of a stored item whose FamilyId no longer matches the stored row.

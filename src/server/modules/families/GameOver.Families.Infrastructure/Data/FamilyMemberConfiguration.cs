@@ -6,6 +6,8 @@ namespace GameOver.Families.Infrastructure.Data;
 
 internal sealed class FamilyMemberConfiguration : IEntityTypeConfiguration<FamilyMember>
 {
+    private const int RoleMaxLength = 16;
+
     public void Configure(EntityTypeBuilder<FamilyMember> builder)
     {
         builder.ToTable("family_members");
@@ -16,7 +18,7 @@ internal sealed class FamilyMemberConfiguration : IEntityTypeConfiguration<Famil
         builder
             .Property(member => member.Role)
             .HasConversion<string>()
-            .HasMaxLength(16)
+            .HasMaxLength(RoleMaxLength)
             .HasDefaultValue(FamilyRole.Admin)
             .HasSentinel(FamilyRole.Admin);
         builder.HasIndex(member => new { member.FamilyId, member.ParentId }).IsUnique();

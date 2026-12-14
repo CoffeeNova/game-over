@@ -8,6 +8,8 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 // members of the context instance, so the filter must go through this member to see the caller of each request.
 public abstract class ModuleDbContext : DbContext
 {
+    private static readonly IReadOnlySet<string> _noChecks = new HashSet<string>();
+
     private readonly ICallerContext _callerContext;
 
     protected ModuleDbContext(DbContextOptions options, ICallerContext callerContext)
@@ -24,8 +26,6 @@ public abstract class ModuleDbContext : DbContext
 
     // The stored-family checks of the running save, so the write guard can refuse a root that a SavingChanges handler
     // added after they ran.
-    private static readonly IReadOnlySet<string> _noChecks = new HashSet<string>();
-
     internal IReadOnlySet<string> VerifiedStoredFamilies { get; private set; } = _noChecks;
 
     // A save that needs the stored family of a root verified (StoredFamilyVerification) runs the verification and the

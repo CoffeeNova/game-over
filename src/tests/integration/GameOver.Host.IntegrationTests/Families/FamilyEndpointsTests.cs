@@ -173,6 +173,32 @@ public sealed class FamilyEndpointsTests
     }
 
     [Test]
+    public async Task PostFamilies_ReturnsForbiddenParentAccountRequired_WhenAccountIsMissing()
+    {
+        // Arrange
+        var token = _host.Issuer.Issue(Guid.NewGuid().ToString());
+
+        // Act
+        using var response = await _host.Send(CreateRequest("Smith", ValidTimeZone), token);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await ProblemType(response)).ShouldBe("parent-account-required");
+    }
+
+    [Test]
+    public async Task PostFamilies_ReturnsUnauthorized_WhenTokenIsMissing()
+    {
+        // Arrange
+
+        // Act
+        using var response = await _host.Client.SendAsync(CreateRequest("Smith", ValidTimeZone), Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
     public async Task PostFamilies_LogsNoNameLoginOrEmail_WhenFamilyIsCreated()
     {
         // Arrange
@@ -238,6 +264,31 @@ public sealed class FamilyEndpointsTests
             () => new HttpRequestMessage(HttpMethod.Get, FamiliesPath),
             [family.Id]
         );
+    }
+
+    [Test]
+    public async Task GetFamilies_ReturnsUnauthorized_WhenDeviceTokenIsSent()
+    {
+        // Arrange
+        var device = await _host.CreateDevice(Guid.NewGuid());
+
+        // Act
+        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Get, FamiliesPath), device.Token);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task GetFamilies_ReturnsUnauthorized_WhenTokenIsMissing()
+    {
+        // Arrange
+
+        // Act
+        using var response = await _host.Client.GetAsync(FamiliesPath, Cancellation);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Test]

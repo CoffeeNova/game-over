@@ -17,7 +17,9 @@ namespace GameOver.Families.Api.Families;
 internal static class FamilyEndpoints
 {
     private const string Tag = "Families";
-    private const string FamiliesRoute = "/api/v1/families";
+    internal const string ApiRoutePrefix = "/api/v1";
+
+    private const string FamiliesRoute = $"{ApiRoutePrefix}/families";
 
     extension(RouteGroupBuilder group)
     {
