@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,10 +33,15 @@ internal sealed class IntegrationEventPublisher : IIntegrationEventPublisher
             return [.. _serviceProvider.GetServices<IIntegrationEventHandler<TEvent>>()];
         }
 #pragma warning disable CA1031 // The request is already committed; a handler that cannot be created is logged (ADR-0014).
-        catch (Exception)
+        catch (Exception exception)
 #pragma warning restore CA1031
         {
-            _logger.LogError("Creating integration event handlers for {EventType} failed.", typeof(TEvent).Name);
+            _logger.LogError(
+                "Creating integration event handlers for {EventType} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+                typeof(TEvent).Name,
+                exception.GetType().FullName,
+                new StackTrace(exception, false).ToString()
+            );
             return [];
         }
     }
@@ -52,13 +58,15 @@ internal sealed class IntegrationEventPublisher : IIntegrationEventPublisher
             await handler.Handle(integrationEvent, cancellationToken);
         }
 #pragma warning disable CA1031 // The request is already committed; a failing handler is logged and must not fail it (ADR-0014).
-        catch (Exception)
+        catch (Exception exception)
 #pragma warning restore CA1031
         {
             _logger.LogError(
-                "Integration event handler {HandlerType} failed for {EventType}.",
+                "Integration event handler {HandlerType} failed for {EventType} with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
                 handler.GetType().Name,
-                typeof(TEvent).Name
+                typeof(TEvent).Name,
+                exception.GetType().FullName,
+                new StackTrace(exception, false).ToString()
             );
         }
     }

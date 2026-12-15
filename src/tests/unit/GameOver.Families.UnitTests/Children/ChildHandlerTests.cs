@@ -151,6 +151,22 @@ public sealed class ChildHandlerTests
     }
 
     [Test]
+    public async Task Handle_ReturnsNotFound_WhenRemoveChildFamilyDiffersFromRoute()
+    {
+        // Arrange
+        var child = CreateChild();
+        _children.GetById(child.Id, Cancellation).Returns(child);
+
+        // Act
+        var result = await RemoveHandler().Handle(new RemoveChildCommand(Guid.NewGuid(), child.Id), Cancellation);
+
+        // Assert
+        result.Value.ShouldBeOfType<NotFoundError>();
+        _children.DidNotReceiveWithAnyArgs().Remove(default!);
+        child.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Handle_PublishesChildProfileRemoved_WhenDomainEventIsHandled()
     {
         // Arrange

@@ -11,6 +11,9 @@ namespace GameOver.BuildingBlocks.UnitTests.Events;
 [TestFixture]
 public sealed class IntegrationEventPublisherTests
 {
+    private const string PrivatePayload = "private-payload";
+    private const string PrivateInnerMessage = "private-inner-message";
+
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [Test]
@@ -40,7 +43,7 @@ public sealed class IntegrationEventPublisherTests
     {
         // Arrange
         var received = new List<TestEvent>();
-        var message = new TestEvent("private-payload");
+        var message = new TestEvent(PrivatePayload);
         using var provider = new ServiceCollection()
             .AddIntegrationEventHandler<TestEvent, ThrowingHandler>()
             .AddRecorder(received)
@@ -55,6 +58,10 @@ public sealed class IntegrationEventPublisherTests
         received.ShouldHaveSingleItem().ShouldBe(message);
         var error = AssertSingleError(logger, message.Content);
         error.Message.ShouldContain(nameof(ThrowingHandler));
+        error
+            .GetStructuredStateValue("ExceptionStackTrace")
+            .ShouldNotBeNull()
+            .ShouldContain($"{nameof(ThrowingHandler)}.Handle");
     }
 
     [Test]
@@ -62,12 +69,10 @@ public sealed class IntegrationEventPublisherTests
     {
         // Arrange
         var received = new List<TestEvent>();
-        var message = new TestEvent("private-payload");
+        var message = new TestEvent(PrivatePayload);
         using var provider = new ServiceCollection()
             .AddRecorder(received)
-            .AddScoped<IIntegrationEventHandler<TestEvent>>(_ =>
-                throw new InvalidOperationException("Bad registration.")
-            )
+            .AddScoped(CreateBrokenHandler)
             .BuildServiceProvider();
         using var scope = provider.CreateScope();
         var logger = new FakeLogger<IntegrationEventPublisher>();
@@ -77,7 +82,11 @@ public sealed class IntegrationEventPublisherTests
 
         // Assert
         received.ShouldBeEmpty();
-        AssertSingleError(logger, message.Content);
+        var error = AssertSingleError(logger, message.Content);
+        error
+            .GetStructuredStateValue("ExceptionStackTrace")
+            .ShouldNotBeNull()
+            .ShouldContain(nameof(CreateBrokenHandler));
     }
 
     [Test]
@@ -121,13 +130,20 @@ public sealed class IntegrationEventPublisherTests
         error.Level.ShouldBe(LogLevel.Error);
         error.Message.ShouldContain(nameof(TestEvent));
         error.Message.ShouldNotContain(eventContent);
+        error.Message.ShouldNotContain(PrivateInnerMessage);
+        error.Exception.ShouldBeNull();
+        error.GetStructuredStateValue("ExceptionType").ShouldBe(typeof(InvalidOperationException).FullName);
+        error.GetStructuredStateValue("ExceptionStackTrace").ShouldNotBeNull().ShouldNotContain(".cs:");
         return error;
     }
+
+    private static IIntegrationEventHandler<TestEvent> CreateBrokenHandler(IServiceProvider _) =>
+        throw new InvalidOperationException(PrivatePayload, new FormatException(PrivateInnerMessage));
 
     private sealed class ThrowingHandler : IIntegrationEventHandler<TestEvent>
     {
         public Task Handle(TestEvent integrationEvent, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("Handler failed.");
+            throw new InvalidOperationException(integrationEvent.Content, new FormatException(PrivateInnerMessage));
     }
 
     internal sealed record TestEvent(string Content) : IIntegrationEvent;

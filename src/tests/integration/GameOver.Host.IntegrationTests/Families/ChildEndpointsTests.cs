@@ -270,6 +270,29 @@ public sealed class ChildEndpointsTests
         stored.ShouldBe(child);
     }
 
+    [TestCase("GET", TestName = "GetChild_ReturnsNotFound_WhenRouteNamesAnotherVisibleFamily")]
+    [TestCase("PUT", TestName = "PutChild_ReturnsNotFound_WhenRouteNamesAnotherVisibleFamily")]
+    [TestCase("DELETE", TestName = "DeleteChild_ReturnsNotFound_WhenRouteNamesAnotherVisibleFamily")]
+    public async Task ChildEndpoint_ReturnsNotFound_WhenRouteNamesAnotherVisibleFamily(string method)
+    {
+        // Arrange
+        var (owner, familyId) = await CreateFamily();
+        var (otherOwner, otherFamilyId) = await CreateFamily();
+        var child = await CreateChild(otherOwner, otherFamilyId);
+        await FamilyMemberDatabase.Add(_host.Database.ConnectionString, otherFamilyId, owner.ParentId, Cancellation);
+        var visible = await GetChild(owner, otherFamilyId, child.Id);
+        visible.ShouldBe(child);
+
+        // Act
+        using var response = await _host.Send(ChildRequest(method, familyId, child.Id), owner.Token);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var stored = await GetChild(owner, otherFamilyId, child.Id);
+        stored.ShouldBe(child);
+        _removed.ShouldNotContain(removed => removed.ChildId == child.Id);
+    }
+
     [Test]
     public async Task PutChild_ReturnsUpdatedChild_WhenRequestIsValid()
     {
