@@ -1,6 +1,7 @@
 ---
 name: next-story
 description: Use when the owner asks which backlog story of this repository to take next, or which stories are ready to start.
+disable-model-invocation: true
 ---
 
 # Next story
