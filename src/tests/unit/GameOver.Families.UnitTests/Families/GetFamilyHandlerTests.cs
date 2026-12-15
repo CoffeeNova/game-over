@@ -1,7 +1,10 @@
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
+using GameOver.Families.Application.Children;
+using GameOver.Families.Application.Children.Models;
 using GameOver.Families.Application.Families.GetFamily;
 using GameOver.Families.Application.Families.Models;
+using GameOver.Families.Domain.Children;
 using GameOver.Families.Domain.Families;
 using GameOver.Identity.Contracts.Parents;
 
@@ -14,6 +17,7 @@ public sealed class GetFamilyHandlerTests
 
     private readonly Guid _ownerId = Guid.NewGuid();
     private IReadRepository<Family> _families = null!;
+    private IReadRepository<ChildProfile> _children = null!;
     private IParentProfiles _profiles = null!;
     private Family _family = null!;
     private GetFamilyHandler _handler = null!;
@@ -23,8 +27,9 @@ public sealed class GetFamilyHandlerTests
     {
         _family = Family.Create("Smith", "Europe/Berlin", _ownerId).Value.ShouldBeOfType<Family>();
         _families = Substitute.For<IReadRepository<Family>>();
+        _children = Substitute.For<IReadRepository<ChildProfile>>();
         _profiles = Substitute.For<IParentProfiles>();
-        _handler = new GetFamilyHandler(_families, _profiles);
+        _handler = new GetFamilyHandler(_families, _profiles, _children);
     }
 
     [Test]
@@ -77,6 +82,22 @@ public sealed class GetFamilyHandlerTests
         // Assert
         result.Value.ShouldBeOfType<NotFoundError>();
         await _profiles.DidNotReceiveWithAnyArgs().List(default!, default);
+    }
+
+    [Test]
+    public async Task Handle_ReturnsChildren_WhenFamilyHasChildProfiles()
+    {
+        // Arrange
+        var child = new ChildProfileModel(Guid.NewGuid(), "Anna", "fox");
+        _families.GetById(_family.Id, CancellationToken).Returns(_family);
+        _profiles.List(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns([]);
+        _children.List(Arg.Any<ChildProfilesOfFamily>(), CancellationToken).Returns([child]);
+
+        // Act
+        var result = await _handler.Handle(new GetFamilyQuery(_family.Id), CancellationToken);
+
+        // Assert
+        result.Value.ShouldBeOfType<FamilyModel>().Children.ShouldHaveSingleItem().ShouldBe(child);
     }
 
     [Test]

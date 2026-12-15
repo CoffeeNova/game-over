@@ -1,8 +1,8 @@
 # Families (server)
 
-Endpoints: `POST /api/v1/families`, `GET /api/v1/families`, `GET /api/v1/families/{familyId}`. Source: [E03-F01-S01](../../../../backlog/epics/E03-family.md). Format: [catalog README](../README.md).
+Endpoints: `POST /api/v1/families`, `GET /api/v1/families`, `GET /api/v1/families/{familyId}`, and the child profile routes below. Source: [E03-F01-S01 and E03-F02-S01](../../../../backlog/epics/E03-family.md). Format: [catalog README](../README.md).
 
-These scenarios are automated by `FamilyEndpointsTests` (`GameOver.Host.IntegrationTests/Families/`), which fakes the identity provider (`TestIssuer`) instead of running against the dev compose stack, so no manual setup is needed to run them: `dotnet test --project tests/integration/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj --filter FamilyEndpointsTests` from `src/`.
+These scenarios are automated by `FamilyEndpointsTests` and `ChildEndpointsTests` (`GameOver.Host.IntegrationTests/Families/`). The tests fake the identity provider (`TestIssuer`) and use PostgreSQL in Docker. Run `dotnet test --project tests/integration/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj --filter "FamilyEndpointsTests|ChildEndpointsTests"` from `src/`.
 
 ### SRV-FAM-01 A verified parent creates and reads a family
 
@@ -64,3 +64,36 @@ Steps:
 - Then the response is `404 Not Found`
 
 Observation: HTTP responses from the API.
+
+### SRV-FAM-05 A parent manages a child profile
+
+Status: Automated: ChildEndpointsTests.DeleteChild_ReturnsNoContent_WhenChildExists
+Source: E03-F02-S01
+
+Preconditions:
+- A parent with a family and a valid parent access token.
+
+Steps:
+- When the parent sends `POST /api/v1/families/{familyId}/children` with `displayName: "Anna"` and `avatar: "fox"`
+- Then the response is `201 Created` with the child URL in `Location` and the profile in the body
+- When the parent sends `GET` to that URL, then the response is `200 OK` with the profile
+- When the parent sends `PUT` to that URL with `displayName: "Annie"` and `avatar: null`, then the response is `200 OK` with the new name and no avatar
+- When the parent sends `DELETE` to that URL, then the response is `204 No Content`
+- Then `GET` at the child URL returns `404`, and the family response no longer lists the child
+
+Observation: HTTP responses from the API. Creation, reads, and updates are covered by `ChildEndpointsTests.PostChildren_ReturnsCreated_WhenRequestIsValid`, `ChildEndpointsTests.GetChild_ReturnsChild_WhenCallerIsMember`, and `ChildEndpointsTests.PutChild_ClearsAvatar_WhenAvatarIsNull`.
+
+### SRV-FAM-06 A parent cannot access another family's child
+
+Status: Automated: ChildEndpointsTests.GetChild_ReturnsNotFound_WhenParentIsOfOtherFamily
+Source: E03-F02-S01
+
+Preconditions:
+- Two parents in separate families. The first family has a child profile.
+
+Steps:
+- When the second parent sends `GET`, `PUT`, or `DELETE` to `/api/v1/families/{firstFamilyId}/children/{childId}`
+- Then each response is `404 Not Found`
+- Then the first parent can still read the unchanged profile
+
+Observation: HTTP responses from the API. The write attempts are covered by `ChildEndpointsTests.PutChild_ReturnsNotFound_WhenParentIsOfOtherFamily` and `ChildEndpointsTests.DeleteChild_ReturnsNotFound_WhenParentIsOfOtherFamily`.

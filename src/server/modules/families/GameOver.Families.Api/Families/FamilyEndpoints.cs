@@ -57,7 +57,10 @@ internal static class FamilyEndpoints
         var result = await mediator.Send(new CreateFamilyCommand(request.Name, request.TimeZone), cancellationToken);
         return result switch
         {
-            FamilyModel family => TypedResults.Created($"{FamiliesRoute}/{family.Id}", ToResponse(family)),
+            FamilyModel family => TypedResults.Created(
+                $"{FamiliesRoute}/{family.Id}",
+                FamilyResponseMapper.ToResponse(family)
+            ),
             ValidationError error => TypedResults.ValidationProblem(ToProblems(error)),
             ConflictError => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict),
             null => throw new UnreachableException(),
@@ -84,14 +87,12 @@ internal static class FamilyEndpoints
         var result = await mediator.Send(new GetFamilyQuery(familyId), cancellationToken);
         return result switch
         {
-            FamilyModel family => TypedResults.Ok(ToResponse(family)),
+            FamilyModel family => TypedResults.Ok(FamilyResponseMapper.ToResponse(family)),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };
     }
 
-    private static FamilyResponse ToResponse(FamilyModel family) => FamilyResponseMapper.ToResponse(family, []);
-
-    private static Dictionary<string, string[]> ToProblems(ValidationError error) =>
+    internal static Dictionary<string, string[]> ToProblems(ValidationError error) =>
         new() { [string.Empty] = [.. error.Errors] };
 }

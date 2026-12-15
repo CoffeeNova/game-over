@@ -16,7 +16,7 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214192041_AddFamilies";
+    public override string LastMigrationId => "20261215113530_AddChildProfiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,45 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("GameOver.Families.Domain.Children.ChildProfile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Avatar")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("avatar");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("display_name");
+
+                b.Property<Guid>("FamilyId")
+                    .IsConcurrencyToken()
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_child_profiles");
+
+                b.HasIndex("FamilyId")
+                    .HasDatabaseName("ix_child_profiles_family_id");
+
+                b.ToTable("child_profiles", "families");
+            });
 
         modelBuilder.Entity("GameOver.Families.Domain.Families.Family", b =>
             {
@@ -106,6 +145,16 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_family_members_family_id_parent_id");
 
                 b.ToTable("family_members", "families");
+            });
+
+        modelBuilder.Entity("GameOver.Families.Domain.Children.ChildProfile", b =>
+            {
+                b.HasOne("GameOver.Families.Domain.Families.Family", null)
+                    .WithMany()
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_child_profiles_families_family_id");
             });
 
         modelBuilder.Entity("GameOver.Families.Domain.Families.FamilyMember", b =>

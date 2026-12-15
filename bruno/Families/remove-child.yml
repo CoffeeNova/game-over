@@ -1,0 +1,15 @@
+info:
+  name: Remove child
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/families/{{familyId}}/children/{{childId}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Permanently removes a child profile. Returns `204` on success or `404` for an unknown child or family mismatch.

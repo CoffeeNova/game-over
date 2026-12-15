@@ -50,6 +50,7 @@ Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
 Acceptance criteria:
 - `PUT /api/v1/devices/me/accounts` replaces the device's account list (SID, display name, is-admin); unknown SIDs are added as unmapped; missing SIDs are marked removed, not deleted.
 - Parents map or unmap an account to a child of the same family (`PUT /api/v1/devices/{id}/accounts/{sid}`); mapping to a child of another family fails (test).
+- On `ChildProfileRemoved`, unmap the child's device accounts without changing other mappings (test). Account for lost events with an idempotent reconciliation job or a durable outbox decision before relying on the event alone.
 
 ### E04-F02-S02 Account inventory on the PC
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S03

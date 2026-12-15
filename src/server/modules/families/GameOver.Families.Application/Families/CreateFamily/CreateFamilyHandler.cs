@@ -59,6 +59,6 @@ public sealed class CreateFamilyHandler : ICommandHandler<CreateFamilyCommand, C
         _families.Add(family);
         _logger.LogInformation("Creating family {FamilyId} for parent {ParentId}.", family.Id, parentId);
         var profiles = await _profiles.List([parentId], cancellationToken);
-        return FamilyMapper.ToModel(family, profiles);
+        return FamilyMapper.ToModel(family, profiles, []);
     }
 }

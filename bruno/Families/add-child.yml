@@ -1,0 +1,29 @@
+info:
+  name: Add child
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/families/{{familyId}}/children"
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "displayName": "Anna",
+        "avatar": "fox"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201)
+          bru.setVar("childId", res.getBody().id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Creates a child profile in the current family. On `201`, sets `childId` from the response. `avatar` is optional and accepts 1 to 32 ASCII lowercase letters, digits, or hyphens. An invalid profile returns `400`; an unknown or foreign family returns `404`.

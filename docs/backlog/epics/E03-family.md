@@ -46,9 +46,11 @@ Acceptance criteria:
 - A reusable integration test helper runs a request as a member of another family and asserts 404; every family-scoped endpoint added later must use it (documented in `.agents/rules/backend.md`).
 
 ### E03-F02-S01 Child profiles
-Milestone: M1 | Status: Todo | Depends on: E03-F01-S01
+Milestone: M1 | Status: Done | Depends on: E03-F01-S01
 
 Acceptance criteria:
-- Owners and Admins add, rename, and remove child profiles. Fields: display name (1 to 40 characters) and an avatar chosen from a built-in set (no uploads).
-- Removing a child unmaps its device accounts; its usage data is deleted (test).
-- Cross-family tests for all endpoints.
+- Owners and Admins add, read, update, and remove child profiles. Fields: a display name (1 to 40 characters after trimming) and an optional, format-restricted avatar key defined by clients. `GET /api/v1/families/{familyId}` includes each child's profile.
+- Removing a child hard deletes the profile and publishes `ChildProfileRemoved` after commit. Device unmapping and usage deletion belong to E04-F02-S01 and E06-F06-S01.
+- Cross-family tests cover all endpoints, including mismatched family and child IDs. Child display names and avatar keys do not appear in logs.
+
+Notes: `PUT` replaces both fields. Display names need not be unique, and there is no profile count limit. Children are ordered by creation time, with ID as the tie-breaker. See [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md#events) for integration event delivery.

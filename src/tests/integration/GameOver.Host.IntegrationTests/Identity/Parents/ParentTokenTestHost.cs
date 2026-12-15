@@ -10,8 +10,10 @@ internal sealed class ParentTokenTestHost : TokenTestHost
     private ParentTokenTestHost(HostParts parts)
         : base(parts) { }
 
-    public static async Task<ParentTokenTestHost> Create(TimeSpan? clockSkew = null) =>
-        new(await Build(services => Configure(services, clockSkew), MapProbes));
+    public static async Task<ParentTokenTestHost> Create(
+        TimeSpan? clockSkew = null,
+        Action<IServiceCollection>? configure = null
+    ) => new(await Build(services => Configure(services, clockSkew, configure), MapProbes));
 
     private static void MapProbes(IEndpointRouteBuilder endpoints)
     {
@@ -19,15 +21,21 @@ internal sealed class ParentTokenTestHost : TokenTestHost
         MapVerifiedParentOnly(endpoints);
     }
 
-    private static void Configure(IServiceCollection services, TimeSpan? clockSkew)
+    private static void Configure(
+        IServiceCollection services,
+        TimeSpan? clockSkew,
+        Action<IServiceCollection>? configure
+    )
     {
         services.AddAuthorization();
-        if (clockSkew is not { } skew)
-            return;
+        if (clockSkew is { } skew)
+        {
+            services.PostConfigure<JwtBearerOptions>(ParentPolicies.Scheme, options =>
+                options.TokenValidationParameters.ClockSkew = skew
+            );
+        }
 
-        services.PostConfigure<JwtBearerOptions>(ParentPolicies.Scheme, options =>
-            options.TokenValidationParameters.ClockSkew = skew
-        );
+        configure?.Invoke(services);
     }
 }
 
