@@ -68,7 +68,7 @@ Integration event delivery:
 
 - `GameOver.BuildingBlocks.Contracts.IIntegrationEvent` (exists, unchanged).
 - `GameOver.BuildingBlocks.Application/Events`: `IIntegrationEventHandler<in TEvent> where TEvent : IIntegrationEvent` (`Task Handle(TEvent, CancellationToken)`), `IIntegrationEventPublisher` (`Task Publish<TEvent>(TEvent, CancellationToken) where TEvent : IIntegrationEvent`), `services.AddIntegrationEventHandler<TEvent, THandler>()` (scoped).
-- Implementation `IntegrationEventPublisher` in `GameOver.BuildingBlocks.Infrastructure` (ADR-0014 lists integration event dispatch there), registered by the building block bootstrap. Generic `Publish<TEvent>` resolves `IEnumerable<IIntegrationEventHandler<TEvent>>` in the current scope, so no invoker or reflection is needed. A handler that cannot be created or throws is logged (event type and handler type only) and does not stop the others or fail the request. Zero handlers is a no-op.
+- Implementation `IntegrationEventPublisher` in `GameOver.BuildingBlocks.Infrastructure` (ADR-0014 lists integration event dispatch there), registered by the building block bootstrap. Generic `Publish<TEvent>` resolves `IEnumerable<IIntegrationEventHandler<TEvent>>` in the current scope, so no invoker or reflection is needed. Failure semantics are the same as for domain events (ADR-0014 Events): a handler that throws is logged (event type and handler type only) and does not stop the others; if the handlers cannot be created (resolving the enumerable throws, a DI misconfiguration), the failure is logged with the event type and that event's handlers are skipped. Neither fails the request. Zero handlers is a no-op.
 - Publishing happens only after commit: modules publish from a domain event handler, which `DomainEventDispatcher` runs after `SaveChanges`. A subscriber that writes calls its own module's `IUnitOfWork.SaveChanges` (ADR-0014 Data).
 
 ### Families Contracts
@@ -117,7 +117,7 @@ All with `FamilyPolicies.ParentAccount`, tag `Children`:
 ## Tests (acceptance first)
 
 - Unit (`GameOver.Families.UnitTests`): `ChildProfile.Create` and `Update` (trim, 0, 1, 40, 41 characters, whitespace only; avatar `null`, valid, empty, 33 characters, upper case, space, trailing newline); `MarkRemoved` records the event; `ChildProfileRemovedHandler` publishes the mapped event.
-- Unit (`GameOver.BuildingBlocks.UnitTests`): publisher calls every handler, continues after a throwing handler and after a handler that cannot be created, logs without event content, no-op without handlers.
+- Unit (`GameOver.BuildingBlocks.UnitTests`): publisher calls every handler, continues after a throwing handler, logs and skips the event's handlers when they cannot be created, logs without event content, no-op without handlers.
 - Host (`GameOver.Host.IntegrationTests/Families/ChildEndpointsTests`):
   - `PostChildren`: `201` with `Location` and body; avatar optional; `400` for invalid name and avatar; `404` for unknown family; `CrossFamily.AssertNotFoundForOtherFamilyParent` (no row created in the target family); `401` without token and with a device token.
   - `GetChild`: `200`; `404` for unknown child, for an own child under a foreign `familyId`, for a foreign child under the own `familyId`; `CrossFamily`.
