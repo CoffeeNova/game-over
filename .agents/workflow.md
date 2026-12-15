@@ -5,6 +5,7 @@
 - Hierarchy: Epic (`E01`) > Feature (`E01-F01`) > Story (`E01-F01-S01`). Files live in `docs/backlog/`.
 - Release tags on features: `MVP`, `Post-MVP`. Priority inside MVP: `Must`, `Should`, `Could`.
 - Pick a story whose dependencies are done. If a story is unclear or conflicts with the architecture, stop and ask the owner instead of guessing.
+- Story flow, one session each: `next-story`, `start-story` (design, no code), `implement-story`, `review-loop`. Skills are in `.agents/skills/`; developer questions reach the design session through `docs/superpowers/notes/<story-id>-questions.md`, never by copying chat text.
 
 ## Before coding
 

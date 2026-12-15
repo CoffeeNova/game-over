@@ -13,4 +13,9 @@ AI agent documentation. Start at `/AGENTS.md`.
 | `rules/web.md` | Parent web panel |
 | `rules/deploy.md` | Containers, CI, infrastructure |
 | `skills/pr-review/SKILL.md` | Manual PR review (`@pr-review [PR number]`): architecture, rules, naming, performance; posts a COMMENT review after owner approval |
+| `skills/pr-feedback/SKILL.md` | Address PR review comments (`@pr-feedback [PR number]`): fix or argue each comment, commit the fixes, reply, and resolve the threads that are dealt with |
+| `skills/next-story/SKILL.md` | Which story to take next (`@next-story`, or `next-story.sh` in its folder to ask a cheap model): ready stories, what they unblock, stale statuses |
+| `skills/start-story/SKILL.md` | Design a story (`@start-story <story ID>`): branch, brainstorming, spec, checked plan, commit; answers the developer's questions file. No implementation |
+| `skills/implement-story/SKILL.md` | Implement a designed story (`@implement-story <story ID>`) on any model or tool: questions in batches through a file, definition of done, commits |
+| `skills/review-loop/SKILL.md` | Review and fix rounds on a PR (`@review-loop [PR number]`): fresh Opus reviewer and Sonnet fixer subagents, owner confirms every post and push |
 | `skills/manual-test-plan/SKILL.md` | Manual test plan for a story or PR (`@manual-test-plan [PR number or story ID]`): scenarios for another agent to run, written to `.scratch/` |
