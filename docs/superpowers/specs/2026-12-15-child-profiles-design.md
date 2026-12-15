@@ -82,7 +82,7 @@ Integration event delivery:
 - `UpdateChild/`: `UpdateChildCommand(FamilyId, ChildId, DisplayName, Avatar)`; same lookup rule; result `(ChildProfileModel, ValidationError, NotFoundError)`.
 - `RemoveChild/`: `RemoveChildCommand(FamilyId, ChildId)`; same lookup rule; `MarkRemoved`, `Remove`; result `union RemoveChildResult(Removed, NotFoundError)` (success type name builder's call).
 - `ChildProfileRemovedHandler : IDomainEventHandler<ChildProfileRemovedDomainEvent>` maps to `ChildProfileRemoved` and calls `IIntegrationEventPublisher.Publish`. Registered in `FamiliesApplicationBootstrap` with `AddDomainEventHandler`.
-- Shared specification `ChildProfileById`, projection spec `ChildProfilesOfFamily(familyId)` ordered by `CreatedAt`, then `Id` as a tie-breaker. `Guid.CreateVersion7()` in .NET does not keep order within one millisecond, so `Id` alone is not creation order; strict order for children created at the same instant is not promised.
+- Child lookups use the repositories' `GetById` plus the route family check; no ID specification. Projection spec `ChildProfilesOfFamily(familyId)` ordered by `CreatedAt`, then `Id` as a tie-breaker. `Guid.CreateVersion7()` in .NET does not keep order within one millisecond, so `Id` alone is not creation order; strict order for children created at the same instant is not promised.
 - `GetFamily` adds children: `FamilyModel` gets `Children` (`IReadOnlyList<ChildProfileModel>`), read with `ChildProfilesOfFamily`. `ChildProfileModel(Id, DisplayName, Avatar)`.
 - The family query filter limits every lookup; the explicit route check (`child.FamilyId == familyId`) keeps the URL honest when a parent belongs to several families later.
 
