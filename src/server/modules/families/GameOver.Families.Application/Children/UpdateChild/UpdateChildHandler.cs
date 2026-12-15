@@ -23,18 +23,18 @@ public sealed class UpdateChildHandler : ICommandHandler<UpdateChildCommand, Upd
     {
         ArgumentNullException.ThrowIfNull(command);
         var child = await _children.GetById(command.ChildId, cancellationToken);
-        if (!ChildLookup.MatchesRouteFamily(child, command.FamilyId))
+        if (child is null || !child.BelongsTo(command.FamilyId))
             return new NotFoundError();
 
         return child.Update(command.DisplayName, command.Avatar) switch
         {
-            ChildProfile updated => MapUpdated(updated),
+            ChildProfile updated => ReportUpdated(updated),
             ValidationError error => error,
             null => throw new UnreachableException(),
         };
     }
 
-    private ChildProfileModel MapUpdated(ChildProfile child)
+    private ChildProfileModel ReportUpdated(ChildProfile child)
     {
         _logger.LogInformation("Updating child {ChildId} in family {FamilyId}.", child.Id, child.FamilyId);
         return ChildProfileMapper.ToModel(child);

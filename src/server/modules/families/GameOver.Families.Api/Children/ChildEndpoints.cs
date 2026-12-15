@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
-using GameOver.Families.Api.Families;
 using GameOver.Families.Application;
 using GameOver.Families.Application.Children.AddChild;
 using GameOver.Families.Application.Children.GetChild;
@@ -20,13 +19,14 @@ namespace GameOver.Families.Api.Children;
 internal static class ChildEndpoints
 {
     private const string ChildRoute = "/{childId:guid}";
+    private const string ChildrenSegment = "/children";
 
     extension(RouteGroupBuilder group)
     {
         public RouteGroupBuilder MapChildEndpoints()
         {
             var children = group
-                .MapGroup("/families/{familyId:guid}/children")
+                .MapGroup($"{FamilyRoutes.Family}{ChildrenSegment}")
                 .RequireAuthorization(FamilyPolicies.ParentAccount)
                 .WithTags("Children");
             AddResponseMetadata(children.MapPost("", Create));
@@ -57,10 +57,10 @@ internal static class ChildEndpoints
         return result switch
         {
             ChildProfileModel child => TypedResults.Created(
-                $"{ApiRoutes.V1}/families/{familyId}/children/{child.Id}",
+                $"{ApiRoutes.V1}{FamilyRoutes.Families}/{familyId}{ChildrenSegment}/{child.Id}",
                 ChildResponseMapper.ToResponse(child)
             ),
-            ValidationError error => TypedResults.ValidationProblem(FamilyEndpoints.ToProblems(error)),
+            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };
@@ -95,7 +95,7 @@ internal static class ChildEndpoints
         return result switch
         {
             ChildProfileModel child => TypedResults.Ok(ChildResponseMapper.ToResponse(child)),
-            ValidationError error => TypedResults.ValidationProblem(FamilyEndpoints.ToProblems(error)),
+            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

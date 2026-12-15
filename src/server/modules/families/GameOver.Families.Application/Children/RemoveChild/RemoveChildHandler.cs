@@ -21,7 +21,7 @@ public sealed class RemoveChildHandler : ICommandHandler<RemoveChildCommand, Rem
     {
         ArgumentNullException.ThrowIfNull(command);
         var child = await _children.GetById(command.ChildId, cancellationToken);
-        if (!ChildLookup.MatchesRouteFamily(child, command.FamilyId))
+        if (child is null || !child.BelongsTo(command.FamilyId))
             return new NotFoundError();
 
         child.MarkRemoved();
