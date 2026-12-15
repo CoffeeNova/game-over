@@ -82,7 +82,7 @@ Integration event delivery:
 - `UpdateChild/`: `UpdateChildCommand(FamilyId, ChildId, DisplayName, Avatar)`; same lookup rule; result `(ChildProfileModel, ValidationError, NotFoundError)`.
 - `RemoveChild/`: `RemoveChildCommand(FamilyId, ChildId)`; same lookup rule; `MarkRemoved`, `Remove`; result `union RemoveChildResult(Removed, NotFoundError)` (success type name builder's call).
 - `ChildProfileRemovedHandler : IDomainEventHandler<ChildProfileRemovedDomainEvent>` maps to `ChildProfileRemoved` and calls `IIntegrationEventPublisher.Publish`. Registered in `FamiliesApplicationBootstrap` with `AddDomainEventHandler`.
-- Shared specification `ChildProfileById`, projection spec `ChildProfilesOfFamily(familyId)` ordered by `Id` (GUID v7, creation order).
+- Shared specification `ChildProfileById`, projection spec `ChildProfilesOfFamily(familyId)` ordered by `CreatedAt`, then `Id` as a tie-breaker. `Guid.CreateVersion7()` in .NET does not keep order within one millisecond, so `Id` alone is not creation order; strict order for children created at the same instant is not promised.
 - `GetFamily` adds children: `FamilyModel` gets `Children` (`IReadOnlyList<ChildProfileModel>`), read with `ChildProfilesOfFamily`. `ChildProfileModel(Id, DisplayName, Avatar)`.
 - The family query filter limits every lookup; the explicit route check (`child.FamilyId == familyId`) keeps the URL honest when a parent belongs to several families later.
 
@@ -148,7 +148,7 @@ All with `FamilyPolicies.ParentAccount`, tag `Children`:
 - `PUT` replaces name and avatar together; no `PATCH`.
 - Display names need not be unique within a family; no limit on the number of children.
 - A `familyId` and `childId` mismatch in the URL answers `404`, not `400`.
-- Children are listed in creation order (`Id`, GUID v7).
+- Children are listed in creation order (`CreatedAt`, then `Id`); ties within the same instant have no promised order.
 - Device tokens get `401` on these endpoints, as on the existing family endpoints.
 
 ## Left to the builder
