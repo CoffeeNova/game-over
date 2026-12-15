@@ -26,7 +26,7 @@ public sealed class FamilyOwnedRulesTests
         violations
             .Select(violation => violation.Project)
             .Order()
-            .ShouldBe([$"{Root}.UnmarkedEntity", $"{Root}.UnmarkedHolder+UnmarkedNested"]);
+            .ShouldBe([$"{Root}.EntityEvent", $"{Root}.UnmarkedEntity", $"{Root}.UnmarkedHolder+UnmarkedNested"]);
     }
 
     [Test]

@@ -61,7 +61,7 @@ Integration event delivery:
 - `ChildProfile : AggregateRoot, IFamilyOwned, IAuditable`: `FamilyId`, `DisplayName`, `Avatar` (`string?`), `CreatedAt`, `UpdatedAt`.
 - `ChildProfile.Create(familyId, displayName, avatar)` returns `union ChildProfileCreateResult(ChildProfile, ValidationError)`.
 - `Update(displayName, avatar)` replaces both fields and returns a union of a success value and `ValidationError` (ADR-0013); on failure nothing changes.
-- `MarkRemoved()` records the domain event `ChildProfileRemovedDomainEvent(FamilyId, ChildId)` (also `IFamilyOwned`, as the architecture test requires for every module Domain type with a `Guid FamilyId`); the command handler calls it, then removes the aggregate through the repository. The unit of work collects events from tracked aggregates, including deleted ones (the builder verifies this and adjusts if not).
+- `MarkRemoved()` records the domain event `ChildProfileRemovedDomainEvent(FamilyId, ChildId)` (not `IFamilyOwned`: the architecture test skips domain events that do not derive from `Entity`, ADR-0014 Enforcement); the command handler calls it, then removes the aggregate through the repository. The unit of work collects events from tracked aggregates, including deleted ones (the builder verifies this and adjusts if not).
 - Validation: display name trimmed, 1 to 40 characters (`DisplayNameMaxLength = 40`). Avatar `null`, or 1 to 32 characters matching `\A[a-z0-9-]+\z` (`AvatarMaxLength = 32`).
 
 ### Building blocks: integration events

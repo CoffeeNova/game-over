@@ -8,6 +8,7 @@ public static partial class CodeRules
 {
     private const string FamilyOwnedMarkerFullName = "GameOver.BuildingBlocks.Domain.IFamilyOwned";
     private const string FamilyRootFullName = "GameOver.BuildingBlocks.Domain.IFamilyRoot";
+    private const string DomainEventFullName = "GameOver.BuildingBlocks.Domain.IDomainEvent";
     private const string FamilyIdPropertyName = "FamilyId";
     private const string GuidFullName = "System.Guid";
 
@@ -19,7 +20,8 @@ public static partial class CodeRules
 
     /// <summary>
     /// A class in a module Domain namespace with a Guid property named FamilyId implements IFamilyOwned, because the
-    /// family query filter is applied only to IFamilyOwned entities. The only exception is the allowlisted type.
+    /// family query filter is applied only to IFamilyOwned entities. Exceptions: the allowlisted type, and domain events
+    /// that do not derive from Entity, because they are never persisted.
     /// </summary>
     public static IReadOnlyList<Violation> FamilyOwnedMarkerViolations(
         Architecture architecture,
@@ -31,6 +33,7 @@ public static partial class CodeRules
                 .Where(type => !type.IsCompilerGenerated)
                 .Where(HasGuidFamilyId)
                 .Where(type => !IsFamilyOwned(type) && !IsFamilyOwnedExemption(type.FullName))
+                .Where(type => !IsUnpersistedDomainEvent(type))
                 .Select(type => new Violation(
                     type.FullName,
                     "has a Guid FamilyId but does not implement IFamilyOwned."
@@ -72,4 +75,8 @@ public static partial class CodeRules
 
     private static bool IsFamilyOwned(IType type) =>
         type.ImplementedInterfaces.Any(contract => contract.FullName == FamilyOwnedMarkerFullName);
+
+    private static bool IsUnpersistedDomainEvent(IType type) =>
+        type.ImplementedInterfaces.Any(contract => contract.FullName == DomainEventFullName)
+        && !InheritsFrom(type, EntityFullName);
 }

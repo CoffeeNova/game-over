@@ -35,6 +35,15 @@ namespace GameOver.FamilyOwnedFixtures.Domain
     {
         public required Guid OtherFamilyId { get; init; }
     }
+
+    // A domain event is not persisted, so the family query filter never applies to it.
+    public sealed record FamilyEvent(Guid FamilyId) : IDomainEvent;
+
+    // Derives from Entity, so it may be mapped and is still checked.
+    public sealed class EntityEvent : Entity, IDomainEvent
+    {
+        public required Guid FamilyId { get; init; }
+    }
 }
 
 namespace GameOver.FamilyOwnedFixtures.Families.Domain
