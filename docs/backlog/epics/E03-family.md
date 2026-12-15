@@ -14,6 +14,8 @@ Architecture: [overview](../../architecture/overview.md) sections 6.1 and 7.
 | E03-F06 | Audit log | Record all rule, membership, PIN, and device changes; view in the panel | MVP | Should | E03-F01 |
 | E03-F07 | Family deletion | Owner deletes the family and all its data (hard delete); devices unpaired | MVP | Must | E03-F01, E04-F04 |
 
+E03-F07 must remove child data from other modules and unmap devices as part of family deletion. The Families database cascades deletion to its own child profiles without publishing `ChildProfileRemoved`, so family deletion cannot rely on the per-child event for that cleanup.
+
 ## Stories
 
 ### E03-F01-S01 Create a family

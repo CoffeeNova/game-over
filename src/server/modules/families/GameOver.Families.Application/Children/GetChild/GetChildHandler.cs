@@ -18,7 +18,7 @@ public sealed class GetChildHandler : IQueryHandler<GetChildQuery, GetChildResul
     {
         ArgumentNullException.ThrowIfNull(query);
         var child = await _children.GetById(query.ChildId, cancellationToken);
-        if (!ChildLookup.MatchesRouteFamily(child, query.FamilyId))
+        if (child is null || !child.BelongsTo(query.FamilyId))
             return new NotFoundError();
 
         return ChildProfileMapper.ToModel(child);

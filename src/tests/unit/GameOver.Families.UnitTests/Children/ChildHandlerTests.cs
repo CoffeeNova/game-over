@@ -1,3 +1,4 @@
+using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Contracts.Errors;
@@ -16,16 +17,18 @@ namespace GameOver.Families.UnitTests.Children;
 [TestFixture]
 public sealed class ChildHandlerTests
 {
-    private readonly IReadRepository<Family> _families = Substitute.For<IReadRepository<Family>>();
-    private readonly IRepository<ChildProfile> _children = Substitute.For<IRepository<ChildProfile>>();
-    private readonly IReadRepository<ChildProfile> _readChildren = Substitute.For<IReadRepository<ChildProfile>>();
+    private IReadRepository<Family> _families = null!;
+    private IRepository<ChildProfile> _children = null!;
+    private IReadRepository<ChildProfile> _readChildren = null!;
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [SetUp]
     public void SetUp()
     {
-        _children.ClearReceivedCalls();
+        _families = Substitute.For<IReadRepository<Family>>();
+        _children = Substitute.For<IRepository<ChildProfile>>();
+        _readChildren = Substitute.For<IReadRepository<ChildProfile>>();
     }
 
     [Test]
@@ -33,7 +36,7 @@ public sealed class ChildHandlerTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        _families.GetById(familyId, Cancellation).Returns((Family?)null);
+        _families.Any(Arg.Any<ISpecification<Family>>(), Cancellation).Returns(false);
 
         // Act
         var result = await AddHandler().Handle(new AddChildCommand(familyId, "Anna", null), Cancellation);
@@ -187,7 +190,7 @@ public sealed class ChildHandlerTests
     private Family VisibleFamily()
     {
         var family = Family.Create("Smith", "Europe/Berlin", Guid.NewGuid()).Value.ShouldBeOfType<Family>();
-        _families.GetById(family.Id, Cancellation).Returns(family);
+        _families.Any(Arg.Any<ISpecification<Family>>(), Cancellation).Returns(true);
         return family;
     }
 

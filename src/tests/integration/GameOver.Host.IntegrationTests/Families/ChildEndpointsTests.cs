@@ -6,13 +6,13 @@ using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using GameOver.Shared.Contracts.Families;
 using Microsoft.Extensions.DependencyInjection;
+using static GameOver.Host.IntegrationTests.Families.FamilyApi;
 
 namespace GameOver.Host.IntegrationTests.Families;
 
 [TestFixture]
 public sealed class ChildEndpointsTests
 {
-    private const string FamiliesPath = "/api/v1/families";
     private const string PrivateName = "Zoltanna";
     private const string PrivateAvatar = "lynx-blue";
 
@@ -470,25 +470,11 @@ public sealed class ChildEndpointsTests
         AssertLogsDoNotContainChildData();
     }
 
-    private async Task<(TestParent Owner, Guid FamilyId)> CreateFamily()
-    {
-        var owner = await _host.CreateParent();
-        var request = new HttpRequestMessage(HttpMethod.Post, FamiliesPath)
-        {
-            Content = JsonContent.Create(new CreateFamilyRequest("Smith", "Europe/Berlin")),
-        };
-        using var response = await _host.Send(request, owner.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var family = await Read<FamilyResponse>(response);
-        return (owner, family.Id);
-    }
+    private Task<(TestParent Owner, Guid FamilyId)> CreateFamily() => FamilyApi.CreateFamily(_host);
 
     private async Task<FamilyResponse> GetFamily(TestParent owner, Guid familyId)
     {
-        using var response = await _host.Send(
-            new HttpRequestMessage(HttpMethod.Get, $"{FamiliesPath}/{familyId}"),
-            owner.Token
-        );
+        using var response = await _host.Send(GetRequest(familyId), owner.Token);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await Read<FamilyResponse>(response);
     }
@@ -528,13 +514,6 @@ public sealed class ChildEndpointsTests
         method == "PUT"
             ? PutChild(familyId, childId, "Annie", "owl")
             : new HttpRequestMessage(new HttpMethod(method), $"{FamiliesPath}/{familyId}/children/{childId}");
-
-    private static async Task<T> Read<T>(HttpResponseMessage response)
-        where T : class
-    {
-        var body = await response.Content.ReadFromJsonAsync<T>(Cancellation);
-        return body.ShouldNotBeNull();
-    }
 
     private void AssertLogsDoNotContainChildData()
     {

@@ -19,27 +19,25 @@ internal static class FamilyEndpoints
 {
     private const string Tag = "Families";
 
-    private const string FamiliesRoute = $"{ApiRoutes.V1}/families";
-
     extension(RouteGroupBuilder group)
     {
         public RouteGroupBuilder MapFamilyEndpoints()
         {
             group
-                .MapPost("/families", Create)
+                .MapPost(FamilyRoutes.Families, Create)
                 .RequireAuthorization(FamilyPolicies.VerifiedParent)
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status403Forbidden)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .WithTags(Tag);
             group
-                .MapGet("/families", List)
+                .MapGet(FamilyRoutes.Families, List)
                 .RequireAuthorization(FamilyPolicies.ParentAccount)
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status403Forbidden)
                 .WithTags(Tag);
             group
-                .MapGet("/families/{familyId:guid}", Get)
+                .MapGet(FamilyRoutes.Family, Get)
                 .RequireAuthorization(FamilyPolicies.ParentAccount)
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status403Forbidden)
@@ -58,10 +56,10 @@ internal static class FamilyEndpoints
         return result switch
         {
             FamilyModel family => TypedResults.Created(
-                $"{FamiliesRoute}/{family.Id}",
+                $"{ApiRoutes.V1}{FamilyRoutes.Families}/{family.Id}",
                 FamilyResponseMapper.ToResponse(family)
             ),
-            ValidationError error => TypedResults.ValidationProblem(ToProblems(error)),
+            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
             ConflictError => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict),
             null => throw new UnreachableException(),
         };
@@ -92,7 +90,4 @@ internal static class FamilyEndpoints
             null => throw new UnreachableException(),
         };
     }
-
-    internal static Dictionary<string, string[]> ToProblems(ValidationError error) =>
-        new() { [string.Empty] = [.. error.Errors] };
 }

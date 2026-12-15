@@ -46,6 +46,8 @@ public sealed partial class ChildProfile : AggregateRoot, IFamilyOwned, IAuditab
         return this;
     }
 
+    public bool BelongsTo(Guid familyId) => FamilyId == familyId;
+
     public void MarkRemoved() => RaiseDomainEvent(new ChildProfileRemovedDomainEvent(FamilyId, Id));
 
     private static ValidationError InvalidDisplayName() =>

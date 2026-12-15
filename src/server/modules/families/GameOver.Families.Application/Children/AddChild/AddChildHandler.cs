@@ -29,11 +29,10 @@ public sealed class AddChildHandler : ICommandHandler<AddChildCommand, AddChildR
     public async ValueTask<AddChildResult> Handle(AddChildCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var family = await _families.GetById(command.FamilyId, cancellationToken);
-        if (family is null)
+        if (!await _families.Any(new FamilyById(command.FamilyId), cancellationToken))
             return new NotFoundError();
 
-        return ChildProfile.Create(family.Id, command.DisplayName, command.Avatar) switch
+        return ChildProfile.Create(command.FamilyId, command.DisplayName, command.Avatar) switch
         {
             ChildProfile child => Add(child),
             ValidationError error => error,

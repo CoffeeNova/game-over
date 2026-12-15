@@ -405,7 +405,7 @@
         "properties": {
           "displayName": {
             "maxLength": 40,
-            "minLength": 0,
+            "minLength": 1,
             "type": "string"
           },
           "avatar": {
