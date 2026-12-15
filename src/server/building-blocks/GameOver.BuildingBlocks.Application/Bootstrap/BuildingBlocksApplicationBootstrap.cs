@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Events;
+using GameOver.BuildingBlocks.Contracts;
 using GameOver.BuildingBlocks.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,5 +34,10 @@ public static class BuildingBlocksApplicationBootstrap
             services.TryAddKeyedScoped<IDomainEventInvoker, DomainEventInvoker<TEvent>>(typeof(TEvent));
             return services;
         }
+
+        public IServiceCollection AddIntegrationEventHandler<TEvent, THandler>()
+            where TEvent : IIntegrationEvent
+            where THandler : class, IIntegrationEventHandler<TEvent> =>
+            services.AddScoped<IIntegrationEventHandler<TEvent>, THandler>();
     }
 }

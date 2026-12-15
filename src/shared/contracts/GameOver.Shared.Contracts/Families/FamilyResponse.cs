@@ -10,4 +10,4 @@ public sealed record FamilyResponse(
 
 public sealed record FamilyMemberResponse(Guid ParentId, string Role, string? Login, string? Email);
 
-public sealed record FamilyChildResponse(Guid Id, string DisplayName);
+public sealed record FamilyChildResponse(Guid Id, string DisplayName, string? Avatar = null);

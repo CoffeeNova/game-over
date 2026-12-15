@@ -82,6 +82,7 @@ public sealed class CreateFamilyHandlerTests
         var model = result.Value.ShouldBeOfType<FamilyModel>();
         model.Name.ShouldBe("Smith");
         model.TimeZone.ShouldBe(ValidTimeZone);
+        model.Children.ShouldBeEmpty();
         var member = model.Members.ShouldHaveSingleItem();
         member.ParentId.ShouldBe(_parentId);
         member.Role.ShouldBe(FamilyRole.Owner);

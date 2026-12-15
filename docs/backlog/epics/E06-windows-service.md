@@ -90,6 +90,7 @@ Acceptance criteria:
 - `POST /api/v1/devices/me/sync` accepts usage intervals (idempotent by interval ID) and returns: server time, family time zone, account mapping, policies of mapped children, today's grants, and a sync cursor.
 - Duplicate uploads do not double-count (test); intervals for unmapped or foreign SIDs are rejected.
 - The Usage module stores intervals and maintains daily totals per device account.
+- On `ChildProfileRemoved`, delete the usage intervals and daily totals of the child's accounts without deleting other children's usage (test). Account for lost events with an idempotent reconciliation job or a durable outbox decision before relying on the event alone.
 
 ### E06-F06-S02 Sync client and offline queue
 Milestone: M1 | Status: Todo | Depends on: E06-F06-S01, E04-F01-S03, E06-F03-S01

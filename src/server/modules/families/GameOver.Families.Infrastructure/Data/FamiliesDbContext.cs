@@ -16,5 +16,6 @@ internal sealed class FamiliesDbContext : ModuleDbContext
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new FamilyConfiguration());
         modelBuilder.ApplyConfiguration(new FamilyMemberConfiguration());
+        modelBuilder.ApplyConfiguration(new ChildProfileConfiguration());
     }
 }

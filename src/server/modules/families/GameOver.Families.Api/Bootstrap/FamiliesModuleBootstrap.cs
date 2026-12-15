@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Api;
 using GameOver.Families.Api.Callers;
+using GameOver.Families.Api.Children;
 using GameOver.Families.Api.Families;
 using GameOver.Families.Application.Bootstrap;
 using GameOver.Families.Infrastructure.Bootstrap;
@@ -30,7 +31,7 @@ public static class FamiliesModuleBootstrap
     {
         public IEndpointRouteBuilder MapFamiliesEndpoints()
         {
-            endpoints.MapGroup(ApiRoutes.V1).MapFamilyEndpoints();
+            endpoints.MapGroup(ApiRoutes.V1).MapFamilyEndpoints().MapChildEndpoints();
             return endpoints;
         }
     }

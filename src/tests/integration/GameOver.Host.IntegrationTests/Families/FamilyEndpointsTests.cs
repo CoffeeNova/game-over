@@ -3,13 +3,13 @@ using System.Text.Json;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using GameOver.Shared.Contracts.Families;
+using static GameOver.Host.IntegrationTests.Families.FamilyApi;
 
 namespace GameOver.Host.IntegrationTests.Families;
 
 [TestFixture]
 public sealed class FamilyEndpointsTests
 {
-    private const string FamiliesPath = "/api/v1/families";
     private const string ParentLogin = "ownerlogin";
     private const string ParentEmail = "owner.mail@example.com";
     private const string ValidTimeZone = "Europe/Berlin";
@@ -383,18 +383,6 @@ public sealed class FamilyEndpointsTests
         host.Issuer.GivenName = ParentLogin;
     }
 
-    private static HttpRequestMessage CreateRequest(string name, string timeZone) =>
-        new(HttpMethod.Post, FamiliesPath) { Content = JsonContent.Create(new CreateFamilyRequest(name, timeZone)) };
-
-    private static HttpRequestMessage GetRequest(Guid familyId) => new(HttpMethod.Get, $"{FamiliesPath}/{familyId}");
-
-    private static Task<HttpResponseMessage> PostFamily(
-        TokenTestHost host,
-        TestParent parent,
-        string name,
-        string timeZone
-    ) => host.Send(CreateRequest(name, timeZone), parent.Token);
-
     private static async Task<IReadOnlyList<FamilySummaryResponse>> ListFamilies(TokenTestHost host, TestParent parent)
     {
         using var response = await host.Send(new HttpRequestMessage(HttpMethod.Get, FamiliesPath), parent.Token);
@@ -403,11 +391,7 @@ public sealed class FamilyEndpointsTests
         return list.ShouldNotBeNull();
     }
 
-    private static async Task<FamilyResponse> ReadFamily(HttpResponseMessage response)
-    {
-        var family = await response.Content.ReadFromJsonAsync<FamilyResponse>(Cancellation);
-        return family.ShouldNotBeNull();
-    }
+    private static Task<FamilyResponse> ReadFamily(HttpResponseMessage response) => Read<FamilyResponse>(response);
 
     private static async Task<string?> ProblemType(HttpResponseMessage response)
     {

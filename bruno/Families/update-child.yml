@@ -1,0 +1,22 @@
+info:
+  name: Update child
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/families/{{familyId}}/children/{{childId}}"
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "displayName": "Annie",
+        "avatar": null
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Replaces the display name and avatar. Use `null` to clear the avatar. Returns `200` with the updated profile, `400` for invalid input, or `404` for an unknown child or family mismatch.

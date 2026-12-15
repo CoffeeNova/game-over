@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.BuildingBlocks.IntegrationTests" />
+    <InternalsVisibleTo Include="GameOver.BuildingBlocks.UnitTests" />
   </ItemGroup>
 </Project>
