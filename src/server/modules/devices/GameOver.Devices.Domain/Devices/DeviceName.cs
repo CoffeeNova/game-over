@@ -9,7 +9,14 @@ internal static class DeviceName
 
         return !name.Any(character =>
             char.IsControl(character)
-            || character is '\u200E' or '\u200F' or >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069'
+            || character
+                is '\u061C'
+                    or '\u200E'
+                    or '\u200F'
+                    or >= '\u202A'
+                    and <= '\u202E'
+                    or >= '\u2066'
+                    and <= '\u2069'
         );
     }
 }

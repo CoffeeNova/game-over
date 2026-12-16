@@ -558,8 +558,7 @@
             "type": "string",
             "format": "date-time"
           }
-        },
-        "description": "A device's current registry information."
+        }
       },
       "FamilyChildResponse": {
         "required": [
@@ -794,8 +793,7 @@
             "pattern": "^[0-9A-Za-z .()_+-]+$",
             "type": "string"
           }
-        },
-        "description": "Client versions reported by a device."
+        }
       }
     }
   },

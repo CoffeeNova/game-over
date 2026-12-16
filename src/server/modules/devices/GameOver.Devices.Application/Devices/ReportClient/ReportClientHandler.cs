@@ -38,7 +38,7 @@ public sealed class ReportClientHandler : ICommandHandler<ReportClientCommand, R
             return invalid;
 
         _versionWrites.MarkPairWritten(device);
-        _logger.LogInformation("Updated client versions for device {DeviceId}.", device.Id);
+        _logger.LogInformation("Updating client versions for device {DeviceId}.", device.Id);
         return DeviceMapper.ToModel(device);
     }
 }

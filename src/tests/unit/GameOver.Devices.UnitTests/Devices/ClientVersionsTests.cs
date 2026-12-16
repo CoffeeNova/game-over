@@ -1,9 +1,9 @@
-using GameOver.Devices.Domain;
+using GameOver.Devices.Domain.Devices;
 
-namespace GameOver.Devices.UnitTests;
+namespace GameOver.Devices.UnitTests.Devices;
 
 [TestFixture]
-public sealed class ClientTextTests
+public sealed class ClientVersionsTests
 {
     [Test]
     public void Validate_ReturnsNull_WhenValuesAreValid()
@@ -13,7 +13,7 @@ public sealed class ClientTextTests
         const string ClientVersion = "1.2.3-beta.1+abc";
 
         // Act
-        var result = ClientText.Validate(OsVersion, ClientVersion);
+        var result = ClientVersions.Validate(OsVersion, ClientVersion);
 
         // Assert
         result.ShouldBeNull();
@@ -22,7 +22,7 @@ public sealed class ClientTextTests
     [TestCase(null, TestName = "Validate_ReturnsError_WhenOsVersionIsNull")]
     [TestCase("", TestName = "Validate_ReturnsError_WhenOsVersionIsEmpty")]
     [TestCase(" ", TestName = "Validate_ReturnsError_WhenOsVersionOnlySpaces")]
-    [TestCase("Windows 11 (Ноутбук)", TestName = "Validate_ReturnsError_WhenOsVersionHasCyrillic")]
+    [TestCase("Windows 11 (ÐÐ¾ÑƒÑ‚Ð±ÑƒÐº)", TestName = "Validate_ReturnsError_WhenOsVersionHasCyrillic")]
     [TestCase("Windows\u202e11", TestName = "Validate_ReturnsError_WhenOsVersionHasBidiCharacter")]
     [TestCase("Win\u0007dows", TestName = "Validate_ReturnsError_WhenOsVersionHasControlCharacter")]
     [TestCase("Windows\n", TestName = "Validate_ReturnsError_WhenOsVersionHasTrailingNewline")]
@@ -32,7 +32,7 @@ public sealed class ClientTextTests
         const string ClientVersion = "1.0";
 
         // Act
-        var result = ClientText.Validate(osVersion, ClientVersion);
+        var result = ClientVersions.Validate(osVersion, ClientVersion);
 
         // Assert
         result.ShouldNotBeNull();
@@ -41,7 +41,7 @@ public sealed class ClientTextTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase(" ")]
-    [TestCase("1.0-версия")]
+    [TestCase("1.0-Ð²ÐµÑ€ÑÐ¸Ñ")]
     [TestCase("1.0\u202e")]
     [TestCase("1.0\u0007")]
     [TestCase("1.0\n")]
@@ -51,7 +51,7 @@ public sealed class ClientTextTests
         const string OsVersion = "Windows";
 
         // Act
-        var result = ClientText.Validate(OsVersion, clientVersion);
+        var result = ClientVersions.Validate(OsVersion, clientVersion);
 
         // Assert
         result.ShouldNotBeNull();
@@ -64,7 +64,7 @@ public sealed class ClientTextTests
         var osVersion = new string('a', 101);
 
         // Act
-        var result = ClientText.Validate(osVersion, "1.0");
+        var result = ClientVersions.Validate(osVersion, "1.0");
 
         // Assert
         result.ShouldNotBeNull();
@@ -77,7 +77,7 @@ public sealed class ClientTextTests
         var clientVersion = new string('a', 51);
 
         // Act
-        var result = ClientText.Validate("Windows", clientVersion);
+        var result = ClientVersions.Validate("Windows", clientVersion);
 
         // Assert
         result.ShouldNotBeNull();
@@ -91,7 +91,7 @@ public sealed class ClientTextTests
         var clientVersion = new string('1', 50);
 
         // Act
-        var result = ClientText.Validate(osVersion, clientVersion);
+        var result = ClientVersions.Validate(osVersion, clientVersion);
 
         // Assert
         result.ShouldBeNull();
@@ -102,7 +102,7 @@ public sealed class ClientTextTests
     public void Validate_ReturnsNull_WhenValuesUseAllowedCharacters(string osVersion, string clientVersion)
     {
         // Act
-        var result = ClientText.Validate(osVersion, clientVersion);
+        var result = ClientVersions.Validate(osVersion, clientVersion);
 
         // Assert
         result.ShouldBeNull();

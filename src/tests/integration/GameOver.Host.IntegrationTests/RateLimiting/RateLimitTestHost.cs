@@ -12,6 +12,7 @@ internal sealed class RateLimitTestHost : IAsyncDisposable
 {
     public const string Path = "/test/limited";
     public const string RemoteAddressHeader = "X-Test-Remote-Ip";
+    public const int PermitLimit = 3;
     private const string Policy = "test-network";
 
     public RateLimitTestHost(IReadOnlyDictionary<string, string?>? settings = null)
@@ -30,6 +31,15 @@ internal sealed class RateLimitTestHost : IAsyncDisposable
         await Factory.DisposeAsync();
     }
 
+    public static async Task FillQuota(Func<int, Task<HttpResponseMessage>> send)
+    {
+        for (var i = 0; i < PermitLimit; i++)
+        {
+            using var accepted = await send(i);
+            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+    }
+
     private static void Configure(IServiceCollection services)
     {
         services.AddFakeLogging();
@@ -39,7 +49,7 @@ internal sealed class RateLimitTestHost : IAsyncDisposable
                     ClientNetwork.Of(context.Connection.RemoteIpAddress),
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 3,
+                        PermitLimit = PermitLimit,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                     }

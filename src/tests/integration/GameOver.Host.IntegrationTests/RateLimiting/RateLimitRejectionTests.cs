@@ -13,11 +13,7 @@ public sealed class RateLimitRejectionTests
         // Arrange
         await using var host = new RateLimitTestHost();
         host.Client.DefaultRequestHeaders.Add(RateLimitTestHost.RemoteAddressHeader, "198.51.100.1");
-        for (var i = 0; i < 3; i++)
-        {
-            using var accepted = await host.Client.GetAsync(RateLimitTestHost.Path, CancellationToken);
-            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
+        await RateLimitTestHost.FillQuota(_ => host.Client.GetAsync(RateLimitTestHost.Path, CancellationToken));
 
         // Act
         using var rejected = await host.Client.GetAsync(RateLimitTestHost.Path, CancellationToken);
@@ -33,11 +29,7 @@ public sealed class RateLimitRejectionTests
         // Arrange
         await using var host = new RateLimitTestHost();
         host.Client.DefaultRequestHeaders.Add(RateLimitTestHost.RemoteAddressHeader, "198.51.100.1");
-        for (var i = 0; i < 3; i++)
-        {
-            using var accepted = await host.Client.GetAsync(RateLimitTestHost.Path, CancellationToken);
-            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
+        await RateLimitTestHost.FillQuota(_ => host.Client.GetAsync(RateLimitTestHost.Path, CancellationToken));
 
         using var request = new HttpRequestMessage(HttpMethod.Get, RateLimitTestHost.Path);
         request.Headers.Add(RateLimitTestHost.RemoteAddressHeader, "198.51.100.2");

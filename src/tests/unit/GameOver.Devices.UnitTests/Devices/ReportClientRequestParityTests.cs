@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
-using GameOver.Devices.Domain;
+using GameOver.Devices.Domain.Devices;
 using GameOver.Shared.Contracts.Devices;
 
 namespace GameOver.Devices.UnitTests.Devices;
@@ -9,7 +9,7 @@ namespace GameOver.Devices.UnitTests.Devices;
 public sealed class ReportClientRequestParityTests
 {
     [Test]
-    public void GetCustomAttribute_MatchesClientTextConstants_WhenRequestPropertiesAreRead()
+    public void GetCustomAttribute_MatchesClientVersionsConstants_WhenRequestPropertiesAreRead()
     {
         // Arrange
         var os = typeof(ReportClientRequest).GetProperty(nameof(ReportClientRequest.OsVersion)).ShouldNotBeNull();
@@ -20,17 +20,20 @@ public sealed class ReportClientRequestParityTests
         // Act / Assert
         os.GetCustomAttribute<StringLengthAttribute>()
             .ShouldNotBeNull()
-            .MaximumLength.ShouldBe(ClientText.OsVersionMaxLength);
+            .MaximumLength.ShouldBe(ClientVersions.OsVersionMaxLength);
         client
             .GetCustomAttribute<StringLengthAttribute>()
             .ShouldNotBeNull()
-            .MaximumLength.ShouldBe(ClientText.ClientVersionMaxLength);
-        os.GetCustomAttribute<RegularExpressionAttribute>().ShouldNotBeNull().Pattern.ShouldBe(ClientText.Pattern);
-        client.GetCustomAttribute<RegularExpressionAttribute>().ShouldNotBeNull().Pattern.ShouldBe(ClientText.Pattern);
+            .MaximumLength.ShouldBe(ClientVersions.ClientVersionMaxLength);
+        os.GetCustomAttribute<RegularExpressionAttribute>().ShouldNotBeNull().Pattern.ShouldBe(ClientVersions.Pattern);
+        client
+            .GetCustomAttribute<RegularExpressionAttribute>()
+            .ShouldNotBeNull()
+            .Pattern.ShouldBe(ClientVersions.Pattern);
     }
 
     [Test]
-    public void TryValidateObject_MatchesClientText_WhenClientTextVaries()
+    public void TryValidateObject_MatchesClientVersions_WhenClientVersionsVary()
     {
         // Arrange
         string?[] values =
@@ -62,7 +65,7 @@ public sealed class ReportClientRequestParityTests
         var errors = new List<ValidationResult>();
         var valid = Validator.TryValidateObject(request, new ValidationContext(request), errors, true);
         valid.ShouldBe(
-            ClientText.Validate(os, version) is null,
+            ClientVersions.Validate(os, version) is null,
             $"os length {os?.Length}, version length {version?.Length}"
         );
     }

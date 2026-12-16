@@ -45,15 +45,7 @@ public sealed class DevicePersistenceTests
         var stored = await scope
             .ServiceProvider.GetRequiredService<IReadRepository<Device>>()
             .GetById(device.Id, CancellationToken);
-        stored.ShouldNotBeNull();
-        stored.Id.ShouldBe(device.Id);
-        stored.FamilyId.ShouldBe(familyId);
-        stored.Name.ShouldBe("Laptop");
-        stored.Platform.ShouldBe(DevicePlatform.Windows);
-        stored.OsVersion.ShouldBe("Windows 11");
-        stored.ClientVersion.ShouldBe("1.2.3");
-        stored.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
-        stored.UpdatedAt.ShouldBe(stored.CreatedAt);
+        ShouldBeStored(stored.ShouldNotBeNull(), device.Id, familyId);
     }
 
     [Test]
@@ -82,8 +74,8 @@ public sealed class DevicePersistenceTests
         var familyId = Guid.NewGuid();
         var device = RegisteredDevices.Create(familyId);
         await Save(device);
-        await using var firstScope = CreateScope(familyId, new DeviceCaller(device.Id));
-        await using var secondScope = CreateScope(familyId, new DeviceCaller(device.Id));
+        await using var firstScope = CreateDeviceScope(device);
+        await using var secondScope = CreateDeviceScope(device);
         var first = new ReportClientCommand("Windows 10", "1.2.3");
         var second = new ReportClientCommand("Windows 11", secondClient);
 
@@ -94,11 +86,26 @@ public sealed class DevicePersistenceTests
         await Save(secondScope);
 
         // Assert
-        await using var readScope = CreateScope(familyId, new DeviceCaller(device.Id));
+        await using var readScope = CreateDeviceScope(device);
         var stored = await Load(readScope, device.Id);
         stored.OsVersion.ShouldBe(second.OsVersion);
         stored.ClientVersion.ShouldBe(second.ClientVersion);
     }
+
+    private static void ShouldBeStored(Device stored, Guid deviceId, Guid familyId)
+    {
+        stored.Id.ShouldBe(deviceId);
+        stored.FamilyId.ShouldBe(familyId);
+        stored.Name.ShouldBe("Laptop");
+        stored.Platform.ShouldBe(DevicePlatform.Windows);
+        stored.OsVersion.ShouldBe("Windows 11");
+        stored.ClientVersion.ShouldBe("1.2.3");
+        stored.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        stored.UpdatedAt.ShouldBe(stored.CreatedAt);
+    }
+
+    private AsyncServiceScope CreateDeviceScope(Device device) =>
+        CreateScope(device.FamilyId, new DeviceCaller(device.Id));
 
     private Task Save(Device device) => RegisteredDevices.Save(Factory.ShouldNotBeNull().Services, device);
 

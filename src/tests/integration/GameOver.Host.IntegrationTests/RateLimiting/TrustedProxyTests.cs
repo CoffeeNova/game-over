@@ -18,11 +18,7 @@ public sealed class TrustedProxyTests
     {
         // Arrange
         await using var host = new RateLimitTestHost();
-        for (var i = 1; i <= 3; i++)
-        {
-            using var accepted = await Send(host, "127.0.0.1", [$"198.51.100.{i}"]);
-            accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
+        await RateLimitTestHost.FillQuota(i => Send(host, "127.0.0.1", [$"198.51.100.{i + 1}"]));
 
         // Act
         using var response = await Send(host, "127.0.0.1", ["203.0.113.1"]);
@@ -149,14 +145,8 @@ public sealed class TrustedProxyTests
         return settings;
     }
 
-    private static async Task FillQuota(RateLimitTestHost host, string remote, string[] forwarded)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            using var response = await Send(host, remote, forwarded);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
-    }
+    private static Task FillQuota(RateLimitTestHost host, string remote, string[] forwarded) =>
+        RateLimitTestHost.FillQuota(_ => Send(host, remote, forwarded));
 
     private static async Task<HttpResponseMessage> Send(RateLimitTestHost host, string remote, string[] forwarded)
     {

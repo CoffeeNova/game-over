@@ -11,7 +11,7 @@ public static class RateLimitRejection
 {
     extension(IServiceCollection services)
     {
-        // Host-wide: modules only add policies, so the last configure delegate cannot replace this behavior.
+        // Set once for the host; module bootstraps add policies only.
         public IServiceCollection AddRateLimitRejection() =>
             services.AddRateLimiter(options =>
             {

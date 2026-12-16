@@ -194,11 +194,7 @@ public sealed class CurrentDeviceTests
         var (_, familyId) = await FamilyApi.CreateFamily(_host);
         var first = await RegisteredDevices.Register(_host, familyId);
         var second = await RegisteredDevices.Register(_host, familyId);
-        for (var i = 0; i < 6; i++)
-        {
-            using var accepted = await Report(first.Token, "Windows 11", "1.0");
-            accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        }
+        await UseQuota(first.Token);
 
         // Act
         using var rejected = await Report(first.Token, "Windows 11", "1.0");
@@ -224,13 +220,9 @@ public sealed class CurrentDeviceTests
             invalid.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        // Act / Assert
-        for (var i = 0; i < 6; i++)
-        {
-            using var response = await Report(device.Token, "Windows 11", "1.0");
-            response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        }
+        await UseQuota(device.Token);
 
+        // Act
         using var rejected = await Report(device.Token, "Windows 11", "1.0");
         rejected.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
@@ -252,6 +244,15 @@ public sealed class CurrentDeviceTests
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         _host.ShouldNotLogAny([Os, ClientVersion]);
         _host.LogTexts().ShouldContain(text => text.Contains(device.DeviceId.ToString(), StringComparison.Ordinal));
+    }
+
+    private async Task UseQuota(string token)
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            using var accepted = await Report(token, "Windows 11", "1.0");
+            accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
     }
 
     private Task<HttpResponseMessage> Report(string token, string os, string version) =>

@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using GameOver.BuildingBlocks.Contracts.Errors;
 
-namespace GameOver.Devices.Domain;
+namespace GameOver.Devices.Domain.Devices;
 
-public static partial class ClientText
+public static partial class ClientVersions
 {
     public const int OsVersionMaxLength = 100;
 

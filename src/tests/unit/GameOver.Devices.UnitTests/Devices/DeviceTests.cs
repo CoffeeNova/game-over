@@ -75,6 +75,7 @@ public sealed class DeviceTests
     [TestCase("Misha\u202Egpj.exe")]
     [TestCase("\u2066x")]
     [TestCase("x\u200E")]
+    [TestCase("x\u061C")]
     [TestCase("x\u200F")]
     [TestCase("x\u202A")]
     [TestCase("x\u202B")]
@@ -96,7 +97,7 @@ public sealed class DeviceTests
     [TestCase("Windows", " ")]
     [TestCase("Windows\n", "1.0")]
     [TestCase("Windows", "1.0\u202E")]
-    public void Create_ReturnsValidationError_WhenClientTextIsInvalid(string osVersion, string clientVersion)
+    public void Create_ReturnsValidationError_WhenClientVersionsAreInvalid(string osVersion, string clientVersion)
     {
         // Act
         var result = Device.Create(Guid.NewGuid(), "PC", DevicePlatform.Windows, osVersion, clientVersion);

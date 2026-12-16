@@ -1,4 +1,3 @@
-using GameOver.Devices.Domain;
 using GameOver.Devices.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,8 +14,8 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<Device>
         builder.Ignore(device => device.DomainEvents);
         builder.Property(device => device.Name).HasMaxLength(Device.NameMaxLength);
         builder.Property(device => device.Platform).HasConversion<string>();
-        builder.Property(device => device.OsVersion).HasMaxLength(ClientText.OsVersionMaxLength);
-        builder.Property(device => device.ClientVersion).HasMaxLength(ClientText.ClientVersionMaxLength);
+        builder.Property(device => device.OsVersion).HasMaxLength(ClientVersions.OsVersionMaxLength);
+        builder.Property(device => device.ClientVersion).HasMaxLength(ClientVersions.ClientVersionMaxLength);
         builder.HasIndex(device => device.FamilyId);
     }
 }
