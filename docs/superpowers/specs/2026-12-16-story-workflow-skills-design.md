@@ -19,7 +19,7 @@ The owner implements a story in several sessions, often on different models, too
 
 ## Anti-goals
 
-- Anything posted to GitHub or pushed without the owner's confirmation in that round.
+- Anything posted to GitHub without the owner's confirmation in that round. Pushes are limited to the story branch (once, by `start-story`) and the channel branch (by `story-comm.sh`); the developer never pushes the story branch.
 - Skills that only work in OpenCode with Claude: `implement-story` must also work in another tool (Copilot) when the owner tells the agent to read the skill file.
 
 ## Approaches
@@ -27,7 +27,7 @@ The owner implements a story in several sessions, often on different models, too
 Considered for the hand-off between design and implementation:
 
 1. Implement in the design session with `subagent-driven-development`. Rejected by the owner: it spends Claude tokens on the strong model, and the owner uses other subscriptions for implementation.
-2. A questions file read by both sessions (chosen). Costs one commit and pull per round when the sessions run on different PCs; feature branches are squash-merged, so these commits do not reach `main` history.
+2. A channel branch `comm/<story-id>` with one append-only file, read and written by both sessions through `.agents/scripts/story-comm.sh` (chosen). Works the same on one PC or two, needs no human to carry text, and keeps the story branch free of channel commits. Each session listens by polling `git fetch`.
 3. Questions as draft PR comments. Rejected: public noise on the PR and a PR before any code.
 
 Considered for review rounds:
@@ -61,23 +61,23 @@ Replaces the owner's start prompt, minus implementation:
 3. Brainstorming with the owner (superpowers), spec in `docs/superpowers/specs/`. The spec and plan headers name the story ID, so other skills can find them by grep.
 4. Plan with `writing-plans`. Skip its execution-choice offer.
 5. Plan check: a read-only subagent (Sonnet) compares the plan with the spec, the ADRs it touches, and the matching `.agents/rules/` files, and returns only contradictions and gaps. The design agent fixes what is clear and brings the rest to the owner in one message.
-6. Commit spec and plan on the branch (invoking the skill is the owner's request to commit). Never push.
-7. Report the branch and the next command: `implement-story <story-id>` in a new session.
+6. Commit spec and plan, push the story branch, create the channel branch, send the first message `ready` (invoking the skill is the owner's request for all of it). The spec and plan name the channel in a `Communication:` line.
+7. Listen: loop on `wait`, answer each `questions` message with an `answers` message, until the developer sends `done` or four hours pass without a message. An answer that needs the owner (behavior, scope, security, convention, child data, dependency, ADR, cost) goes to the owner in the design chat first; the developer waits. A changed decision updates spec or plan on the story branch, pushed, and the answer tells the developer to pull.
 
-Answer mode: when the owner says the questions file has open questions, pull if needed, answer each open question in the file, move lasting decisions into the spec (and flag those that belong in an ADR or story notes), commit.
+### Channel
 
-### Questions file
+Branch `comm/<story-id>` (lowercase), created by the designer with one empty file `communication.md` and no other content. Messages are appended as `## M<n> <role> <kind> <UTC time>` plus a body; roles `designer` and `developer`; kinds `ready`, `questions`, `answers`, `done`. It is the owner's call that the branch name is the same for the whole story, and the file is the only thing that matters: same PC or different PCs behaves the same. `story-comm.sh` (`init`, `send`, `wait`) does all git work with plumbing commands and never touches the working tree. `wait` returns when the last message is from the other role: exit 0 prints the unread messages, exit 2 is a timeout (default 90 seconds). Where the tool has background commands with a completion notification, the agent runs `wait` once with a four-hour limit and ends its turn, so waiting costs no tokens; otherwise it uses short limits in the foreground and repeats on exit 2. No scheduler or tool-specific automation is needed. Questions are numbered `Q<n>` across the whole story. The channel is a temporary working document, like the spec and plan, and is deleted with the story.
 
-`docs/superpowers/notes/<story-id>-questions.md`, lowercase story ID. Each entry: number, status (`open`, `answered`), blocking or not, context (plan task, spec or ADR section), the question, options with the developer's recommendation, the answer. The developer appends, the design session answers. Same PC: no commit needed. Different PCs: the agent commits the file, the owner pushes, the other side pulls. Like the spec and plan, it is a temporary working document.
+Deviation to confirm: the script is Bash with `awk`, about 100 lines, although the user-level rule prefers a C# file-based app once a script has logic. Bash was chosen because the script must run unchanged in Copilot on any PC, and it only wraps `git`.
 
 ### `implement-story`
 
-1. Check out the story branch, pull. Find spec and plan by story ID. Read `AGENTS.md` rules as usual.
-2. Read the whole plan and answered questions first. Collect every conflict with the spec, ADRs, rules, or code into the questions file, then stop once and ask the owner to get them answered.
-3. Implement with `executing-plans` (or `subagent-driven-development` when the tool has subagents and the owner picks it). New non-blocking questions go to the file with the chosen assumption; blocking ones stop the work.
+1. Check out the story branch, pull. Find spec and plan by story ID. Read `AGENTS.md` rules as usual. Read the channel.
+2. Read the whole plan first. Collect every conflict with the spec, ADRs, rules, or code into one `questions` message. If one blocks the start, listen until the answers arrive, pull, continue. No human involved.
+3. Implement with `executing-plans` (or `subagent-driven-development` when the tool has subagents and the owner picks it). New non-blocking questions are sent with the chosen assumption; blocking ones are sent and the developer listens.
 4. Definition of done from `AGENTS.md` and `workflow.md`; read the output.
-5. Commit (invoking the skill is the owner's request to commit). Never push.
-6. Report: changes by area, acceptance criteria mapped to tests, verification commands and results, deviations and assumptions, open questions, commits. Suggest opening the PR and running `review-loop`.
+5. Commit (invoking the skill is the owner's request to commit). Never push the story branch.
+6. Send `done` with the report summary, then report: changes by area, acceptance criteria mapped to tests, verification commands and results, deviations and assumptions, open questions, commits. Suggest opening the PR and running `review-loop`.
 
 Works in Copilot when the owner says "read `.agents/skills/implement-story/SKILL.md` and follow it for <story-id>".
 
