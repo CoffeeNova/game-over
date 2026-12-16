@@ -393,6 +393,72 @@
           }
         }
       }
+    },
+    "/api/v1/devices/me": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/me/client": {
+      "put": {
+        "tags": [
+          "Devices"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportClientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -460,6 +526,40 @@
             "type": "string"
           }
         }
+      },
+      "DeviceResponse": {
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "osVersion",
+          "clientVersion",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "osVersion": {
+            "type": "string"
+          },
+          "clientVersion": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A device's current registry information."
       },
       "FamilyChildResponse": {
         "required": [
@@ -674,12 +774,37 @@
             ]
           }
         }
+      },
+      "ReportClientRequest": {
+        "required": [
+          "osVersion",
+          "clientVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "osVersion": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          },
+          "clientVersion": {
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          }
+        },
+        "description": "Client versions reported by a device."
       }
     }
   },
   "tags": [
     {
       "name": "Children"
+    },
+    {
+      "name": "Devices"
     },
     {
       "name": "Families"

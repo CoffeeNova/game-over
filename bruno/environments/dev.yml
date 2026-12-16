@@ -6,6 +6,9 @@ variables:
   - name: parentAccessToken
     value: ""
     description: Parent access token for this run; keep it out of committed files.
+  - name: deviceAccessToken
+    value: ""
+    description: Device access token for this run; keep it out of committed files.
   - name: identityProviderUrl
     value: https://dev-identity.invalid
     description: Placeholder until E02-F05-S07 decides where the dev identity provider runs.

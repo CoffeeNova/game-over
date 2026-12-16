@@ -6,6 +6,9 @@ variables:
   - name: parentAccessToken
     value: ""
     description: Parent access token for this run; keep it out of committed files.
+  - name: deviceAccessToken
+    value: ""
+    description: Device access token for this run; keep it out of committed files.
   - name: identityProviderUrl
     value: http://localhost:8080
     description: Zitadel of the dev compose stack.

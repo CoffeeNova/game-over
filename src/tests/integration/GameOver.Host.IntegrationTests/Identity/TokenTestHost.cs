@@ -59,9 +59,9 @@ internal abstract class TokenTestHost : IAsyncDisposable
         return new TestParent(parent.ShouldNotBeNull().ParentId, token);
     }
 
-    public async Task<TestDevice> CreateDevice(Guid familyId)
+    public async Task<TestDevice> CreateDevice(Guid familyId, Guid? existingId = null)
     {
-        var deviceId = Guid.NewGuid();
+        var deviceId = existingId ?? Guid.NewGuid();
         await Pair(deviceId, familyId);
         var token = Issuer.IssueDevice(FakeMachineIdentityProvider.Subject(deviceId), familyId);
         return new TestDevice(deviceId, token);

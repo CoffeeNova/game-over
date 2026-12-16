@@ -1,0 +1,19 @@
+info:
+  name: Get current device
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/devices/me"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Reads the device associated with the caller's device token. Supply `deviceAccessToken` for this run without committing it.
+
+  - 200: device registry record.
+  - 401: missing or invalid device access token.
+  - 404: the device record is missing.

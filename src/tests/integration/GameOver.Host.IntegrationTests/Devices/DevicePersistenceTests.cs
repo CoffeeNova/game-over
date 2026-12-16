@@ -1,8 +1,11 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Application;
+using GameOver.Devices.Application.Devices.Models;
+using GameOver.Devices.Application.Devices.ReportClient;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
+using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Host.IntegrationTests.Devices;
@@ -71,6 +74,32 @@ public sealed class DevicePersistenceTests
         stored.ShouldBeNull();
     }
 
+    [TestCase("2.0")]
+    [TestCase("1.2.3")]
+    public async Task SaveChanges_PreservesLastReportedVersionPair_WhenReportsReadBeforeEitherSave(string secondClient)
+    {
+        // Arrange
+        var familyId = Guid.NewGuid();
+        var device = CreateDevice(familyId, DateTimeOffset.UnixEpoch);
+        await Save(device, familyId);
+        await using var firstScope = CreateScope(familyId, new DeviceCaller(device.Id));
+        await using var secondScope = CreateScope(familyId, new DeviceCaller(device.Id));
+        var first = new ReportClientCommand("Windows 10", "1.2.3");
+        var second = new ReportClientCommand("Windows 11", secondClient);
+
+        // Act
+        await Report(firstScope, first);
+        await Report(secondScope, second);
+        await Save(firstScope);
+        await Save(secondScope);
+
+        // Assert
+        await using var readScope = CreateScope(familyId, new DeviceCaller(device.Id));
+        var stored = await Load(readScope, device.Id);
+        stored.OsVersion.ShouldBe(second.OsVersion);
+        stored.ClientVersion.ShouldBe(second.ClientVersion);
+    }
+
     private static Device CreateDevice(Guid familyId, DateTimeOffset createdAt) =>
         Device
             .Create(familyId, "Laptop", DevicePlatform.Windows, "Windows 11", "1.2.3", createdAt)
@@ -80,17 +109,39 @@ public sealed class DevicePersistenceTests
     {
         await using var scope = CreateScope(familyId);
         scope.ServiceProvider.GetRequiredService<IRepository<Device>>().Add(device);
+        await Save(scope);
+    }
+
+    private static async Task Save(AsyncServiceScope scope)
+    {
         await scope
             .ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key)
             .SaveChanges(CancellationToken);
     }
 
-    private AsyncServiceScope CreateScope(Guid familyId)
+    private static async Task<Device> Load(AsyncServiceScope scope, Guid deviceId)
+    {
+        var device = await scope
+            .ServiceProvider.GetRequiredService<IRepository<Device>>()
+            .GetById(deviceId, CancellationToken);
+        return device.ShouldNotBeNull();
+    }
+
+    private static async Task Report(AsyncServiceScope scope, ReportClientCommand command)
+    {
+        var handler = scope.ServiceProvider.GetRequiredService<
+            ICommandHandler<ReportClientCommand, ReportClientResult>
+        >();
+        var result = await handler.Handle(command, CancellationToken);
+        result.Value.ShouldBeOfType<DeviceModel>();
+    }
+
+    private AsyncServiceScope CreateScope(Guid familyId, Caller? caller = null)
     {
         var scope = Factory.ShouldNotBeNull().Services.CreateAsyncScope();
         scope
             .ServiceProvider.GetRequiredService<ICallerContextWriter>()
-            .Initialize(new ParentCaller(Guid.NewGuid()), [familyId]);
+            .Initialize(caller ?? new ParentCaller(Guid.NewGuid()), [familyId]);
         return scope;
     }
 }
