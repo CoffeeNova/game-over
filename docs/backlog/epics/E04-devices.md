@@ -15,7 +15,7 @@ Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0024]
 ## Stories
 
 ### E04-F01-S01 Device registry and pairing codes
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S03
+Milestone: M1 | Status: In progress | Depends on: E02-F05-S03
 
 Pairing is shaped like the device authorization grant ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)), but the API issues the codes and the identity provider issues the tokens ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
@@ -24,6 +24,8 @@ Acceptance criteria:
 - Polling returns pending, expired, or, after confirmation, the device's identity at the provider (subject, token endpoint, and the scopes to request, from configuration). The response never contains a secret.
 - Confirming a code (E04-F01-S02) creates a Device in the Devices module (family, name given by the parent, platform `Windows`, created at) and its machine identity (E02-F05-S03); a code works once.
 - The device can read its own record (`GET /api/v1/devices/me`) and report OS and client version; it cannot read other devices (test).
+
+Notes: PR 1 delivered the device registry and device endpoints; pairing remains to be completed.
 
 ### E04-F01-S02 Confirm pairing endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01

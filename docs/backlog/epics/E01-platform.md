@@ -18,6 +18,8 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 
 Notes on E01-F05 (from E02-F01-S02, [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)): the `migrate` and `cleanup` jobs run the API image and validate all start-validated options, so each needs the API's settings without defaults too: `IdentityProvider__Authority`, `IdentityProvider__Audience`, `IdentityProvider__ParentClientId`, `Notifications__Smtp__Host`, `Notifications__Smtp__SenderAddress` (and the SMTP password from Key Vault). Set `Notifications__Smtp__Port` and `Notifications__Smtp__Security` explicitly in production: the defaults are the Mailpit port 1025 with StartTls. `cleanup` has no job since the built-in registration was removed (2026-12-11); choose its database role with its first job, and test a non-zero exit when the job cannot reach the database.
 
+Notes on E01-F05 (from E04-F01-S01): configure `Proxy:TrustedNetworks` for `api`, preferring the Container Apps infrastructure range. Verify on `dev` that the limiter sees the client IP and ignores a client-sent `X-Forwarded-For`.
+
 ## Stories
 
 ### E01-F01-S01 Repository basics

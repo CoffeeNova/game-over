@@ -184,7 +184,7 @@ erDiagram
 | FamilyMember | family, parent, role (Owner, Admin) | Several admins allowed. Owner can delete the family |
 | Invitation | family, email, token hash, expiry, status | Single use |
 | ChildProfile | family, display name, avatar | No birth date, no surname (data minimization) |
-| Device | family, name, platform, OS and client version, last seen, credential id | |
+| Device | family, name, platform, OS and client version, creation time | Provider subject stays in Identity; last seen is planned for E04-F03 |
 | DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable) | Unmapped accounts (parents) are not controlled |
 | Policy | child, version, limit mode, rules (JSONB) | Limit mode: `SharedAcrossDevices` (default) or `PerDevice`. Rules: daily limit per weekday, allowed time windows per weekday |
 | TimeGrant | child, date, minutes, granted by | Extra time for one day |
