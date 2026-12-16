@@ -40,6 +40,7 @@ if (args is [CleanupCommand.Name, ..])
     return 0;
 }
 
+app.UseTrustedProxies();
 app.UseExceptionHandler();
 app.UseIdentityPages();
 app.UseAuthentication();

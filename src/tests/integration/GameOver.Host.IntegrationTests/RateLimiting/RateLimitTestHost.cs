@@ -33,6 +33,7 @@ internal sealed class RateLimitTestHost : IDisposable
 
     private static void Configure(IServiceCollection services)
     {
+        services.AddFakeLogging();
         services.AddRateLimiter(options =>
             options.AddPolicy(
                 Policy,
