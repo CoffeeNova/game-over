@@ -11,5 +11,9 @@ internal sealed class DevicesDbContext : ModuleDbContext
     public DevicesDbContext(DbContextOptions<DevicesDbContext> options, ICallerContext callerContext)
         : base(options, callerContext) { }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.HasDefaultSchema(Schema);
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new DeviceConfiguration());
+    }
 }
