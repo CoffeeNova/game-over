@@ -45,6 +45,7 @@ app.UseIdentityPages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseFamilyScope();
+app.UseRateLimiter();
 app.MapStaticAssets();
 app.MapGameOverEndpoints();
 await app.RunAsync();

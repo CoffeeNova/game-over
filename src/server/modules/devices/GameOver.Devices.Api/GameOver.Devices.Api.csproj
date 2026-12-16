@@ -3,6 +3,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Devices.UnitTests" />
+    <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GameOver.Devices.Application\GameOver.Devices.Application.csproj" />
     <ProjectReference Include="..\GameOver.Devices.Infrastructure\GameOver.Devices.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Api\GameOver.BuildingBlocks.Api.csproj" />

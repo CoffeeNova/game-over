@@ -1,3 +1,4 @@
+using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application.Bootstrap;
 using GameOver.Devices.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Routing;
@@ -12,7 +13,8 @@ public static class DevicesModuleBootstrap
 {
     extension(IServiceCollection services)
     {
-        public IServiceCollection AddDevicesModule() => services.AddDevicesApplication().AddDevicesInfrastructure();
+        public IServiceCollection AddDevicesModule() =>
+            services.AddDevicesApplication().AddDevicesInfrastructure().AddDeviceRateLimits();
     }
 
     extension(IEndpointRouteBuilder endpoints)
