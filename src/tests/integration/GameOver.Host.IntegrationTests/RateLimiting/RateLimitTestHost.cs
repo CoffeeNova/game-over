@@ -35,18 +35,16 @@ internal sealed class RateLimitTestHost : IDisposable
     {
         services.AddFakeLogging();
         services.AddRateLimiter(options =>
-            options.AddPolicy(
-                Policy,
-                context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        ClientNetwork.Of(context.Connection.RemoteIpAddress),
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 3,
-                            Window = TimeSpan.FromMinutes(1),
-                            QueueLimit = 0,
-                        }
-                    )
+            options.AddPolicy(Policy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ClientNetwork.Of(context.Connection.RemoteIpAddress),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 3,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                    }
+                )
             )
         );
         services.AddSingleton<IStartupFilter, RemoteAddressStartupFilter>();
