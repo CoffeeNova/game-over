@@ -11,11 +11,13 @@ public sealed class TrustedProxyTests
 {
     private const string ForwardedFor = "X-Forwarded-For";
 
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
+
     [Test]
     public async Task GetLimited_CountsOwnAddress_WhenNoNetworkIsTrusted()
     {
         // Arrange
-        using var host = new RateLimitTestHost();
+        await using var host = new RateLimitTestHost();
         for (var i = 1; i <= 3; i++)
         {
             using var accepted = await Send(host, "127.0.0.1", [$"198.51.100.{i}"]);
@@ -33,7 +35,7 @@ public sealed class TrustedProxyTests
     public async Task GetLimited_CountsOwnAddress_WhenLoopbackIsNotTrusted()
     {
         // Arrange
-        using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
+        await using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
         await FillQuota(host, "127.0.0.1", ["198.51.100.1"]);
 
         // Act
@@ -47,7 +49,7 @@ public sealed class TrustedProxyTests
     public async Task GetLimited_UsesRightMostForwardedAddress_WhenProxyIsTrusted()
     {
         // Arrange
-        using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
+        await using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
         await FillQuota(host, "10.0.0.5", ["198.51.100.1, 203.0.113.9"]);
 
         // Act
@@ -61,7 +63,7 @@ public sealed class TrustedProxyTests
     public async Task GetLimited_UsesRightMostForwardedAddress_WhenSeveralHeadersArrive()
     {
         // Arrange
-        using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
+        await using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
         await FillQuota(host, "10.0.0.5", ["198.51.100.1", "203.0.113.9"]);
 
         // Act
@@ -75,7 +77,7 @@ public sealed class TrustedProxyTests
     public async Task GetLimited_ParsesIpv6ForwardedAddressWithPort_WhenProxyIsTrusted()
     {
         // Arrange
-        using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
+        await using var host = new RateLimitTestHost(Trust("10.0.0.0/8"));
         await FillQuota(host, "10.0.0.5", ["[2001:db8::1]:443"]);
 
         // Act
@@ -87,10 +89,10 @@ public sealed class TrustedProxyTests
 
     [TestCase("0.0.0.0/0")]
     [TestCase("::/0")]
-    public void Host_LogsWarning_WhenAllNetworksAreTrusted(string network)
+    public async Task UseTrustedProxies_LogsWarning_WhenAllNetworksAreTrusted(string network)
     {
         // Arrange
-        using var host = new RateLimitTestHost(TrustWithProviderDebug(network));
+        await using var host = new RateLimitTestHost(TrustWithProviderDebug(network));
 
         // Act
         var records = host.Factory.Services.GetRequiredService<FakeLogCollector>().GetSnapshot();
@@ -110,7 +112,7 @@ public sealed class TrustedProxyTests
     )
     {
         // Arrange
-        using var host = new RateLimitTestHost(TrustWithProviderDebug("10.0.0.0/8"));
+        await using var host = new RateLimitTestHost(TrustWithProviderDebug("10.0.0.0/8"));
 
         // Act
         using var response = await Send(host, remote, [forwarded]);
@@ -124,15 +126,15 @@ public sealed class TrustedProxyTests
     }
 
     [Test]
-    public void Host_FailsStart_WhenTrustedNetworkIsInvalid()
+    public async Task UseTrustedProxies_Throws_WhenTrustedNetworkIsInvalid()
     {
         // Arrange
         var settings = Trust("10.0.0.0/33");
 
         // Act and Assert
-        Should.Throw<OptionsValidationException>(() =>
+        await Should.ThrowAsync<OptionsValidationException>(async () =>
         {
-            using var host = new RateLimitTestHost(settings);
+            await using var host = new RateLimitTestHost(settings);
         });
     }
 
@@ -161,6 +163,6 @@ public sealed class TrustedProxyTests
         using var request = new HttpRequestMessage(HttpMethod.Get, RateLimitTestHost.Path);
         request.Headers.Add(RateLimitTestHost.RemoteAddressHeader, remote);
         request.Headers.TryAddWithoutValidation(ForwardedFor, forwarded);
-        return await host.Client.SendAsync(request);
+        return await host.Client.SendAsync(request, CancellationToken);
     }
 }

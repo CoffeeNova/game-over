@@ -24,7 +24,7 @@ public sealed class GetCurrentDeviceHandler : IQueryHandler<GetCurrentDeviceQuer
     )
     {
         ArgumentNullException.ThrowIfNull(query);
-        var device = await _devices.FirstOrDefault(new DeviceById(_caller.RequiredDeviceId), cancellationToken);
+        var device = await _devices.GetById(_caller.RequiredDeviceId, cancellationToken);
         return device is null ? new NotFoundError() : DeviceMapper.ToModel(device);
     }
 }

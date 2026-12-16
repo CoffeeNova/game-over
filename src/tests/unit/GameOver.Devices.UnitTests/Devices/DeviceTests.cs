@@ -11,10 +11,9 @@ public sealed class DeviceTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        var now = new DateTimeOffset(2026, 12, 15, 12, 30, 0, TimeSpan.Zero);
 
         // Act
-        var result = Device.Create(familyId, "  Misha's PC  ", DevicePlatform.Windows, "Windows 11", "1.0", now);
+        var result = Device.Create(familyId, "  Misha's PC  ", DevicePlatform.Windows, "Windows 11", "1.0");
 
         // Assert
         var device = result.Value.ShouldBeOfType<Device>();
@@ -24,7 +23,6 @@ public sealed class DeviceTests
         device.Platform.ShouldBe(DevicePlatform.Windows);
         device.OsVersion.ShouldBe("Windows 11");
         device.ClientVersion.ShouldBe("1.0");
-        device.CreatedAt.ShouldBe(now);
     }
 
     [TestCase("")]
@@ -101,14 +99,7 @@ public sealed class DeviceTests
     public void Create_ReturnsValidationError_WhenClientTextIsInvalid(string osVersion, string clientVersion)
     {
         // Act
-        var result = Device.Create(
-            Guid.NewGuid(),
-            "PC",
-            DevicePlatform.Windows,
-            osVersion,
-            clientVersion,
-            DateTimeOffset.UtcNow
-        );
+        var result = Device.Create(Guid.NewGuid(), "PC", DevicePlatform.Windows, osVersion, clientVersion);
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
@@ -146,5 +137,5 @@ public sealed class DeviceTests
     }
 
     private static DeviceCreateResult Create(string name) =>
-        Device.Create(Guid.NewGuid(), name, DevicePlatform.Windows, "Windows", "1.0", DateTimeOffset.UtcNow);
+        Device.Create(Guid.NewGuid(), name, DevicePlatform.Windows, "Windows", "1.0");
 }

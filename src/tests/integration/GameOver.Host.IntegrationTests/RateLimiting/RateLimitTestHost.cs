@@ -1,7 +1,6 @@
 using System.Net;
 using System.Threading.RateLimiting;
-using GameOver.Devices.Api.RateLimiting;
-using GameOver.Families.Api.Bootstrap;
+using GameOver.BuildingBlocks.Api.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.Host.IntegrationTests.RateLimiting;
 
-internal sealed class RateLimitTestHost : IDisposable
+internal sealed class RateLimitTestHost : IAsyncDisposable
 {
     public const string Path = "/test/limited";
     public const string RemoteAddressHeader = "X-Test-Remote-Ip";
@@ -25,10 +24,10 @@ internal sealed class RateLimitTestHost : IDisposable
 
     public HttpClient Client { get; }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         Client.Dispose();
-        Factory.Dispose();
+        await Factory.DisposeAsync();
     }
 
     private static void Configure(IServiceCollection services)
@@ -48,7 +47,11 @@ internal sealed class RateLimitTestHost : IDisposable
             )
         );
         services.AddSingleton<IStartupFilter, RemoteAddressStartupFilter>();
-        services.AddSingleton<IStartupFilter, LimitedProbeStartupFilter>();
+        services.AddSingleton<IStartupFilter>(
+            new ProbeStartupFilter(endpoints =>
+                endpoints.MapGet(Path, () => TypedResults.Ok()).AllowAnonymous().RequireRateLimiting(Policy)
+            )
+        );
     }
 
     private sealed class RemoteAddressStartupFilter : IStartupFilter
@@ -65,22 +68,6 @@ internal sealed class RateLimitTestHost : IDisposable
                     }
                 );
                 next(app);
-            };
-    }
-
-    private sealed class LimitedProbeStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                next(app);
-                app.UseRouting();
-                app.UseAuthorization();
-                app.UseFamilyScope();
-                app.UseRateLimiter();
-                app.UseEndpoints(endpoints =>
-                    endpoints.MapGet(Path, () => TypedResults.Ok()).AllowAnonymous().RequireRateLimiting(Policy)
-                );
             };
     }
 }

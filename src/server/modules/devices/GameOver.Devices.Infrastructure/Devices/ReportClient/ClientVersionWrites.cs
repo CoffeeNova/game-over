@@ -4,16 +4,16 @@ using GameOver.Devices.Infrastructure.Data;
 
 namespace GameOver.Devices.Infrastructure.Devices.ReportClient;
 
-internal sealed class ClientReportPersistence : IClientReportPersistence
+internal sealed class ClientVersionWrites : IClientVersionWrites
 {
     private readonly DevicesDbContext _context;
 
-    public ClientReportPersistence(DevicesDbContext context)
+    public ClientVersionWrites(DevicesDbContext context)
     {
         _context = context;
     }
 
-    public void MarkReported(Device device)
+    public void MarkPairWritten(Device device)
     {
         ArgumentNullException.ThrowIfNull(device);
         var entry = _context.Entry(device);

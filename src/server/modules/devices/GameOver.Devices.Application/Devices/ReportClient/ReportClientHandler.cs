@@ -12,32 +12,32 @@ public sealed class ReportClientHandler : ICommandHandler<ReportClientCommand, R
 {
     private readonly IRepository<Device> _devices;
     private readonly ICallerContext _caller;
-    private readonly IClientReportPersistence _reports;
+    private readonly IClientVersionWrites _versionWrites;
     private readonly ILogger<ReportClientHandler> _logger;
 
     public ReportClientHandler(
         IRepository<Device> devices,
         ICallerContext caller,
-        IClientReportPersistence reports,
+        IClientVersionWrites versionWrites,
         ILogger<ReportClientHandler> logger
     )
     {
         _devices = devices;
         _caller = caller;
-        _reports = reports;
+        _versionWrites = versionWrites;
         _logger = logger;
     }
 
     public async ValueTask<ReportClientResult> Handle(ReportClientCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var device = await _devices.FirstOrDefault(new DeviceById(_caller.RequiredDeviceId), cancellationToken);
+        var device = await _devices.GetById(_caller.RequiredDeviceId, cancellationToken);
         if (device is null)
             return new NotFoundError();
         if (device.ReportClient(command.OsVersion, command.ClientVersion) is { } invalid)
             return invalid;
 
-        _reports.MarkReported(device);
+        _versionWrites.MarkPairWritten(device);
         _logger.LogInformation("Updated client versions for device {DeviceId}.", device.Id);
         return DeviceMapper.ToModel(device);
     }

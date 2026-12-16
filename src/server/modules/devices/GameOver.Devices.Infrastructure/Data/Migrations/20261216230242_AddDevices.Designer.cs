@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GameOver.Devices.Infrastructure.Data.Migrations;
 
 [DbContext(typeof(DevicesDbContext))]
-[Migration("20261216144706_AddDevices")]
-partial class _20261216144706_AddDevices
+[Migration("20261216230242_AddDevices")]
+partial class _20261216230242_AddDevices
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -63,6 +63,10 @@ partial class _20261216144706_AddDevices
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("platform");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
 
                 b.HasKey("Id")
                     .HasName("pk_devices");

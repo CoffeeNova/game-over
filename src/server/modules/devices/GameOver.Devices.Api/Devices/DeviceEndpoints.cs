@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application;
@@ -61,9 +62,7 @@ internal static class DeviceEndpoints
         return result switch
         {
             DeviceModel => TypedResults.NoContent(),
-            ValidationError error => TypedResults.ValidationProblem(
-                new Dictionary<string, string[]> { [string.Empty] = [.. error.Errors] }
-            ),
+            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

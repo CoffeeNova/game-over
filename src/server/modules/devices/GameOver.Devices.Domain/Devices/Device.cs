@@ -3,7 +3,7 @@ using GameOver.BuildingBlocks.Domain;
 
 namespace GameOver.Devices.Domain.Devices;
 
-public sealed class Device : AggregateRoot, IFamilyOwned
+public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
 {
     public const int NameMaxLength = 60;
 
@@ -19,15 +19,18 @@ public sealed class Device : AggregateRoot, IFamilyOwned
 
     public string ClientVersion { get; private set; } = string.Empty;
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Local : written by AuditInterceptor through EF Core
     public DateTimeOffset CreatedAt { get; private set; }
+
+    // ReSharper disable once UnusedAutoPropertyAccessor.Local : written by AuditInterceptor through EF Core
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     public static DeviceCreateResult Create(
         Guid familyId,
         string name,
         DevicePlatform platform,
         string osVersion,
-        string clientVersion,
-        DateTimeOffset now
+        string clientVersion
     )
     {
         if (!DeviceName.IsValid(name))
@@ -42,7 +45,6 @@ public sealed class Device : AggregateRoot, IFamilyOwned
             Platform = platform,
             OsVersion = osVersion,
             ClientVersion = clientVersion,
-            CreatedAt = now,
         };
     }
 

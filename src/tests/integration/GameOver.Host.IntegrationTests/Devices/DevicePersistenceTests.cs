@@ -35,11 +35,10 @@ public sealed class DevicePersistenceTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        var createdAt = new DateTimeOffset(2026, 12, 15, 0, 0, 0, TimeSpan.Zero);
-        var device = CreateDevice(familyId, createdAt);
+        var device = RegisteredDevices.Create(familyId);
 
         // Act
-        await Save(device, familyId);
+        await Save(device);
 
         // Assert
         await using var scope = CreateScope(familyId);
@@ -53,7 +52,8 @@ public sealed class DevicePersistenceTests
         stored.Platform.ShouldBe(DevicePlatform.Windows);
         stored.OsVersion.ShouldBe("Windows 11");
         stored.ClientVersion.ShouldBe("1.2.3");
-        stored.CreatedAt.ShouldBe(createdAt);
+        stored.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        stored.UpdatedAt.ShouldBe(stored.CreatedAt);
     }
 
     [Test]
@@ -61,8 +61,8 @@ public sealed class DevicePersistenceTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        var device = CreateDevice(familyId, DateTimeOffset.UnixEpoch);
-        await Save(device, familyId);
+        var device = RegisteredDevices.Create(familyId);
+        await Save(device);
         await using var scope = CreateScope(Guid.NewGuid());
 
         // Act
@@ -80,8 +80,8 @@ public sealed class DevicePersistenceTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        var device = CreateDevice(familyId, DateTimeOffset.UnixEpoch);
-        await Save(device, familyId);
+        var device = RegisteredDevices.Create(familyId);
+        await Save(device);
         await using var firstScope = CreateScope(familyId, new DeviceCaller(device.Id));
         await using var secondScope = CreateScope(familyId, new DeviceCaller(device.Id));
         var first = new ReportClientCommand("Windows 10", "1.2.3");
@@ -100,17 +100,7 @@ public sealed class DevicePersistenceTests
         stored.ClientVersion.ShouldBe(second.ClientVersion);
     }
 
-    private static Device CreateDevice(Guid familyId, DateTimeOffset createdAt) =>
-        Device
-            .Create(familyId, "Laptop", DevicePlatform.Windows, "Windows 11", "1.2.3", createdAt)
-            .Value.ShouldBeOfType<Device>();
-
-    private async Task Save(Device device, Guid familyId)
-    {
-        await using var scope = CreateScope(familyId);
-        scope.ServiceProvider.GetRequiredService<IRepository<Device>>().Add(device);
-        await Save(scope);
-    }
+    private Task Save(Device device) => RegisteredDevices.Save(Factory.ShouldNotBeNull().Services, device);
 
     private static async Task Save(AsyncServiceScope scope)
     {

@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Api.RateLimiting;
 using GameOver.BuildingBlocks.Application.Behaviors;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Devices.Api.Bootstrap;
@@ -91,6 +92,7 @@ internal static class HostBootstrap
             });
 
             services.AddBuildingBlocksInfrastructure();
+            services.AddRateLimitRejection();
             services
                 .AddIdentityModule()
                 .AddFamiliesModule()
@@ -129,22 +131,11 @@ internal static class HostBootstrap
             if (networks.Count == 0)
                 return app;
 
-            var options = new ForwardedHeadersOptions
-            {
-                ForwardedHeaders = ForwardedHeaders.XForwardedFor,
-                ForwardLimit = 1,
-            };
-            options.KnownProxies.Clear();
-            options.KnownIPNetworks.Clear();
-            foreach (var value in networks)
-            {
-                var network = System.Net.IPNetwork.Parse(value);
-                options.KnownIPNetworks.Add(network);
-                if (network.PrefixLength == 0)
-                    app.Logger.LogWarning("A trusted proxy network accepts every address in its IP family.");
-            }
+            var parsed = networks.Select(System.Net.IPNetwork.Parse).ToList();
+            foreach (var network in parsed)
+                WarnIfAllAddressesTrusted(app.Logger, network);
 
-            app.UseForwardedHeaders(options);
+            app.UseForwardedHeaders(CreateForwardedHeadersOptions(parsed));
             return app;
         }
 
@@ -162,5 +153,26 @@ internal static class HostBootstrap
             app.MapRealtimeEndpoints();
             return app;
         }
+    }
+
+    private static void WarnIfAllAddressesTrusted(ILogger logger, System.Net.IPNetwork network)
+    {
+        if (network.PrefixLength == 0)
+            logger.LogWarning("A trusted proxy network accepts every address in its IP family.");
+    }
+
+    private static ForwardedHeadersOptions CreateForwardedHeadersOptions(IReadOnlyList<System.Net.IPNetwork> networks)
+    {
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor,
+            ForwardLimit = 1,
+        };
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var network in networks)
+            options.KnownIPNetworks.Add(network);
+
+        return options;
     }
 }

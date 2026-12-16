@@ -3,13 +3,13 @@ using System.Reflection;
 using GameOver.Devices.Domain;
 using GameOver.Shared.Contracts.Devices;
 
-namespace GameOver.Host.IntegrationTests.Devices;
+namespace GameOver.Devices.UnitTests.Devices;
 
 [TestFixture]
-public sealed class CurrentDeviceValidationParityTests
+public sealed class ReportClientRequestParityTests
 {
     [Test]
-    public void ReportClientRequest_MatchesDomainConstants_WhenValidationAttributesAreRead()
+    public void GetCustomAttribute_MatchesClientTextConstants_WhenRequestPropertiesAreRead()
     {
         // Arrange
         var os = typeof(ReportClientRequest).GetProperty(nameof(ReportClientRequest.OsVersion)).ShouldNotBeNull();
@@ -30,7 +30,7 @@ public sealed class CurrentDeviceValidationParityTests
     }
 
     [Test]
-    public void ReportClientRequest_MatchesDomainValidation_WhenClientTextVaries()
+    public void TryValidateObject_MatchesClientText_WhenClientTextVaries()
     {
         // Arrange
         string?[] values =

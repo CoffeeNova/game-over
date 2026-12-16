@@ -18,7 +18,7 @@ public static class DevicesInfrastructureBootstrap
         {
             services.AddModuleDbContext<DevicesDbContext>(DevicesDbContext.Schema, DevicesModule.Key);
             services.AddScoped<IRepository<Device>, EfRepository<Device, DevicesDbContext>>();
-            services.AddScoped<IClientReportPersistence, ClientReportPersistence>();
+            services.AddScoped<IClientVersionWrites, ClientVersionWrites>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
         }
     }

@@ -22,6 +22,7 @@ internal sealed class ProbeStartupFilter : IStartupFilter
             app.UseRouting();
             app.UseAuthorization();
             app.UseFamilyScope();
+            app.UseRateLimiter();
             app.UseEndpoints(_map);
         };
 }

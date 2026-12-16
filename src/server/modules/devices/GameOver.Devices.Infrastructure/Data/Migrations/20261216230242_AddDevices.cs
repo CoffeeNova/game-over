@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GameOver.Devices.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261216144706_AddDevices : Migration
+public partial class _20261216230242_AddDevices : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -25,6 +25,7 @@ public partial class _20261216144706_AddDevices : Migration
                 os_version = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                 client_version = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
             },
             constraints: table =>
             {

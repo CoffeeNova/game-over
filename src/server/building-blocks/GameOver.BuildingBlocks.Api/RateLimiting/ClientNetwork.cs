@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace GameOver.Devices.Api.RateLimiting;
+namespace GameOver.BuildingBlocks.Api.RateLimiting;
 
-internal static class ClientNetwork
+public static class ClientNetwork
 {
     public static string Of(IPAddress? address)
     {

@@ -1,7 +1,7 @@
 using System.Net;
-using GameOver.Devices.Api.RateLimiting;
+using GameOver.BuildingBlocks.Api.RateLimiting;
 
-namespace GameOver.Devices.UnitTests.RateLimiting;
+namespace GameOver.BuildingBlocks.UnitTests.RateLimiting;
 
 [TestFixture]
 public sealed class ClientNetworkTests

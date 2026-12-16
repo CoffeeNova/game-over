@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="..\..\..\server\modules\devices\GameOver.Devices.Api\GameOver.Devices.Api.csproj" />
     <ProjectReference Include="..\..\..\server\modules\devices\GameOver.Devices.Domain\GameOver.Devices.Domain.csproj" />
     <ProjectReference Include="..\..\..\server\modules\devices\GameOver.Devices.Application\GameOver.Devices.Application.csproj" />
   </ItemGroup>

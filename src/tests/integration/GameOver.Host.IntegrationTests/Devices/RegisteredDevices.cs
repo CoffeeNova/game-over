@@ -11,17 +11,18 @@ internal static class RegisteredDevices
 {
     public static async Task<(Guid DeviceId, Guid FamilyId, string Token)> Register(TokenTestHost host, Guid familyId)
     {
-        var device = Device
-            .Create(familyId, "Laptop", DevicePlatform.Windows, "Windows 11", "1.2.3", TimeProvider.System.GetUtcNow())
-            .Value.ShouldBeOfType<Device>();
-        await Save(host, device);
+        var device = Create(familyId);
+        await Save(host.Factory.Services, device);
         var identity = await host.CreateDevice(familyId, device.Id);
         return (device.Id, familyId, identity.Token);
     }
 
-    private static async Task Save(TokenTestHost host, Device device)
+    public static Device Create(Guid familyId) =>
+        Device.Create(familyId, "Laptop", DevicePlatform.Windows, "Windows 11", "1.2.3").Value.ShouldBeOfType<Device>();
+
+    public static async Task Save(IServiceProvider services, Device device)
     {
-        await using var scope = host.Factory.Services.CreateAsyncScope();
+        await using var scope = services.CreateAsyncScope();
         scope
             .ServiceProvider.GetRequiredService<ICallerContextWriter>()
             .Initialize(new ParentCaller(Guid.NewGuid()), [device.FamilyId]);
