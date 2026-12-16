@@ -103,7 +103,7 @@ Runs of the three tests against the dev compose are recorded in the story notes 
 
 - New dependency `Microsoft.Playwright`: approved (decision 1). License verified during implementation.
 - New kind of child data: none. Hosting cost: none (local only). No new ADR; ADR-0011 and ADR-0024 get small updates.
-- Open: nothing for this story.
+- Open: nothing for this story. Developer questions go to `docs/superpowers/notes/e02-f02-s01-questions.md`.
 
 ## Left to the builder
 
