@@ -5,6 +5,7 @@
 - Hierarchy: Epic (`E01`) > Feature (`E01-F01`) > Story (`E01-F01-S01`). Files live in `docs/backlog/`.
 - Release tags on features: `MVP`, `Post-MVP`. Priority inside MVP: `Must`, `Should`, `Could`.
 - Pick a story whose dependencies are done. If a story is unclear or conflicts with the architecture, stop and ask the owner instead of guessing.
+- Story flow, one session each: `next-story`, `start-story` (design, no code), `implement-story`, `review-loop`. Skills are in `.agents/skills/`; the two sessions talk through the branch `comm/<story-id>` with `.agents/scripts/story-comm.sh` and wait for each other without the owner; the owner is asked only for decisions, never to carry text.
 
 ## Before coding
 
@@ -34,6 +35,6 @@
 
 - Create a branch with `git switch -c <name> --no-track origin/main`. "Branch from main" means the start point, never tracking `origin/main`.
 - A local branch's upstream is always the remote branch with the same name. First push: `git push -u origin <name>`. If a branch tracks a differently named branch, run `git branch --unset-upstream` before any push.
-- Never push to `main` directly; changes reach `main` through pull requests.
+- Never push to `main` directly; changes reach `main` through pull requests. The story skills push only the story branch (`start-story`, once) and the channel branch `comm/<story-id>` (`story-comm.sh`).
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 - Message format: Conventional Commits subject in imperative mood, optional body of past-tense bullets. No test counts or "tests pass" statements.
