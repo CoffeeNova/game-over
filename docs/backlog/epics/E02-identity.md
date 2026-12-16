@@ -256,6 +256,7 @@ Notes:
 - Not verified: that `UpdateUser` in the Zitadel User API accepts a new `username` for an existing user. Check on the dev compose before the design.
 - Not verified: whether Zitadel lets the user change the username in its own settings.
 - The login is visible to family members as the copy from E02-F01-S08, so a login shown in the panel is never the email.
+- A login received before the parent's first choice is not trusted: a stranger who registered the email first may have chosen it. E02-F02-S03 records this residual risk.
 
 ### E02-F05-S03 Device machine identities
 Milestone: M1 | Status: Done | Depends on: E02-F05-S06
@@ -295,10 +296,27 @@ Notes: no refresh token exists on the PC; it renews by signing a new assertion (
 - Security review of 2026-12-13 (M1, M2, L1 to L6): separation through caller identities (`GameOver.Parent`, `GameOver.Device`) checked by an ordinal requirement on every policy, so combining policies cannot let one token kind through as the other; positive token shape in the adapter instead of deny rules; case-insensitive internal claim names; no default scheme (consequences recorded); identical 401 responses for registry refusals; logs without token values; version-pinned fixtures and a scenario for the metadata shape. Residual risks are recorded in security and privacy section 4.
 - Implementation facts: the default `AuthenticationType` of a validated token identity is `AuthenticationTypes.Federation` (confirmed by a unit test). The endpoint authorization test allowlists the development-only `Fallback {**path:file}` static asset endpoint narrowly (route pattern, display name, GET and HEAD only, no authorization data); source: [StaticAssetDevelopmentRuntimeHandler](https://github.com/dotnet/aspnetcore/blob/main/src/StaticAssets/src/Development/StaticAssetDevelopmentRuntimeHandler.cs). No endpoint was added, so the OpenAPI document and the Bruno collection are unchanged.
 
-### E02-F02-S01 Sign-in protection checks
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
+### E02-F02-S01 Identity provider e2e test infrastructure
+Milestone: M1 | Status: Done | Depends on: E02-F05-S02, E02-F05-S06
 
-Sign-in and sign-out pages are the parent identity provider's ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). This story proves the protection the product needs, as automated server e2e scenarios against the dev compose.
+Reusable browser and HTTP tests exercise the parent identity provider's pages and endpoints against the dev compose ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
+
+Acceptance criteria:
+- Scenario tests report inconclusive with a clear message when required settings or services are unavailable, without downloading Chromium.
+- Registration requires the emailed code before an authorization code is returned; the exchanged code yields an access token (`SRV-IDP-01`).
+- A second password attempt within 10 seconds from one IP gets 429, and sign-in continues after the wait (`SRV-IDP-02`).
+- Login V1 is closed with 403 (`SRV-IDP-03`).
+- `SRV-SIG-01` to `06` are in the scenario catalog for E02-F02-S03.
+
+Notes:
+- Owner decisions of 2026-12-16: Playwright drives the real Login V2 pages; HTTP-only tests would bypass those pages and their email verification switch, while manual-only tests would not automate the story. Playwright for .NET 1.66.0 is MIT; its driver is Apache-2.0.
+- The scope was split so this story delivers the infrastructure and `SRV-IDP-01` to `03`, while E02-F02-S03 covers the original sign-in protection checks.
+- On 2026-12-16, the suite passed against Zitadel v4.22.0 in 1 minute 23 seconds. With the provider proxy and Mailpit stopped, helper tests passed and all three scenarios were inconclusive without downloading Chromium. Two separate runs encountered a three-second service probe timeout even though a separate HTTP check succeeded; the cause was not established.
+
+### E02-F02-S03 Sign-in protection scenarios
+Milestone: M1 | Status: Todo | Depends on: E02-F02-S01
+
+Sign-in and sign-out pages are the parent identity provider's ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). The scenarios use the identity provider e2e infrastructure against the dev compose.
 
 Acceptance criteria:
 - A wrong password and an unknown email get the same response. Registration with an email that already exists does not reveal the account, or the difference is recorded as a residual risk for the owner.
@@ -307,7 +325,14 @@ Acceptance criteria:
 - Pre-hijacking ([Sudhodanan and Paverd](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)): the case "a stranger registers the parent's email first" is run, and what the real owner sees and whether the stranger's password survives the owner's password reset is recorded; gaps go to the owner as residual risks in [security-and-privacy](../../architecture/security-and-privacy.md) section 4.
 - Sign-out ends the provider session, so the next sign-in asks for the password again (with E09-F11-S01).
 
-Notes: throttling per client beyond per IP and an edge protection stay owner ideas (notes above).
+Notes:
+- Throttling per client beyond per IP and an edge protection stay owner ideas (notes above).
+- At the provider level, first confirm a second authorization reuses the session without a password, then follow the end-session endpoint with `id_token_hint` and confirm the next authorization asks for a password. Sign-out through `/bff/logout` is E09-F11-S01.
+- Extend `RedirectCapture` for repeated authorizations and the post-logout callback in one browser context; its current redirect flag and queue cover a single authorization.
+- Characterize existing-email registration and pre-hijacking as observed, so changes fail the tests; record gaps as residual risks in [security and privacy](../../architecture/security-and-privacy.md) section 4. If existing-email registration creates a second account, stop and ask the owner.
+- A stranger can choose the first name when registering the parent's email; after a password reset, the E02-F01-S08 login copy may retain it. Record the residual risk; E02-F01-S09 resolves it by requiring the parent's choice.
+- If an unverified squatted account receives no password-reset email, pin that outcome and confirm the stranger's password still works. Ask the owner whether to accept the email remaining squatted until an administrator deletes the account or add a protection story.
+- The API refusal to create a family for an unverified email is covered by `UnverifiedParentFamilyEndpointsTests.PostFamilies_ReturnsForbidden_WhenEmailIsUnverified` in `GameOver.Host.IntegrationTests`; no e2e test is needed for it.
 
 ### E02-F05-S07 Choose where the parent identity provider runs
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E01-F05

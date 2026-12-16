@@ -1,0 +1,38 @@
+using GameOver.IdentityProvider.E2ETests.Login;
+
+namespace GameOver.IdentityProvider.E2ETests.Scenarios;
+
+public sealed class RegistrationTests : IdentityProviderTest
+{
+    [Test]
+    public async Task SRV_IDP_01_SignIn_AsksForEmailedCode_WhenAccountIsNew()
+    {
+        // Arrange
+        var cancellationToken = TestContext.CurrentContext.CancellationToken;
+        var login = new LoginV2(Page, E2EStack.Pacer);
+        var request = E2EStack.Oidc.CreateAuthorization();
+        var email = NewEmail();
+
+        // Act
+        await login.Open(request, cancellationToken);
+        await login.Register(email, "Maple7tree", cancellationToken);
+
+        // Assert
+        (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
+        Redirects.HasRedirect.ShouldBeFalse();
+        var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
+        (await E2EStack.Mail.Count(email, cancellationToken)).ShouldBe(1);
+        await login.EnterCode("WRONG1", cancellationToken);
+        (await login.ErrorText(cancellationToken)).ShouldNotBeNullOrWhiteSpace();
+        (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
+        Redirects.HasRedirect.ShouldBeFalse();
+        await login.EnterCode(Mail.Mailpit.ExtractCode(message.Text), cancellationToken);
+        var code = await Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        code.ShouldNotBeNullOrWhiteSpace();
+        var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
+        tokens.AccessToken.ShouldNotBeNullOrWhiteSpace();
+        var info = await E2EStack.Oidc.GetUserInfo(tokens.AccessToken, cancellationToken);
+        info.GetProperty("email").GetString().ShouldBe(email);
+        info.GetProperty("email_verified").GetBoolean().ShouldBeTrue();
+    }
+}

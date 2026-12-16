@@ -37,6 +37,8 @@ Acceptance criteria:
 - A CI workflow builds the images from the commit under test (not from the registry), runs the suite on pull requests to `main`, and names every job and step (`deploy.md`); actions are pinned by commit SHA.
 - `docs/operations/local-development.md` explains how to run the suite locally.
 
+Notes: `GameOver.IdentityProvider.E2ETests` already exists. Its e2e stack needs Zitadel with the bootstrap applied, and CI needs a Chromium install; CI does not run it yet.
+
 ### E15-F03-S01 Web panel e2e harness
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S02, E15-F02-S01
 
