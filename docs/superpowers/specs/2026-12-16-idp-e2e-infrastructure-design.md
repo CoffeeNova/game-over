@@ -101,7 +101,8 @@ Runs of the three tests against the dev compose are recorded in the story notes 
 
 ## Approvals and open items
 
-- New dependency `Microsoft.Playwright`: approved (decision 1). License verified during implementation.
+- New dependency `Microsoft.Playwright`: approved (decision 1). `Microsoft.Extensions.Configuration.EnvironmentVariables` and `Microsoft.Extensions.Configuration.UserSecrets`: approved by the owner on 2026-12-16 (questions file Q1). Licenses verified during implementation.
+- Only missing settings, an unreachable discovery endpoint, and an unreachable Mailpit make tests `Inconclusive`; any later setup failure fails the run (questions file Q3).
 - New kind of child data: none. Hosting cost: none (local only). No new ADR; ADR-0011 and ADR-0024 get small updates.
 - Open: nothing for this story. Developer questions go to `docs/superpowers/notes/e02-f02-s01-questions.md`.
 
