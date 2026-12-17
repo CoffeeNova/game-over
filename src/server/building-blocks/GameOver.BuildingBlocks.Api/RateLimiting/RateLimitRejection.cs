@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.Api.RateLimiting;
@@ -18,16 +17,19 @@ public static class RateLimitRejection
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = (context, _) =>
                 {
-                    SetRetryAfter(context);
+                    SetRetryAfter(context.HttpContext.Response, context.Lease);
                     return ValueTask.CompletedTask;
                 };
             });
     }
 
-    private static void SetRetryAfter(OnRejectedContext context)
+    // For a limiter that runs outside the rate limiting middleware, so its rejections match the middleware's.
+    public static void SetRetryAfter(HttpResponse response, RateLimitLease lease)
     {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            context.HttpContext.Response.Headers.RetryAfter = FormatSeconds(retryAfter);
+        ArgumentNullException.ThrowIfNull(response);
+        ArgumentNullException.ThrowIfNull(lease);
+        if (lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            response.Headers.RetryAfter = FormatSeconds(retryAfter);
     }
 
     private static string FormatSeconds(TimeSpan value) =>

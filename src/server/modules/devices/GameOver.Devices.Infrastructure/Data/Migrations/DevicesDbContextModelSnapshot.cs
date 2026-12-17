@@ -16,7 +16,7 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216230242_AddDevices";
+    public override string LastMigrationId => "20261217204057_AddPairings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -77,6 +77,77 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_devices_family_id");
 
                 b.ToTable("devices", "devices");
+            });
+
+        modelBuilder.Entity("GameOver.Devices.Domain.Pairing.Pairing", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ClientVersion")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("client_version");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at");
+
+                b.Property<Guid?>("DeviceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("device_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("OsVersion")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("os_version");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("public_key");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<string>("UserCode")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character(8)")
+                    .HasColumnName("user_code")
+                    .IsFixedLength();
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_pairings");
+
+                b.HasIndex("DeviceId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pairings_device_id")
+                    .HasFilter("device_id IS NOT NULL");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_pairings_expires_at");
+
+                b.HasIndex("UserCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pairings_user_code");
+
+                b.ToTable("pairings", "devices");
             });
 #pragma warning restore 612, 618
     }

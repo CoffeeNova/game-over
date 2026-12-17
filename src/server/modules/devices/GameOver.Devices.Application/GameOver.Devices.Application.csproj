@@ -10,4 +10,7 @@
     <PackageReference Include="Riok.Mapperly" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Devices.UnitTests" />
+  </ItemGroup>
 </Project>

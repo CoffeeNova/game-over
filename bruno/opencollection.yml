@@ -9,12 +9,18 @@ extensions:
       - node_modules
       - .git
 
-# Bruno CLI does not print responses; this script prints status, method, URL, and body for every request.
+# Print responses in the Bruno CLI, but omit pairing start bodies that can contain an active code.
 request:
   scripts:
     - type: after-response
       code: |-
-        console.log(`${res.getStatus()} ${req.getMethod()} ${req.getUrl()}`);
-        const body = res.getBody();
-        if (body !== undefined && body !== null && body !== "")
-          console.log(JSON.stringify(body, null, 2));
+        const method = req.getMethod();
+        const url = req.getUrl();
+        console.log(`${res.getStatus()} ${method} ${url}`);
+        const isPairingStart = method.toUpperCase() === "POST"
+          && /\/api\/v1\/devices\/pairing-requests\/?$/i.test(url.split(/[?#]/, 1)[0]);
+        if (!isPairingStart) {
+          const body = res.getBody();
+          if (body !== undefined && body !== null && body !== "")
+            console.log(JSON.stringify(body, null, 2));
+        }

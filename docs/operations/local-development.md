@@ -70,7 +70,7 @@ The `migrate` and `cleanup` commands build the same host as the API and validate
 
 ## Run the cleanup job
 
-`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). No job is registered since the built-in registration was removed, so today it only validates its settings. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). The Devices job `devices-pairings` deletes unconfirmed pairing requests at least one hour past expiry and confirmed ones at least 24 hours past confirmation. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
 
 ```
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup
@@ -119,6 +119,7 @@ Optional settings:
 | Variable | Default | Meaning |
 |---|---|---|
 | `Proxy__TrustedNetworks__0` | unset | First trusted proxy CIDR range; add more with consecutive indexes. With none configured, forwarded client addresses are ignored. Azure values and ingress verification are covered by E01-F05 |
+| `Devices__Pairing__MaxPending` | `2000` | Maximum pending, unexpired pairing requests. Must be at least `1`. Start requests at the limit receive `503` with `Retry-After: 60`. The API, `migrate`, and `cleanup` profiles validate it at startup. |
 | `IdentityProvider__Management__ServiceAccountKey` | unset | Zitadel service account JSON key. A secret in User Secrets locally; checked at startup when set (empty counts as unset) and required only for provider management operations |
 | `IdentityProvider__AllowInsecureHttp` | `false` | Allows plain `http` for the provider authority, discovery, and userinfo endpoints, and allows `IdentityProvider__BackchannelAddress`. Local runs only: the launch profiles and the compose `api` service set `true`; leave it unset in deployed environments, where startup then requires `https` |
 | `IdentityProvider__BackchannelAddress` | unset | Origin (no path, query, fragment, or user information) where the API calls the provider when the issuer address does not reach it, as inside the compose network. Requests to the issuer's origin go there with the issuer's host in the `Host` header, so issuer and endpoints stay unchanged. The compose `api` service sets `http://identity-proxy:8080`. Startup rejects it unless `IdentityProvider__AllowInsecureHttp` is `true`; unset on the host and in Azure |

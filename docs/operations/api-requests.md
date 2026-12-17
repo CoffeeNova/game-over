@@ -27,9 +27,11 @@ npx @usebruno/cli@4.4.0 run Health/ready.yml --env local                        
 npx.cmd @usebruno/cli@4.4.0 run Health --env local                              # every request in a folder
 ```
 
-A collection script prints `<status> <method> <url>` and the JSON body of every response. The exit code is 0 whenever a response arrived, including 4xx and 5xx; it is 1 when the request failed without a response (seen for a DNS error and a refused connection). Read the status line, not the exit code. `--env-var <name>=<value>` overrides an environment variable for one run.
+A collection script prints `<status> <method> <url>` and the JSON response body, except for pairing start responses, whose body is omitted to keep the active code out of CLI output. The exit code is 0 whenever a response arrived, including 4xx and 5xx; it is 1 when the request failed without a response (seen for a DNS error and a refused connection). Read the status line, not the exit code. `--env-var <name>=<value>` overrides an environment variable for one run.
 
-The printed output and JSON reports contain everything the API returned, including tokens once endpoints return them. Do not paste them into issues, pull requests, or shared chats, and write reports outside the repository. To keep the full request and response, add `--reporter-json <file outside the repository>`. Options: [bru run](https://docs.usebruno.com/bru-cli/run/overview).
+The printed output can contain sensitive responses, including tokens once endpoints return them. JSON reports contain the full request and response. Do not paste them into issues, pull requests, or shared chats, and write reports outside the repository. To keep the full request and response, add `--reporter-json <file outside the repository>`. Options: [bru run](https://docs.usebruno.com/bru-cli/run/overview).
+
+For anonymous pairing, set `pairingPublicKeyBody` to the base64 body of a test RSA SubjectPublicKeyInfo public key. Start prints and stores the pairing ID as a runtime variable; poll uses it in the same Bruno run. For a separate CLI run pass `--env-var pairingId=<id>`. The Bruno app shows the complete start response, including the code. JSON reports can contain the code even though the CLI script omits the start body.
 
 ## Secrets
 

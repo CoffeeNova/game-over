@@ -283,6 +283,13 @@ Owner decision of 2026-12-15: two pull requests built in parallel in two worktre
 
 Owner decision of 2026-12-15 on the single-use guard: `xmin`, not a concurrency token on `ConfirmedAt`. Both refuse the second confirmation; `xmin` also covers any later field of the row. Recorded as a rule in `.agents/rules/backend.md`.
 
+Owner decisions of 2026-12-17, after a first attempt at PR 2 was discarded for scope creep:
+
+- Scope stays as above: the claim, provisioning, and compensation protocol belongs to S02 (open points written into its backlog notes).
+- Code collision: the handler checks whether the drawn code is taken and draws again (at most four draws, then throws); infrastructure does not map the unique violation, and the index stays the last guard.
+- Poll chain: the `PairingPoll` policy limits the network in the middleware; the per-pairing limit is an endpoint filter after it. No host-wide global limiter.
+- Cleanup: two `ExecuteDelete` statements, no batching.
+
 ## Left to the builder
 
 - Internal type names, folder layout inside the slices, and whether `PairingStatusModel` is a `closed` hierarchy or an enum plus optional identity.

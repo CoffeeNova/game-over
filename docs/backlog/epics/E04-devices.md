@@ -12,6 +12,8 @@ Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0024]
 | E04-F04 | Unpair device | From the panel: deactivate the device's machine identity at the identity provider and mark the device unpaired; device stops enforcing and shows "unpaired" | MVP | Must | E04-F01 |
 | E04-F05 | Admin account warning | Persistent warning when a mapped child account has Windows admin rights, with a guide to fix it | MVP | Must | E04-F02 |
 
+Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder.
+
 ## Stories
 
 ### E04-F01-S01 Device registry and pairing codes
@@ -25,7 +27,13 @@ Acceptance criteria:
 - Confirming a code (E04-F01-S02) creates a Device in the Devices module (family, name given by the parent, platform `Windows`, created at) and its machine identity (E02-F05-S03); a code works once.
 - The device can read its own record (`GET /api/v1/devices/me`) and report OS and client version; it cannot read other devices (test).
 
-Notes: PR 1 delivered the device registry and device endpoints; pairing remains to be completed. `ClientNetwork` (`GameOver.BuildingBlocks.Api/RateLimiting`) was added on purpose before any module uses it: the per-client-IP rate limit on starting pairing (this story) is its first user.
+Notes:
+- Delivered in two pull requests (owner decision of 2026-12-15): the device registry and device endpoints first, then pairing requests: anonymous start and poll (`/api/v1/devices/pairing-requests`), `Pairing.Confirm` with single use in the domain and in the database (`xmin` concurrency token, unique `device_id`), and the `devices-pairings` cleanup job. The confirmation command, its call order, and compensation belong to S02; the PC flow belongs to S03.
+- Limits: start 20 per 10 minutes per client network; poll 600 per minute per network, then 30 per minute per pairing ID. The network limit is the `PairingPoll` policy in the rate limiting middleware; the per-pairing limit is an endpoint filter that runs after it, so a request refused by its network creates no pairing partition, and no host-wide global limiter is needed (owner decision of 2026-12-17). Pending ceiling `Devices__Pairing__MaxPending`, default 2000, `503` with `Retry-After: 60`. Codes expire after 10 minutes; poll interval 5 seconds.
+- Code collisions (owner decision of 2026-12-17): start draws a new code while the drawn one is taken, at most four draws, then fails. The unique index stays the last guard for two concurrent starts drawing the same free code.
+- A confirmed pairing whose identity is missing or deactivated reads as `expired`, so the PC starts again.
+- Cleanup deletes unconfirmed pairings one hour after expiry and confirmed ones 24 hours after confirmation.
+- Security review and residual risks: [security and privacy](../../architecture/security-and-privacy.md#4-authentication-and-authorization).
 
 ### E04-F01-S02 Confirm pairing endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
@@ -37,6 +45,12 @@ Acceptance criteria:
 - User code entry is rate limited (10 attempts per 10 minutes per parent); tested.
 - Confirming writes into Devices and Identity (E02-F05-S03) and is not atomic: the story designs the call order, idempotent retries, and compensation, so a failure between the two leaves no paired device without an identity and no active identity without a device (tests with a failing fake adapter).
 
+Notes: require `VerifiedParent` Owners or Admins; limit failed confirmations per parent, per client network, and globally, with a high global limit and a warning when it is reached. Map an `xmin` concurrency conflict to the same error as an expired or used code. Commit the claim before creating the identity; compensation releases the claim or makes the PC start again, never leaving a device without an identity. Apply `Device.Create` name restrictions against control and bidirectional formatting characters to the panel input. The preview is a weak signal: the PC controls OS and client version; only the start time is reliable.
+
+Open points for the design of this story (found while building S01):
+- Between the committed claim and the created identity, the S01 poll reads the confirmed pairing as `expired`, so the PC may start a new pairing while the parent's confirmation is still completing. Decide how the poll treats that window (for example `pending` for a bounded time after `ConfirmedAt`) and what happens to a device and identity the PC never picks up.
+- The provider may finish creating a machine user after the API call timed out. Compensation must make sure such a late identity is never usable without a matching device, and that a failed confirmation cannot be completed later.
+
 ### E04-F01-S03 Pairing on the PC
 Milestone: M1 | Status: Todo | Depends on: E06-F05-S01, E07-F07-S01
 
@@ -45,6 +59,8 @@ Acceptance criteria:
 - The service starts pairing with the public key, publishes the code to agents running in administrator sessions, and polls at the interval returned by the API.
 - On success it gets access tokens from the identity provider with the JWT profile grant ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)), retries briefly while the new key becomes usable, renews tokens before they expire, and switches to paired mode without restart.
 - Expired codes are renewed automatically while unpaired.
+
+Notes: stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`.
 
 ### E04-F02-S01 Account inventory endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
