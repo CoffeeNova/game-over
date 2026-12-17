@@ -1,8 +1,11 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Threading.RateLimiting;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.RateLimiting;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -24,6 +27,11 @@ internal sealed class PairingTestHost : TokenTestHost
     }
 
     public FakeTimeProvider Clock { get; }
+
+    public static Task<PairingTestHost> CreateWithGlobalLimiter(PartitionedRateLimiter<HttpContext> limiter) =>
+        Create(configure: services =>
+            services.Configure<RateLimiterOptions>(options => options.GlobalLimiter = limiter)
+        );
 
     public static async Task<PairingTestHost> Create(
         string? maxPending = null,

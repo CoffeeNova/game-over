@@ -14,5 +14,22 @@ internal static partial class PairingResponseMapper
     )]
     public static partial PairingRequestResponse ToResponse(PairingStartedModel started);
 
+    public static PairingStatusResponse ToStatusResponse(PairingStatusModel status) =>
+        status switch
+        {
+            PendingPairingStatus pending => new(
+                PairingRequestStatus.Pending,
+                pending.ExpiresAt,
+                ToSeconds(pending.Interval)
+            ),
+            ExpiredPairingStatus => new(PairingRequestStatus.Expired),
+            PairedPairingStatus paired => new(
+                PairingRequestStatus.Paired,
+                Identity: ToIdentityResponse(paired.Identity)
+            ),
+        };
+
+    private static partial PairingIdentityResponse ToIdentityResponse(PairingIdentityModel identity);
+
     private static int ToSeconds(TimeSpan interval) => (int)interval.TotalSeconds;
 }
