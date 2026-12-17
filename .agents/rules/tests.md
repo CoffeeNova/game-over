@@ -4,7 +4,24 @@ globs:
   - "src/tests/**"
 ---
 
-# Test infrastructure
+# Tests
+
+## Choosing the test level
+
+Prefer unit tests. Integration tests start the host, need Docker, and point less precisely at the cause of a failure. Decide each test on its merits; the lists below are a floor and a default, not a quota.
+
+Before writing an integration test, ask whether a unit test can observe the same behavior: domain invariants and normalization, handler branches, every variant of a validation, mapping, logic that can be called directly with substitutes. If it can, write the unit test. Do not repeat at the integration level a variant that a unit test already covers, unless the wiring differs for it.
+
+Never skip the integration minimum. Every endpoint or feature has integration tests for:
+
+- at least one success scenario through HTTP and the real database;
+- each error type it returns, mapped to its status code once (not every cause of that error);
+- the security checks `backend.md` requires: authorization policy, `CrossFamily` for family-scoped endpoints, rate limits, no personal data in logs;
+- behavior that exists only with real PostgreSQL or the running host: specifications and queries, constraints and unique violations, concurrency tokens, query filters, transactions and advisory locks, migrations, service registration and startup options validation.
+
+Add more integration tests when your judgment says the risk is in the wiring, for example several success shapes that serialize differently.
+
+## Shared test infrastructure
 
 Shared test code that already exists. Extend it instead of writing a parallel copy (workflow, Before coding, step 5). Paths are relative to `src/tests/`.
 

@@ -33,7 +33,7 @@ Run the superpowers brainstorming skill with the owner. The owner wants to take 
 
 Write the spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. Its first line under the title is exactly `Story: <story-id>` with nothing else on the line, so other skills find it by a whole-line grep, followed by `Communication: comm/<story-id>` (step 6). The spec contains:
 
-- Acceptance criteria mapped to the tests that will prove them, written before implementation. Security-sensitive parts get negative and cross-family tests.
+- Acceptance criteria mapped to the tests that will prove them, written before implementation, each with its level (unit or integration) chosen by `.agents/rules/tests.md`, Choosing the test level. Security-sensitive parts get negative and cross-family tests.
 - Every decision taken with the owner, with its reason. The developer cannot ask you about what is not written down.
 - What needs an ADR, a rules change, a new dependency, a new kind of child data, or hosting cost, marked as approved by the owner or open.
 
@@ -49,7 +49,7 @@ The plan header also carries a `Communication:` line naming the branch `comm/<st
 
 Dispatch a read-only subagent on a mid-tier model (in OpenCode `claude-agent/sonnet`; in other tools the mid-tier model available) with this task:
 
-> Compare the plan `<plan path>` with the spec `<spec path>`, the ADRs and `docs/architecture/` sections they cite or touch, and every `.agents/rules/*.md` file whose `paths` match files the plan creates or changes. Also search `src/` for each type, helper, test host, or specification the plan adds (`.agents/workflow.md`, Before coding, step 5). Report only problems, each with the plan task, the conflicting source (file and section), and one sentence: a contradiction between plan and spec, a plan step that breaks a rule or ADR, a spec requirement without a plan task, an existing type the plan duplicates, a value or name that differs between tasks. Do not suggest designs. Do not edit files.
+> Compare the plan `<plan path>` with the spec `<spec path>`, the ADRs and `docs/architecture/` sections they cite or touch, and every `.agents/rules/*.md` file whose `paths` match files the plan creates or changes. Also search `src/` for each type, helper, test host, or specification the plan adds (`.agents/workflow.md`, Before coding, step 5). Report only problems, each with the plan task, the conflicting source (file and section), and one sentence: a contradiction between plan and spec, a plan step that breaks a rule or ADR, a spec requirement without a plan task, an existing type the plan duplicates, a value or name that differs between tasks, a planned integration test whose behavior a unit test could observe, an endpoint or feature without the integration minimum (`.agents/rules/tests.md`, Choosing the test level). Do not suggest designs. Do not edit files.
 
 Fix the problems whose answer is clear from the spec and the sources. Bring the rest to the owner in one message, most important first, then update spec and plan with the answers.
 
