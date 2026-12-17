@@ -17,7 +17,7 @@ Notes on E04-F04: unpairing must cover a device whose PC never read its pairing 
 ## Stories
 
 ### E04-F01-S01 Device registry and pairing codes
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S03
+Milestone: M1 | Status: Done | Depends on: E02-F05-S03
 
 Pairing is shaped like the device authorization grant ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)), but the API issues the codes and the identity provider issues the tokens ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
@@ -34,6 +34,7 @@ Notes:
 - A confirmed pairing whose identity is missing or deactivated reads as `expired`, so the PC starts again.
 - Cleanup deletes unconfirmed pairings one hour after expiry and confirmed ones 24 hours after confirmation.
 - Security review and residual risks: [security and privacy](../../architecture/security-and-privacy.md#4-authentication-and-authorization).
+- Manual check on 2026-12-17: Bruno CLI 4.4.0 against the API on the host with a freshly migrated PostgreSQL 18 returned `201` for start, then `200` with `pending` and interval `5` for poll; the API log held the pairing ID but no code, key, or client versions. Paired polling becomes manually checkable with S02.
 
 ### E04-F01-S02 Confirm pairing endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01

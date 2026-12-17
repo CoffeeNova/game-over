@@ -12,6 +12,7 @@ internal static class DeviceRateLimits
     public const string DeviceReport = "DeviceReport";
     public const string PairingStart = "PairingStart";
     public const string PairingPoll = "PairingPoll";
+    public const string PairingIdRouteValue = "pairingId";
     private const string PairingPollIdLimiter = "PairingPollId";
     private const int PairingStartPermitLimit = 20;
     private const int PairingPollNetworkPermitLimit = 600;
@@ -68,7 +69,8 @@ internal static class DeviceRateLimits
         var limiter = context.HttpContext.RequestServices.GetRequiredKeyedService<PartitionedRateLimiter<Guid>>(
             PairingPollIdLimiter
         );
-        using var lease = limiter.AttemptAcquire(context.GetArgument<Guid>(0));
+        var pairingId = Guid.Parse((string)context.HttpContext.Request.RouteValues[PairingIdRouteValue]!);
+        using var lease = limiter.AttemptAcquire(pairingId);
         if (lease.IsAcquired)
             return await next(context);
 

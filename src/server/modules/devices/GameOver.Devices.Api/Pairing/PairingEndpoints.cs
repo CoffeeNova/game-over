@@ -35,7 +35,7 @@ internal static class PairingEndpoints
                 .Produces(StatusCodes.Status429TooManyRequests)
                 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
             group
-                .MapGet($"{Requests}/{{pairingId:guid}}", GetStatus)
+                .MapGet($"{Requests}/{{{DeviceRateLimits.PairingIdRouteValue}:guid}}", GetStatus)
                 .AllowAnonymous()
                 .WithTags("Devices")
                 .RequirePairingPollLimits()
@@ -65,7 +65,6 @@ internal static class PairingEndpoints
         };
     }
 
-    // The pairing ID stays the first parameter: the per-pairing poll limit reads it by position.
     private static async Task<Results<Ok<PairingStatusResponse>, NotFound>> GetStatus(
         Guid pairingId,
         IMediator mediator,
