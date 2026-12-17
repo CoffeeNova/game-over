@@ -13,6 +13,7 @@ public static class IdentityApplicationBootstrap
         public IServiceCollection AddIdentityApplication()
         {
             services.AddScoped<IDeviceIdentities, DeviceIdentities>();
+            services.AddSingleton<IDevicePublicKeys, DevicePublicKeys>();
             services.AddScoped<IParentProfiles, ParentProfiles>();
             return services;
         }
