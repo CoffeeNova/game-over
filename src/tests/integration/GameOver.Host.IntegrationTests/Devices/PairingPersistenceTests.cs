@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Application;
 using GameOver.Devices.Domain.Pairing;
@@ -13,7 +12,6 @@ public sealed class PairingPersistenceTests
 {
     private static readonly DateTimeOffset _startedAt = new(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset _confirmedAt = _startedAt.AddMinutes(1);
-    private string? _publicKey;
 
     private GameOverFactory? Factory { get; set; }
 
@@ -24,8 +22,6 @@ public sealed class PairingPersistenceTests
     {
         var database = await MigratedDatabase.Create();
         Factory = new GameOverFactory(database.ConnectionString);
-        using var rsa = RSA.Create(2048);
-        _publicKey = rsa.ExportSubjectPublicKeyInfoPem();
     }
 
     [OneTimeTearDown]
@@ -92,27 +88,19 @@ public sealed class PairingPersistenceTests
         await AssertUniqueViolation(insert, "ix_pairings_user_code");
     }
 
-    private Pairing Create(string code) =>
-        Pairing
-            .Start(UserCode.From(code), _publicKey.ShouldNotBeNull(), "Windows 11", "1.2.3", _startedAt)
-            .Value.ShouldBeOfType<Pairing>();
+    private static PairingRequest Create(string code) => StoredPairings.Create(code, _startedAt);
 
-    private static void Confirm(Pairing pairing, Guid deviceId) =>
-        pairing.Confirm(deviceId, _confirmedAt).Value.ShouldBeOfType<Pairing>();
+    private static void Confirm(PairingRequest pairing, Guid deviceId) =>
+        pairing.Confirm(deviceId, _confirmedAt).Value.ShouldBeOfType<PairingRequest>();
 
     private AsyncServiceScope CreateScope() => Factory.ShouldNotBeNull().Services.CreateAsyncScope();
 
-    private async Task Insert(Pairing pairing)
-    {
-        await using var scope = CreateScope();
-        Repository(scope).Add(pairing);
-        await UnitOfWork(scope).SaveChanges(CancellationToken);
-    }
+    private Task Insert(PairingRequest pairing) => StoredPairings.Save(Factory.ShouldNotBeNull().Services, pairing);
 
-    private static IRepository<Pairing> Repository(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetService<IRepository<Pairing>>().ShouldNotBeNull();
+    private static IRepository<PairingRequest> Repository(AsyncServiceScope scope) =>
+        scope.ServiceProvider.GetService<IRepository<PairingRequest>>().ShouldNotBeNull();
 
-    private static async Task<Pairing> Load(AsyncServiceScope scope, Guid pairingId)
+    private static async Task<PairingRequest> Load(AsyncServiceScope scope, Guid pairingId)
     {
         var pairing = await Repository(scope).GetById(pairingId, CancellationToken);
         return pairing.ShouldNotBeNull();
@@ -124,7 +112,7 @@ public sealed class PairingPersistenceTests
     private async Task AssertStoredConfirmation(Guid pairingId, Guid deviceId)
     {
         await using var scope = CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<Pairing>>();
+        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<PairingRequest>>();
         var pairing = await repository.GetById(pairingId, CancellationToken);
         pairing.ShouldNotBeNull();
         pairing.DeviceId.ShouldBe(deviceId);

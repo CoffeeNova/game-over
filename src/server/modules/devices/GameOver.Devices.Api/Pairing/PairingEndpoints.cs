@@ -28,7 +28,7 @@ internal static class PairingEndpoints
             group
                 .MapPost(Requests, Start)
                 .AllowAnonymous()
-                .WithTags("Devices")
+                .WithTags(DevicesApiTags.Devices)
                 .WithMetadata(new RequestSizeLimitAttribute(StartBodyLimit))
                 .RequireRateLimiting(DeviceRateLimits.PairingStart)
                 .Produces(StatusCodes.Status413PayloadTooLarge)
@@ -37,7 +37,7 @@ internal static class PairingEndpoints
             group
                 .MapGet($"{Requests}/{{{DeviceRateLimits.PairingIdRouteValue}:guid}}", GetStatus)
                 .AllowAnonymous()
-                .WithTags("Devices")
+                .WithTags(DevicesApiTags.Devices)
                 .RequirePairingPollLimits()
                 .Produces(StatusCodes.Status429TooManyRequests);
             return group;

@@ -16,13 +16,13 @@ public sealed class StartPairingCollisionTests
         generator.Generate().Returns(UserCode.From("BCDFGHJK"), UserCode.From("BCDFGHJK"), UserCode.From("LMNPQRST"));
         await using var host = await PairingTestHost.Create(configure: services => services.AddSingleton(generator));
         using var first = await host.Start(Network);
-        var firstBody = await StartPairingTests.ReadBody(first);
+        var firstBody = await PairingTestHost.ReadBody(first);
 
         // Act
         using var second = await host.Start(Network);
 
         // Assert
-        var secondBody = await StartPairingTests.ReadBody(second);
+        var secondBody = await PairingTestHost.ReadBody(second);
         AssertDifferentPairings(firstBody, secondBody);
         generator.Received(3).Generate();
         var count = await host.CountPairings();
@@ -31,8 +31,8 @@ public sealed class StartPairingCollisionTests
 
     private static void AssertDifferentPairings(JsonObject first, JsonObject second)
     {
-        (first["userCode"]!.GetValue<string>() == "BCDF-GHJK").ShouldBeTrue();
-        (second["userCode"]!.GetValue<string>() == "LMNP-QRST").ShouldBeTrue();
+        first["userCode"]!.GetValue<string>().ShouldBe("BCDF-GHJK");
+        second["userCode"]!.GetValue<string>().ShouldBe("LMNP-QRST");
         second["pairingId"]!.GetValue<Guid>().ShouldNotBe(first["pairingId"]!.GetValue<Guid>());
     }
 }

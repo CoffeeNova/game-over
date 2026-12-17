@@ -1,10 +1,9 @@
 using Ardalis.Specification;
 using GameOver.Devices.Domain.Pairing;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Application.Pairing.StartPairing;
 
-internal sealed class PairingsWithUserCode : Specification<PairingAggregate>
+internal sealed class PairingsWithUserCode : Specification<PairingRequest>
 {
     public PairingsWithUserCode(UserCode code)
     {

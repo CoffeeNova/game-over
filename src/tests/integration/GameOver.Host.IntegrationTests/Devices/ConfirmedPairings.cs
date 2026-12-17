@@ -1,5 +1,4 @@
 using GameOver.BuildingBlocks.Application.Data;
-using GameOver.Devices.Application;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,12 +36,12 @@ internal static class ConfirmedPairings
     private static async Task<(Guid DeviceId, string PublicKey)> Claim(PairingTestHost host, Guid pairingId)
     {
         await using var scope = host.Factory.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRepository<Pairing>>();
+        var repository = scope.ServiceProvider.GetRequiredService<IRepository<PairingRequest>>();
         var pairing = await repository.GetById(pairingId, Cancellation);
         var loaded = pairing.ShouldNotBeNull();
         var deviceId = Guid.NewGuid();
-        loaded.Confirm(deviceId, host.Clock.GetUtcNow()).Value.ShouldBeOfType<Pairing>();
-        await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key).SaveChanges(Cancellation);
+        loaded.Confirm(deviceId, host.Clock.GetUtcNow()).Value.ShouldBeOfType<PairingRequest>();
+        await StoredPairings.Commit(scope);
         return (deviceId, loaded.PublicKey);
     }
 }

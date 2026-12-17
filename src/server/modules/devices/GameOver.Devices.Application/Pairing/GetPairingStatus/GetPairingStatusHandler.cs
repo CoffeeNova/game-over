@@ -5,18 +5,17 @@ using GameOver.Devices.Application.Pairing.Models;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
 using Mediator;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Application.Pairing.GetPairingStatus;
 
 public sealed class GetPairingStatusHandler : IQueryHandler<GetPairingStatusQuery, GetPairingStatusResult>
 {
-    private readonly IReadRepository<PairingAggregate> _pairings;
+    private readonly IReadRepository<PairingRequest> _pairings;
     private readonly IDeviceIdentities _identities;
     private readonly TimeProvider _clock;
 
     public GetPairingStatusHandler(
-        IReadRepository<PairingAggregate> pairings,
+        IReadRepository<PairingRequest> pairings,
         IDeviceIdentities identities,
         TimeProvider clock
     )
@@ -32,13 +31,13 @@ public sealed class GetPairingStatusHandler : IQueryHandler<GetPairingStatusQuer
     )
     {
         ArgumentNullException.ThrowIfNull(query);
-        var pairing = await _pairings.FirstOrDefault(new PairingById(query.PairingId), cancellationToken);
+        var pairing = await _pairings.GetById(query.PairingId, cancellationToken);
         if (pairing is null)
             return new NotFoundError();
 
         return pairing.StateAt(_clock.GetUtcNow()) switch
         {
-            PairingState.Pending => new PendingPairingStatus(pairing.ExpiresAt, PairingAggregate.PollInterval),
+            PairingState.Pending => new PendingPairingStatus(pairing.ExpiresAt, PairingRequest.PollInterval),
             PairingState.Expired => new ExpiredPairingStatus(),
             PairingState.Confirmed => await FindIdentity(
                 pairing.DeviceId ?? throw new UnreachableException(),

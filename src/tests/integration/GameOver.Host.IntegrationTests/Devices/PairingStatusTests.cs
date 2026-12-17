@@ -145,7 +145,7 @@ public sealed class PairingStatusTests
     private async Task<Guid> Start(string network = DefaultNetwork)
     {
         using var response = await _host.Start(network);
-        var body = await StartPairingTests.ReadBody(response);
+        var body = await PairingTestHost.ReadBody(response);
         return body["pairingId"]!.GetValue<Guid>();
     }
 
@@ -213,7 +213,7 @@ public sealed class PairingStatusTests
     private async Task AssertPollRejected(Guid pairingId, string network)
     {
         using var response = await Poll(pairingId, network);
-        AssertRateLimit(response);
+        PairingTestHost.AssertRateLimit(response);
     }
 
     private async Task<HttpResponseMessage> Poll(Guid pairingId, string network)
@@ -221,11 +221,5 @@ public sealed class PairingStatusTests
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{PairingTestHost.Requests}/{pairingId}");
         request.Headers.Add(RemoteAddressStartupFilter.Header, network);
         return await _host.Client.SendAsync(request, Cancellation);
-    }
-
-    private static void AssertRateLimit(HttpResponseMessage response)
-    {
-        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().ShouldBeGreaterThan(TimeSpan.Zero);
     }
 }

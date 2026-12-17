@@ -77,7 +77,7 @@ partial class _20261217204057_AddPairings
                 b.ToTable("devices", "devices");
             });
 
-        modelBuilder.Entity("GameOver.Devices.Domain.Pairing.Pairing", b =>
+        modelBuilder.Entity("GameOver.Devices.Domain.Pairing.PairingRequest", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")

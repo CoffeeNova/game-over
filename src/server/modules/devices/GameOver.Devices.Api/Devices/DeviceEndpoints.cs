@@ -24,7 +24,7 @@ internal static class DeviceEndpoints
             var devices = group
                 .MapGroup("/devices/me")
                 .RequireAuthorization(DeviceAccessPolicies.DeviceToken)
-                .WithTags("Devices");
+                .WithTags(DevicesApiTags.Devices);
             devices.MapGet("", Get).Produces(StatusCodes.Status401Unauthorized);
             devices
                 .MapPut("/client", Report)

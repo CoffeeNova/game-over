@@ -25,6 +25,19 @@ internal sealed class PairingTestHost : TokenTestHost
 
     public FakeTimeProvider Clock { get; }
 
+    public static async Task<JsonObject> ReadBody(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var body = await response.Content.ReadFromJsonAsync<JsonObject>(Cancellation);
+        return body.ShouldNotBeNull();
+    }
+
+    public static void AssertRateLimit(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().ShouldBeGreaterThan(TimeSpan.Zero);
+    }
+
     public static async Task<PairingTestHost> Create(
         string? maxPending = null,
         Action<IServiceCollection>? configure = null

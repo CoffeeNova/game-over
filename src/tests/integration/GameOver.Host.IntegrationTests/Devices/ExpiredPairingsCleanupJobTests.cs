@@ -1,7 +1,5 @@
-using System.Security.Cryptography;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
-using GameOver.Devices.Application;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Host.IntegrationTests.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +11,6 @@ public sealed class ExpiredPairingsCleanupJobTests
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
     private GameOverFactory? _factory;
-    private string _publicKey = null!;
     private int _nextCode;
 
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
@@ -23,8 +20,6 @@ public sealed class ExpiredPairingsCleanupJobTests
     {
         var database = await MigratedDatabase.Create();
         _factory = new GameOverFactory(database.ConnectionString, ConfigureServices);
-        using var rsa = RSA.Create(2048);
-        _publicKey = rsa.ExportSubjectPublicKeyInfoPem();
     }
 
     [OneTimeTearDown]
@@ -152,20 +147,18 @@ public sealed class ExpiredPairingsCleanupJobTests
     private static void ConfigureServices(IServiceCollection services) =>
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(_now));
 
-    private Pairing Unconfirmed(DateTimeOffset expiresAt) => Create(expiresAt - Pairing.Lifetime);
+    private PairingRequest Unconfirmed(DateTimeOffset expiresAt) => Create(expiresAt - PairingRequest.Lifetime);
 
-    private Pairing Confirmed(DateTimeOffset confirmedAt)
+    private PairingRequest Confirmed(DateTimeOffset confirmedAt)
     {
         var pairing = Create(confirmedAt.AddMinutes(-1));
-        return pairing.Confirm(Guid.NewGuid(), confirmedAt).Value.ShouldBeOfType<Pairing>();
+        return pairing.Confirm(Guid.NewGuid(), confirmedAt).Value.ShouldBeOfType<PairingRequest>();
     }
 
-    private Pairing Create(DateTimeOffset startedAt)
+    private PairingRequest Create(DateTimeOffset startedAt)
     {
         var characters = string.Create(UserCode.Length, _nextCode++, WriteCode);
-        return Pairing
-            .Start(UserCode.From(characters), _publicKey, "Windows 11", "1.2.3", startedAt)
-            .Value.ShouldBeOfType<Pairing>();
+        return StoredPairings.Create(characters, startedAt);
     }
 
     private static void WriteCode(Span<char> characters, int index)
@@ -179,16 +172,8 @@ public sealed class ExpiredPairingsCleanupJobTests
 
     private AsyncServiceScope CreateScope() => _factory.ShouldNotBeNull().Services.CreateAsyncScope();
 
-    private async Task Insert(Pairing[] pairings)
-    {
-        await using var scope = CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRepository<Pairing>>();
-        foreach (var pairing in pairings)
-            repository.Add(pairing);
-        await scope
-            .ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key)
-            .SaveChanges(CancellationToken);
-    }
+    private Task Insert(PairingRequest[] pairings) =>
+        StoredPairings.Save(_factory.ShouldNotBeNull().Services, pairings);
 
     private async Task RunCleanup()
     {
@@ -199,10 +184,10 @@ public sealed class ExpiredPairingsCleanupJobTests
         await job.ShouldNotBeNull("Devices must register the pairing cleanup job.").Run(CancellationToken);
     }
 
-    private async Task<Pairing?> Find(Guid pairingId)
+    private async Task<PairingRequest?> Find(Guid pairingId)
     {
         await using var scope = CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<Pairing>>();
+        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<PairingRequest>>();
         return await repository.GetById(pairingId, CancellationToken);
     }
 }

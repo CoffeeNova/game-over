@@ -4,12 +4,18 @@ using GameOver.Devices.Domain.Devices;
 
 namespace GameOver.Devices.Domain.Pairing;
 
-public sealed class Pairing : AggregateRoot
+public sealed class PairingRequest : AggregateRoot
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
-    private Pairing(string userCode, string publicKey, string osVersion, string clientVersion, DateTimeOffset startedAt)
+    private PairingRequest(
+        string userCode,
+        string publicKey,
+        string osVersion,
+        string clientVersion,
+        DateTimeOffset startedAt
+    )
     {
         UserCode = userCode;
         PublicKey = publicKey;
@@ -49,7 +55,7 @@ public sealed class Pairing : AggregateRoot
         if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
-        return new Pairing(code.Value, normalizedPublicKey, osVersion, clientVersion, now.ToUniversalTime());
+        return new PairingRequest(code.Value, normalizedPublicKey, osVersion, clientVersion, now.ToUniversalTime());
     }
 
     /// <summary>A confirmed pairing stays confirmed after its original expiry.</summary>
@@ -75,6 +81,6 @@ public sealed class Pairing : AggregateRoot
     private static ValidationError InvalidCode() => new(["A user code is required."]);
 }
 
-public union PairingStartResult(Pairing, ValidationError);
+public union PairingStartResult(PairingRequest, ValidationError);
 
-public union PairingConfirmResult(Pairing, PairingUnavailableError);
+public union PairingConfirmResult(PairingRequest, PairingUnavailableError);

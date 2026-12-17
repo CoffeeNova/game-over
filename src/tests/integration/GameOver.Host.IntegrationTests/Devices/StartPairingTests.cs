@@ -10,7 +10,6 @@ public sealed class StartPairingTests
 {
     private PairingTestHost _host = null!;
     private const string DefaultNetwork = "192.0.2.10";
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [OneTimeSetUp]
     public async Task SetUp() => _host = await PairingTestHost.Create();
@@ -29,7 +28,7 @@ public sealed class StartPairingTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var body = await ReadBody(response);
+        var body = await PairingTestHost.ReadBody(response);
         AssertCreated(body, expectedExpiry);
         response
             .Headers.Location.ShouldNotBeNull()
@@ -126,7 +125,7 @@ public sealed class StartPairingTests
         using var other = await _host.Start("192.0.2.21");
 
         // Assert
-        AssertRateLimit(rejected);
+        PairingTestHost.AssertRateLimit(rejected);
         other.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
@@ -141,7 +140,7 @@ public sealed class StartPairingTests
         using var other = await _host.Start("2001:db8:0:2::ff");
 
         // Assert
-        AssertRateLimit(rejected);
+        PairingTestHost.AssertRateLimit(rejected);
         other.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
@@ -156,15 +155,8 @@ public sealed class StartPairingTests
         using var response = await _host.Start(RemoteAddress);
 
         // Assert
-        var body = await ReadBody(response);
+        var body = await PairingTestHost.ReadBody(response);
         AssertSafeStartLog(body, RemoteAddress);
-    }
-
-    internal static async Task<JsonObject> ReadBody(HttpResponseMessage response)
-    {
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var body = await response.Content.ReadFromJsonAsync<JsonObject>(Cancellation);
-        return body.ShouldNotBeNull();
     }
 
     private static void AssertCreated(JsonObject body, DateTimeOffset expectedExpiry)
@@ -191,12 +183,6 @@ public sealed class StartPairingTests
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var after = await _host.CountPairings();
         after.ShouldBe(before);
-    }
-
-    private static void AssertRateLimit(HttpResponseMessage response)
-    {
-        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().ShouldBeGreaterThan(TimeSpan.Zero);
     }
 
     private void AssertSafeStartLog(JsonObject body, string remoteAddress)

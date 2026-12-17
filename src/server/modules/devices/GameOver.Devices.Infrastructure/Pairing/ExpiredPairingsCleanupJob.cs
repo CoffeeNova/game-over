@@ -1,7 +1,7 @@
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Infrastructure.Pairing;
 
@@ -9,6 +9,7 @@ namespace GameOver.Devices.Infrastructure.Pairing;
 // expiry and confirmed rows are deleted, and confirmation accepts only unexpired pairings.
 internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 {
+    private const int BatchSize = 1000;
     private static readonly TimeSpan _unconfirmedRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan _confirmedRetention = TimeSpan.FromHours(24);
     private readonly DevicesDbContext _database;
@@ -27,10 +28,24 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
         var now = _clock.GetUtcNow();
         var unconfirmedCutoff = now - _unconfirmedRetention;
         var confirmedCutoff = now - _confirmedRetention;
-        var pairings = _database.Set<PairingAggregate>();
-        await pairings
-            .Where(pairing => pairing.ConfirmedAt == null && pairing.ExpiresAt <= unconfirmedCutoff)
-            .ExecuteDeleteAsync(cancellationToken);
-        await pairings.Where(pairing => pairing.ConfirmedAt <= confirmedCutoff).ExecuteDeleteAsync(cancellationToken);
+        var pairings = _database.Set<PairingRequest>();
+        await DeleteInBatches(
+            pairings.Where(pairing => pairing.ConfirmedAt == null && pairing.ExpiresAt <= unconfirmedCutoff),
+            cancellationToken
+        );
+        await DeleteInBatches(pairings.Where(pairing => pairing.ConfirmedAt <= confirmedCutoff), cancellationToken);
+    }
+
+    private async Task DeleteInBatches(IQueryable<PairingRequest> expired, CancellationToken cancellationToken)
+    {
+        int deleted;
+        do
+        {
+            var batch = expired.OrderBy(pairing => pairing.Id).Take(BatchSize).Select(pairing => pairing.Id);
+            deleted = await _database
+                .Set<PairingRequest>()
+                .Where(pairing => batch.Contains(pairing.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        } while (deleted == BatchSize);
     }
 }

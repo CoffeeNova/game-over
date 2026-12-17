@@ -7,13 +7,12 @@ using GameOver.Identity.Contracts.Devices;
 using Mediator;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Application.Pairing.StartPairing;
 
 public sealed class StartPairingHandler : ICommandHandler<StartPairingCommand, StartPairingResult>
 {
-    private readonly IRepository<PairingAggregate> _pairings;
+    private readonly IRepository<PairingRequest> _pairings;
     private readonly IDevicePublicKeys _keys;
     private readonly IUserCodeGenerator _codes;
     private readonly TimeProvider _clock;
@@ -23,7 +22,7 @@ public sealed class StartPairingHandler : ICommandHandler<StartPairingCommand, S
     private const int MaxCodeAttempts = 4;
 
     public StartPairingHandler(
-        IRepository<PairingAggregate> pairings,
+        IRepository<PairingRequest> pairings,
         IDevicePublicKeys keys,
         IUserCodeGenerator codes,
         TimeProvider clock,
@@ -52,9 +51,9 @@ public sealed class StartPairingHandler : ICommandHandler<StartPairingCommand, S
             throw new UnreachableException();
 
         var code = await FreeCode(cancellationToken);
-        return PairingAggregate.Start(code, key.Pem, command.OsVersion, command.ClientVersion, now) switch
+        return PairingRequest.Start(code, key.Pem, command.OsVersion, command.ClientVersion, now) switch
         {
-            PairingAggregate pairing => Store(pairing, code),
+            PairingRequest pairing => Store(pairing, code),
             ValidationError invalid => invalid,
             null => throw new UnreachableException(),
         };
@@ -87,10 +86,10 @@ public sealed class StartPairingHandler : ICommandHandler<StartPairingCommand, S
         throw new InvalidOperationException($"No free pairing code was found in {MaxCodeAttempts} attempts.");
     }
 
-    private PairingStartedModel Store(PairingAggregate pairing, UserCode code)
+    private PairingStartedModel Store(PairingRequest pairing, UserCode code)
     {
         _pairings.Add(pairing);
         _logger.LogInformation("Started pairing {PairingId}.", pairing.Id);
-        return new PairingStartedModel(pairing.Id, code.Display, pairing.ExpiresAt, PairingAggregate.PollInterval);
+        return new PairingStartedModel(pairing.Id, code.Display, pairing.ExpiresAt, PairingRequest.PollInterval);
     }
 }

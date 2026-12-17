@@ -2,15 +2,14 @@ using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Infrastructure.Data;
 
-internal sealed class PairingConfiguration : IEntityTypeConfiguration<PairingAggregate>
+internal sealed class PairingConfiguration : IEntityTypeConfiguration<PairingRequest>
 {
     private const int PublicKeyMaxLength = 2048;
 
-    public void Configure(EntityTypeBuilder<PairingAggregate> builder)
+    public void Configure(EntityTypeBuilder<PairingRequest> builder)
     {
         builder.ToTable("pairings");
         builder.HasKey(pairing => pairing.Id);

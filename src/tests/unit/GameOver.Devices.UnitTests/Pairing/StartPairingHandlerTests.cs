@@ -8,14 +8,13 @@ using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.UnitTests.Pairing;
 
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StartPairingHandlerTests
 {
-    private readonly IRepository<PairingAggregate> _pairings = Substitute.For<IRepository<PairingAggregate>>();
+    private readonly IRepository<PairingRequest> _pairings = Substitute.For<IRepository<PairingRequest>>();
     private readonly IDevicePublicKeys _keys = Substitute.For<IDevicePublicKeys>();
     private readonly IUserCodeGenerator _codes = Substitute.For<IUserCodeGenerator>();
     private readonly ILogger<StartPairingHandler> _logger = Substitute.For<ILogger<StartPairingHandler>>();
@@ -37,9 +36,7 @@ public sealed class StartPairingHandlerTests
         _pairings
             .Received(1)
             .Add(
-                Arg.Is<PairingAggregate>(pairing =>
-                    pairing.PublicKey == "normalized" && pairing.Id == started.PairingId
-                )
+                Arg.Is<PairingRequest>(pairing => pairing.PublicKey == "normalized" && pairing.Id == started.PairingId)
             );
     }
 
@@ -55,21 +52,21 @@ public sealed class StartPairingHandlerTests
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>().ShouldBeSameAs(invalid);
-        _pairings.DidNotReceive().Add(Arg.Any<PairingAggregate>());
+        _pairings.DidNotReceive().Add(Arg.Any<PairingRequest>());
     }
 
     [Test]
     public async Task Handle_ReturnsCapacityError_WhenPendingReachesMaximum()
     {
         // Arrange
-        _pairings.Count(Arg.Any<ISpecification<PairingAggregate>>(), Cancellation).Returns(2);
+        _pairings.Count(Arg.Any<ISpecification<PairingRequest>>(), Cancellation).Returns(2);
 
         // Act
         var result = await Handler().Handle(_command, Cancellation);
 
         // Assert
         result.Value.ShouldBeOfType<PairingCapacityError>();
-        _pairings.DidNotReceive().Add(Arg.Any<PairingAggregate>());
+        _pairings.DidNotReceive().Add(Arg.Any<PairingRequest>());
         _logger
             .ReceivedCalls()
             .ShouldContain(call =>
@@ -83,14 +80,14 @@ public sealed class StartPairingHandlerTests
         // Arrange
         _keys.Normalize(_command.PublicKey).Returns(new NormalizedDevicePublicKey("normalized"));
         _codes.Generate().Returns(UserCode.From("BCDFGHJK"), UserCode.From("LMNPQRST"));
-        _pairings.Any(Arg.Any<ISpecification<PairingAggregate>>(), Cancellation).Returns(true, false);
+        _pairings.Any(Arg.Any<ISpecification<PairingRequest>>(), Cancellation).Returns(true, false);
 
         // Act
         var result = await Handler().Handle(_command, Cancellation);
 
         // Assert
         result.Value.ShouldBeOfType<PairingStartedModel>().UserCode.ShouldBe("LMNP-QRST");
-        _pairings.Received(1).Add(Arg.Is<PairingAggregate>(pairing => pairing.UserCode == "LMNPQRST"));
+        _pairings.Received(1).Add(Arg.Is<PairingRequest>(pairing => pairing.UserCode == "LMNPQRST"));
     }
 
     [Test]
@@ -99,7 +96,7 @@ public sealed class StartPairingHandlerTests
         // Arrange
         _keys.Normalize(_command.PublicKey).Returns(new NormalizedDevicePublicKey("normalized"));
         _codes.Generate().Returns(UserCode.From("BCDFGHJK"));
-        _pairings.Any(Arg.Any<ISpecification<PairingAggregate>>(), Cancellation).Returns(true);
+        _pairings.Any(Arg.Any<ISpecification<PairingRequest>>(), Cancellation).Returns(true);
 
         // Act
         var handle = async () => await Handler().Handle(_command, Cancellation);
@@ -107,7 +104,7 @@ public sealed class StartPairingHandlerTests
         // Assert
         await Should.ThrowAsync<InvalidOperationException>(handle);
         _codes.Received(4).Generate();
-        _pairings.DidNotReceive().Add(Arg.Any<PairingAggregate>());
+        _pairings.DidNotReceive().Add(Arg.Any<PairingRequest>());
     }
 
     private StartPairingHandler Handler() =>

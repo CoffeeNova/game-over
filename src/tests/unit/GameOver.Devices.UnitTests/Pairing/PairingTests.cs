@@ -1,6 +1,5 @@
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Domain.Pairing;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.UnitTests.Pairing;
 
@@ -19,13 +18,13 @@ public sealed class PairingTests
         var code = UserCode.From("BCDFGHJK");
 
         // Act
-        var result = PairingAggregate.Start(code, NormalizedPublicKey, OsVersion, ClientVersion, _now);
+        var result = PairingRequest.Start(code, NormalizedPublicKey, OsVersion, ClientVersion, _now);
 
         // Assert
-        var pairing = result.Value.ShouldBeOfType<PairingAggregate>();
+        var pairing = result.Value.ShouldBeOfType<PairingRequest>();
         pairing.StartedAt.ShouldBe(_now);
         pairing.ExpiresAt.ShouldBe(_now.AddMinutes(10));
-        PairingAggregate.PollInterval.ShouldBe(TimeSpan.FromSeconds(5));
+        PairingRequest.PollInterval.ShouldBe(TimeSpan.FromSeconds(5));
     }
 
     [Test]
@@ -37,10 +36,10 @@ public sealed class PairingTests
         var clientVersion = new string('1', 49) + "+";
 
         // Act
-        var result = PairingAggregate.Start(code, NormalizedPublicKey, osVersion, clientVersion, _now);
+        var result = PairingRequest.Start(code, NormalizedPublicKey, osVersion, clientVersion, _now);
 
         // Assert
-        var pairing = result.Value.ShouldBeOfType<PairingAggregate>();
+        var pairing = result.Value.ShouldBeOfType<PairingRequest>();
         pairing.UserCode.ShouldBe("BCDFGHJK");
         pairing.PublicKey.ShouldBe(NormalizedPublicKey);
         pairing.OsVersion.ShouldBe(osVersion);
@@ -67,7 +66,7 @@ public sealed class PairingTests
         var code = UserCode.From("BCDFGHJK");
 
         // Act
-        var result = PairingAggregate.Start(code, NormalizedPublicKey, osVersion!, clientVersion!, _now);
+        var result = PairingRequest.Start(code, NormalizedPublicKey, osVersion!, clientVersion!, _now);
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
@@ -83,7 +82,7 @@ public sealed class PairingTests
         var clientVersion = new string('1', clientLength);
 
         // Act
-        var result = PairingAggregate.Start(code, NormalizedPublicKey, osVersion, clientVersion, _now);
+        var result = PairingRequest.Start(code, NormalizedPublicKey, osVersion, clientVersion, _now);
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
@@ -93,7 +92,7 @@ public sealed class PairingTests
     public void Start_ReturnsValidationError_WhenUserCodeIsDefault()
     {
         // Act
-        var result = PairingAggregate.Start(default, NormalizedPublicKey, OsVersion, ClientVersion, _now);
+        var result = PairingRequest.Start(default, NormalizedPublicKey, OsVersion, ClientVersion, _now);
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
@@ -107,10 +106,10 @@ public sealed class PairingTests
         var now = _now.ToOffset(TimeSpan.FromHours(2));
 
         // Act
-        var result = PairingAggregate.Start(code, NormalizedPublicKey, OsVersion, ClientVersion, now);
+        var result = PairingRequest.Start(code, NormalizedPublicKey, OsVersion, ClientVersion, now);
 
         // Assert
-        var pairing = result.Value.ShouldBeOfType<PairingAggregate>();
+        var pairing = result.Value.ShouldBeOfType<PairingRequest>();
         pairing.StartedAt.EqualsExact(_now).ShouldBeTrue();
         pairing.ExpiresAt.EqualsExact(_now.AddMinutes(10)).ShouldBeTrue();
     }
@@ -177,7 +176,7 @@ public sealed class PairingTests
     {
         // Arrange
         var pairing = StartPairing();
-        pairing.Confirm(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Confirm(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingRequest>();
 
         // Act
         var state = pairing.StateAt(_now.AddMinutes(11));
@@ -192,7 +191,7 @@ public sealed class PairingTests
         // Arrange
         var pairing = StartPairing();
         var deviceId = Guid.CreateVersion7();
-        pairing.Confirm(deviceId, _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Confirm(deviceId, _now).Value.ShouldBeOfType<PairingRequest>();
 
         // Act
         var result = pairing.Confirm(Guid.CreateVersion7(), _now.AddMinutes(1));
@@ -219,8 +218,8 @@ public sealed class PairingTests
         pairing.ConfirmedAt.ShouldBeNull();
     }
 
-    private static PairingAggregate StartPairing() =>
-        PairingAggregate
+    private static PairingRequest StartPairing() =>
+        PairingRequest
             .Start(UserCode.From("BCDFGHJK"), NormalizedPublicKey, OsVersion, ClientVersion, _now)
-            .Value.ShouldBeOfType<PairingAggregate>();
+            .Value.ShouldBeOfType<PairingRequest>();
 }

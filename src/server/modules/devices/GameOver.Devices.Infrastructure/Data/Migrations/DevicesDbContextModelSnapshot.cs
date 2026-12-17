@@ -79,7 +79,7 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("devices", "devices");
             });
 
-        modelBuilder.Entity("GameOver.Devices.Domain.Pairing.Pairing", b =>
+        modelBuilder.Entity("GameOver.Devices.Domain.Pairing.PairingRequest", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
