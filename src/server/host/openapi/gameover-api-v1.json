@@ -459,6 +459,61 @@
           }
         }
       }
+    },
+    "/api/v1/devices/pairing-requests": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -713,6 +768,40 @@
           }
         }
       },
+      "PairingRequestResponse": {
+        "required": [
+          "pairingId",
+          "userCode",
+          "expiresAt",
+          "interval"
+        ],
+        "type": "object",
+        "properties": {
+          "pairingId": {
+            "type": "string",
+            "description": "The ID to use when polling for the pairing status.",
+            "format": "uuid"
+          },
+          "userCode": {
+            "type": "string",
+            "description": "The code to display for entry by a parent."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "The time at which the unconfirmed pairing expires.",
+            "format": "date-time"
+          },
+          "interval": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The polling interval in seconds.",
+            "format": "int32"
+          }
+        }
+      },
       "ParentResponse": {
         "required": [
           "parentId",
@@ -781,6 +870,31 @@
         ],
         "type": "object",
         "properties": {
+          "osVersion": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          },
+          "clientVersion": {
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          }
+        }
+      },
+      "StartPairingRequest": {
+        "required": [
+          "publicKey",
+          "osVersion",
+          "clientVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          },
           "osVersion": {
             "maxLength": 100,
             "minLength": 1,

@@ -3,11 +3,14 @@ using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Devices.ReportClient;
+using GameOver.Devices.Application.Pairing;
+using GameOver.Devices.Application.Pairing.StartPairing;
 using GameOver.Devices.Domain.Devices;
-using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
 using GameOver.Devices.Infrastructure.Devices.ReportClient;
+using GameOver.Devices.Infrastructure.Pairing;
 using Microsoft.Extensions.DependencyInjection;
+using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Infrastructure.Bootstrap;
 
@@ -20,8 +23,13 @@ public static class DevicesInfrastructureBootstrap
             services.AddModuleDbContext<DevicesDbContext>(DevicesDbContext.Schema, DevicesModule.Key);
             services.AddScoped<IRepository<Device>, EfRepository<Device, DevicesDbContext>>();
             services.AddScoped<IClientVersionWrites, ClientVersionWrites>();
-            services.AddScoped<IRepository<Pairing>, EfRepository<Pairing, DevicesDbContext>>();
-            services.AddScoped<IReadRepository<Pairing>, EfReadRepository<Pairing, DevicesDbContext>>();
+            services.AddScoped<IRepository<PairingAggregate>, EfRepository<PairingAggregate, DevicesDbContext>>();
+            services.AddScoped<
+                IReadRepository<PairingAggregate>,
+                EfReadRepository<PairingAggregate, DevicesDbContext>
+            >();
+            services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
+            services.AddScoped<IStartPairingAttempt, StartPairingAttempt>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
         }
     }
