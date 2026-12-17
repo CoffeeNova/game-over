@@ -101,7 +101,10 @@ public sealed class LoginV2Tests
 
         // Assert
         error.Message.ShouldContain("sign-in post");
+        clock.Advance(TimeSpan.FromSeconds(10));
         next.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await next;
     }
 
     private static IPage PasswordResetPage(FakeTimeProvider clock, int posts = 2)
@@ -116,8 +119,7 @@ public sealed class LoginV2Tests
             {
                 for (var post = 0; post < posts; post++)
                 {
-                    if (post > 0)
-                        clock.Advance(TimeSpan.FromSeconds(2));
+                    clock.Advance(TimeSpan.FromSeconds(2));
                     page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
                 }
                 return Task.FromResult(response);
