@@ -53,7 +53,7 @@ Invoking this skill is also the owner's standing permission to run `story-comm.s
 
 ## 6. Report
 
-Send `done` to the designer, so its listener stops: `bash .agents/scripts/story-comm.sh send <story-id> developer done`, with the report summary as body. Then stop and report to the owner:
+Do not send `done` to the designer: the designer session is idle for more than an hour by now, and waking it only costs tokens. Stop and report to the owner:
 
 - What changed, by area.
 - Acceptance criteria mapped to their tests.
@@ -61,6 +61,7 @@ Send `done` to the designer, so its listener stops: `bash .agents/scripts/story-
 - Deviations from the plan, and assumptions sent on the channel that the designer has not confirmed yet.
 - Open questions and follow-ups.
 - Branch and commit list.
+- One line: `Designer notification skipped, run bash .agents/scripts/story-comm.sh send <story-id> developer done to send`.
 
 Next steps for the owner: push, open the PR, then `review-loop <PR>` in a new session.
 
