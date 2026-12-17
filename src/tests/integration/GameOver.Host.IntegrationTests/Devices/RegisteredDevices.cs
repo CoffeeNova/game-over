@@ -9,6 +9,10 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 internal static class RegisteredDevices
 {
+    public const string Name = "Laptop";
+    public const string OsVersion = "Windows 11";
+    public const string ClientVersion = "1.2.3";
+
     public static async Task<(Guid DeviceId, Guid FamilyId, string Token)> Register(TokenTestHost host, Guid familyId)
     {
         var device = Create(familyId);
@@ -18,7 +22,7 @@ internal static class RegisteredDevices
     }
 
     public static Device Create(Guid familyId) =>
-        Device.Create(familyId, "Laptop", DevicePlatform.Windows, "Windows 11", "1.2.3").Value.ShouldBeOfType<Device>();
+        Device.Create(familyId, Name, DevicePlatform.Windows, OsVersion, ClientVersion).Value.ShouldBeOfType<Device>();
 
     public static async Task Save(IServiceProvider services, Device device)
     {

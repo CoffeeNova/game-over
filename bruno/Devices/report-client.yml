@@ -19,10 +19,10 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Replaces both versions on the device associated with the caller's device token. Supply `deviceAccessToken` for this run without committing it.
+  Replaces both versions on the device associated with the caller's device token.
 
   - 204: versions updated.
   - 400: invalid version.
   - 401: missing or invalid device access token.
   - 404: the device record is missing.
-  - 429: the device exceeded six reports per minute.
+  - 429: rate limit exceeded; see Retry-After.

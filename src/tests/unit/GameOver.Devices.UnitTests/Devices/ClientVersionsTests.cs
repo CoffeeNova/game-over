@@ -22,7 +22,10 @@ public sealed class ClientVersionsTests
     [TestCase(null, TestName = "Validate_ReturnsError_WhenOsVersionIsNull")]
     [TestCase("", TestName = "Validate_ReturnsError_WhenOsVersionIsEmpty")]
     [TestCase(" ", TestName = "Validate_ReturnsError_WhenOsVersionOnlySpaces")]
-    [TestCase("Windows 11 (ÐÐ¾ÑƒÑ‚Ð±ÑƒÐº)", TestName = "Validate_ReturnsError_WhenOsVersionHasCyrillic")]
+    [TestCase(
+        "Windows 11 (\u041D\u043E\u0443\u0442\u0431\u0443\u043A)",
+        TestName = "Validate_ReturnsError_WhenOsVersionHasCyrillic"
+    )]
     [TestCase("Windows\u202e11", TestName = "Validate_ReturnsError_WhenOsVersionHasBidiCharacter")]
     [TestCase("Win\u0007dows", TestName = "Validate_ReturnsError_WhenOsVersionHasControlCharacter")]
     [TestCase("Windows\n", TestName = "Validate_ReturnsError_WhenOsVersionHasTrailingNewline")]
@@ -41,7 +44,7 @@ public sealed class ClientVersionsTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase(" ")]
-    [TestCase("1.0-Ð²ÐµÑ€ÑÐ¸Ñ")]
+    [TestCase("1.0-\u0432\u0435\u0440\u0441\u0438\u044F")]
     [TestCase("1.0\u202e")]
     [TestCase("1.0\u0007")]
     [TestCase("1.0\n")]

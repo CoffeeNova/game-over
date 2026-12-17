@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 using GameOver.BuildingBlocks.Application.Callers;
-using GameOver.Devices.Application.Callers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 

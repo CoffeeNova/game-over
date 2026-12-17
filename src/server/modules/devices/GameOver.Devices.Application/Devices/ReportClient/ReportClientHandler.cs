@@ -1,7 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
-using GameOver.Devices.Application.Callers;
 using GameOver.Devices.Domain.Devices;
 using Mediator;
 using Microsoft.Extensions.Logging;

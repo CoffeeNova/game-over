@@ -12,7 +12,7 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Reads the device associated with the caller's device token. Supply `deviceAccessToken` for this run without committing it.
+  Reads the device associated with the caller's device token.
 
   - 200: device registry record.
   - 401: missing or invalid device access token.

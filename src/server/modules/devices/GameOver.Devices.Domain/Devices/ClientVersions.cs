@@ -9,9 +9,9 @@ public static partial class ClientVersions
 
     public const int ClientVersionMaxLength = 50;
 
-    public const string Pattern = "^[0-9A-Za-z .()_+-]+$";
+    internal const string Pattern = "^[0-9A-Za-z .()_+-]+$";
 
-    /// <summary>Returns a validation error for invalid client text, or null when both values are valid.</summary>
+    /// <summary>Returns null when both versions are valid.</summary>
     public static ValidationError? Validate(string? osVersion, string? clientVersion)
     {
         if (!IsValid(osVersion, OsVersionMaxLength))

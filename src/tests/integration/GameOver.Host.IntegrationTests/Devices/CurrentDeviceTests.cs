@@ -36,10 +36,10 @@ public sealed class CurrentDeviceTests
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await FamilyApi.Read<JsonObject>(response);
         body["id"]!.GetValue<Guid>().ShouldBe(device.DeviceId);
-        body["name"]!.GetValue<string>().ShouldBe("Laptop");
+        body["name"]!.GetValue<string>().ShouldBe(RegisteredDevices.Name);
         body["platform"]!.GetValue<string>().ShouldBe("Windows");
-        body["osVersion"]!.GetValue<string>().ShouldBe("Windows 11");
-        body["clientVersion"]!.GetValue<string>().ShouldBe("1.2.3");
+        body["osVersion"]!.GetValue<string>().ShouldBe(RegisteredDevices.OsVersion);
+        body["clientVersion"]!.GetValue<string>().ShouldBe(RegisteredDevices.ClientVersion);
         body["createdAt"].ShouldNotBeNull();
     }
 
@@ -155,8 +155,8 @@ public sealed class CurrentDeviceTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var body = await ReadDevice(second.Token);
-        body["osVersion"]!.GetValue<string>().ShouldBe("Windows 11");
-        body["clientVersion"]!.GetValue<string>().ShouldBe("1.2.3");
+        body["osVersion"]!.GetValue<string>().ShouldBe(RegisteredDevices.OsVersion);
+        body["clientVersion"]!.GetValue<string>().ShouldBe(RegisteredDevices.ClientVersion);
     }
 
     [Test]
@@ -224,6 +224,8 @@ public sealed class CurrentDeviceTests
 
         // Act
         using var rejected = await Report(device.Token, "Windows 11", "1.0");
+
+        // Assert
         rejected.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
 

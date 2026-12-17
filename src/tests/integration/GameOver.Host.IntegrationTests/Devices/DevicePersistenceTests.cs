@@ -67,7 +67,7 @@ public sealed class DevicePersistenceTests
     }
 
     [TestCase("2.0")]
-    [TestCase("1.2.3")]
+    [TestCase(RegisteredDevices.ClientVersion)]
     public async Task SaveChanges_PreservesLastReportedVersionPair_WhenReportsReadBeforeEitherSave(string secondClient)
     {
         // Arrange
@@ -96,10 +96,10 @@ public sealed class DevicePersistenceTests
     {
         stored.Id.ShouldBe(deviceId);
         stored.FamilyId.ShouldBe(familyId);
-        stored.Name.ShouldBe("Laptop");
+        stored.Name.ShouldBe(RegisteredDevices.Name);
         stored.Platform.ShouldBe(DevicePlatform.Windows);
-        stored.OsVersion.ShouldBe("Windows 11");
-        stored.ClientVersion.ShouldBe("1.2.3");
+        stored.OsVersion.ShouldBe(RegisteredDevices.OsVersion);
+        stored.ClientVersion.ShouldBe(RegisteredDevices.ClientVersion);
         stored.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
         stored.UpdatedAt.ShouldBe(stored.CreatedAt);
     }
