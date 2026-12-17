@@ -64,6 +64,44 @@ public sealed class LoginV2Tests
         await AssertWaitsFromSubmission(login => login.SubmitPasswordUnpaced("password", CancellationToken.None));
     }
 
+    [Test]
+    public async Task SetNewPassword_WaitsFromSecondPost_WhenFormSignsInAfterSettingPassword()
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        var pacer = new PasswordPacer(clock);
+        var page = PasswordResetPage(clock);
+        var login = new LoginV2(page, pacer);
+
+        // Act
+        await login.SetNewPassword("A1b2C3", "Maple7tree", CancellationToken.None);
+        var next = pacer.WaitTurn(CancellationToken.None);
+
+        // Assert
+        clock.Advance(TimeSpan.FromSeconds(10));
+        next.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await next;
+    }
+
+    private static IPage PasswordResetPage(FakeTimeProvider clock)
+    {
+        var page = Substitute.For<IPage>();
+        page.GetByTestId(Arg.Any<string>()).Returns(_ => Substitute.For<ILocator>());
+        var response = Substitute.For<IResponse>();
+        response.Url.Returns("http://localhost:8080/ui/v2/login/password/set");
+        response.Request.Method.Returns("POST");
+        page.RunAndWaitForResponseAsync(Arg.Any<Func<Task>>(), Arg.Any<Func<IResponse, bool>>())
+            .Returns(_ =>
+            {
+                page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
+                clock.Advance(TimeSpan.FromSeconds(2));
+                page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
+                return Task.FromResult(response);
+            });
+        return page;
+    }
+
     private static IPage PageFailingAt(params IEnumerable<string> urls)
     {
         var page = Substitute.For<IPage>();

@@ -8,6 +8,7 @@ internal sealed class LoginV2
 {
     private readonly IPage _page;
     private readonly PasswordPacer _pacer;
+    internal const string DefaultFirstName = "E2E";
 
     public LoginV2(IPage page, PasswordPacer pacer)
     {
@@ -92,25 +93,48 @@ internal sealed class LoginV2
         return await Submit(password, cancellationToken);
     }
 
-    public async Task Register(string email, string password, CancellationToken cancellationToken)
+    public Task Register(string email, string password, CancellationToken cancellationToken) =>
+        Register(email, password, DefaultFirstName, cancellationToken);
+
+    public async Task Register(string email, string password, string firstName, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId("register-button").ClickAsync();
-        await FillRegistration(email, cancellationToken);
-        await _page.GetByTestId("submit-button").ClickAsync();
-        await _page.GetByTestId("password-text-input").FillAsync(password);
-        await _page.GetByTestId("password-confirm-text-input").FillAsync(password);
-        await CheckLegalBoxes(cancellationToken);
+        await SubmitRegistration(email, password, firstName, cancellationToken);
+        await _page.GetByTestId("code-text-input").WaitForAsync();
+    }
+
+    public async Task<string> RegisterExpectingRefusal(
+        string email,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
+        await SubmitRegistration(email, password, DefaultFirstName, cancellationToken);
+        // Login V2's registration alert has neither a role nor a test ID.
+        var error = _page.Locator("form > div.border > span");
+        await error.WaitForAsync();
+        var text = await error.InnerTextAsync();
+        return text.Trim();
+    }
+
+    public async Task RequestPasswordReset(CancellationToken cancellationToken)
+    {
         await _pacer.WaitTurn(cancellationToken);
         try
         {
-            await _page.GetByTestId("submit-button").ClickAsync();
+            await _page.GetByTestId("reset-button").ClickAsync();
         }
         finally
         {
             _pacer.Record();
         }
-        await _page.GetByTestId("code-text-input").WaitForAsync();
+        await _page.GetByTestId("password-set-text-input").WaitForAsync();
+    }
+
+    public async Task SetNewPassword(string code, string password, CancellationToken cancellationToken)
+    {
+        await FillNewPassword(code, password, cancellationToken);
+        await _pacer.WaitTurn(cancellationToken);
+        await SubmitNewPassword(cancellationToken);
     }
 
     public async Task<bool> IsOnCodePage(CancellationToken cancellationToken)
@@ -134,6 +158,36 @@ internal sealed class LoginV2
         return await error.InnerTextAsync();
     }
 
+    private async Task SubmitRegistration(
+        string email,
+        string password,
+        string firstName,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await _page.GetByTestId("register-button").ClickAsync();
+        await FillRegistration(email, firstName, cancellationToken);
+        await _page.GetByTestId("submit-button").ClickAsync();
+        await SubmitRegistrationPassword(password, cancellationToken);
+    }
+
+    private async Task SubmitRegistrationPassword(string password, CancellationToken cancellationToken)
+    {
+        await _page.GetByTestId("password-text-input").FillAsync(password);
+        await _page.GetByTestId("password-confirm-text-input").FillAsync(password);
+        await CheckLegalBoxes(cancellationToken);
+        await _pacer.WaitTurn(cancellationToken);
+        try
+        {
+            await _page.GetByTestId("submit-button").ClickAsync();
+        }
+        finally
+        {
+            _pacer.Record();
+        }
+    }
+
     private async Task<IReadOnlyList<string>> VisibleTestIds(CancellationToken cancellationToken)
     {
         var ids = new List<string>();
@@ -148,10 +202,10 @@ internal sealed class LoginV2
         return ids;
     }
 
-    private async Task FillRegistration(string email, CancellationToken cancellationToken)
+    private async Task FillRegistration(string email, string firstName, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId("firstname-text-input").FillAsync("E2E");
+        await _page.GetByTestId("firstname-text-input").FillAsync(firstName);
         await _page.GetByTestId("lastname-text-input").FillAsync("Parent");
         await _page.GetByTestId("email-text-input").FillAsync(email);
         await _page.GetByTestId("password-radio").ClickAsync();
@@ -167,6 +221,45 @@ internal sealed class LoginV2
                 await checkbox.CheckAsync();
         }
     }
+
+    private async Task FillNewPassword(string code, string password, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await _page.GetByTestId("code-text-input").FillAsync(code);
+        await _page.GetByTestId("password-set-text-input").FillAsync(password);
+        await _page.GetByTestId("password-set-confirm-text-input").FillAsync(password);
+    }
+
+    private async Task SubmitNewPassword(CancellationToken cancellationToken)
+    {
+        var secondPost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var posts = 0;
+        void OnResponse(object? sender, IResponse response)
+        {
+            if (IsPasswordSetPost(response) && Interlocked.Increment(ref posts) == 2)
+                secondPost.TrySetResult();
+        }
+
+        _page.Response += OnResponse;
+        try
+        {
+            await _page.RunAndWaitForResponseAsync(
+                () => _page.GetByTestId("submit-button").ClickAsync(),
+                IsPasswordSetPost
+            );
+            await Task.WhenAny(secondPost.Task, Task.Delay(TimeSpan.FromSeconds(15), cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            _page.Response -= OnResponse;
+            _pacer.Record();
+        }
+    }
+
+    private static bool IsPasswordSetPost(IResponse response) =>
+        response.Request.Method == "POST"
+        && new Uri(response.Url).AbsolutePath.EndsWith("/password/set", StringComparison.Ordinal);
 
     private async Task<IResponse> Submit(string password, CancellationToken cancellationToken)
     {
