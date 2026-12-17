@@ -17,7 +17,7 @@ Notes on E04-F04: unpairing must cover a device whose PC never read its pairing 
 ## Stories
 
 ### E04-F01-S01 Device registry and pairing codes
-Milestone: M1 | Status: In progress | Depends on: E02-F05-S03
+Milestone: M1 | Status: Done | Depends on: E02-F05-S03
 
 Pairing is shaped like the device authorization grant ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)), but the API issues the codes and the identity provider issues the tokens ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 
