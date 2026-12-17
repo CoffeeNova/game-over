@@ -89,6 +89,19 @@ public sealed class E2ESettingsTests
         settings.MailpitBaseUrl.ShouldBe(new Uri("http://localhost:9025/"));
     }
 
+    [TestCase("http://localhost:5090/signin-oidc?code=x", true)]
+    [TestCase("http://localhost:5090", false)]
+    [TestCase("http://localhost:50901/signin-oidc", false)]
+    [TestCase("http://localhost:8080/oauth/v2/authorize", false)]
+    public void IsClientUrl_ReturnsExpected_WhenUrlIsGiven(string url, bool expected)
+    {
+        // Act
+        var result = E2ESettings.IsClientUrl(url);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
     private static IConfiguration Configuration(Dictionary<string, string?> values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 

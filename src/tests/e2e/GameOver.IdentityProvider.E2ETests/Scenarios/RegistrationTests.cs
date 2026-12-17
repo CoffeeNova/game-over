@@ -9,13 +9,13 @@ public sealed class RegistrationTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var login = new LoginV2(Page, E2EStack.Pacer);
+        var login = Login;
         var request = E2EStack.Oidc.CreateAuthorization();
         var email = NewEmail();
 
         // Act
         await login.Open(request, cancellationToken);
-        await login.Register(email, "Maple7tree", cancellationToken);
+        await login.Register(email, Accounts.Password, cancellationToken);
 
         // Assert
         (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
@@ -27,7 +27,7 @@ public sealed class RegistrationTests : IdentityProviderTest
         (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
         Redirects.HasRedirect.ShouldBeFalse();
         await login.EnterCode(Mail.Mailpit.ExtractCode(message.Text), cancellationToken);
-        var code = await Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        var code = await Redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
         code.ShouldNotBeNullOrWhiteSpace();
         var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
         tokens.AccessToken.ShouldNotBeNullOrWhiteSpace();

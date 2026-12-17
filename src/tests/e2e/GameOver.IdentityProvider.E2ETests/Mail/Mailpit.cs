@@ -25,13 +25,21 @@ internal sealed class Mailpit
         return messages.Count;
     }
 
-    public async Task<MailMessage> WaitForMessage(string address, CancellationToken cancellationToken)
+    public Task<MailMessage> WaitForMessage(string address, CancellationToken cancellationToken) =>
+        WaitForNewMessage(address, 0, cancellationToken);
+
+    public async Task<MailMessage> WaitForNewMessage(
+        string address,
+        int knownCount,
+        CancellationToken cancellationToken
+    )
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(knownCount);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_timeout);
         try
         {
-            return await Poll(address, timeout.Token);
+            return await Poll(address, knownCount, timeout.Token);
         }
         catch (OperationCanceledException)
             when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
@@ -48,14 +56,16 @@ internal sealed class Mailpit
         return match.Groups["code"].Value;
     }
 
-    private async Task<MailMessage> Poll(string address, CancellationToken cancellationToken)
+    private async Task<MailMessage> Poll(string address, int knownCount, CancellationToken cancellationToken)
     {
         while (true)
         {
             var messages = await Search(address, cancellationToken);
-            var latest = messages.OrderByDescending(message => message.Created).FirstOrDefault();
-            if (latest is not null)
+            if (messages.Count > knownCount)
+            {
+                var latest = messages.OrderByDescending(message => message.Created).First();
                 return await Get(latest.Id, cancellationToken);
+            }
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }
     }

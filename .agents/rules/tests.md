@@ -24,14 +24,15 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 
 - `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, and pacing setup.
 - `StackProbe`: checks required settings and service reachability before browser setup.
-- `IdentityProviderTest`: creates a fresh browser context per scenario.
-- `RedirectCapture`: intercepts and validates authorization redirects.
-- `LoginV2`: drives registration and sign-in on Login V2.
-- `Accounts`: creates verified parents through Login V2 and Mailpit.
+- `IdentityProviderTest`: `SetUp` opens a default `BrowserSession` behind `Login` and `Redirects`; `NewSession` creates extra `BrowserSession` instances, and every session is disposed at teardown.
+- `BrowserSession`: one browser context with its `RedirectCapture` and `LoginV2`; `StartSignIn` opens an authorization and enters the login name; `CompleteSignIn` submits the account password and returns the authorization code; `AssertNoAuthorizationCode` and `AssertSignInStopped` check that a sign-in did not complete.
+- `RedirectCapture`: records browser and server-side redirects once, matches repeated authorizations by state, and captures post-logout redirects; `CodeTimeout` is the wait for the authorization code.
+- `LoginV2`: drives registration, sign-in, password reset, account selection, page snapshots, the emailed-code page wait, the refused-password check, and navigation to the client origin.
+- `Accounts`: creates verified parents and registers unverified parents through Login V2 and Mailpit; `Password` is the shared account password.
 - `OidcClient`: discovers endpoints, builds PKCE requests, exchanges codes, and calls userinfo.
-- `Mailpit`: polls for recipient-specific messages and extracts verification codes.
+- `Mailpit`: polls for recipient-specific messages, waits for messages beyond a known count, and extracts emailed codes.
 - `PasswordPacer`: spaces password submissions across the run.
-- `E2ESettings`: reads required client settings and endpoint overrides.
+- `E2ESettings`: reads required client settings and endpoint overrides; `IsClientUrl` tells whether a URL is on the client origin.
 
 ## Other test projects
 
