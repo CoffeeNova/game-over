@@ -5,6 +5,7 @@ namespace GameOver.IdentityProvider.E2ETests.Scenarios;
 
 public abstract class IdentityProviderTest
 {
+    private readonly List<BrowserSession> _sessions = [];
     private IBrowserContext? _context;
     private IPage? _page;
     private RedirectCapture? _redirects;
@@ -28,9 +29,18 @@ public abstract class IdentityProviderTest
     [TearDown]
     public async Task TearDown()
     {
+        foreach (var session in _sessions)
+            await session.DisposeAsync();
         if (_context is not null)
             await _context.CloseAsync();
         _redirects?.Dispose();
+    }
+
+    private protected async Task<BrowserSession> NewSession(CancellationToken cancellationToken)
+    {
+        var session = await BrowserSession.Open(E2EStack.Browser, E2EStack.Pacer, cancellationToken);
+        _sessions.Add(session);
+        return session;
     }
 
     private protected static string NewEmail() => $"e2e-{Guid.NewGuid():N}@example.com";
