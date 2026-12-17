@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Domain.Devices;
 
 namespace GameOver.Devices.UnitTests.Devices;
@@ -6,7 +7,7 @@ namespace GameOver.Devices.UnitTests.Devices;
 public sealed class ClientVersionsTests
 {
     [Test]
-    public void Validate_ReturnsNull_WhenValuesAreValid()
+    public void Validate_ReturnsValid_WhenValuesAreValid()
     {
         // Arrange
         const string OsVersion = "Microsoft Windows NT 10.0.26100.0";
@@ -16,7 +17,7 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate(OsVersion, ClientVersion);
 
         // Assert
-        result.ShouldBeNull();
+        result.Value.ShouldBeOfType<ClientVersionsValid>();
     }
 
     [TestCase(null, TestName = "Validate_ReturnsError_WhenOsVersionIsNull")]
@@ -38,7 +39,7 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate(osVersion, ClientVersion);
 
         // Assert
-        result.ShouldNotBeNull();
+        result.Value.ShouldBeOfType<ValidationError>();
     }
 
     [TestCase(null)]
@@ -57,7 +58,7 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate(OsVersion, clientVersion);
 
         // Assert
-        result.ShouldNotBeNull();
+        result.Value.ShouldBeOfType<ValidationError>();
     }
 
     [Test]
@@ -70,7 +71,7 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate(osVersion, "1.0");
 
         // Assert
-        result.ShouldNotBeNull();
+        result.Value.ShouldBeOfType<ValidationError>();
     }
 
     [Test]
@@ -83,11 +84,11 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate("Windows", clientVersion);
 
         // Assert
-        result.ShouldNotBeNull();
+        result.Value.ShouldBeOfType<ValidationError>();
     }
 
     [Test]
-    public void Validate_ReturnsNull_WhenValuesHaveMaximumLength()
+    public void Validate_ReturnsValid_WhenValuesHaveMaximumLength()
     {
         // Arrange
         var osVersion = new string('a', 100);
@@ -97,17 +98,17 @@ public sealed class ClientVersionsTests
         var result = ClientVersions.Validate(osVersion, clientVersion);
 
         // Assert
-        result.ShouldBeNull();
+        result.Value.ShouldBeOfType<ClientVersionsValid>();
     }
 
     [TestCase("a", "1")]
     [TestCase(" A.()_+-9 ", " z.()_+-0 ")]
-    public void Validate_ReturnsNull_WhenValuesUseAllowedCharacters(string osVersion, string clientVersion)
+    public void Validate_ReturnsValid_WhenValuesUseAllowedCharacters(string osVersion, string clientVersion)
     {
         // Act
         var result = ClientVersions.Validate(osVersion, clientVersion);
 
         // Assert
-        result.ShouldBeNull();
+        result.Value.ShouldBeOfType<ClientVersionsValid>();
     }
 }

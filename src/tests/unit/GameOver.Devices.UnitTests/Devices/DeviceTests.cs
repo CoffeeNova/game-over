@@ -116,7 +116,7 @@ public sealed class DeviceTests
         var result = device.ReportClient("Windows 11", "2.0");
 
         // Assert
-        result.ShouldBeNull();
+        result.Value.ShouldBeOfType<ClientVersionsReplaced>();
         device.OsVersion.ShouldBe("Windows 11");
         device.ClientVersion.ShouldBe("2.0");
     }
@@ -132,7 +132,7 @@ public sealed class DeviceTests
         var result = device.ReportClient(osVersion, clientVersion);
 
         // Assert
-        result.ShouldNotBeNull();
+        result.Value.ShouldBeOfType<ValidationError>();
         device.OsVersion.ShouldBe("Windows");
         device.ClientVersion.ShouldBe("1.0");
     }

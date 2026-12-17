@@ -11,15 +11,14 @@ public static partial class ClientVersions
 
     internal const string Pattern = "^[0-9A-Za-z .()_+-]+$";
 
-    /// <summary>Returns null when both versions are valid.</summary>
-    public static ValidationError? Validate(string? osVersion, string? clientVersion)
+    public static ClientVersionsValidation Validate(string? osVersion, string? clientVersion)
     {
         if (!IsValid(osVersion, OsVersionMaxLength))
             return InvalidOsVersion();
         if (!IsValid(clientVersion, ClientVersionMaxLength))
             return InvalidClientVersion();
 
-        return null;
+        return new ClientVersionsValid();
     }
 
     private static bool IsValid(string? value, int maxLength) =>
@@ -35,3 +34,7 @@ public static partial class ClientVersions
     [GeneratedRegex(Pattern + @"\z", RegexOptions.CultureInvariant)]
     private static partial Regex AllowedText();
 }
+
+public sealed record ClientVersionsValid;
+
+public union ClientVersionsValidation(ClientVersionsValid, ValidationError);

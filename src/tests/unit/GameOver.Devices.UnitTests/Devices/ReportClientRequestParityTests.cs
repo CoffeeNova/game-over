@@ -65,7 +65,7 @@ public sealed class ReportClientRequestParityTests
         var errors = new List<ValidationResult>();
         var valid = Validator.TryValidateObject(request, new ValidationContext(request), errors, true);
         valid.ShouldBe(
-            ClientVersions.Validate(os, version) is null,
+            ClientVersions.Validate(os, version) is ClientVersionsValid,
             $"os length {os?.Length}, version length {version?.Length}"
         );
     }

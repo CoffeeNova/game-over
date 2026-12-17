@@ -33,7 +33,7 @@ public sealed class ReportClientHandler : ICommandHandler<ReportClientCommand, R
         var device = await _devices.GetById(_caller.RequiredDeviceId, cancellationToken);
         if (device is null)
             return new NotFoundError();
-        if (device.ReportClient(command.OsVersion, command.ClientVersion) is { } invalid)
+        if (device.ReportClient(command.OsVersion, command.ClientVersion) is ValidationError invalid)
             return invalid;
 
         _versionWrites.MarkPairWritten(device);

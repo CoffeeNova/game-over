@@ -35,7 +35,7 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
     {
         if (!DeviceName.IsValid(name))
             return InvalidName();
-        if (ClientVersions.Validate(osVersion, clientVersion) is { } invalid)
+        if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
         return new Device
@@ -49,14 +49,14 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
     }
 
     /// <summary>Replaces both client versions, or returns an error without changing them.</summary>
-    public ValidationError? ReportClient(string osVersion, string clientVersion)
+    public ReportClientOutcome ReportClient(string osVersion, string clientVersion)
     {
-        if (ClientVersions.Validate(osVersion, clientVersion) is { } invalid)
+        if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
         OsVersion = osVersion;
         ClientVersion = clientVersion;
-        return null;
+        return new ClientVersionsReplaced();
     }
 
     private static ValidationError InvalidName() =>
@@ -66,3 +66,7 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
 }
 
 public union DeviceCreateResult(Device, ValidationError);
+
+public sealed record ClientVersionsReplaced;
+
+public union ReportClientOutcome(ClientVersionsReplaced, ValidationError);
