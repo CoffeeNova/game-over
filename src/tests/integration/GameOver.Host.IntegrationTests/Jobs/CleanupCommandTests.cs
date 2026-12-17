@@ -9,7 +9,7 @@ public sealed class CleanupCommandTests
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     [Test]
-    public async Task Program_ExitsZero_WhenNoJobIsRegistered()
+    public async Task Program_RunsDevicesCleanupAndExitsZero_WhenDatabaseIsMigrated()
     {
         // Arrange
         var database = await MigratedDatabase.Create();
@@ -19,6 +19,7 @@ public sealed class CleanupCommandTests
 
         // Assert
         result.ExitCode.ShouldBe(0, result.Output);
+        result.Output.ShouldContain("Running cleanup devices-pairings");
     }
 
     [Test]
