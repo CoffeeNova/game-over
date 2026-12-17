@@ -4,4 +4,7 @@
     <ProjectReference Include="..\GameOver.Devices.Domain\GameOver.Devices.Domain.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Infrastructure\GameOver.BuildingBlocks.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
+  </ItemGroup>
 </Project>

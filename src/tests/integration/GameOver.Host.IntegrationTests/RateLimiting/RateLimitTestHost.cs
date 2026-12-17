@@ -11,7 +11,7 @@ namespace GameOver.Host.IntegrationTests.RateLimiting;
 internal sealed class RateLimitTestHost : IAsyncDisposable
 {
     public const string Path = "/test/limited";
-    public const string RemoteAddressHeader = "X-Test-Remote-Ip";
+    public const string RemoteAddressHeader = RemoteAddressStartupFilter.Header;
     public const int PermitLimit = 3;
     private const string Policy = "test-network";
 
@@ -62,22 +62,5 @@ internal sealed class RateLimitTestHost : IAsyncDisposable
                 endpoints.MapGet(Path, () => TypedResults.Ok()).AllowAnonymous().RequireRateLimiting(Policy)
             )
         );
-    }
-
-    private sealed class RemoteAddressStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                app.Use(
-                    async (context, nextMiddleware) =>
-                    {
-                        if (context.Request.Headers.TryGetValue(RemoteAddressHeader, out var address))
-                            context.Connection.RemoteIpAddress = IPAddress.Parse(address.ToString());
-                        await nextMiddleware(context);
-                    }
-                );
-                next(app);
-            };
     }
 }

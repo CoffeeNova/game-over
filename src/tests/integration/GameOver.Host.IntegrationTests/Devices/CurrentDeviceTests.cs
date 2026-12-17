@@ -52,8 +52,10 @@ public sealed class CurrentDeviceTests
         var second = await RegisteredDevices.Register(_host, familyId);
 
         // Act / Assert
-        (await ReadDeviceId(first.Token)).ShouldBe(first.DeviceId);
-        (await ReadDeviceId(second.Token)).ShouldBe(second.DeviceId);
+        var firstId = await ReadDeviceId(first.Token);
+        var secondId = await ReadDeviceId(second.Token);
+        firstId.ShouldBe(first.DeviceId);
+        secondId.ShouldBe(second.DeviceId);
     }
 
     [Test]
@@ -104,8 +106,10 @@ public sealed class CurrentDeviceTests
         var second = await RegisteredDevices.Register(_host, secondFamily);
 
         // Act / Assert
-        (await ReadDeviceId(first.Token)).ShouldBe(first.DeviceId);
-        (await ReadDeviceId(second.Token)).ShouldBe(second.DeviceId);
+        var firstId = await ReadDeviceId(first.Token);
+        var secondId = await ReadDeviceId(second.Token);
+        firstId.ShouldBe(first.DeviceId);
+        secondId.ShouldBe(second.DeviceId);
     }
 
     [Test]

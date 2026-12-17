@@ -50,6 +50,8 @@ internal abstract class TokenTestHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
+    public string PublicKey => _publicKey.Value;
+
     public async Task<TestParent> CreateParent()
     {
         var token = Issuer.Issue(Guid.NewGuid().ToString());
@@ -71,7 +73,7 @@ internal abstract class TokenTestHost : IAsyncDisposable
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         var identities = scope.ServiceProvider.GetRequiredService<IDeviceIdentities>();
-        var request = new CreateDeviceIdentityRequest(deviceId, familyId, _publicKey.Value);
+        var request = new CreateDeviceIdentityRequest(deviceId, familyId, PublicKey);
         var result = await identities.Create(request, Cancellation);
         return result.Value.ShouldBeOfType<DeviceIdentityModel>();
     }
@@ -120,19 +122,24 @@ internal abstract class TokenTestHost : IAsyncDisposable
 
     protected static async Task<HostParts> Build(
         Action<IServiceCollection> configure,
-        Action<IEndpointRouteBuilder> mapProbes
+        Action<IEndpointRouteBuilder> mapProbes,
+        IReadOnlyDictionary<string, string?>? settings = null
     )
     {
         var database = await MigratedDatabase.Create();
         var issuer = new TestIssuer();
-        var factory = new GameOverFactory(database.ConnectionString, services =>
-        {
-            services.UseIdentityProviderHandler(() => issuer.Handler);
-            services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
-            services.AddSingleton<IStartupFilter>(new ProbeStartupFilter(mapProbes));
-            services.Replace(ServiceDescriptor.Singleton<IMachineIdentities>(new FakeMachineIdentityProvider()));
-            configure(services);
-        });
+        var factory = new GameOverFactory(
+            database.ConnectionString,
+            services =>
+            {
+                services.UseIdentityProviderHandler(() => issuer.Handler);
+                services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
+                services.AddSingleton<IStartupFilter>(new ProbeStartupFilter(mapProbes));
+                services.Replace(ServiceDescriptor.Singleton<IMachineIdentities>(new FakeMachineIdentityProvider()));
+                configure(services);
+            },
+            settings
+        );
         return new HostParts(database, issuer, factory);
     }
 

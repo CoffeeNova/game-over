@@ -459,6 +459,97 @@
           }
         }
       }
+    },
+    "/api/v1/devices/pairing-requests": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/pairing-requests/{pairingId}": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "parameters": [
+          {
+            "name": "pairingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingStatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -713,6 +804,123 @@
           }
         }
       },
+      "PairingIdentityResponse": {
+        "required": [
+          "deviceId",
+          "subject",
+          "keyId",
+          "tokenEndpoint",
+          "assertionAudience",
+          "scopes"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "tokenEndpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "assertionAudience": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The public identity information needed to request a token using the PC's private key."
+      },
+      "PairingRequestResponse": {
+        "required": [
+          "pairingId",
+          "userCode",
+          "expiresAt",
+          "interval"
+        ],
+        "type": "object",
+        "properties": {
+          "pairingId": {
+            "type": "string",
+            "description": "The ID to use when polling for the pairing status.",
+            "format": "uuid"
+          },
+          "userCode": {
+            "type": "string",
+            "description": "The code to display for entry by a parent."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "The time at which the unconfirmed pairing expires.",
+            "format": "date-time"
+          },
+          "interval": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The polling interval in seconds.",
+            "format": "int32"
+          }
+        }
+      },
+      "PairingRequestStatus": {
+        "enum": [
+          "pending",
+          "expired",
+          "paired"
+        ],
+        "description": "The status of an existing pairing request on the wire."
+      },
+      "PairingStatusResponse": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PairingRequestStatus"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "interval": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PairingIdentityResponse"
+              }
+            ]
+          }
+        },
+        "description": "Pending requests include their expiry and polling interval in seconds. Paired requests include identity information."
+      },
       "ParentResponse": {
         "required": [
           "parentId",
@@ -781,6 +989,31 @@
         ],
         "type": "object",
         "properties": {
+          "osVersion": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          },
+          "clientVersion": {
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z .()_+-]+$",
+            "type": "string"
+          }
+        }
+      },
+      "StartPairingRequest": {
+        "required": [
+          "publicKey",
+          "osVersion",
+          "clientVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          },
           "osVersion": {
             "maxLength": 100,
             "minLength": 1,

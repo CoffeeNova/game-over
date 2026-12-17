@@ -8,14 +8,13 @@ namespace GameOver.Devices.UnitTests.Devices;
 [TestFixture]
 public sealed class ReportClientRequestParityTests
 {
-    [Test]
-    public void GetCustomAttribute_MatchesClientVersionsConstants_WhenRequestPropertiesAreRead()
+    [TestCase(typeof(ReportClientRequest))]
+    [TestCase(typeof(StartPairingRequest))]
+    public void GetCustomAttribute_MatchesClientVersionsConstants_WhenRequestPropertiesAreRead(Type requestType)
     {
         // Arrange
-        var os = typeof(ReportClientRequest).GetProperty(nameof(ReportClientRequest.OsVersion)).ShouldNotBeNull();
-        var client = typeof(ReportClientRequest)
-            .GetProperty(nameof(ReportClientRequest.ClientVersion))
-            .ShouldNotBeNull();
+        var os = requestType.GetProperty(nameof(ReportClientRequest.OsVersion)).ShouldNotBeNull();
+        var client = requestType.GetProperty(nameof(ReportClientRequest.ClientVersion)).ShouldNotBeNull();
 
         // Act / Assert
         os.GetCustomAttribute<StringLengthAttribute>()
