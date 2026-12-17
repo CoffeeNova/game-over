@@ -34,7 +34,7 @@ Acceptance criteria:
 - A test project under `src/tests/e2e/` (NUnit, Shouldly) runs the scenarios over HTTP against that stack; each test name contains its scenario ID, so a failure names the scenario.
 - Every server scenario in the catalog when the story starts is automated, and its status changes to `Automated: <test name>`.
 - A scenario that needs the database uses one read-only helper and keeps the reason stated in the scenario.
-- A CI workflow builds the images from the commit under test (not from the registry), runs the suite on pull requests to `main`, and names every job and step (`deploy.md`); actions are pinned by commit SHA.
+- A CI workflow builds the images from the commit under test (not from the registry), runs the suite on a schedule and on manual dispatch (`workflow_dispatch`), not on pull requests, and names every job and step (`deploy.md`); actions are pinned by commit SHA. The workflow is not a required check for merging.
 - `docs/operations/local-development.md` explains how to run the suite locally.
 
 Notes: `GameOver.IdentityProvider.E2ETests` already exists. Its e2e stack needs Zitadel with the bootstrap applied, and CI needs a Chromium install; CI does not run it yet.
