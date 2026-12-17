@@ -70,7 +70,7 @@ The `migrate` and `cleanup` commands build the same host as the API and validate
 
 ## Run the cleanup job
 
-`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). No job is registered since the built-in registration was removed, so today it only validates its settings. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). The pairing job deletes up to 500 eligible requests per batch, including unconfirmed requests at least one hour past expiry and confirmed requests at least 24 hours past confirmation. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
 
 ```
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup

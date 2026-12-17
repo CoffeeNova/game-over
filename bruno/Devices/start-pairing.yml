@@ -17,11 +17,21 @@ http:
         "clientVersion": "1.2.3"
       }
 
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const pairingId = res.getBody().pairingId;
+          bru.setVar("pairingId", pairingId);
+          console.log(`pairingId: ${pairingId}`);
+        }
+
 settings:
   encodeUrl: true
 
 docs: |-
-  Starts pairing anonymously. No device token is required. Set `pairingPublicKeyBody` to the single-line base64 body of a test RSA SubjectPublicKeyInfo public key (2048 to 4096 bits), without the PEM delimiters. Never supply a private key.
+  Starts pairing anonymously. No device token is required. Set `pairingPublicKeyBody` to the single-line base64 body of a test RSA SubjectPublicKeyInfo public key (2048 to 4096 bits), without the PEM delimiters. Never supply a private key. On 201, the pairing ID is printed and stored as a runtime variable for Get pairing status; the active code is not printed by the CLI.
 
   - 201: pairing ID, display code, expiry, and polling interval in seconds.
   - 400: invalid request.
