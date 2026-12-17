@@ -20,7 +20,7 @@ public sealed class SignInGuardTests : IdentityProviderTest
         // Assert
         response.Status.ShouldNotBe(429);
         await session.Login.WaitForCodePage(cancellationToken);
-        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(10), cancellationToken);
+        await session.AssertNoAuthorizationCode(request, TimeSpan.FromSeconds(10), cancellationToken);
     }
 
     [Test]
@@ -36,10 +36,8 @@ public sealed class SignInGuardTests : IdentityProviderTest
         // Act
         for (var index = 0; index < 10; index++)
             await session.Login.SubmitRefusedPassword($"Wrong{index}pass", cancellationToken);
-        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
 
         // Assert
-        var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
-        code.ShouldNotBeNullOrWhiteSpace();
+        await session.CompleteSignIn(request, cancellationToken);
     }
 }

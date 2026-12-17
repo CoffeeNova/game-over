@@ -77,16 +77,14 @@ public sealed class EnumerationTests : IdentityProviderTest
         var state = await session.Login.ReadState(cancellationToken);
         error.ShouldNotBeNullOrWhiteSpace();
         state.Path.ShouldBe("/ui/v2/login/register/password");
-        await session.AssertNoCode(request, TimeSpan.FromSeconds(5), cancellationToken);
+        await session.AssertSignInStopped(request, TimeSpan.FromSeconds(5), cancellationToken);
     }
 
     private async Task AssertOwnerCanSignIn(string email, CancellationToken cancellationToken)
     {
         var session = await NewSession(cancellationToken);
         var request = await session.StartSignIn(email, cancellationToken);
-        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
-        var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
-        code.ShouldNotBeNullOrWhiteSpace();
+        await session.CompleteSignIn(request, cancellationToken);
     }
 
     private sealed record PasswordObservation(int Status, LoginPageState State, bool Redirected);

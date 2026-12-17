@@ -7,11 +7,6 @@ public abstract class IdentityProviderTest
     private readonly List<BrowserSession> _sessions = [];
     private BrowserSession? _session;
 
-    private protected RedirectCapture Redirects => Session.Redirects;
-    private protected LoginV2 Login => Session.Login;
-    private BrowserSession Session =>
-        _session ?? throw new InvalidOperationException("Browser session is unavailable.");
-
     [SetUp]
     public async Task SetUp()
     {
@@ -40,6 +35,11 @@ public abstract class IdentityProviderTest
         if (failures.Count > 0)
             throw new AggregateException(failures);
     }
+
+    private protected RedirectCapture Redirects => Session.Redirects;
+    private protected LoginV2 Login => Session.Login;
+    private BrowserSession Session =>
+        _session ?? throw new InvalidOperationException("Browser session is unavailable.");
 
     private protected async Task<BrowserSession> NewSession(CancellationToken cancellationToken)
     {

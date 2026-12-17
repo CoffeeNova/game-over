@@ -7,12 +7,14 @@ internal sealed class LoginV2
 {
     private readonly IPage _page;
     private readonly PasswordPacer _pacer;
+    private readonly TimeSpan _secondPostTimeout;
     internal const string DefaultFirstName = "E2E";
 
-    public LoginV2(IPage page, PasswordPacer pacer)
+    public LoginV2(IPage page, PasswordPacer pacer, TimeSpan? secondPostTimeout = null)
     {
         _page = page;
         _pacer = pacer;
+        _secondPostTimeout = secondPostTimeout ?? TimeSpan.FromSeconds(15);
     }
 
     public Task Open(AuthorizationRequest request, CancellationToken cancellationToken) =>
@@ -211,9 +213,10 @@ internal sealed class LoginV2
     {
         using var secondPost = new SecondResponseWatch(_page, IsPasswordSetPost);
         await _page.RunAndWaitForResponseAsync(() => _page.GetByTestId(TestIds.Submit).ClickAsync(), IsPasswordSetPost);
-        // Login V2's set-password form posts a second time, and the proxy rate-limits that post like a password
-        // step, so the pacer has to count from it. Login V2 may skip it; the wait then ends at the timeout.
-        await secondPost.Wait(TimeSpan.FromSeconds(15), cancellationToken);
+        // After a successful change, Login V2's set-password form signs in with a second post to the same URL, and
+        // the proxy rate-limits that post like a password step, so the pacer has to count from it.
+        if (!await secondPost.Wait(_secondPostTimeout, cancellationToken))
+            throw new TimeoutException("The set-password form did not send its sign-in post after the change.");
     }
 
     private async Task Paced(Func<Task> action, CancellationToken cancellationToken)

@@ -7,6 +7,8 @@ namespace GameOver.IdentityProvider.E2ETests.Login;
 
 internal sealed class RedirectCapture : IDisposable
 {
+    internal static readonly TimeSpan CodeTimeout = TimeSpan.FromSeconds(30);
+
     private readonly Lock _gate = new();
     private readonly List<Uri> _redirects = [];
     private readonly HashSet<IRequest> _requests = [with(ReferenceEqualityComparer.Instance)];

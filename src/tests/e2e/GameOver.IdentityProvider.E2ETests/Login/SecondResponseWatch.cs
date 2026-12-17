@@ -21,13 +21,13 @@ internal sealed class SecondResponseWatch : IDisposable
         _page.Response -= OnResponse;
     }
 
-    // Returns when the second response arrived or the timeout elapsed; a missing second response is not an error.
-    public async Task Wait(TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<bool> Wait(TimeSpan timeout, CancellationToken cancellationToken)
     {
         using var delay = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        await Task.WhenAny(_second.Task, Task.Delay(timeout, delay.Token));
+        var finished = await Task.WhenAny(_second.Task, Task.Delay(timeout, delay.Token));
         cancellationToken.ThrowIfCancellationRequested();
         await delay.CancelAsync();
+        return finished == _second.Task;
     }
 
     private void OnResponse(object? sender, IResponse response)

@@ -20,8 +20,6 @@ public sealed class PasswordRateLimitTests : IdentityProviderTest
 
         // Assert
         second.Status.ShouldBe(429);
-        await login.SubmitPassword(Accounts.Password, cancellationToken);
-        var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
-        code.ShouldNotBeNullOrWhiteSpace();
+        await session.CompleteSignIn(request, cancellationToken);
     }
 }

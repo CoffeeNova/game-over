@@ -30,8 +30,7 @@ public sealed class SignOutTests : IdentityProviderTest
     )
     {
         var request = await session.StartSignIn(email, cancellationToken);
-        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
-        var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        var code = await session.CompleteSignIn(request, cancellationToken);
         return await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
     }
 
@@ -51,12 +50,12 @@ public sealed class SignOutTests : IdentityProviderTest
     {
         var request = E2EStack.Oidc.CreateAuthorization();
         await session.Login.Open(request, cancellationToken);
-        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(5), cancellationToken);
+        await session.AssertNoAuthorizationCode(request, TimeSpan.FromSeconds(5), cancellationToken);
         var state = await session.Login.ReadState(cancellationToken);
         state.Path.ShouldBe("/ui/v2/login/accounts");
         await session.Login.ChooseAccount(email, cancellationToken);
         var passwordState = await session.Login.ReadState(cancellationToken);
         passwordState.Path.ShouldBe("/ui/v2/login/password");
-        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(2), cancellationToken);
+        await session.AssertNoAuthorizationCode(request, TimeSpan.FromSeconds(2), cancellationToken);
     }
 }

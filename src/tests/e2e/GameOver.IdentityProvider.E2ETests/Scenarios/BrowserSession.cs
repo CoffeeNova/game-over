@@ -53,17 +53,33 @@ internal sealed class BrowserSession : IAsyncDisposable
         return request;
     }
 
-    public async Task AssertNoRedirect(AuthorizationRequest request, TimeSpan wait, CancellationToken cancellationToken)
+    public async Task<string> CompleteSignIn(AuthorizationRequest request, CancellationToken cancellationToken)
+    {
+        await Login.SubmitPassword(Accounts.Password, cancellationToken);
+        var code = await Redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
+        code.ShouldNotBeNullOrWhiteSpace();
+        return code;
+    }
+
+    public async Task AssertNoAuthorizationCode(
+        AuthorizationRequest request,
+        TimeSpan wait,
+        CancellationToken cancellationToken
+    )
     {
         var redirected = await Redirects.ReceivesCode(request.State, wait, cancellationToken);
         redirected.ShouldBeFalse();
     }
 
-    public async Task AssertNoCode(AuthorizationRequest request, TimeSpan wait, CancellationToken cancellationToken)
+    public async Task AssertSignInStopped(
+        AuthorizationRequest request,
+        TimeSpan wait,
+        CancellationToken cancellationToken
+    )
     {
         var onCodePage = await Login.IsOnCodePage(cancellationToken);
         onCodePage.ShouldBeFalse();
-        await AssertNoRedirect(request, wait, cancellationToken);
+        await AssertNoAuthorizationCode(request, wait, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

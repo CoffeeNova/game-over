@@ -27,7 +27,7 @@ public sealed class RegistrationTests : IdentityProviderTest
         (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
         Redirects.HasRedirect.ShouldBeFalse();
         await login.EnterCode(Mail.Mailpit.ExtractCode(message.Text), cancellationToken);
-        var code = await Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        var code = await Redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
         code.ShouldNotBeNullOrWhiteSpace();
         var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
         tokens.AccessToken.ShouldNotBeNullOrWhiteSpace();

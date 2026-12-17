@@ -84,7 +84,27 @@ public sealed class LoginV2Tests
         await next;
     }
 
-    private static IPage PasswordResetPage(FakeTimeProvider clock)
+    [Test]
+    public async Task SetNewPassword_ThrowsAndRecordsAttempt_WhenFormDoesNotSignInAfterSettingPassword()
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        var pacer = new PasswordPacer(clock);
+        var page = PasswordResetPage(clock, posts: 1);
+        var login = new LoginV2(page, pacer, TimeSpan.FromMilliseconds(50));
+
+        // Act
+        var error = await Should.ThrowAsync<TimeoutException>(() =>
+            login.SetNewPassword("A1b2C3", "Maple7tree", CancellationToken.None)
+        );
+        var next = pacer.WaitTurn(CancellationToken.None);
+
+        // Assert
+        error.Message.ShouldContain("sign-in post");
+        next.IsCompleted.ShouldBeFalse();
+    }
+
+    private static IPage PasswordResetPage(FakeTimeProvider clock, int posts = 2)
     {
         var page = Substitute.For<IPage>();
         page.GetByTestId(Arg.Any<string>()).Returns(_ => Substitute.For<ILocator>());
@@ -94,9 +114,12 @@ public sealed class LoginV2Tests
         page.RunAndWaitForResponseAsync(Arg.Any<Func<Task>>(), Arg.Any<Func<IResponse, bool>>())
             .Returns(_ =>
             {
-                page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
-                clock.Advance(TimeSpan.FromSeconds(2));
-                page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
+                for (var post = 0; post < posts; post++)
+                {
+                    if (post > 0)
+                        clock.Advance(TimeSpan.FromSeconds(2));
+                    page.Response += Raise.Event<EventHandler<IResponse>>(page, response);
+                }
                 return Task.FromResult(response);
             });
         return page;

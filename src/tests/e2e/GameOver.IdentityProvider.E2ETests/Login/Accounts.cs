@@ -18,7 +18,7 @@ internal static class Accounts
         var request = await RegisterUnverified(login, email, Password, LoginV2.DefaultFirstName, cancellationToken);
         var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
         await login.EnterCode(Mailpit.ExtractCode(message.Text), cancellationToken);
-        await redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        await redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
         return email;
     }
 

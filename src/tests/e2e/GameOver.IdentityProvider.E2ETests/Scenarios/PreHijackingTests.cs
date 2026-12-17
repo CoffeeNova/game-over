@@ -6,6 +6,9 @@ namespace GameOver.IdentityProvider.E2ETests.Scenarios;
 
 public sealed class PreHijackingTests : IdentityProviderTest
 {
+    private const string StrangerPassword = "Stranger9pass";
+    private const string StrangerFirstName = "Squatter";
+
     [Test]
     [CancelAfter(300000)]
     public async Task SRV_SIG_05_ResetPassword_RecoversEmail_WhenStrangerRegisteredItFirst()
@@ -21,14 +24,14 @@ public sealed class PreHijackingTests : IdentityProviderTest
 
         // Assert
         info.GetProperty("email_verified").GetBoolean().ShouldBeTrue();
-        info.GetProperty("given_name").GetString().ShouldBe("Squatter");
+        info.GetProperty("given_name").GetString().ShouldBe(StrangerFirstName);
         await AssertStrangerPasswordRefused(email, cancellationToken);
     }
 
     private async Task RegisterAsStranger(string email, CancellationToken cancellationToken)
     {
         var session = await NewSession(cancellationToken);
-        await Accounts.RegisterUnverified(session.Login, email, "Stranger9pass", "Squatter", cancellationToken);
+        await Accounts.RegisterUnverified(session.Login, email, StrangerPassword, StrangerFirstName, cancellationToken);
         await E2EStack.Mail.WaitForMessage(email, cancellationToken);
     }
 
@@ -53,7 +56,7 @@ public sealed class PreHijackingTests : IdentityProviderTest
         await session.Login.WaitForCodePage(cancellationToken);
         var verify = await E2EStack.Mail.WaitForNewMessage(email, known, cancellationToken);
         await session.Login.EnterCode(Mailpit.ExtractCode(verify.Text), cancellationToken);
-        var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
+        var code = await session.Redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
         var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
         return await E2EStack.Oidc.GetUserInfo(tokens.AccessToken, cancellationToken);
     }
@@ -62,7 +65,7 @@ public sealed class PreHijackingTests : IdentityProviderTest
     {
         var session = await NewSession(cancellationToken);
         var request = await session.StartSignIn(email, cancellationToken);
-        await session.Login.SubmitRefusedPassword("Stranger9pass", cancellationToken);
-        await session.AssertNoCode(request, TimeSpan.FromSeconds(5), cancellationToken);
+        await session.Login.SubmitRefusedPassword(StrangerPassword, cancellationToken);
+        await session.AssertSignInStopped(request, TimeSpan.FromSeconds(5), cancellationToken);
     }
 }
