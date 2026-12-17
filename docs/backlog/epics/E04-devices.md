@@ -25,7 +25,7 @@ Acceptance criteria:
 - Confirming a code (E04-F01-S02) creates a Device in the Devices module (family, name given by the parent, platform `Windows`, created at) and its machine identity (E02-F05-S03); a code works once.
 - The device can read its own record (`GET /api/v1/devices/me`) and report OS and client version; it cannot read other devices (test).
 
-Notes: PR 1 delivered the device registry and device endpoints; pairing remains to be completed.
+Notes: PR 1 delivered the device registry and device endpoints; pairing remains to be completed. `ClientNetwork` (`GameOver.BuildingBlocks.Api/RateLimiting`) was added on purpose before any module uses it: the per-client-IP rate limit on starting pairing (this story) is its first user.
 
 ### E04-F01-S02 Confirm pairing endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
