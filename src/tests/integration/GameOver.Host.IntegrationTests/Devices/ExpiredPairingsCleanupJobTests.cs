@@ -4,6 +4,7 @@ using GameOver.Devices.Domain.Pairing;
 using GameOver.Host.IntegrationTests.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
@@ -11,6 +12,7 @@ public sealed class ExpiredPairingsCleanupJobTests
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
     private GameOverFactory? _factory;
+    private string _connectionString = string.Empty;
     private int _nextCode;
 
     // One more than the job's batch size of 1000, so the delete loop must repeat.
@@ -22,7 +24,8 @@ public sealed class ExpiredPairingsCleanupJobTests
     public async Task SetUp()
     {
         var database = await MigratedDatabase.Create();
-        _factory = new GameOverFactory(database.ConnectionString, ConfigureServices);
+        _connectionString = database.ConnectionString;
+        _factory = new GameOverFactory(_connectionString, ConfigureServices);
     }
 
     [OneTimeTearDown]
@@ -203,16 +206,15 @@ public sealed class ExpiredPairingsCleanupJobTests
 
     private async Task<int> CountExisting(PairingRequest[] pairings)
     {
-        await using var scope = CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<PairingRequest>>();
-        var existing = 0;
-        foreach (var pairing in pairings)
-        {
-            if (await repository.GetById(pairing.Id, CancellationToken) is not null)
-                existing++;
-        }
-
-        return existing;
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM devices.pairings WHERE id = ANY(@ids)",
+            connection
+        );
+        command.Parameters.AddWithValue("ids", pairings.Select(pairing => pairing.Id).ToArray());
+        var count = await command.ExecuteScalarAsync(CancellationToken);
+        return (int)count.ShouldBeOfType<long>();
     }
 
     private async Task<PairingRequest?> Find(Guid pairingId)
