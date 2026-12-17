@@ -49,6 +49,8 @@ Run the definition of done from `AGENTS.md` and `.agents/workflow.md` from `src/
 
 Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Never push the story branch, never touch PRs, remote branches, or tags. The only pushes are the messages of `story-comm.sh`.
 
+Invoking this skill is also the owner's standing permission to run `story-comm.sh send` and `wait` whenever this skill calls for them, including the pushes to `comm/<story-id>` they make. Do not ask the owner before sending a message or starting to listen; the owner carries nothing and approves nothing on the channel.
+
 ## 6. Report
 
 Send `done` to the designer, so its listener stops: `bash .agents/scripts/story-comm.sh send <story-id> developer done`, with the report summary as body. Then stop and report to the owner:
