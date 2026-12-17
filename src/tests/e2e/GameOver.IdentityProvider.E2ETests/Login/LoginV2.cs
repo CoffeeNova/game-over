@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GameOver.IdentityProvider.E2ETests.Oidc;
 using GameOver.IdentityProvider.E2ETests.Settings;
 using Microsoft.Playwright;
@@ -22,13 +23,13 @@ internal sealed class LoginV2
     public async Task Navigate(Uri url, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var clientFailed = 0;
+        var clientFailed = new StrongBox<int>(0);
         void OnRequestFailed(object? sender, IRequest request)
         {
             if (!request.IsNavigationRequest || request.Frame != _page.MainFrame)
                 return;
             var isClient = request.Url.StartsWith($"{E2ESettings.ClientOrigin}/", StringComparison.Ordinal);
-            Interlocked.Exchange(ref clientFailed, isClient ? 1 : 0);
+            Interlocked.Exchange(ref clientFailed.Value, isClient ? 1 : 0);
         }
 
         _page.RequestFailed += OnRequestFailed;
@@ -36,7 +37,7 @@ internal sealed class LoginV2
         {
             await _page.GotoAsync(url.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
         }
-        catch (PlaywrightException) when (Volatile.Read(ref clientFailed) != 0)
+        catch (PlaywrightException) when (Volatile.Read(ref clientFailed.Value) != 0)
         {
             // The client origin has no listener; RedirectCapture already recorded the redirect.
         }
