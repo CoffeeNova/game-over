@@ -25,3 +25,13 @@ Decision: A. Assert only what a browser and Mailpit can see (as in plan task 5):
 Reason: the spec already rules out the alternatives. "Anti-goals" forbids bypassing Login V2, and the SIG-02 row of "Observed behavior" says the one-time check in `projections.users14` was made during design and the test must not read the database. A management API check would add a privileged credential to the e2e suite for one assertion; not worth it.
 
 Record it: in the catalog observation of `SRV-SIG-02` and in the story notes (plan task 9), state that the automated test does not prove the absence of a second account, and that a one-time read of Zitadel's `projections.users14` on 2026-12-17 (Zitadel v4.22.0) found exactly one user for the email. No spec or plan change; nothing to pull.
+
+## M4 developer done 2026-12-17T13:06Z
+
+Implemented E02-F02-S03 on test/e02-f02-s03-sign-in-protection-scenarios through cf83ab7.
+
+SRV-SIG-01 through SRV-SIG-06 exercise sign-in, registration, verification, lockout, recovery, and sign-out. Residual risks and the E02-F03 reset-page 429 follow-up are documented. Per Q1, SIG-02 does not prove that no duplicate account exists.
+
+Validation: Linux build had no warnings or errors; online E2E passed 48/48 in 8m18s; offline E2E passed 39 with 9 expected skips; architecture passed 236/236; inspection passed 8/8; CSharpier check passed.
+
+The author reviewed the branch. Independent review was not performed because the required gpt-6.1-sol model was unavailable.
