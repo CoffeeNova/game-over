@@ -46,6 +46,10 @@ Read the comment, the code it points at, and the rule or ADR it cites in its `So
 - **Question:** answer it. Change the code only if the answer exposes a defect.
 - **Unclear or outside the story:** ask the reviewer in the reply and leave the thread open.
 
+A comment is a claim to check, not an order. Agree only when the claim holds in the code and the suggested fix fits the rules, the ADRs, and the story. If the fix would break a rule (for example, moving code into a building block that no second module uses, `backend.md`), disagree, or make a different fix that keeps the rule and say why. Agreeing with a wrong comment costs another review round.
+
+A reply ending with `<!-- ai-review rebuttal -->` answers your earlier argument. Concede and fix only when its evidence holds up when you check it. Otherwise hold your position once more with your evidence and leave the thread open; it then waits for the owner, so do not reply to it again.
+
 Verify before you defend or concede: check the claim against the code and the cited source, not against your memory. When a finding names several `path:line` locations, fix or answer all of them. A fix for one comment must not reopen another; reread neighbouring comments before editing.
 
 Never weaken architecture tests, the inspection gate, or rule severities to make a comment go away (`AGENTS.md` hard rules).

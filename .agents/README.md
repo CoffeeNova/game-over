@@ -18,5 +18,5 @@ AI agent documentation. Start at `/AGENTS.md`.
 | `skills/start-story/SKILL.md` | Design a story (`@start-story <story ID>`): branch, brainstorming, spec, checked plan, commit, push; then listens on the channel branch and answers the developer. No implementation |
 | `skills/implement-story/SKILL.md` | Implement a designed story (`@implement-story <story ID>`) on any model or tool: questions in batches through the channel branch, waits for answers itself, definition of done, commits |
 | `scripts/story-comm.sh` | Channel between the design and developer sessions of a story: branch `comm/<story ID>`, `init`, `send`, `wait` |
-| `skills/review-loop/SKILL.md` | Review and fix rounds on a PR (`@review-loop [PR number]`): fresh Opus reviewer and Sonnet fixer subagents, owner confirms every post and push |
+| `skills/review-loop/SKILL.md` | Review and fix rounds on a PR (`@review-loop [PR number]`): up to three rounds plus a final check, fresh Opus reviewer and Sonnet fixer subagents that argue disputed findings, owner confirms every post and push |
 | `skills/manual-test-plan/SKILL.md` | Manual test plan for a story or PR (`@manual-test-plan [PR number or story ID]`): scenarios for another agent to run, written to `.scratch/` |
