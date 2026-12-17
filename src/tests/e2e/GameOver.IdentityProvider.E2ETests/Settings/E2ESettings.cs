@@ -12,8 +12,9 @@ internal sealed record E2ESettings(
 {
     private static readonly string[] _requiredKeys = ["Oidc:ClientId", "Oidc:ClientSecret", "Oidc:Audience"];
 
-    public const string RedirectUri = "http://localhost:5090/signin-oidc";
-    public const string PostLogoutRedirectUri = "http://localhost:5090/signout-callback-oidc";
+    public const string ClientOrigin = "http://localhost:5090";
+    public const string RedirectUri = $"{ClientOrigin}/signin-oidc";
+    public const string PostLogoutRedirectUri = $"{ClientOrigin}/signout-callback-oidc";
 
     public static IConfiguration LoadConfiguration() =>
         new ConfigurationBuilder().AddUserSecrets("gameover-web-host").AddEnvironmentVariables().Build();
