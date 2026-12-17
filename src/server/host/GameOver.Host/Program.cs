@@ -40,11 +40,13 @@ if (args is [CleanupCommand.Name, ..])
     return 0;
 }
 
+app.UseTrustedProxies();
 app.UseExceptionHandler();
 app.UseIdentityPages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseFamilyScope();
+app.UseRateLimiter();
 app.MapStaticAssets();
 app.MapGameOverEndpoints();
 await app.RunAsync();

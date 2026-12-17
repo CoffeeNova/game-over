@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Api.RateLimiting;
 using GameOver.BuildingBlocks.Application.Behaviors;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.Devices.Api.Bootstrap;
@@ -12,6 +13,7 @@ using GameOver.Policies.Api.Bootstrap;
 using GameOver.Realtime.Api.Bootstrap;
 using GameOver.Security.Api.Bootstrap;
 using GameOver.Usage.Api.Bootstrap;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -21,6 +23,7 @@ internal static class HostBootstrap
 {
     private const string ReadyTag = "ready";
     private const string HostingDiagnosticsCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
+    private const string ForwardedHeadersCategory = "Microsoft.AspNetCore.HttpOverrides.ForwardedHeadersMiddleware";
 
     extension(WebApplicationBuilder builder)
     {
@@ -44,6 +47,7 @@ internal static class HostBootstrap
         public WebApplicationBuilder UseLoggingFilters()
         {
             builder.Logging.AddFilter(HostingDiagnosticsCategory, LogLevel.Warning);
+            builder.Logging.AddFilter(ForwardedHeadersCategory, LogLevel.Warning);
             builder.Services.PostConfigure<LoggerFilterOptions>(options =>
             {
                 var providers = options
@@ -52,7 +56,10 @@ internal static class HostBootstrap
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
                 foreach (var provider in providers)
+                {
                     options.Rules.Add(new(provider, HostingDiagnosticsCategory, LogLevel.Warning, null));
+                    options.Rules.Add(new(provider, ForwardedHeadersCategory, LogLevel.Warning, null));
+                }
             });
             return builder;
         }
@@ -62,6 +69,11 @@ internal static class HostBootstrap
     {
         public IServiceCollection AddGameOverHost(IConfiguration configuration)
         {
+            services.AddSingleton<IValidateOptions<ProxyOptions>, ProxyOptionsValidator>();
+            services
+                .AddOptions<ProxyOptions>()
+                .Bind(configuration.GetSection(ProxyOptions.SectionName))
+                .ValidateOnStart();
             services
                 .AddOptions<DatabaseOptions>()
                 .Bind(configuration.GetSection(DatabaseOptions.SectionName))
@@ -80,6 +92,7 @@ internal static class HostBootstrap
             });
 
             services.AddBuildingBlocksInfrastructure();
+            services.AddRateLimitRejection();
             services
                 .AddIdentityModule()
                 .AddFamiliesModule()
@@ -112,6 +125,20 @@ internal static class HostBootstrap
 
     extension(WebApplication app)
     {
+        public WebApplication UseTrustedProxies()
+        {
+            var networks = app.Services.GetRequiredService<IOptions<ProxyOptions>>().Value.TrustedNetworks;
+            if (networks.Count == 0)
+                return app;
+
+            var parsed = networks.Select(System.Net.IPNetwork.Parse).ToList();
+            foreach (var network in parsed)
+                WarnIfAllAddressesTrusted(app.Logger, network);
+
+            app.UseForwardedHeaders(CreateForwardedHeadersOptions(parsed));
+            return app;
+        }
+
         public WebApplication MapGameOverEndpoints()
         {
             app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
@@ -126,5 +153,26 @@ internal static class HostBootstrap
             app.MapRealtimeEndpoints();
             return app;
         }
+    }
+
+    private static void WarnIfAllAddressesTrusted(ILogger logger, System.Net.IPNetwork network)
+    {
+        if (network.PrefixLength == 0)
+            logger.LogWarning("A trusted proxy network accepts every address in its IP family.");
+    }
+
+    private static ForwardedHeadersOptions CreateForwardedHeadersOptions(IReadOnlyList<System.Net.IPNetwork> networks)
+    {
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor,
+            ForwardLimit = 1,
+        };
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var network in networks)
+            options.KnownIPNetworks.Add(network);
+
+        return options;
     }
 }

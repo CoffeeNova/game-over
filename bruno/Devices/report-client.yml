@@ -1,0 +1,28 @@
+info:
+  name: Report client versions
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/devices/me/client"
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "osVersion": "Windows 11",
+        "clientVersion": "1.2.3"
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Replaces both versions on the device associated with the caller's device token.
+
+  - 204: versions updated.
+  - 400: invalid version.
+  - 401: missing or invalid device access token.
+  - 404: the device record is missing.
+  - 429: rate limit exceeded; see Retry-After.

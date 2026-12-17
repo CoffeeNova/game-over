@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Domain\GameOver.BuildingBlocks.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Devices.UnitTests" />
+  </ItemGroup>
 </Project>

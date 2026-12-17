@@ -33,7 +33,7 @@ The printed output and JSON reports contain everything the API returned, includi
 
 ## Secrets
 
-Requests can read secrets from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). The `Parents` requests need a `web-panel` access token in `parentAccessToken` for the current run; do not save it in a committed environment or request file. Both `local` (API on the host) and `docker` (compose `api` container, after the bootstrap's `apply` wrote its settings, see [identity provider set up](local-development.md#set-up)) accept parent tokens.
+Requests can read secrets from `bruno/.env`, which is gitignored. Copy `bruno/.env.example` to `bruno/.env`, add `NAME=value` lines, and reference them in an environment file as `{{process.env.NAME}}` ([DotEnv file](https://docs.usebruno.com/secrets-management/dotenv-file)). The `Parents` requests need a `web-panel` access token in `parentAccessToken` for the current run; do not save it in a committed environment or request file. The `Devices` requests need a device access token in `deviceAccessToken` for the run (`--env-var deviceAccessToken=<token>` with the CLI), never saved in a committed file; until pairing confirmation (E04-F01-S02) exists, only the integration tests' test issuer produces such a token. Both `local` (API on the host) and `docker` (compose `api` container, after the bootstrap's `apply` wrote its settings, see [identity provider set up](local-development.md#set-up)) accept parent tokens.
 
 ## Parent sign-in
 

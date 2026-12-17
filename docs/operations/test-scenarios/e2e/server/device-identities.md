@@ -60,14 +60,14 @@ Observation: HTTP response of the provider. Tokens issued before the deactivatio
 Status: Manual
 Source: E02-F05-S04
 
-Runnable once a device endpoint exists (E04-F01-S01 `GET /api/v1/devices/me`) and the unpair endpoint exists (E04-F04). Until then the story's integration tests cover the same behavior with a local test issuer.
+Runnable once pairing confirmation (E04-F01-S02) and the unpair endpoint (E04-F04) exist. Until then the story's integration tests cover the same behavior with a local test issuer.
 
 Preconditions:
 - SRV-DID-01 paired a PC and the client holds an access token from the JWT profile grant.
 
 Steps:
-- When the client calls a device endpoint with the access token as a bearer token
-- Then the response is `200 OK` with our device ID and family ID
+- When the client calls `GET /api/v1/devices/me` with the access token as a bearer token
+- Then the response is `200 OK` with the device ID
 - When the parent unpairs the device (E04-F04), and the client calls the same endpoint again with the same, still unexpired token
 - Then the response is `401` with `WWW-Authenticate: Bearer error="invalid_token"` and an empty body
 
