@@ -36,6 +36,7 @@ Acceptance criteria:
 
 Notes: YARP is MIT; check the license job.
 - Request the scopes `openid profile email` plus the project audience scope: without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
+- Sign-out through `/bff/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
 
 ### E09-F11-S02 Panel host container
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E01-F04-S05

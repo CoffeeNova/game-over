@@ -75,6 +75,9 @@
     <Project Path="shared/theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj" />
   </Folder>
   <Folder Name="/tests/" />
+  <Folder Name="/tests/e2e/">
+    <Project Path="tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj" />
+  </Folder>
   <Folder Name="/tests/fitness/">
     <Project Path="tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj" />
     <Project Path="tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj" />

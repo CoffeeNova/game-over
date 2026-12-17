@@ -20,6 +20,19 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - Family scope: `Families/FamilyScopeTestHost` (token host with a scoped test `DbContext` and probe endpoints behind the family scope middleware) and `Families/CrossFamily` (request helpers that call an endpoint as a member of another family and as a device of another family and assert `404`). `CrossFamily.CreateMemberParent(familyId)` creates a parent that is a member of that family. Every family-scoped endpoint test uses `CrossFamily`.
 - `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
 
+## E2E tests (`e2e/GameOver.IdentityProvider.E2ETests/`)
+
+- `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, and pacing setup.
+- `StackProbe`: checks required settings and service reachability before browser setup.
+- `IdentityProviderTest`: creates a fresh browser context per scenario.
+- `RedirectCapture`: intercepts and validates authorization redirects.
+- `LoginV2`: drives registration and sign-in on Login V2.
+- `Accounts`: creates verified parents through Login V2 and Mailpit.
+- `OidcClient`: discovers endpoints, builds PKCE requests, exchanges codes, and calls userinfo.
+- `Mailpit`: polls for recipient-specific messages and extracts verification codes.
+- `PasswordPacer`: spaces password submissions across the run.
+- `E2ESettings`: reads required client settings and endpoint overrides.
+
 ## Other test projects
 
 - `integration/GameOver.BuildingBlocks.IntegrationTests/`: `DataTestBase` (`CreateScope(params Guid[] familyIds)` for a parent, `CreateScopeWithoutFamilies()`, `CreateDeviceScope(params Guid[] familyIds)`, `CreateAnonymousScope()`; `Seed` writes through a scope of the items' families) and `TestModel/` (test `DbContext`s, entities, specifications, event handler, and `CommandProbe`, an EF command interceptor that records or holds commands) for building block persistence tests.

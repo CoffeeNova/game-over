@@ -6,7 +6,7 @@ Each scenario uses a fresh, unique email (for example `e2e-<random>@example.com`
 
 ### SRV-IDP-01 Sign-in after registration needs the emailed code
 
-Status: Planned: E02-F02-S01
+Status: Automated: SRV_IDP_01_SignIn_AsksForEmailedCode_WhenAccountIsNew
 Source: E02-F05-S02
 
 Preconditions:
@@ -27,7 +27,7 @@ Observation: the browser's pages and redirects and the Mailpit message. This gua
 
 ### SRV-IDP-02 A second password attempt within 10 seconds gets 429
 
-Status: Planned: E02-F02-S01
+Status: Automated: SRV_IDP_02_SubmitPassword_ReturnsTooManyRequests_WhenSecondAttemptIsWithinTenSeconds
 Source: E02-F05-S02
 
 Preconditions:
@@ -46,7 +46,7 @@ Observation: status codes seen by the browser. The same limit applies to the Ses
 
 ### SRV-IDP-03 Login V1 is closed
 
-Status: Planned: E02-F02-S01
+Status: Automated: SRV_IDP_03_GetLoginV1_ReturnsForbidden_WhenProxyIsConfigured
 Source: E02-F05-S02
 
 Steps:

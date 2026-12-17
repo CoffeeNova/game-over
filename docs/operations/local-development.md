@@ -206,6 +206,28 @@ Remove-Item Env:ZITADEL_MASTERKEY, Env:ZITADEL_ADMIN_PASSWORD, Env:ZITADEL_LOGIN
 
 Then run `init`, start the stack, and run `apply` as in [Set up](#set-up). Deploying new code never needs this: `up -d --wait --build` keeps the volumes.
 
+## Run the identity provider e2e tests
+
+Start the dev compose and apply the identity provider bootstrap as described in [Set up](#set-up). From `src/`:
+
+```powershell
+dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj
+```
+
+Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about one minute; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.
+
+Environment variables override the `gameover-web-host` User Secrets written by the bootstrap:
+
+| Setting | Default or source |
+|---|---|
+| `E2E__IdentityProvider__Authority` | `http://localhost:8080` |
+| `E2E__Mailpit__BaseUrl` | `http://localhost:8025` |
+| `Oidc:ClientId` | `gameover-web-host` User Secrets |
+| `Oidc:ClientSecret` | `gameover-web-host` User Secrets |
+| `Oidc:Audience` | `gameover-web-host` User Secrets, the project ID |
+
+Use `Oidc__ClientId`, `Oidc__ClientSecret`, and `Oidc__Audience` to override the corresponding secret keys through environment variables.
+
 ## Local secrets
 
 Settings that are secret go into .NET User Secrets, never into the repository or `launchSettings.json` ([ADR-0019](../architecture/decisions/0019-local-development-configuration.md)). Use the configuration key with `:` as the separator:
