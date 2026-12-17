@@ -9,6 +9,7 @@ Every module returns expected failures: a pairing code expired, a family is full
 ## Decision
 
 - Operations that can fail in an expected way return a `union` of the success type and the exact error types they can produce, for example `union PairDeviceResult(DeviceModel, NotFoundError, CodeExpiredError, FamilyFullError)`.
+- Operations with no success value return a union too, with a small `sealed record` naming the outcome as the success type, for example `union ReportClientOutcome(ClientVersionsReplaced, ValidationError)`. They never return `TError?` with `null` meaning success: the outcome stays explicit, and adding an error later keeps exhaustive `switch` checking.
 - Shared error records (`NotFoundError`, `ValidationError`, `ConflictError`, `ForbiddenError`) live in `GameOver.BuildingBlocks.Contracts` (namespace `GameOver.BuildingBlocks.Contracts.Errors`) and implement the `IError` marker interface, so module `Contracts` interfaces can return them too ([ADR-0014](0014-clean-architecture-modules.md), update of 2026-12-12); operation-specific errors are records next to the operation and implement `IError` too. Error type names end with `Error`.
 - Endpoints translate results to HTTP responses with an exhaustive `switch` expression. No other layer knows about HTTP status codes.
 - Exceptions remain for programmer errors, broken invariants, and infrastructure failures, handled by the global exception handler.

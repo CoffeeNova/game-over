@@ -22,6 +22,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
       ...
   }
   ```
+- An operation with no success value still returns a union: add a small `sealed record` that names the outcome (`ClientVersionsReplaced`) and list it with the errors (`union ReportClientOutcome(ClientVersionsReplaced, ValidationError)`). Never return `TError?` with `null` meaning success.
 - Propagate with an early return, not with nested `switch`: `if (familyResult is NotFoundError notFound) return notFound;`.
 - Translate errors to HTTP only in the endpoint, with an exhaustive `switch` expression. Add a `null` arm for the default (empty) union value, never `_`:
   ```csharp
