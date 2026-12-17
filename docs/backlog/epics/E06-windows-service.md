@@ -46,7 +46,7 @@ Acceptance criteria:
 - Device credential stored encrypted with DPAPI machine scope plus additional entropy.
 - Schema migrations for the local database run at service start.
 
-Notes: HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Design local schema upgrades for client updates, including what happens when an older client version starts against a newer schema (rollback of an update).
+Notes: HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
 
 ### E06-F02-S01 Session tracking
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
