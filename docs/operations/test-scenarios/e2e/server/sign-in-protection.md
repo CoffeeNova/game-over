@@ -6,7 +6,7 @@ Use fresh, unique emails. Pace password steps at least 10 seconds apart except w
 
 ### SRV-SIG-01 Wrong password and unknown email show the same page
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_01_SubmitPassword_ShowsSamePage_WhenPasswordIsWrongOrEmailIsUnknown`
 Source: E02-F02-S03
 
 Preconditions:
@@ -21,23 +21,23 @@ Observation: Login V2 paths and visible page content.
 
 ### SRV-SIG-02 Registration with an existing email
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_02_Register_ShowsRefusal_WhenEmailAlreadyExists`
 Source: E02-F02-S03
 
 Preconditions:
-- A verified parent and a fresh email exist.
+- A verified parent exists.
 
 Steps:
-- When registration is attempted with the existing email and separately with the fresh email
-- Then record and assert the resulting pages and messages for both attempts
+- When registration is attempted with the existing email
+- Then the registration password page shows an error without a code input or authorization redirect, and no new email arrives
 - And the owner's original password still signs in
-- If a second account is created, stop and ask the owner
+- A fresh email reaches the verification page in `SRV-IDP-01`
 
-Observation: Login V2 pages and sign-in. A registration error revealing the existing account is a hypothesis for Zitadel v4.22.0, not yet verified.
+Observation: Login V2 reveals that the email has an account. The automated test does not prove that no second account exists. A one-time read of Zitadel v4.22.0 `projections.users14` on 2026-12-17 found exactly one user for the email.
 
 ### SRV-SIG-03 An unverified account cannot finish a later sign-in
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_03_SubmitPassword_AsksForCode_WhenEmailIsUnverified`
 Source: E02-F02-S03
 
 Steps:
@@ -49,7 +49,7 @@ Observation: Login V2 page and browser redirects.
 
 ### SRV-SIG-04 No password lockout
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_04_SubmitPassword_ContinuesSignIn_WhenTenWrongPasswordsPreceded`
 Source: E02-F02-S03
 
 Preconditions:
@@ -64,21 +64,21 @@ Observation: Login V2 responses and browser redirects. The run takes about two m
 
 ### SRV-SIG-05 Registration before the email owner
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_05_ResetPassword_RecoversEmail_WhenStrangerRegisteredItFirst`
 Source: E02-F02-S03
 
 Steps:
 - Given a stranger registers the owner's email with first name `Squatter` and password `Stranger9pass`, and stops at the verification page
-- When the owner requests a password reset
-- If a reset email arrives, the owner sets `Maple7tree`, the stranger's password is refused, and the owner completes sign-in, entering a verification code if asked
-- And record whether the reset verifies the email and the owner's userinfo `given_name`, expected to be `Squatter`
-- If no reset email arrives, assert that outcome and that the stranger's password still works, then ask the owner about the residual risk
+- When the owner requests a password reset and sets `Maple7tree` with the emailed code
+- Then a fresh sign-in asks for an email verification code, which completes sign-in
+- And userinfo reports `email_verified` as true and `given_name` as `Squatter`
+- And the stranger's password is refused in a fresh context
 
 Observation: Mailpit messages, Login V2 pages, redirects, and userinfo.
 
 ### SRV-SIG-06 Sign-out ends the provider session
 
-Status: Planned: E02-F02-S03
+Status: Automated: `SRV_SIG_06_SignIn_AsksForPassword_WhenProviderSessionEnded`
 Source: E02-F02-S03
 
 Steps:
@@ -87,6 +87,7 @@ Steps:
 - Then it redirects with an authorization code without asking for the password
 - When the browser follows the provider's end-session endpoint with `id_token_hint` and the registered post-logout redirect URI
 - And a third authorization starts in the same context
-- Then Login V2 appears and no authorization code is returned until the password is entered
+- Then Login V2 shows the account list and no authorization code is returned
+- And choosing the account opens the password page without returning an authorization code
 
 Observation: Login V2 pages and browser redirects.

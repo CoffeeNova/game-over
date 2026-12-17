@@ -180,7 +180,7 @@ The API reads its keys; the panel host binds its keys in E09-F11-S01.
 
 - Console: [http://localhost:8080/ui/console](http://localhost:8080/ui/console), user `admin@gameover.localhost`, password `ZITADEL_ADMIN_PASSWORD` from `deploy/compose/.env`.
 - Registration and sign-in run on Login V2. Registration asks for first and last name (required by Login V2 v4.22.0, no setting turns it off), then sends a verification code to Mailpit; sign-in continues only after the code is entered.
-- The proxy allows 1 request per 10 seconds per client IP on every password step (`POST` to a Login V2 page with `password` in its path, and the Session API) and answers `429` beyond it; wait 10 seconds between password attempts. `/ui/login` (Login V1) answers `403`. Scenarios: [identity-provider.md](test-scenarios/e2e/server/identity-provider.md).
+- The proxy allows 1 request per 10 seconds per client IP on every password step (`POST` to a Login V2 page with `password` in its path, and the Session API) and answers `429` beyond it; reset requests and set-password submissions count as password steps. Wait 10 seconds between password attempts. `/ui/login` (Login V1) answers `403`. Scenarios: [identity-provider.md](test-scenarios/e2e/server/identity-provider.md).
 - Healthchecks run every 60 seconds, and every 5 seconds until a container is healthy ([ADR-0024](../architecture/decisions/0024-external-identity-provider.md): each Zitadel check starts the whole binary).
 
 ### Troubleshooting
@@ -214,7 +214,7 @@ Start the dev compose and apply the identity provider bootstrap as described in 
 dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj
 ```
 
-Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about one minute; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.
+Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about eight minutes; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.
 
 Environment variables override the `gameover-web-host` User Secrets written by the bootstrap:
 

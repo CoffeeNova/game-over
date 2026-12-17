@@ -22,6 +22,8 @@ Notes on E02-F02 rate limiting (owner decision of 2026-12-06): stays in M2. Late
 
 Notes on E02-F02 rate limiting (owner decision of 2026-12-07): E02-F01-S02 limits verification emails to 3 per account per 10 minutes, which lets a stranger who keeps registering an email lock its owner out of verification (residual risk in [security-and-privacy](../../architecture/security-and-privacy.md) section 4). E02-F02-S02 must switch that limit to a key of account plus client IP (trusted forwarded header, hashed IP kept only for the window). E02-F02-S02 must ship before any environment is open to external users: until then, the per-account limit and the global email cap of E02-F01-S02 are the only protection against email abuse.
 
+Notes on E02-F03 (owner decision of 2026-12-17): the set-password form's second post gets `429` from the proxy, so a parent sees `Could not verify password` after a successful reset. Adjust the proxy rule for `/password/set`; E02-F02-S03 does not change it or pin the error.
+
 Notes on E02-F04 (from E02-F01-S02): linking an external login to an unverified account must mark the email verified (the provider reports a verified matching email), so the cleanup job never deletes an account that has an external login.
 
 Follow-up blocking E02-F06 and any other caller of `IIdentityProviderAccounts.EndSessions`: investigate and resolve session revocation consistency before shipping a caller. Zitadel's [session search](https://github.com/zitadel/zitadel/blob/v4.22.0/internal/query/session.go) reads a projection, and [projections can lag](https://zitadel.com/docs/concepts/eventstore/implementation); an empty search can therefore miss a recently created session. The search also [filters out sessions the caller may not read](https://github.com/zitadel/zitadel/blob/v4.22.0/internal/query/session.go), so a service account without the needed permission gets an empty result that looks like success; the follow-up must cover how the adapter detects a missing permission. Establish the provider guarantees, agree a design with the owner, and verify it against the real provider. The current adapter has no production callers.
@@ -314,7 +316,7 @@ Notes:
 - On 2026-12-16, the suite passed against Zitadel v4.22.0 in 1 minute 23 seconds. With the provider proxy and Mailpit stopped, helper tests passed and all three scenarios were inconclusive without downloading Chromium. Two separate runs encountered a three-second service probe timeout even though a separate HTTP check succeeded; the cause was not established.
 
 ### E02-F02-S03 Sign-in protection scenarios
-Milestone: M1 | Status: Todo | Depends on: E02-F02-S01
+Milestone: M1 | Status: Done | Depends on: E02-F02-S01
 
 Sign-in and sign-out pages are the parent identity provider's ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)). The scenarios use the identity provider e2e infrastructure against the dev compose.
 
@@ -328,10 +330,10 @@ Acceptance criteria:
 Notes:
 - Throttling per client beyond per IP and an edge protection stay owner ideas (notes above).
 - At the provider level, first confirm a second authorization reuses the session without a password, then follow the end-session endpoint with `id_token_hint` and confirm the next authorization asks for a password. Sign-out through `/bff/logout` is E09-F11-S01.
-- Extend `RedirectCapture` for repeated authorizations and the post-logout callback in one browser context; its current redirect flag and queue cover a single authorization.
-- Characterize existing-email registration and pre-hijacking as observed, so changes fail the tests; record gaps as residual risks in [security and privacy](../../architecture/security-and-privacy.md) section 4. If existing-email registration creates a second account, stop and ask the owner.
-- A stranger can choose the first name when registering the parent's email; after a password reset, the E02-F01-S08 login copy may retain it. Record the residual risk; E02-F01-S09 resolves it by requiring the parent's choice.
-- If an unverified squatted account receives no password-reset email, pin that outcome and confirm the stranger's password still works. Ask the owner whether to accept the email remaining squatted until an administrator deletes the account or add a protection story.
+- Existing-email registration reveals an account; the owner accepted this residual risk on 2026-12-17. The test checks the refusal, unchanged email count, and original password, but does not prove that no second account exists. A one-time read of Zitadel v4.22.0 `projections.users14` on 2026-12-17 found exactly one user for the email.
+- A stranger can choose the first name when registering the parent's email; after a password reset, the E02-F01-S08 login copy may retain it. This residual risk is in [security and privacy](../../architecture/security-and-privacy.md) section 4; E02-F01-S09 resolves it by requiring the parent's choice.
+- The live pre-hijacking check on 2026-12-17 received a reset email, and the owner chose to test that observed recovery path. The stranger's password no longer worked after the reset, and the next sign-in still required email verification.
+- On 2026-12-17, the complete suite passed against Zitadel v4.22.0 in 8 minutes 18 seconds.
 - The API refusal to create a family for an unverified email is covered by `UnverifiedParentFamilyEndpointsTests.PostFamilies_ReturnsForbidden_WhenEmailIsUnverified` in `GameOver.Host.IntegrationTests`; no e2e test is needed for it.
 
 ### E02-F05-S07 Choose where the parent identity provider runs
