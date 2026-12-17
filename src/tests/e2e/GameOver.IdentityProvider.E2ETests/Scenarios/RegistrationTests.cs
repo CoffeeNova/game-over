@@ -18,13 +18,17 @@ public sealed class RegistrationTests : IdentityProviderTest
         await login.Register(email, Accounts.Password, cancellationToken);
 
         // Assert
-        (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
+        var onCodePage = await login.IsOnCodePage(cancellationToken);
+        onCodePage.ShouldBeTrue();
         Redirects.HasRedirect.ShouldBeFalse();
         var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
-        (await E2EStack.Mail.Count(email, cancellationToken)).ShouldBe(1);
+        var messageCount = await E2EStack.Mail.Count(email, cancellationToken);
+        messageCount.ShouldBe(1);
         await login.EnterCode("WRONG1", cancellationToken);
-        (await login.ErrorText(cancellationToken)).ShouldNotBeNullOrWhiteSpace();
-        (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();
+        var errorText = await login.ErrorText(cancellationToken);
+        errorText.ShouldNotBeNullOrWhiteSpace();
+        var stillOnCodePage = await login.IsOnCodePage(cancellationToken);
+        stillOnCodePage.ShouldBeTrue();
         Redirects.HasRedirect.ShouldBeFalse();
         await login.EnterCode(Mail.Mailpit.ExtractCode(message.Text), cancellationToken);
         var code = await Redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);

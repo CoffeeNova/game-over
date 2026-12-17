@@ -50,8 +50,7 @@ public sealed class PairingRequest : AggregateRoot
         DateTimeOffset now
     )
     {
-        if (code == default)
-            return InvalidCode();
+        ArgumentNullException.ThrowIfNull(code);
         if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
@@ -77,8 +76,6 @@ public sealed class PairingRequest : AggregateRoot
         ConfirmedAt = now.ToUniversalTime();
         return this;
     }
-
-    private static ValidationError InvalidCode() => new(["A user code is required."]);
 }
 
 public union PairingStartResult(PairingRequest, ValidationError);

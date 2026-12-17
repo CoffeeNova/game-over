@@ -89,13 +89,12 @@ public sealed class PairingRequestTests
     }
 
     [Test]
-    public void Start_ReturnsValidationError_WhenUserCodeIsDefault()
+    public void Start_ThrowsArgumentNullException_WhenUserCodeIsNull()
     {
-        // Act
-        var result = PairingRequest.Start(default, NormalizedPublicKey, OsVersion, ClientVersion, _now);
-
-        // Assert
-        result.Value.ShouldBeOfType<ValidationError>();
+        // Act / Assert
+        Should.Throw<ArgumentNullException>(() =>
+            PairingRequest.Start(null!, NormalizedPublicKey, OsVersion, ClientVersion, _now)
+        );
     }
 
     [Test]

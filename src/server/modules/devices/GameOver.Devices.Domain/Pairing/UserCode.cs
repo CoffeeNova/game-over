@@ -3,10 +3,9 @@ using GameOver.BuildingBlocks.Contracts.Errors;
 
 namespace GameOver.Devices.Domain.Pairing;
 
-public readonly record struct UserCode
+public sealed record UserCode
 {
     private static readonly SearchValues<char> _allowedCharacters = SearchValues.Create(Alphabet);
-    private readonly string? _value;
 
     public const string Alphabet = "BCDFGHJKLMNPQRSTVWXZ";
     public const int Length = 8;
@@ -14,12 +13,11 @@ public readonly record struct UserCode
 
     private UserCode(string value)
     {
-        _value = value;
+        Value = value;
     }
 
     /// <summary>The canonical code, without separators.</summary>
-    /// <exception cref="InvalidOperationException">The code is uninitialized.</exception>
-    public string Value => _value ?? throw new InvalidOperationException("The user code is uninitialized.");
+    public string Value { get; }
 
     /// <summary>The code formatted as two groups separated by a hyphen.</summary>
     public string Display => string.Concat(Value.AsSpan(0, DisplayGroupLength), "-", Value.AsSpan(DisplayGroupLength));

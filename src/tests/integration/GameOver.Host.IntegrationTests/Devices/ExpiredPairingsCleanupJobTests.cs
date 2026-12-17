@@ -46,7 +46,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldBeNull();
     }
 
     [Test]
@@ -60,7 +61,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldNotBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull();
     }
 
     [Test]
@@ -74,7 +76,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldNotBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull();
     }
 
     [Test]
@@ -88,7 +91,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldBeNull();
     }
 
     [Test]
@@ -102,7 +106,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldNotBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull();
     }
 
     [Test]
@@ -116,7 +121,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldBeNull();
     }
 
     [Test]
@@ -130,7 +136,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(pairing.Id)).ShouldBeNull();
+        var stored = await Find(pairing.Id);
+        stored.ShouldBeNull();
     }
 
     [Test]
@@ -146,8 +153,10 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await Find(deleted.Id)).ShouldBeNull();
-        (await Find(kept.Id)).ShouldNotBeNull();
+        var deletedRow = await Find(deleted.Id);
+        var keptRow = await Find(kept.Id);
+        deletedRow.ShouldBeNull();
+        keptRow.ShouldNotBeNull();
     }
 
     [Test]
@@ -161,7 +170,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         await RunCleanup();
 
         // Assert
-        (await CountExisting(backlog)).ShouldBe(0);
+        var remaining = await CountExisting(backlog);
+        remaining.ShouldBe(0);
     }
 
     private static void ConfigureServices(IServiceCollection services) =>
