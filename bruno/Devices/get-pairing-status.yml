@@ -1,0 +1,19 @@
+info:
+  name: Get pairing status
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/devices/pairing-requests/{{pairingId}}"
+  auth: null
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Polls anonymously. Set `pairingId` to the ID returned by Start pairing; no device token is required. Poll at the interval returned by the API.
+
+  - 200: pending, expired, or paired; paired includes the public device identity information.
+  - 404: pairing request not found.
+  - 429: network or pairing rate limit exceeded; see Retry-After.
