@@ -514,6 +514,42 @@
           }
         }
       }
+    },
+    "/api/v1/devices/pairing-requests/{pairingId}": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "parameters": [
+          {
+            "name": "pairingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingStatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -768,6 +804,43 @@
           }
         }
       },
+      "PairingIdentityResponse": {
+        "required": [
+          "deviceId",
+          "subject",
+          "keyId",
+          "tokenEndpoint",
+          "assertionAudience",
+          "scopes"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "tokenEndpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "assertionAudience": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The public identity information needed to request a token using the PC's private key."
+      },
       "PairingRequestResponse": {
         "required": [
           "pairingId",
@@ -801,6 +874,52 @@
             "format": "int32"
           }
         }
+      },
+      "PairingRequestStatus": {
+        "enum": [
+          "pending",
+          "expired",
+          "paired"
+        ],
+        "description": "The status of an existing pairing request on the wire."
+      },
+      "PairingStatusResponse": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PairingRequestStatus"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "interval": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PairingIdentityResponse"
+              }
+            ]
+          }
+        },
+        "description": "Pending requests include their expiry and polling interval in seconds. Paired requests include identity information."
       },
       "ParentResponse": {
         "required": [

@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using GameOver.BuildingBlocks.Api.RateLimiting;
 using GameOver.BuildingBlocks.Application.Behaviors;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
@@ -7,6 +8,7 @@ using GameOver.Host.Configuration;
 using GameOver.Host.ErrorHandling;
 using GameOver.Host.Health;
 using GameOver.Host.OpenApi;
+using GameOver.Host.RateLimiting;
 using GameOver.Identity.Api.Bootstrap;
 using GameOver.Notifications.Api.Bootstrap;
 using GameOver.Policies.Api.Bootstrap;
@@ -14,6 +16,7 @@ using GameOver.Realtime.Api.Bootstrap;
 using GameOver.Security.Api.Bootstrap;
 using GameOver.Usage.Api.Bootstrap;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -93,6 +96,7 @@ internal static class HostBootstrap
 
             services.AddBuildingBlocksInfrastructure();
             services.AddRateLimitRejection();
+            services.AddOptions<RateLimiterOptions>().PostConfigure<IServiceProvider>(ComposeGlobalRateLimiter);
             services
                 .AddIdentityModule()
                 .AddFamiliesModule()
@@ -153,6 +157,15 @@ internal static class HostBootstrap
             app.MapRealtimeEndpoints();
             return app;
         }
+    }
+
+    private static void ComposeGlobalRateLimiter(RateLimiterOptions options, IServiceProvider services)
+    {
+        var (network, pairingId) = DevicesModuleBootstrap.GetPairingPollLimiters(services);
+        // REVIEW: Is the host-wide, metadata-gated chain the right ownership point for PairingPoll?
+        options.GlobalLimiter = options.GlobalLimiter is { } existing
+            ? new SharedGlobalRateLimiter(existing, network, pairingId)
+            : PartitionedRateLimiter.CreateChained(network, pairingId);
     }
 
     private static void WarnIfAllAddressesTrusted(ILogger logger, System.Net.IPNetwork network)

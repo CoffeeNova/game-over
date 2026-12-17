@@ -2,9 +2,11 @@ using System.Diagnostics;
 using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
+using GameOver.Devices.Application.Pairing.GetPairingStatus;
 using GameOver.Devices.Application.Pairing.Models;
 using GameOver.Devices.Application.Pairing.StartPairing;
 using GameOver.Shared.Contracts.Devices;
+using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -16,6 +18,7 @@ namespace GameOver.Devices.Api.Pairing;
 internal static class PairingEndpoints
 {
     private const string Requests = "/devices/pairing-requests";
+    private const string PollRequest = $"{Requests}/{{{DeviceRateLimits.PairingIdRouteValue}:guid}}";
     private const int StartBodyLimit = 8192;
     private const string CapacityRetryDelay = "60";
 
@@ -32,6 +35,12 @@ internal static class PairingEndpoints
                 .Produces(StatusCodes.Status413PayloadTooLarge)
                 .Produces(StatusCodes.Status429TooManyRequests)
                 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            group
+                .MapGet(PollRequest, GetPairingRequest)
+                .WithTags("Devices")
+                .AllowAnonymous()
+                .RequireRateLimiting(DeviceRateLimits.PairingPoll)
+                .Produces(StatusCodes.Status429TooManyRequests);
             return group;
         }
     }
@@ -55,6 +64,21 @@ internal static class PairingEndpoints
             ),
             ValidationError invalid => TypedResults.ValidationProblem(ValidationProblems.From(invalid)),
             PairingCapacityError => CapacityReached(context.Response),
+            null => throw new UnreachableException(),
+        };
+    }
+
+    private static async Task<Results<Ok<PairingStatusResponse>, NotFound>> GetPairingRequest(
+        Guid pairingId,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new GetPairingStatusQuery(pairingId), cancellationToken);
+        return result switch
+        {
+            PairingStatusModel status => TypedResults.Ok(PairingResponseMapper.ToStatusResponse(status)),
+            NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };
     }
