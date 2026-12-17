@@ -1,6 +1,7 @@
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Data;
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Devices.ReportClient;
 using GameOver.Devices.Application.Pairing;
@@ -30,6 +31,7 @@ public static class DevicesInfrastructureBootstrap
             >();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
             services.AddScoped<IStartPairingAttempt, StartPairingAttempt>();
+            services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
         }
     }
