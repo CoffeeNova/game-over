@@ -1,5 +1,7 @@
 ---
 paths: "src/tests/**"
+globs:
+  - "src/tests/**"
 ---
 
 # Test infrastructure

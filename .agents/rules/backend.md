@@ -1,11 +1,24 @@
 ---
 paths: "src/server/**, src/shared/**, src/tests/*/GameOver.BuildingBlocks.*/**, src/tests/*/GameOver.Host.*/**, src/tests/*/GameOver.Devices.*/**, src/tests/*/GameOver.Families.*/**, src/tests/*/GameOver.Identity.*/**, src/tests/*/GameOver.Notifications.*/**, src/tests/*/GameOver.Policies.*/**, src/tests/*/GameOver.Realtime.*/**, src/tests/*/GameOver.Security.*/**, src/tests/*/GameOver.Usage.*/**"
+globs:
+  - "src/server/**"
+  - "src/shared/**"
+  - "src/tests/*/GameOver.BuildingBlocks.*/**"
+  - "src/tests/*/GameOver.Host.*/**"
+  - "src/tests/*/GameOver.Devices.*/**"
+  - "src/tests/*/GameOver.Families.*/**"
+  - "src/tests/*/GameOver.Identity.*/**"
+  - "src/tests/*/GameOver.Notifications.*/**"
+  - "src/tests/*/GameOver.Policies.*/**"
+  - "src/tests/*/GameOver.Realtime.*/**"
+  - "src/tests/*/GameOver.Security.*/**"
+  - "src/tests/*/GameOver.Usage.*/**"
 ---
 
 # Backend rules
 
 - .NET 11, nullable enabled, warnings as errors.
-- Module structure per [ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md): projects `GameOver.<Module>.Domain`, `.Application`, `.Infrastructure`, `.Api`, `.Contracts` under `src/server/modules/<module>/` (`<module>` is the kebab-case of the module name, checked by the architecture tests); create only the layers the module needs. A new module also adds `src/tests/*/GameOver.<Module>.*/**` to the `paths` of this file, so its test projects get these rules. Domain: no EF, ASP.NET, or Ardalis.Specification. Application: no EF, Npgsql, or ASP.NET. Other modules reference only `.Contracts`.
+- Module structure per [ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md): projects `GameOver.<Module>.Domain`, `.Application`, `.Infrastructure`, `.Api`, `.Contracts` under `src/server/modules/<module>/` (`<module>` is the kebab-case of the module name, checked by the architecture tests); create only the layers the module needs. A new module also adds `src/tests/*/GameOver.<Module>.*/**` to the `paths` and `globs` of this file, so its test projects get these rules. Domain: no EF, ASP.NET, or Ardalis.Specification. Application: no EF, Npgsql, or ASP.NET. Other modules reference only `.Contracts`.
 - Shared code goes into `GameOver.BuildingBlocks.<Layer>` (Domain, Contracts, Application, Infrastructure, Api): technical code only, no domain concepts; added when a second module needs it. A module layer references only building blocks of the same or a more inner layer.
 - Visibility: types used by another layer of the same module are `public`; Mediator handlers are `public sealed` (the host's generated mediator cannot reach `internal` ones) and never referenced outside their module; everything else is `internal`. This applies to members too: a member of a `public` building-block type that no module uses is `internal`, unless it was added on purpose for a module to use later (say so in the story's notes).
 - Application folders are vertical slices (`Pairing/PairDevice/`): command or query, handler, union result, specifications, models.

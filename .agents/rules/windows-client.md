@@ -1,5 +1,8 @@
 ---
 paths: "src/windows/**, src/tests/*/GameOver.Windows.*/**"
+globs:
+  - "src/windows/**"
+  - "src/tests/*/GameOver.Windows.*/**"
 ---
 
 # Windows client rules

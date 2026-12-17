@@ -1,4 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": [".agents/rules/*.md"]
+  "plugins": [
+    {
+      "package": "opencode-rules@2.0.0",
+      "options": {
+        "additionalRuleDirectories": [".agents/rules"]
+      }
+    }
+  ]
 }

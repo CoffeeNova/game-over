@@ -1,5 +1,8 @@
 ---
 paths: "src/**/*.cs, src/**/*.razor"
+globs:
+  - "src/**/*.cs"
+  - "src/**/*.razor"
 ---
 
 # C# style rules

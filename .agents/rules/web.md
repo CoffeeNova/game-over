@@ -1,5 +1,8 @@
 ---
 paths: "src/web/**, src/tests/*/GameOver.Web.*/**"
+globs:
+  - "src/web/**"
+  - "src/tests/*/GameOver.Web.*/**"
 ---
 
 # Web panel rules
