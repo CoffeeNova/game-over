@@ -10,11 +10,7 @@ public sealed class SignOutTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var email = await Accounts.CreateVerifiedParent(
-            new LoginV2(Page, E2EStack.Pacer),
-            Redirects,
-            cancellationToken
-        );
+        var email = await Accounts.CreateVerifiedParent(Login, Redirects, cancellationToken);
         var session = await NewSession(cancellationToken);
         var tokens = await SignIn(session, email, cancellationToken);
         await AssertSessionReused(session, cancellationToken);
@@ -33,10 +29,8 @@ public sealed class SignOutTests : IdentityProviderTest
         CancellationToken cancellationToken
     )
     {
-        var request = E2EStack.Oidc.CreateAuthorization();
-        await session.Login.Open(request, cancellationToken);
-        await session.Login.EnterLoginName(email, cancellationToken);
-        await session.Login.SubmitPassword("Maple7tree", cancellationToken);
+        var request = await session.StartSignIn(email, cancellationToken);
+        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
         var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
         return await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
     }
@@ -57,18 +51,12 @@ public sealed class SignOutTests : IdentityProviderTest
     {
         var request = E2EStack.Oidc.CreateAuthorization();
         await session.Login.Open(request, cancellationToken);
-        var redirected = await session.Redirects.ReceivesCode(
-            request.State,
-            TimeSpan.FromSeconds(5),
-            cancellationToken
-        );
-        redirected.ShouldBeFalse();
+        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(5), cancellationToken);
         var state = await session.Login.ReadState(cancellationToken);
         state.Path.ShouldBe("/ui/v2/login/accounts");
         await session.Login.ChooseAccount(email, cancellationToken);
-        var onPasswordPage = await session.Login.IsOnPasswordPage(cancellationToken);
-        onPasswordPage.ShouldBeTrue();
-        redirected = await session.Redirects.ReceivesCode(request.State, TimeSpan.FromSeconds(2), cancellationToken);
-        redirected.ShouldBeFalse();
+        var passwordState = await session.Login.ReadState(cancellationToken);
+        passwordState.Path.ShouldBe("/ui/v2/login/password");
+        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(2), cancellationToken);
     }
 }

@@ -1,6 +1,4 @@
-using System.Runtime.CompilerServices;
 using GameOver.IdentityProvider.E2ETests.Oidc;
-using GameOver.IdentityProvider.E2ETests.Settings;
 using Microsoft.Playwright;
 
 namespace GameOver.IdentityProvider.E2ETests.Login;
@@ -23,34 +21,21 @@ internal sealed class LoginV2
     public async Task Navigate(Uri url, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var clientFailed = new StrongBox<int>(0);
-        void OnRequestFailed(object? sender, IRequest request)
-        {
-            if (!request.IsNavigationRequest || request.Frame != _page.MainFrame)
-                return;
-            var isClient = request.Url.StartsWith($"{E2ESettings.ClientOrigin}/", StringComparison.Ordinal);
-            Interlocked.Exchange(ref clientFailed.Value, isClient ? 1 : 0);
-        }
-
-        _page.RequestFailed += OnRequestFailed;
+        using var watch = new ClientNavigationWatch(_page);
         try
         {
             await _page.GotoAsync(url.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
         }
-        catch (PlaywrightException) when (Volatile.Read(ref clientFailed.Value) != 0)
+        catch (PlaywrightException) when (watch.ClientFailed)
         {
             // The client origin has no listener; RedirectCapture already recorded the redirect.
-        }
-        finally
-        {
-            _page.RequestFailed -= OnRequestFailed;
         }
     }
 
     public async Task<LoginPageState> ReadState(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var error = _page.GetByTestId("error");
+        var error = _page.GetByTestId(TestIds.Error);
         string? errorText = null;
         if (await error.IsVisibleAsync())
         {
@@ -65,21 +50,15 @@ internal sealed class LoginV2
     {
         cancellationToken.ThrowIfCancellationRequested();
         await _page.GetByText(loginName, new PageGetByTextOptions { Exact = true }).ClickAsync();
-        await _page.GetByTestId("password-text-input").WaitForAsync();
-    }
-
-    public async Task<bool> IsOnPasswordPage(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return await _page.GetByTestId("password-text-input").IsVisibleAsync();
+        await _page.GetByTestId(TestIds.Password).WaitForAsync();
     }
 
     public async Task EnterLoginName(string email, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await _page.GetByTestId("username-text-input").FillAsync(email);
-        await _page.GetByTestId("submit-button").ClickAsync();
-        await _page.GetByTestId("password-text-input").WaitForAsync();
+        await _page.GetByTestId(TestIds.Submit).ClickAsync();
+        await _page.GetByTestId(TestIds.Password).WaitForAsync();
     }
 
     public async Task<IResponse> SubmitPassword(string password, CancellationToken cancellationToken)
@@ -94,13 +73,27 @@ internal sealed class LoginV2
         return await Submit(password, cancellationToken);
     }
 
+    public async Task SubmitRefusedPassword(string password, CancellationToken cancellationToken)
+    {
+        var response = await SubmitPassword(password, cancellationToken);
+        response.Status.ShouldNotBe(429);
+        var error = await ErrorText(cancellationToken);
+        error.ShouldNotBeNullOrWhiteSpace();
+    }
+
     public Task Register(string email, string password, CancellationToken cancellationToken) =>
         Register(email, password, DefaultFirstName, cancellationToken);
 
     public async Task Register(string email, string password, string firstName, CancellationToken cancellationToken)
     {
         await SubmitRegistration(email, password, firstName, cancellationToken);
-        await _page.GetByTestId("code-text-input").WaitForAsync();
+        await WaitForCodePage(cancellationToken);
+    }
+
+    public async Task WaitForCodePage(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await _page.GetByTestId(TestIds.Code).WaitForAsync();
     }
 
     public async Task<string> RegisterExpectingRefusal(
@@ -119,42 +112,33 @@ internal sealed class LoginV2
 
     public async Task RequestPasswordReset(CancellationToken cancellationToken)
     {
-        await _pacer.WaitTurn(cancellationToken);
-        try
-        {
-            await _page.GetByTestId("reset-button").ClickAsync();
-        }
-        finally
-        {
-            _pacer.Record();
-        }
-        await _page.GetByTestId("password-set-text-input").WaitForAsync();
+        await Paced(() => _page.GetByTestId("reset-button").ClickAsync(), cancellationToken);
+        await _page.GetByTestId(TestIds.PasswordSet).WaitForAsync();
     }
 
     public async Task SetNewPassword(string code, string password, CancellationToken cancellationToken)
     {
         await FillNewPassword(code, password, cancellationToken);
-        await _pacer.WaitTurn(cancellationToken);
-        await SubmitNewPassword(cancellationToken);
+        await Paced(() => SubmitNewPassword(cancellationToken), cancellationToken);
     }
 
     public async Task<bool> IsOnCodePage(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await _page.GetByTestId("code-text-input").IsVisibleAsync();
+        return await _page.GetByTestId(TestIds.Code).IsVisibleAsync();
     }
 
     public async Task EnterCode(string code, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId("code-text-input").FillAsync(code);
-        await _page.GetByTestId("submit-button").ClickAsync();
+        await _page.GetByTestId(TestIds.Code).FillAsync(code);
+        await _page.GetByTestId(TestIds.Submit).ClickAsync();
     }
 
     public async Task<string?> ErrorText(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var error = _page.GetByTestId("error");
+        var error = _page.GetByTestId(TestIds.Error);
         await error.WaitForAsync();
         return await error.InnerTextAsync();
     }
@@ -169,29 +153,21 @@ internal sealed class LoginV2
         cancellationToken.ThrowIfCancellationRequested();
         await _page.GetByTestId("register-button").ClickAsync();
         await FillRegistration(email, firstName, cancellationToken);
-        await _page.GetByTestId("submit-button").ClickAsync();
+        await _page.GetByTestId(TestIds.Submit).ClickAsync();
         await SubmitRegistrationPassword(password, cancellationToken);
     }
 
     private async Task SubmitRegistrationPassword(string password, CancellationToken cancellationToken)
     {
-        await _page.GetByTestId("password-text-input").FillAsync(password);
+        await _page.GetByTestId(TestIds.Password).FillAsync(password);
         await _page.GetByTestId("password-confirm-text-input").FillAsync(password);
         await CheckLegalBoxes(cancellationToken);
-        await _pacer.WaitTurn(cancellationToken);
-        try
-        {
-            await _page.GetByTestId("submit-button").ClickAsync();
-        }
-        finally
-        {
-            _pacer.Record();
-        }
+        await Paced(() => _page.GetByTestId(TestIds.Submit).ClickAsync(), cancellationToken);
     }
 
     private async Task<IReadOnlyList<string>> VisibleTestIds(CancellationToken cancellationToken)
     {
-        var ids = new List<string>();
+        List<string> ids = [];
         var elements = await _page.Locator("[data-testid]").AllAsync();
         foreach (var element in elements)
         {
@@ -226,58 +202,74 @@ internal sealed class LoginV2
     private async Task FillNewPassword(string code, string password, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId("code-text-input").FillAsync(code);
-        await _page.GetByTestId("password-set-text-input").FillAsync(password);
+        await _page.GetByTestId(TestIds.Code).FillAsync(code);
+        await _page.GetByTestId(TestIds.PasswordSet).FillAsync(password);
         await _page.GetByTestId("password-set-confirm-text-input").FillAsync(password);
     }
 
     private async Task SubmitNewPassword(CancellationToken cancellationToken)
     {
-        var secondPost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var posts = 0;
-        void OnResponse(object? sender, IResponse response)
-        {
-            if (IsPasswordSetPost(response) && Interlocked.Increment(ref posts) == 2)
-                secondPost.TrySetResult();
-        }
+        using var secondPost = new SecondResponseWatch(_page, IsPasswordSetPost);
+        await _page.RunAndWaitForResponseAsync(() => _page.GetByTestId(TestIds.Submit).ClickAsync(), IsPasswordSetPost);
+        // Login V2's set-password form posts a second time, and the proxy rate-limits that post like a password
+        // step, so the pacer has to count from it. Login V2 may skip it; the wait then ends at the timeout.
+        await secondPost.Wait(TimeSpan.FromSeconds(15), cancellationToken);
+    }
 
-        _page.Response += OnResponse;
+    private async Task Paced(Func<Task> action, CancellationToken cancellationToken)
+    {
+        await _pacer.WaitTurn(cancellationToken);
+        await Recorded(action);
+    }
+
+    private async Task Recorded(Func<Task> action)
+    {
         try
         {
-            await _page.RunAndWaitForResponseAsync(
-                () => _page.GetByTestId("submit-button").ClickAsync(),
-                IsPasswordSetPost
-            );
-            await Task.WhenAny(secondPost.Task, Task.Delay(TimeSpan.FromSeconds(15), cancellationToken));
-            cancellationToken.ThrowIfCancellationRequested();
+            await action();
         }
         finally
         {
-            _page.Response -= OnResponse;
             _pacer.Record();
         }
     }
 
-    private static bool IsPasswordSetPost(IResponse response) =>
-        response.Request.Method == "POST"
-        && new Uri(response.Url).AbsolutePath.EndsWith("/password/set", StringComparison.Ordinal);
-
-    private async Task<IResponse> Submit(string password, CancellationToken cancellationToken)
+    private async Task<T> Recorded<T>(Func<Task<T>> action)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId("password-text-input").FillAsync(password);
         try
         {
-            return await _page.RunAndWaitForResponseAsync(
-                () => _page.GetByTestId("submit-button").ClickAsync(),
-                response =>
-                    response.Request.Method == "POST"
-                    && new Uri(response.Url).AbsolutePath.EndsWith("/password", StringComparison.Ordinal)
-            );
+            return await action();
         }
         finally
         {
             _pacer.Record();
         }
+    }
+
+    private static bool IsPasswordSetPost(IResponse response) => IsPost(response, "/password/set");
+
+    private static bool IsPost(IResponse response, string pathSuffix) =>
+        response.Request.Method == "POST"
+        && new Uri(response.Url).AbsolutePath.EndsWith(pathSuffix, StringComparison.Ordinal);
+
+    private async Task<IResponse> Submit(string password, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await _page.GetByTestId(TestIds.Password).FillAsync(password);
+        return await Recorded(() =>
+            _page.RunAndWaitForResponseAsync(
+                () => _page.GetByTestId(TestIds.Submit).ClickAsync(),
+                response => IsPost(response, "/password")
+            )
+        );
+    }
+
+    private static class TestIds
+    {
+        public const string Password = "password-text-input";
+        public const string PasswordSet = "password-set-text-input";
+        public const string Code = "code-text-input";
+        public const string Submit = "submit-button";
+        public const string Error = "error";
     }
 }

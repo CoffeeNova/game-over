@@ -9,13 +9,13 @@ public sealed class RegistrationTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var login = new LoginV2(Page, E2EStack.Pacer);
+        var login = Login;
         var request = E2EStack.Oidc.CreateAuthorization();
         var email = NewEmail();
 
         // Act
         await login.Open(request, cancellationToken);
-        await login.Register(email, "Maple7tree", cancellationToken);
+        await login.Register(email, Accounts.Password, cancellationToken);
 
         // Assert
         (await login.IsOnCodePage(cancellationToken)).ShouldBeTrue();

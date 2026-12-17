@@ -9,29 +9,34 @@ internal sealed class RedirectCapture : IDisposable
 {
     private readonly Lock _gate = new();
     private readonly List<Uri> _redirects = [];
-    private readonly HashSet<string> _seen = [with(StringComparer.Ordinal)];
+    private readonly HashSet<IRequest> _requests = [with(ReferenceEqualityComparer.Instance)];
+    private readonly IBrowserContext _context;
     private TaskCompletionSource _changed = NewSignal();
-    private IBrowserContext? _context;
+    private bool _hasRedirect;
+
+    public RedirectCapture(IBrowserContext context)
+    {
+        _context = context;
+    }
 
     public bool HasRedirect
     {
         get
         {
             lock (_gate)
-                return _seen.Count > 0;
+                return _hasRedirect;
         }
     }
 
     public void Dispose()
     {
-        if (_context is not null)
-            _context.Request -= OnRequest;
+        _context.Request -= OnRequest;
     }
 
     public static async Task<RedirectCapture> Create(IBrowserContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var capture = new RedirectCapture { _context = context };
+        var capture = new RedirectCapture(context);
         context.Request += capture.OnRequest;
         await context.RouteAsync($"{E2ESettings.ClientOrigin}/**", capture.Handle);
         return capture;
@@ -60,12 +65,22 @@ internal sealed class RedirectCapture : IDisposable
             cancellationToken
         ) ?? throw new TimeoutException("The post-logout redirect did not arrive.");
 
+    // The route and the context's Request event both see the same request; it counts once, while a later
+    // request to an identical URL (a second sign-out) is a new redirect.
+    internal void Record(IRequest request)
+    {
+        bool added;
+        lock (_gate)
+            added = _requests.Add(request);
+        if (added)
+            Record(new Uri(request.Url));
+    }
+
     internal void Record(Uri uri)
     {
         lock (_gate)
         {
-            if (!_seen.Add(uri.AbsoluteUri))
-                return;
+            _hasRedirect = true;
             _redirects.Add(uri);
             var changed = _changed;
             _changed = NewSignal();
@@ -87,14 +102,14 @@ internal sealed class RedirectCapture : IDisposable
 
     private async Task Handle(IRoute route)
     {
-        Record(new Uri(route.Request.Url));
+        Record(route.Request);
         await route.FulfillAsync(new RouteFulfillOptions { Status = 200, Body = string.Empty });
     }
 
     private void OnRequest(object? sender, IRequest request)
     {
-        if (request.Url.StartsWith($"{E2ESettings.ClientOrigin}/", StringComparison.Ordinal))
-            Record(new Uri(request.Url));
+        if (E2ESettings.IsClientUrl(request.Url))
+            Record(request);
     }
 
     private async Task<Uri?> WaitFor(

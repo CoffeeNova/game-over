@@ -1,39 +1,44 @@
 using GameOver.IdentityProvider.E2ETests.Login;
-using Microsoft.Playwright;
 
 namespace GameOver.IdentityProvider.E2ETests.Scenarios;
 
 public abstract class IdentityProviderTest
 {
     private readonly List<BrowserSession> _sessions = [];
-    private IBrowserContext? _context;
-    private IPage? _page;
-    private RedirectCapture? _redirects;
+    private BrowserSession? _session;
 
-    private protected IBrowserContext Context =>
-        _context ?? throw new InvalidOperationException("Browser context is unavailable.");
-    private protected IPage Page => _page ?? throw new InvalidOperationException("Browser page is unavailable.");
-    private protected RedirectCapture Redirects =>
-        _redirects ?? throw new InvalidOperationException("Redirect capture is unavailable.");
+    private protected RedirectCapture Redirects => Session.Redirects;
+    private protected LoginV2 Login => Session.Login;
+    private BrowserSession Session =>
+        _session ?? throw new InvalidOperationException("Browser session is unavailable.");
 
     [SetUp]
     public async Task SetUp()
     {
         if (E2EStack.UnavailableReason is { } reason)
             Assert.Inconclusive(reason);
-        _context = await E2EStack.Browser.NewContextAsync();
-        _redirects = await RedirectCapture.Create(_context, TestContext.CurrentContext.CancellationToken);
-        _page = await _context.NewPageAsync();
+        _session = await NewSession(TestContext.CurrentContext.CancellationToken);
     }
 
     [TearDown]
     public async Task TearDown()
     {
+        List<Exception> failures = [];
         foreach (var session in _sessions)
-            await session.DisposeAsync();
-        if (_context is not null)
-            await _context.CloseAsync();
-        _redirects?.Dispose();
+        {
+            try
+            {
+                await session.DisposeAsync();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
+        }
+        _sessions.Clear();
+        _session = null;
+        if (failures.Count > 0)
+            throw new AggregateException(failures);
     }
 
     private protected async Task<BrowserSession> NewSession(CancellationToken cancellationToken)

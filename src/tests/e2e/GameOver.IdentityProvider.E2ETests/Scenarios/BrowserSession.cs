@@ -1,4 +1,5 @@
 using GameOver.IdentityProvider.E2ETests.Login;
+using GameOver.IdentityProvider.E2ETests.Oidc;
 using Microsoft.Playwright;
 
 namespace GameOver.IdentityProvider.E2ETests.Scenarios;
@@ -10,13 +11,11 @@ internal sealed class BrowserSession : IAsyncDisposable
     private BrowserSession(IBrowserContext context, IPage page, RedirectCapture redirects, PasswordPacer pacer)
     {
         Context = context;
-        Page = page;
         Redirects = redirects;
         Login = new LoginV2(page, pacer);
     }
 
     public IBrowserContext Context { get; }
-    public IPage Page { get; }
     public RedirectCapture Redirects { get; }
     public LoginV2 Login { get; }
 
@@ -46,12 +45,39 @@ internal sealed class BrowserSession : IAsyncDisposable
         }
     }
 
+    public async Task<AuthorizationRequest> StartSignIn(string email, CancellationToken cancellationToken)
+    {
+        var request = E2EStack.Oidc.CreateAuthorization();
+        await Login.Open(request, cancellationToken);
+        await Login.EnterLoginName(email, cancellationToken);
+        return request;
+    }
+
+    public async Task AssertNoRedirect(AuthorizationRequest request, TimeSpan wait, CancellationToken cancellationToken)
+    {
+        var redirected = await Redirects.ReceivesCode(request.State, wait, cancellationToken);
+        redirected.ShouldBeFalse();
+    }
+
+    public async Task AssertNoCode(AuthorizationRequest request, TimeSpan wait, CancellationToken cancellationToken)
+    {
+        var onCodePage = await Login.IsOnCodePage(cancellationToken);
+        onCodePage.ShouldBeFalse();
+        await AssertNoRedirect(request, wait, cancellationToken);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
             return;
         _disposed = true;
-        await Context.CloseAsync();
-        Redirects.Dispose();
+        try
+        {
+            await Context.CloseAsync();
+        }
+        finally
+        {
+            Redirects.Dispose();
+        }
     }
 }

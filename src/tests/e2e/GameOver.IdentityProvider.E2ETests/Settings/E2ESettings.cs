@@ -16,6 +16,8 @@ internal sealed record E2ESettings(
     public const string RedirectUri = $"{ClientOrigin}/signin-oidc";
     public const string PostLogoutRedirectUri = $"{ClientOrigin}/signout-callback-oidc";
 
+    public static bool IsClientUrl(string url) => url.StartsWith($"{ClientOrigin}/", StringComparison.Ordinal);
+
     public static IConfiguration LoadConfiguration() =>
         new ConfigurationBuilder().AddUserSecrets("gameover-web-host").AddEnvironmentVariables().Build();
 

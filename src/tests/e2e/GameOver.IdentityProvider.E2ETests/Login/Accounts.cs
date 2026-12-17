@@ -6,6 +6,8 @@ namespace GameOver.IdentityProvider.E2ETests.Login;
 
 internal static class Accounts
 {
+    internal const string Password = "Maple7tree";
+
     public static async Task<string> CreateVerifiedParent(
         LoginV2 login,
         RedirectCapture redirects,
@@ -13,7 +15,7 @@ internal static class Accounts
     )
     {
         var email = $"e2e-{Guid.NewGuid():N}@example.com";
-        var request = await RegisterUnverified(login, email, "Maple7tree", LoginV2.DefaultFirstName, cancellationToken);
+        var request = await RegisterUnverified(login, email, Password, LoginV2.DefaultFirstName, cancellationToken);
         var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
         await login.EnterCode(Mailpit.ExtractCode(message.Text), cancellationToken);
         await redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);

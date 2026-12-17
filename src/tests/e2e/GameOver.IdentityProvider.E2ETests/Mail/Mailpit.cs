@@ -26,9 +26,9 @@ internal sealed class Mailpit
     }
 
     public Task<MailMessage> WaitForMessage(string address, CancellationToken cancellationToken) =>
-        WaitForMessageAfter(address, 0, cancellationToken);
+        WaitForNewMessage(address, 0, cancellationToken);
 
-    public async Task<MailMessage> WaitForMessageAfter(
+    public async Task<MailMessage> WaitForNewMessage(
         string address,
         int knownCount,
         CancellationToken cancellationToken

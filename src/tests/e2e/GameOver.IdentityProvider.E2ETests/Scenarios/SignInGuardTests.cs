@@ -10,33 +10,17 @@ public sealed class SignInGuardTests : IdentityProviderTest
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var email = NewEmail();
-        var registration = await NewSession(cancellationToken);
-        await Accounts.RegisterUnverified(
-            registration.Login,
-            email,
-            "Maple7tree",
-            LoginV2.DefaultFirstName,
-            cancellationToken
-        );
+        await Accounts.RegisterUnverified(Login, email, Accounts.Password, LoginV2.DefaultFirstName, cancellationToken);
         var session = await NewSession(cancellationToken);
-        var request = E2EStack.Oidc.CreateAuthorization();
+        var request = await session.StartSignIn(email, cancellationToken);
 
         // Act
-        await session.Login.Open(request, cancellationToken);
-        await session.Login.EnterLoginName(email, cancellationToken);
-        var response = await session.Login.SubmitPassword("Maple7tree", cancellationToken);
+        var response = await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
 
         // Assert
         response.Status.ShouldNotBe(429);
-        await session.Page.GetByTestId("code-text-input").WaitForAsync();
-        var onCodePage = await session.Login.IsOnCodePage(cancellationToken);
-        onCodePage.ShouldBeTrue();
-        var redirected = await session.Redirects.ReceivesCode(
-            request.State,
-            TimeSpan.FromSeconds(10),
-            cancellationToken
-        );
-        redirected.ShouldBeFalse();
+        await session.Login.WaitForCodePage(cancellationToken);
+        await session.AssertNoRedirect(request, TimeSpan.FromSeconds(10), cancellationToken);
     }
 
     [Test]
@@ -45,33 +29,17 @@ public sealed class SignInGuardTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var email = await Accounts.CreateVerifiedParent(
-            new LoginV2(Page, E2EStack.Pacer),
-            Redirects,
-            cancellationToken
-        );
+        var email = await Accounts.CreateVerifiedParent(Login, Redirects, cancellationToken);
         var session = await NewSession(cancellationToken);
-        var request = E2EStack.Oidc.CreateAuthorization();
-        await session.Login.Open(request, cancellationToken);
-        await session.Login.EnterLoginName(email, cancellationToken);
+        var request = await session.StartSignIn(email, cancellationToken);
 
         // Act
-        await SubmitWrongPasswords(session.Login, cancellationToken);
-        await session.Login.SubmitPassword("Maple7tree", cancellationToken);
+        for (var index = 0; index < 10; index++)
+            await session.Login.SubmitRefusedPassword($"Wrong{index}pass", cancellationToken);
+        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
 
         // Assert
         var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
         code.ShouldNotBeNullOrWhiteSpace();
-    }
-
-    private static async Task SubmitWrongPasswords(LoginV2 login, CancellationToken cancellationToken)
-    {
-        for (var index = 0; index < 10; index++)
-        {
-            var response = await login.SubmitPassword($"Wrong{index}pass", cancellationToken);
-            response.Status.ShouldNotBe(429);
-            var error = await login.ErrorText(cancellationToken);
-            error.ShouldNotBeNullOrWhiteSpace();
-        }
     }
 }

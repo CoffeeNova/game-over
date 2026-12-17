@@ -9,24 +9,18 @@ public sealed class PasswordRateLimitTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var registration = new LoginV2(Page, E2EStack.Pacer);
-        var email = await Accounts.CreateVerifiedParent(registration, Redirects, cancellationToken);
+        var email = await Accounts.CreateVerifiedParent(Login, Redirects, cancellationToken);
         var session = await NewSession(cancellationToken);
         var login = session.Login;
-        var request = E2EStack.Oidc.CreateAuthorization();
-        await login.Open(request, cancellationToken);
-        await login.EnterLoginName(email, cancellationToken);
+        var request = await session.StartSignIn(email, cancellationToken);
 
         // Act
-        var first = await login.SubmitPassword("Wrong7pass", cancellationToken);
+        await login.SubmitRefusedPassword("Wrong7pass", cancellationToken);
+        var second = await login.SubmitPasswordUnpaced("Wrong8pass", cancellationToken);
 
         // Assert
-        first.Status.ShouldNotBe(429);
-        var error = await login.ErrorText(cancellationToken);
-        error.ShouldNotBeNullOrWhiteSpace();
-        var second = await login.SubmitPasswordUnpaced("Wrong8pass", cancellationToken);
         second.Status.ShouldBe(429);
-        await login.SubmitPassword("Maple7tree", cancellationToken);
+        await login.SubmitPassword(Accounts.Password, cancellationToken);
         var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
         code.ShouldNotBeNullOrWhiteSpace();
     }

@@ -9,11 +9,7 @@ public sealed class EnumerationTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var email = await Accounts.CreateVerifiedParent(
-            new LoginV2(Page, E2EStack.Pacer),
-            Redirects,
-            cancellationToken
-        );
+        var email = await Accounts.CreateVerifiedParent(Login, Redirects, cancellationToken);
 
         // Act
         var existing = await WrongPassword(email, "Wrong7pass", cancellationToken);
@@ -24,9 +20,7 @@ public sealed class EnumerationTests : IdentityProviderTest
         unknown.Status.ShouldNotBe(429);
         existing.State.Path.ShouldBe("/ui/v2/login/password");
         existing.State.ErrorText.ShouldNotBeNullOrWhiteSpace();
-        unknown.State.Path.ShouldBe(existing.State.Path);
-        unknown.State.ErrorText.ShouldBe(existing.State.ErrorText);
-        unknown.State.VisibleTestIds.ShouldBe(existing.State.VisibleTestIds);
+        AssertSamePage(existing.State, unknown.State);
         existing.Redirected.ShouldBeFalse();
         unknown.Redirected.ShouldBeFalse();
     }
@@ -36,11 +30,7 @@ public sealed class EnumerationTests : IdentityProviderTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var email = await Accounts.CreateVerifiedParent(
-            new LoginV2(Page, E2EStack.Pacer),
-            Redirects,
-            cancellationToken
-        );
+        var email = await Accounts.CreateVerifiedParent(Login, Redirects, cancellationToken);
         var before = await E2EStack.Mail.Count(email, cancellationToken);
 
         // Act
@@ -52,6 +42,13 @@ public sealed class EnumerationTests : IdentityProviderTest
         await AssertOwnerCanSignIn(email, cancellationToken);
     }
 
+    private static void AssertSamePage(LoginPageState existing, LoginPageState unknown)
+    {
+        unknown.Path.ShouldBe(existing.Path);
+        unknown.ErrorText.ShouldBe(existing.ErrorText);
+        unknown.VisibleTestIds.ShouldBe(existing.VisibleTestIds);
+    }
+
     private async Task<PasswordObservation> WrongPassword(
         string email,
         string password,
@@ -59,9 +56,7 @@ public sealed class EnumerationTests : IdentityProviderTest
     )
     {
         var session = await NewSession(cancellationToken);
-        var request = E2EStack.Oidc.CreateAuthorization();
-        await session.Login.Open(request, cancellationToken);
-        await session.Login.EnterLoginName(email, cancellationToken);
+        var request = await session.StartSignIn(email, cancellationToken);
         var response = await session.Login.SubmitPassword(password, cancellationToken);
         await session.Login.ErrorText(cancellationToken);
         var state = await session.Login.ReadState(cancellationToken);
@@ -82,23 +77,14 @@ public sealed class EnumerationTests : IdentityProviderTest
         var state = await session.Login.ReadState(cancellationToken);
         error.ShouldNotBeNullOrWhiteSpace();
         state.Path.ShouldBe("/ui/v2/login/register/password");
-        var onCodePage = await session.Login.IsOnCodePage(cancellationToken);
-        onCodePage.ShouldBeFalse();
-        var redirected = await session.Redirects.ReceivesCode(
-            request.State,
-            TimeSpan.FromSeconds(5),
-            cancellationToken
-        );
-        redirected.ShouldBeFalse();
+        await session.AssertNoCode(request, TimeSpan.FromSeconds(5), cancellationToken);
     }
 
     private async Task AssertOwnerCanSignIn(string email, CancellationToken cancellationToken)
     {
         var session = await NewSession(cancellationToken);
-        var request = E2EStack.Oidc.CreateAuthorization();
-        await session.Login.Open(request, cancellationToken);
-        await session.Login.EnterLoginName(email, cancellationToken);
-        await session.Login.SubmitPassword("Maple7tree", cancellationToken);
+        var request = await session.StartSignIn(email, cancellationToken);
+        await session.Login.SubmitPassword(Accounts.Password, cancellationToken);
         var code = await session.Redirects.WaitForCode(request.State, TimeSpan.FromSeconds(30), cancellationToken);
         code.ShouldNotBeNullOrWhiteSpace();
     }

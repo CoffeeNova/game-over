@@ -71,20 +71,20 @@ public sealed class MailpitTests
     }
 
     [Test]
-    public async Task WaitForMessageAfter_ReturnsNewestMessage_WhenCountExceedsKnownCount()
+    public async Task WaitForNewMessage_ReturnsNewestMessage_WhenCountExceedsKnownCount()
     {
         // Arrange
         var mail = new Mailpit(new HttpClient(new MailHandler(TwoMessages)), new Uri("http://localhost:8025"));
 
         // Act
-        var message = await mail.WaitForMessageAfter("test@example.com", 1, CancellationToken.None);
+        var message = await mail.WaitForNewMessage("test@example.com", 1, CancellationToken.None);
 
         // Assert
         message.Id.ShouldBe("new");
     }
 
     [Test]
-    public async Task WaitForMessageAfter_Throws_WhenNoMessageBeyondKnownCountArrives()
+    public async Task WaitForNewMessage_Throws_WhenNoMessageBeyondKnownCountArrives()
     {
         // Arrange
         var mail = new Mailpit(
@@ -95,7 +95,7 @@ public sealed class MailpitTests
 
         // Act
         var error = await Should.ThrowAsync<TimeoutException>(() =>
-            mail.WaitForMessageAfter("test@example.com", 2, CancellationToken.None)
+            mail.WaitForNewMessage("test@example.com", 2, CancellationToken.None)
         );
 
         // Assert
@@ -103,14 +103,14 @@ public sealed class MailpitTests
     }
 
     [Test]
-    public async Task WaitForMessageAfter_Throws_WhenKnownCountIsNegative()
+    public async Task WaitForNewMessage_Throws_WhenKnownCountIsNegative()
     {
         // Arrange
         var mail = new Mailpit(new HttpClient(new MailHandler(TwoMessages)), new Uri("http://localhost:8025"));
 
         // Act
         var error = await Should.ThrowAsync<ArgumentOutOfRangeException>(() =>
-            mail.WaitForMessageAfter("test@example.com", -1, CancellationToken.None)
+            mail.WaitForNewMessage("test@example.com", -1, CancellationToken.None)
         );
 
         // Assert
