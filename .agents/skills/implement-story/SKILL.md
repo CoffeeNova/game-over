@@ -16,7 +16,7 @@ This skill also runs outside OpenCode (for example in GitHub Copilot, when the o
 
 1. Read `AGENTS.md` and what it requires before coding, including every `.agents/rules/*.md` file whose `paths` match files you will touch.
 2. Find the branch: `git fetch origin`, then the local or remote branch whose name contains the lowercase story ID. Check it out and run `git pull --ff-only` when it tracks a remote branch. If the working tree has uncommitted changes from something else, stop and tell the owner.
-3. Find the spec and plan: `git grep -l "<story-id>" -- docs/superpowers/specs docs/superpowers/plans`. Exactly one of each must match; otherwise stop and tell the owner what you found.
+3. Find the spec and plan: `git grep -l -E "^Story: <story-id>[[:space:]]*$" -- docs/superpowers/specs docs/superpowers/plans` (the whole line, so documents of other stories that only mention the ID do not match; `[[:space:]]*` allows a CRLF working copy). Exactly one of each must match; otherwise stop and tell the owner what you found.
 4. Read the spec, the plan, the story in `docs/backlog/epics/`, and the ADRs they cite.
 5. Read the channel: `bash .agents/scripts/story-comm.sh wait <story-id> developer 30` prints the designer's `ready` message and any answers. The branch name is the `Communication:` line of the spec. If the channel does not exist (exit 2 after one try), stop and tell the owner that the design session has not published the story.
 
