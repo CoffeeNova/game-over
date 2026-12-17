@@ -1,5 +1,11 @@
 ---
 paths: "deploy/**, build/**, .github/**, **/Dockerfile, **/docker-compose*.yml"
+globs:
+  - "deploy/**"
+  - "build/**"
+  - ".github/**"
+  - "**/Dockerfile"
+  - "**/docker-compose*.yml"
 ---
 
 # Deploy and build rules

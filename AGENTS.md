@@ -10,7 +10,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 
 1. `.agents/project-context.md`: system summary, key decisions, glossary.
 2. `.agents/workflow.md`: how to pick up work, definition of done, documentation duties.
-3. `.agents/rules/*.md`: scoped coding rules. Load every rule file whose `paths` matches files you touch. Before writing or editing any `.cs` or `.razor` file, read `.agents/rules/csharp.md` and `.agents/rules/csharp-style.md`. OpenCode loads all rule files automatically through `opencode.json`; other agents (GitHub Copilot) must read them as described here.
+3. `.agents/rules/*.md`: scoped coding rules. Load every rule file whose `paths` matches files you touch. Before writing or editing any `.cs` or `.razor` file, read `.agents/rules/csharp.md` and `.agents/rules/csharp-style.md`. OpenCode loads a rule file automatically when a session reads or edits a file matching its `globs`, through the [opencode-rules](https://github.com/frap129/opencode-rules) plugin configured in `opencode.json` (OpenCode installs it on first start, no setup per machine); other agents (GitHub Copilot) must read them as described here. Every rule file has both fields with the same globs: `paths` (one comma-separated string, read by Claude Code and Copilot) and `globs` (a YAML list, read by the plugin). Change them together: a rule file without `globs` is loaded into every OpenCode session. Put only rule files into `.agents/rules/`, since the plugin loads every `.md` file there.
 4. `docs/architecture/overview.md`: architecture source of truth. ADRs in `docs/architecture/decisions/`.
 5. `docs/backlog/`: epics, features, stories. Work only on items that exist there.
 
@@ -37,7 +37,7 @@ Game Over (code name `GameOver`): a free parental-control product that joins par
 
 ```
 AGENTS.md          this file
-opencode.json      OpenCode config: loads .agents/rules/*.md
+opencode.json      OpenCode config: opencode-rules plugin for .agents/rules/*.md
 .agents/           AI agent docs and scoped rules
 docs/              project documentation (architecture, product, backlog, operations)
 src/               .NET workspace: GameOver.slnx, *.slnf, global.json, nuget.config, MSBuild props, .editorconfig
