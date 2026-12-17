@@ -31,7 +31,7 @@ The whole name is lowercase (`feat/e03-f01-s02-pairing-code`). Use the branch fo
 
 Run the superpowers brainstorming skill with the owner. The owner wants to take part in every design decision: ask, do not decide silently.
 
-Write the spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. Its first line under the title is `Story: <story-id>`, so other skills find it by grep, followed by `Communication: comm/<story-id>` (step 6). The spec contains:
+Write the spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. Its first line under the title is exactly `Story: <story-id>` with nothing else on the line, so other skills find it by a whole-line grep, followed by `Communication: comm/<story-id>` (step 6). The spec contains:
 
 - Acceptance criteria mapped to the tests that will prove them, written before implementation. Security-sensitive parts get negative and cross-family tests.
 - Every decision taken with the owner, with its reason. The developer cannot ask you about what is not written down.
@@ -39,7 +39,7 @@ Write the spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. Its fir
 
 ## 4. Plan
 
-Run the superpowers writing-plans skill. The plan file name uses the same topic as the spec, and its header names the story ID and the spec path. Stay within the story's scope; existing code is not a precedent, follow the rules and ADRs.
+Run the superpowers writing-plans skill. The plan file name uses the same topic as the spec, and its header has the line `Story: <story-id>` (exactly that, on its own line, as in the spec) and names the spec path. Stay within the story's scope; existing code is not a precedent, follow the rules and ADRs.
 
 Skip the skill's execution-method offer and do not start any execution skill: a developer agent implements the plan in another session.
 

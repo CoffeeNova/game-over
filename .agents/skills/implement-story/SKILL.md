@@ -16,7 +16,7 @@ This skill also runs outside OpenCode (for example in GitHub Copilot, when the o
 
 1. Read `AGENTS.md` and what it requires before coding, including every `.agents/rules/*.md` file whose `paths` match files you will touch.
 2. Find the branch: `git fetch origin`, then the local or remote branch whose name contains the lowercase story ID. Check it out and run `git pull --ff-only` when it tracks a remote branch. If the working tree has uncommitted changes from something else, stop and tell the owner.
-3. Find the spec and plan: `git grep -l "<story-id>" -- docs/superpowers/specs docs/superpowers/plans`. Exactly one of each must match; otherwise stop and tell the owner what you found.
+3. Find the spec and plan: `git grep -l -E "^Story: <story-id>[[:space:]]*$" -- docs/superpowers/specs docs/superpowers/plans` (the whole line, so documents of other stories that only mention the ID do not match; `[[:space:]]*` allows a CRLF working copy). Exactly one of each must match; otherwise stop and tell the owner what you found.
 4. Read the spec, the plan, the story in `docs/backlog/epics/`, and the ADRs they cite.
 5. Read the channel: `bash .agents/scripts/story-comm.sh wait <story-id> developer 30` prints the designer's `ready` message and any answers. The branch name is the `Communication:` line of the spec. If the channel does not exist (exit 2 after one try), stop and tell the owner that the design session has not published the story.
 
@@ -39,6 +39,7 @@ Implement the plan task by task with the superpowers executing-plans skill. If t
 - Stay within the story's scope. Existing code is not a precedent: follow the rules and ADRs.
 - Delegate read-only exploration and build or test runs to cheaper subagents when your tool has them.
 - A new question that does not block you: send it with the assumption you took (`Assumed:`), and continue. One that blocks you (it changes behavior, security, data, an API contract, or anything that needs an ADR or the owner's approval): send it, then listen as in step 2 and continue with the answer.
+- When a review by a subagent is required and the model it needs is unavailable, ask the owner which model to use instead. Never skip the review or report it as not done for that reason.
 - Anything that adds a dependency, a convention, an ADR, a new kind of child data, or hosting cost needs the owner's OK, even if the plan has it: ask it as a blocking question; the design session takes it to the owner.
 
 ## 4. Definition of done
@@ -49,9 +50,11 @@ Run the definition of done from `AGENTS.md` and `.agents/workflow.md` from `src/
 
 Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Never push the story branch, never touch PRs, remote branches, or tags. The only pushes are the messages of `story-comm.sh`.
 
+Invoking this skill is also the owner's standing permission to run `story-comm.sh send` and `wait` whenever this skill calls for them, including the pushes to `comm/<story-id>` they make. Do not ask the owner before sending a message or starting to listen; the owner carries nothing and approves nothing on the channel.
+
 ## 6. Report
 
-Send `done` to the designer, so its listener stops: `bash .agents/scripts/story-comm.sh send <story-id> developer done`, with the report summary as body. Then stop and report to the owner:
+Do not send `done` to the designer: the designer session is idle for more than an hour by now, and waking it only costs tokens. Stop and report to the owner:
 
 - What changed, by area.
 - Acceptance criteria mapped to their tests.
@@ -59,6 +62,7 @@ Send `done` to the designer, so its listener stops: `bash .agents/scripts/story-
 - Deviations from the plan, and assumptions sent on the channel that the designer has not confirmed yet.
 - Open questions and follow-ups.
 - Branch and commit list.
+- One line: `Designer notification skipped, run bash .agents/scripts/story-comm.sh send <story-id> developer done to send`.
 
 Next steps for the owner: push, open the PR, then `review-loop <PR>` in a new session.
 
