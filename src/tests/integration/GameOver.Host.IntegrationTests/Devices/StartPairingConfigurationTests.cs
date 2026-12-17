@@ -8,7 +8,7 @@ namespace GameOver.Host.IntegrationTests.Devices;
 public sealed class StartPairingConfigurationTests
 {
     [Test]
-    public void Host_FailsStart_WhenMaxPendingIsZero()
+    public void CreateClient_ThrowsOptionsValidationException_WhenMaxPendingIsZero()
     {
         // Arrange
         var settings = new Dictionary<string, string?> { [PairingTestHost.CapacitySetting] = "0" };
@@ -27,7 +27,7 @@ public sealed class StartPairingConfigurationTests
     }
 
     [Test]
-    public void Host_ResolvesRandomUserCodeGenerator_WhenProductionServicesAreRegistered()
+    public void GetRequiredService_ReturnsRandomUserCodeGenerator_WhenProductionServicesAreRegistered()
     {
         // Arrange
         using var factory = new GameOverFactory(PostgresFixture.ConnectionString);

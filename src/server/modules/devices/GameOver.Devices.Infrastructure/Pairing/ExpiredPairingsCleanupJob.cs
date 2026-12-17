@@ -9,11 +9,11 @@ namespace GameOver.Devices.Infrastructure.Pairing;
 // expiry and confirmed rows are deleted, and confirmation accepts only unexpired pairings.
 internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 {
-    private const int BatchSize = 1000;
     private static readonly TimeSpan _unconfirmedRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan _confirmedRetention = TimeSpan.FromHours(24);
     private readonly DevicesDbContext _database;
     private readonly TimeProvider _clock;
+    private const int BatchSize = 1000;
 
     public ExpiredPairingsCleanupJob(DevicesDbContext database, TimeProvider clock)
     {

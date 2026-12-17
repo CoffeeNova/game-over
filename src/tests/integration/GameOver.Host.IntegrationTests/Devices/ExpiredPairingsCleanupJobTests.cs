@@ -13,6 +13,9 @@ public sealed class ExpiredPairingsCleanupJobTests
     private GameOverFactory? _factory;
     private int _nextCode;
 
+    // One more than the job's batch size of 1000, so the delete loop must repeat.
+    private const int BacklogSize = 1001;
+
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     [OneTimeSetUp]
@@ -144,6 +147,20 @@ public sealed class ExpiredPairingsCleanupJobTests
         (await Find(kept.Id)).ShouldNotBeNull();
     }
 
+    [Test]
+    public async Task Run_DeletesEveryExpiredPairing_WhenBacklogExceedsOneBatch()
+    {
+        // Arrange
+        var backlog = Enumerable.Range(0, BacklogSize).Select(_ => Unconfirmed(_now.AddHours(-2))).ToArray();
+        await Insert(backlog);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        (await CountExisting(backlog)).ShouldBe(0);
+    }
+
     private static void ConfigureServices(IServiceCollection services) =>
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(_now));
 
@@ -182,6 +199,20 @@ public sealed class ExpiredPairingsCleanupJobTests
             .ServiceProvider.GetServices<ICleanupJob>()
             .SingleOrDefault(job => job.Name == "devices-pairings");
         await job.ShouldNotBeNull("Devices must register the pairing cleanup job.").Run(CancellationToken);
+    }
+
+    private async Task<int> CountExisting(PairingRequest[] pairings)
+    {
+        await using var scope = CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IReadRepository<PairingRequest>>();
+        var existing = 0;
+        foreach (var pairing in pairings)
+        {
+            if (await repository.GetById(pairing.Id, CancellationToken) is not null)
+                existing++;
+        }
+
+        return existing;
     }
 
     private async Task<PairingRequest?> Find(Guid pairingId)

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GameOver.Devices.Infrastructure.Data;
 
-internal sealed class PairingConfiguration : IEntityTypeConfiguration<PairingRequest>
+internal sealed class PairingRequestConfiguration : IEntityTypeConfiguration<PairingRequest>
 {
     private const int PublicKeyMaxLength = 2048;
 

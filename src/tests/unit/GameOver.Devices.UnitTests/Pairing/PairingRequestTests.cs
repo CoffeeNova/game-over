@@ -4,7 +4,7 @@ using GameOver.Devices.Domain.Pairing;
 namespace GameOver.Devices.UnitTests.Pairing;
 
 [TestFixture]
-public sealed class PairingTests
+public sealed class PairingRequestTests
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private const string NormalizedPublicKey = "normalized public key from Identity";
