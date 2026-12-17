@@ -155,68 +155,243 @@ public sealed class PairingTests
     }
 
     [Test]
-    public void Confirm_ReturnsPairing_WhenPending()
+    public void Claim_ReturnsPairing_WhenPending()
     {
         // Arrange
         var pairing = StartPairing();
         var deviceId = Guid.CreateVersion7();
-        var confirmedAt = _now.AddMinutes(10).AddTicks(-1);
+        var claimedAt = _now.AddMinutes(10).AddTicks(-1);
 
         // Act
-        var result = pairing.Confirm(deviceId, confirmedAt.ToOffset(TimeSpan.FromHours(2)));
+        var result = pairing.Claim(deviceId, claimedAt.ToOffset(TimeSpan.FromHours(2)));
 
         // Assert
         result.Value.ShouldBeSameAs(pairing);
         pairing.DeviceId.ShouldBe(deviceId);
-        (pairing.ConfirmedAt?.EqualsExact(confirmedAt)).ShouldBe(true);
-        pairing.StateAt(confirmedAt).ShouldBe(PairingState.Confirmed);
+        (pairing.ClaimedAt?.EqualsExact(claimedAt)).ShouldBe(true);
+        pairing.StateAt(claimedAt).ShouldBe(PairingState.Provisioning);
     }
 
     [Test]
-    public void StateAt_ReturnsConfirmed_WhenConfirmedAndPastExpiry()
+    public void Claim_EntersProvisioning_WhenClaimed()
     {
         // Arrange
         var pairing = StartPairing();
-        pairing.Confirm(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
 
         // Act
-        var state = pairing.StateAt(_now.AddMinutes(11));
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
 
         // Assert
-        state.ShouldBe(PairingState.Confirmed);
+        pairing.StateAt(_now.AddMinutes(11)).ShouldBe(PairingState.Provisioning);
     }
 
     [Test]
-    public void Confirm_ReturnsPairingUnavailable_WhenAlreadyConfirmed()
+    public void Complete_EntersCompleted_WhenProvisioning()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Complete(_now.AddMinutes(1));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+        pairing.CompletedAt.ShouldBe(_now.AddMinutes(1));
+        pairing.FailedAt.ShouldBeNull();
+        pairing.StateAt(_now.AddMinutes(11)).ShouldBe(PairingState.Completed);
+    }
+
+    [Test]
+    public void Abandon_EntersFailed_WhenProvisioning()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Abandon(_now.AddMinutes(1));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+        pairing.FailedAt.ShouldBe(_now.AddMinutes(1));
+        pairing.CompletedAt.ShouldBeNull();
+        pairing.StateAt(_now.AddMinutes(1)).ShouldBe(PairingState.Failed);
+    }
+
+    [Test]
+    public void MarkRevoked_RecordsTime_WhenFailed()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Abandon(_now.AddMinutes(1)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.MarkRevoked(_now.AddMinutes(2).ToOffset(TimeSpan.FromHours(2)));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+        (pairing.RevokedAt?.EqualsExact(_now.AddMinutes(2))).ShouldBe(true);
+    }
+
+    [Test]
+    public void Complete_StoresUtcTime_WhenNowHasAnOffset()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        var completedAt = _now.AddSeconds(1);
+
+        // Act
+        pairing.Complete(completedAt.ToOffset(TimeSpan.FromHours(2)));
+
+        // Assert
+        (pairing.CompletedAt?.EqualsExact(completedAt)).ShouldBe(true);
+    }
+
+    [Test]
+    public void Abandon_StoresUtcTime_WhenNowHasAnOffset()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        var failedAt = _now.AddSeconds(1);
+
+        // Act
+        pairing.Abandon(failedAt.ToOffset(TimeSpan.FromHours(2)));
+
+        // Assert
+        (pairing.FailedAt?.EqualsExact(failedAt)).ShouldBe(true);
+    }
+
+    [Test]
+    public void Complete_ReturnsPairingUnavailable_WhenAlreadyCompleted()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Complete(_now.AddSeconds(1)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Complete(_now.AddSeconds(2));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.CompletedAt.ShouldBe(_now.AddSeconds(1));
+    }
+
+    [Test]
+    public void Abandon_ReturnsPairingUnavailable_WhenAlreadyFailed()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Abandon(_now.AddSeconds(1)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Abandon(_now.AddSeconds(2));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.FailedAt.ShouldBe(_now.AddSeconds(1));
+    }
+
+    [Test]
+    public void MarkRevoked_PreservesFirstTime_WhenAlreadyRevoked()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Abandon(_now.AddSeconds(1)).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.MarkRevoked(_now.AddSeconds(2)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.MarkRevoked(_now.AddSeconds(3));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+        pairing.RevokedAt.ShouldBe(_now.AddSeconds(2));
+    }
+
+    [Test]
+    public void Complete_ReturnsPairingUnavailable_WhenFailed()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Abandon(_now.AddMinutes(1)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Complete(_now.AddMinutes(2));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.CompletedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public void Abandon_ReturnsPairingUnavailable_WhenCompleted()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Complete(_now.AddMinutes(1)).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.Abandon(_now.AddMinutes(2));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.FailedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public void MarkRevoked_ReturnsPairingUnavailable_WhenNotFailed()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingAggregate>();
+
+        // Act
+        var result = pairing.MarkRevoked(_now.AddMinutes(1));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.RevokedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public void Claim_ReturnsPairingUnavailable_WhenAlreadyClaimed()
     {
         // Arrange
         var pairing = StartPairing();
         var deviceId = Guid.CreateVersion7();
-        pairing.Confirm(deviceId, _now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Claim(deviceId, _now).Value.ShouldBeOfType<PairingAggregate>();
 
         // Act
-        var result = pairing.Confirm(Guid.CreateVersion7(), _now.AddMinutes(1));
+        var result = pairing.Claim(Guid.CreateVersion7(), _now.AddMinutes(1));
 
         // Assert
         result.Value.ShouldBeOfType<PairingUnavailableError>();
         pairing.DeviceId.ShouldBe(deviceId);
-        pairing.ConfirmedAt.ShouldBe(_now);
+        pairing.ClaimedAt.ShouldBe(_now);
     }
 
     [TestCase(10)]
     [TestCase(11)]
-    public void Confirm_ReturnsPairingUnavailable_WhenExpired(int elapsedMinutes)
+    public void Claim_ReturnsPairingUnavailable_WhenExpired(int elapsedMinutes)
     {
         // Arrange
         var pairing = StartPairing();
 
         // Act
-        var result = pairing.Confirm(Guid.CreateVersion7(), _now.AddMinutes(elapsedMinutes));
+        var result = pairing.Claim(Guid.CreateVersion7(), _now.AddMinutes(elapsedMinutes));
 
         // Assert
         result.Value.ShouldBeOfType<PairingUnavailableError>();
         pairing.DeviceId.ShouldBeNull();
-        pairing.ConfirmedAt.ShouldBeNull();
+        pairing.ClaimedAt.ShouldBeNull();
     }
 
     private static PairingAggregate StartPairing() =>

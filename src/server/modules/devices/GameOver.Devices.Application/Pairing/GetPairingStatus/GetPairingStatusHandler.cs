@@ -37,11 +37,25 @@ public sealed class GetPairingStatusHandler : IQueryHandler<GetPairingStatusQuer
         if (pairing is null)
             return new NotFoundError();
 
-        return pairing.StateAt(_clock.GetUtcNow()) switch
+        var now = _clock.GetUtcNow();
+        if (
+            pairing.StateAt(now) is PairingState.Provisioning
+            && now >= (pairing.ClaimedAt ?? throw new UnreachableException()) + PairingAggregate.ProvisioningLifetime
+        )
+        {
+            return new PairingProvisioningOverdue();
+        }
+
+        return pairing.StateAt(now) switch
         {
             PairingState.Pending => new PendingPairingStatus(pairing.ExpiresAt, PairingAggregate.PollInterval),
             PairingState.Expired => new ExpiredPairingStatus(),
-            PairingState.Confirmed => await FindIdentity(
+            PairingState.Provisioning => new PendingPairingStatus(
+                (pairing.ClaimedAt ?? throw new UnreachableException()) + PairingAggregate.ProvisioningLifetime,
+                PairingAggregate.PollInterval
+            ),
+            PairingState.Failed => new ExpiredPairingStatus(),
+            PairingState.Completed => await FindIdentity(
                 pairing.DeviceId ?? throw new UnreachableException(),
                 cancellationToken
             ),

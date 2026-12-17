@@ -89,9 +89,13 @@ partial class _20261217114401_AddPairings
                     .HasColumnType("character varying(50)")
                     .HasColumnName("client_version");
 
-                b.Property<DateTimeOffset?>("ConfirmedAt")
+                b.Property<DateTimeOffset?>("ClaimedAt")
                     .HasColumnType("timestamp with time zone")
-                    .HasColumnName("confirmed_at");
+                    .HasColumnName("claimed_at");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
 
                 b.Property<Guid?>("DeviceId")
                     .HasColumnType("uuid")
@@ -100,6 +104,10 @@ partial class _20261217114401_AddPairings
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
 
                 b.Property<string>("OsVersion")
                     .IsRequired()
@@ -112,6 +120,10 @@ partial class _20261217114401_AddPairings
                     .HasMaxLength(2048)
                     .HasColumnType("character varying(2048)")
                     .HasColumnName("public_key");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at");
 
                 b.Property<DateTimeOffset>("StartedAt")
                     .HasColumnType("timestamp with time zone")

@@ -36,6 +36,7 @@ public sealed class GetPairingStatusHandlerTests
     {
         var result = PairingAggregate.Start(UserCode.From("BCDFGHJK"), "normalized key", "Windows 11", "1.2.3", now);
         var pairing = result.Value.ShouldBeOfType<PairingAggregate>();
-        return pairing.Confirm(deviceId, now).Value.ShouldBeOfType<PairingAggregate>();
+        pairing.Claim(deviceId, now).Value.ShouldBeOfType<PairingAggregate>();
+        return pairing.Complete(now).Value.ShouldBeOfType<PairingAggregate>();
     }
 }

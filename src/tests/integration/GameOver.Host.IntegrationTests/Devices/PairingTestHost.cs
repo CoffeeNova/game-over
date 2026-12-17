@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading.RateLimiting;
+using GameOver.Devices.Application.Pairing.Compensation;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.RateLimiting;
 using Microsoft.AspNetCore.Hosting;
@@ -91,6 +92,9 @@ internal sealed class PairingTestHost : TokenTestHost
     {
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IStartupFilter, RemoteAddressStartupFilter>();
+        services.AddScoped<IPairingCompensator, PairingCompensator>();
+        services.AddSingleton<FakePairingRevocationPlan>();
+        services.AddScoped<IPairingIdentityRevoker, FakePairingRevoker>();
         configure?.Invoke(services);
     }
 }

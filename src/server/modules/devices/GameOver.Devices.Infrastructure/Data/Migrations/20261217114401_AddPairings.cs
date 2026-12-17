@@ -29,7 +29,10 @@ public partial class _20261217114401_AddPairings : Migration
                 started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 device_id = table.Column<Guid>(type: "uuid", nullable: true),
-                confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                claimed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                completed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                revoked_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
             },
             constraints: table =>

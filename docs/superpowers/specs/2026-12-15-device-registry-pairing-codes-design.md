@@ -4,6 +4,8 @@ Story: [E04-F01-S01](../../backlog/epics/E04-devices.md#e04-f01-s01-device-regis
 
 Revised on 2026-12-15 after a builder check and an AppSec review requested by the owner (findings H1 to H3, M1 to M5, L1 to L5; see "Security review" at the end) and the owner's decisions on it.
 
+The owner subsequently approved the claim, compensation, and two-phase revocation protocol below. Its requirements supersede the earlier confirmation and retention design.
+
 ## Intent
 
 A Windows PC that is not yet paired starts pairing anonymously with the RSA public key it generated, gets a short code to show to a parent, and polls until a parent confirms the code (E04-F01-S02). After confirmation the poll returns what the PC needs for the JWT profile grant at the identity provider. A paired PC reads its own device record and reports its OS and client version. Pairing is shaped like the device authorization grant ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)), but the API issues the codes and the identity provider issues the tokens.
@@ -19,7 +21,7 @@ A Windows PC that is not yet paired starts pairing anonymously with the RSA publ
 
 ## Non-goals
 
-- Confirming a code: the command, the endpoint `POST /api/v1/devices/pairings`, the preview for the panel, the code entry rate limits, the identical error, and the call order and compensation between Devices and Identity (E04-F01-S02). S01 builds only the domain method `Pairing.Confirm`, its database protection, and the `Device.Create` factory that S02 calls.
+- Confirming a code: the command, the endpoint `POST /api/v1/devices/pairings`, the preview for the panel, and the code entry rate limits (E04-F01-S02). S01 supplies the pairing transitions, compensation, identity revocation, and registration gate used by S02.
 - Pairing on the PC (E04-F01-S03), account inventory (E04-F02), device list and rename (E04-F03), unpairing (E04-F04).
 - The trusted networks for Azure and their verification on the deployed `dev` (E01-F05, note added by this story).
 - A distributed rate limiter for several API replicas (stage 2 of the scaling path).
@@ -48,7 +50,7 @@ A Windows PC that is not yet paired starts pairing anonymously with the RSA publ
 
 Owner decisions of 2026-12-15 (chat):
 
-1. Scope split with S02. Chosen: A. S01 builds the domain and data for both aggregates, start, poll, and the device endpoints; integration tests create a confirmed pairing with a test helper (device through the Devices data layer, identity through `IDeviceIdentities` with the fake machine identity provider). Rejected: B, moving the confirmation command with compensation into S01 (an unused handler, and the compensation design leaves the story that owns it); C, one branch for S01 and S02 (large, mixed criteria).
+1. Scope split with S02. S01 builds the domain, data, start, poll, device endpoints, compensation, and Identity revocation. S02 builds the confirmation command and endpoint using those primitives. Integration tests create a completed pairing with a test helper.
 2. Client IP behind the ingress. Chosen: 2, the per-IP limits plus forwarded headers handling, off by default, tested now; the Azure values and their verification go to E01-F05. Rejected: 1, limits on `RemoteIpAddress` only with all header handling deferred. A local proxy cannot show how the Container Apps ingress sets `X-Forwarded-For`, how many hops it adds, or whether the container is reachable around it.
 3. Rate limit numbers, revised by the owner's question about several PCs in one home: the poll limit is per pairing, not per IP, with a wide per-IP cap.
 4. AppSec review decisions: see "Security review".
@@ -82,18 +84,33 @@ Owner decisions of 2026-12-15 (chat):
 | `PublicKey` | `string` | normalized PEM from Identity |
 | `OsVersion`, `ClientVersion` | `string` | as reported at start, same rules as `Device` |
 | `StartedAt`, `ExpiresAt` | `DateTimeOffset` | `ExpiresAt = StartedAt + 10 min` |
-| `DeviceId` | `Guid?` | set by `Confirm`; unique when not null |
-| `ConfirmedAt` | `DateTimeOffset?` | set by `Confirm` |
+| `DeviceId` | `Guid?` | set by `Claim`; unique when not null |
+| `ClaimedAt` | `DateTimeOffset?` | set by `Claim` |
+| `CompletedAt` | `DateTimeOffset?` | set by `Complete` |
+| `FailedAt` | `DateTimeOffset?` | set by `Abandon` |
+| `RevokedAt` | `DateTimeOffset?` | set on a failed pairing after Identity commits the tombstone |
 
 - `static PairingStartResult Start(UserCode code, string publicKey, string osVersion, string clientVersion, DateTimeOffset now)`, `union PairingStartResult(Pairing, ValidationError)` (the key arrives already normalized by Identity).
-- `PairingState StateAt(DateTimeOffset now)`: `Pending` (not confirmed, `now < ExpiresAt`), `Expired` (not confirmed, `now >= ExpiresAt`), `Confirmed`.
-- `PairingConfirmResult Confirm(Guid deviceId, DateTimeOffset now)`: `union PairingConfirmResult(Pairing, PairingUnavailableError)`. One error for expired and for already confirmed, so S02 can answer both alike. A code works once.
+- State is `Pending` or `Expired` before claim, `Provisioning` after claim and before completion or failure, `Completed` after completion, and `Failed` after abandonment. `Completed` and `Failed` are mutually exclusive terminal states. The provisioning deadline is `ClaimedAt + ProvisioningLifetime`.
+- `Claim` records the device ID before Identity creation. `Complete` records completion in the transaction that creates the device. `Abandon` records failure, and `MarkRevoked` records that Identity committed the tombstone. All transitions use the pairing's `xmin` concurrency token.
 - `UserCode` value type: alphabet `BCDFGHJKLMNPQRSTVWXZ` ([RFC 8628 section 6.1](https://www.rfc-editor.org/rfc/rfc8628#section-6.1), 20 consonants, 20^8 values, about 34.6 bits), length 8, `Display` form `XXXX-XXXX`. `Parse` (normalizes case, removes `-` and spaces) is built here for S02 and unit-tested. Generated through a port (`IUserCodeGenerator`) so tests can fix the value; the production implementation uses `RandomNumberGenerator.GetInt32`, and a test checks that the production registration resolves to it (AppSec L2).
 - Expiry 10 minutes and poll interval 5 seconds are constants (`Pairing.Lifetime`, `Pairing.PollInterval`); the interval is returned to the PC, so the client never hard-codes it.
 
 ### Identity contract change
 
 New in `GameOver.Identity.Contracts.Devices`: `IDevicePublicKeys` with `DevicePublicKeyCheckResult Normalize(string publicKey)`, `union DevicePublicKeyCheckResult(NormalizedDevicePublicKey, ValidationError)` where `NormalizedDevicePublicKey(string Pem)`. Implemented in `Identity.Application` over `DevicePublicKey.Parse`, registered in Identity's bootstrap. Reason: the key check is a security check owned by Identity, so Devices calls it instead of re-implementing it; the pairing stores the normalized PEM, so S02 passes exactly the form `IDeviceIdentities.Create` stores and its idempotency holds. Names are the builder's call within the rules.
+
+`IDeviceIdentities` also exposes blocking `Revoke` and nonblocking `TryRevoke`. Both create a permanent tombstone and deactivate any local identity in a transaction under the same per-device advisory lock as `Create`; `Create` checks the tombstone before contacting the provider. `TryRevoke` returns busy instead of waiting for that lock. The transaction contains no provider call.
+
+Identity's cleanup job deactivates machine users by device ID without holding the request lock. It marks provider cleanup complete only after a successful pass at least `InFlightBound` after tombstone creation. A provider failure leaves that Identity cleanup marker unset and eligible for retry; it does not undo the committed tombstone or the failed pairing's `RevokedAt`. A `400` followed by a stale lookup must not be interpreted as proof of deactivation.
+
+`IDeviceRegistrations` lives in Identity.Contracts. Devices.Application implements the cross-module adapter and uses a Devices-owned port implemented in Infrastructure for an uncached read by device ID and family ID. Device token authorization requires both an active identity and a matching registration.
+
+The complete `IDeviceIdentities.Create` path was measured sequentially against the isolated dev-compose Zitadel v4.22.0 and a migrated PostgreSQL 18 Testcontainer on one Windows host. After five warm-ups, 200 samples gave p50 266.7 ms, p95 423.8 ms, p99 904.8 ms, and maximum 1191.7 ms; all 205 generated provider users were individually deleted. The host had eight logical processors, Docker 29.4.2, and .NET SDK 11.0.101. This is a local, lightly loaded sample, not a deployment load test or a proven provider-processing bound.
+
+Use management HTTP total timeout 5 seconds and attempt timeout 2 seconds, both above the observed p99 for the whole Create path. Set `CreateBudget` to 30 seconds, over 33 times the observed p99 and enough for several bounded management calls. Set `ProvisioningLifetime` to 60 seconds: 30 seconds for Create, 20 seconds for Complete, and a 10-second clock-skew allowance. Set `InFlightBound` to 60 seconds, twelve times the management total timeout. Set abandonment `lock_timeout` to 5 seconds, over five times the observed whole-Create p99. The allowances are engineering margins, not measured worst-case guarantees; warn and count budget overruns and reassess under deployment load.
+
+One isolated-provider probe observed `200` for the first deactivate by ID, `400` for a repeated deactivate, a subsequent `200` lookup reporting `USER_STATE_INACTIVE`, and `404` when deactivating an unknown ID. This is an observation of one run, not a general consistency guarantee.
 
 ### Application (`GameOver.Devices.Application`)
 
@@ -106,7 +123,8 @@ Vertical slices:
   4. Return the ID, display code, expiry, and interval.
   
   The count and the insert are not serialized, so concurrent starts can pass the ceiling by a few rows; that is accepted (the ceiling protects storage, not an exact number). Code collision: the unique index makes the save fail; infrastructure maps the specific unique violation, and the handler retries with a new code up to 3 times, then throws (about 1 in 10^7 per attempt at the ceiling).
-- `Pairing/GetPairingStatus/`: `GetPairingStatusQuery(PairingId)`, handler, `union GetPairingStatusResult(PairingStatusModel, NotFoundError)`. `PairingStatusModel` is a `closed` hierarchy or a status enum plus an optional identity (builder's call): pending (expiry, interval), expired, paired (`DeviceIdentityModel` fields). Paired reads `IDeviceIdentities.Find(deviceId)`; a `NotFoundError` there (identity deactivated, or never created because S02's compensation gave up) maps to expired, so the PC starts again.
+- `Pairing/GetPairingStatus/`: the query reads without writing. Provisioning before its deadline returns pending with the provisioning deadline. For overdue provisioning, the endpoint invokes the abandonment attempt in a fresh scope and repeats the query once; a concurrency conflict is an expected result. Completed reads `IDeviceIdentities.Find(deviceId)` and returns paired only for an active identity. Failed and expired pairings return expired.
+- A shared pairing compensator reads committed state in a fresh scope: completed succeeds without revocation; failed is revoked; provisioning is abandoned before revocation. After an `xmin` conflict it rereads once; on abandonment timeout it does not revoke and returns service unavailable. Poll and cleanup use this compensator, as must S02.
 - `Devices/GetCurrentDevice/`: query, handler, `union GetCurrentDeviceResult(DeviceModel, NotFoundError)`. Reads by the caller's device ID from `ICallerContext` (`DeviceCaller`), through the family-filtered repository and a specification by ID.
 - `Devices/ReportClient/`: command with OS and client version, handler, `union ReportClientResult(DeviceModel, ValidationError, NotFoundError)`.
 - A re-export of the device policy in `Devices.Application`, named so it does not clash with Identity's `DevicePolicies` (for example `DeviceAccessPolicies.DeviceToken`), per the backend rule on policies of other modules.
@@ -122,23 +140,20 @@ Option `PairingOptions` (owner decision of 2026-12-15: the ceiling is configurab
 
 ### Data (`GameOver.Devices.Infrastructure`)
 
-- `DevicesDbContext` gains `devices` and `pairings`; one migration `AddDevicesAndPairings`.
+- `DevicesDbContext` maps `devices` and `pairings`. The device registry migration remains separate from `AddPairings`.
 - `devices.devices`: `id`, `family_id`, `name` varchar(60), `platform` (string conversion), `os_version` varchar(100), `client_version` varchar(50), `created_at`. Index on `family_id`.
-- `devices.pairings`: `id`, `user_code` char(8) unique, `public_key` varchar(2048), `os_version` varchar(100), `client_version` varchar(50), `started_at`, `expires_at`, `device_id` nullable with a unique index filtered to non-null values, `confirmed_at` nullable. Index on `expires_at` for the count and the cleanup.
-- Single use in the database (AppSec H3): `pairings` uses PostgreSQL's `xmin` system column as an EF Core concurrency token (Npgsql's row version mapping), so two contexts that load the same pending pairing and both save `Confirm` cannot both succeed: the second save gets `DbUpdateConcurrencyException`. The filtered unique index on `device_id` is a second guard. `Pairing` is not family-owned, so `FamilyWriteGuard` and the `FamilyId` token do not apply to it. S02 maps the concurrency conflict to the same `PairingUnavailableError` (note for S02).
+- `devices.pairings`: `id`, `user_code` char(8) unique, `public_key` varchar(2048), `os_version` varchar(100), `client_version` varchar(50), `started_at`, `expires_at`, `device_id`, `claimed_at`, `completed_at`, `failed_at`, and `revoked_at`; the last five are nullable. The device ID has a filtered unique index. The owner confirmed that `AddPairings` was not applied in a deployed environment, so that migration may be updated in place.
+- The `xmin` token protects every transition, including concurrent completion and abandonment. The filtered unique index on `device_id` is a second guard. Pairings are not family-owned. S02 maps concurrency conflicts to `PairingUnavailableError`.
 - No client IP is stored.
-- Cleanup (owner decision 2): `ExpiredPairingsCleanupJob : ICleanupJob` with `ExecuteDelete`:
-  - unconfirmed pairings 1 hour after `expires_at`;
-  - confirmed pairings 24 hours after `confirmed_at` (the PC may still read the poll result after a network failure; AppSec L1).
-  
-  Pairings are not family-owned, so no family scope applies; no advisory lock is needed, because only rows past expiry are deleted and S02 confirms only unexpired ones. Idempotent. Registered in the Devices infrastructure bootstrap. With the default ceiling of 2,000 pending rows and a 10-minute lifetime, at most about 24,000 unconfirmed rows exist at once (two hours of the hourly job), in the order of 60 MB (estimate, not measured).
+- Cleanup abandons overdue provisioning and tries to revoke failed pairings without waiting for the Identity lock. Busy entries remain for the next run. Expected per-entry failures are logged and do not stop processing other entries; failed runs are surfaced.
+- Delete unclaimed pairings one hour after expiry, completed pairings 24 hours after completion, and failed pairings one hour after revocation. Never delete failed pairings without revocation; warn with the pairing ID when they are over 24 hours old. Each deletion remains batched and idempotent.
 
 ### API (`GameOver.Devices.Api`)
 
 | Endpoint | Auth | Responses |
 |---|---|---|
 | `POST /api/v1/devices/pairing-requests` | anonymous, rate limit `PairingStart`, body at most 8 KB | `201` `PairingRequestResponse` (`pairingId`, `userCode` in display form, `expiresAt`, `interval` in seconds), `400` validation problem, `413`, `429` with `Retry-After`, `503` with `Retry-After` at the global ceiling |
-| `GET /api/v1/devices/pairing-requests/{pairingId:guid}` | anonymous, rate limit `PairingPoll` | `200` `PairingStatusResponse` (`status`: `pending`, `expired`, `paired`; `expiresAt` and `interval` for pending; `identity` for paired: `deviceId`, `subject`, `keyId`, `tokenEndpoint`, `assertionAudience`, `scopes`), `404`, `429` |
+| `GET /api/v1/devices/pairing-requests/{pairingId:guid}` | anonymous, rate limit `PairingPoll` | `200` `PairingStatusResponse` (`status`: `pending`, `expired`, `paired`; `expiresAt` and `interval` for pending; `identity` for paired: `deviceId`, `subject`, `keyId`, `tokenEndpoint`, `assertionAudience`, `scopes`), `404`, `429`, `503` if abandonment times out |
 | `GET /api/v1/devices/me` | `DeviceToken` | `200` `DeviceResponse` (`id`, `name`, `platform`, `osVersion`, `clientVersion`, `createdAt`), `401`, `404` |
 | `PUT /api/v1/devices/me/client` | `DeviceToken`, rate limit `DeviceReport` | `204`, `400`, `401`, `404`, `429` |
 
@@ -177,7 +192,7 @@ Option `PairingOptions` (owner decision of 2026-12-15: the ceiling is configurab
 ### Logging
 
 - Start: Information with the pairing ID. Poll: nothing per request on success. Report: Information with the device ID. Global ceiling reached: Warning.
-- Never logged: the user code, the public key, the client IP, the device name, the OS version, the client version.
+- Application logs exclude the user code, public key, client IP, device name, OS version, and client version. The owner accepted that PostgreSQL error detail may contain a pairing code after a unique-index collision.
 - Rate limit rejections: the framework's own logs only.
 
 ### Requirements for other stories (written into their backlog notes)
@@ -186,12 +201,13 @@ Option `PairingOptions` (owner decision of 2026-12-15: the ceiling is configurab
   - Only `VerifiedParent` Owners and Admins confirm codes.
   - Failed confirmations are limited per parent (10 per 10 minutes, from the backlog), per client network, and globally. The global limit is high: it stops mass guessing, not single users, because a low one would let an attacker use up the quota and block honest parents; a Warning log when it is reached.
   - A concurrency conflict on the pairing (`xmin`) answers the same `PairingUnavailableError` as expired and used codes.
-  - Call order: the code is claimed (pairing confirmed and committed) before the identity is created. If creating the identity fails, the compensation either releases the claim or accepts that the PC starts again; it never leaves a `Device` without an identity.
+  - Call order: commit `Claim`, call `Create` with a `CreateBudget` cancellation token, then create the Device and `Complete` in one Devices transaction. On errors or an uncertain commit, compensate only through the shared compensator. Return the same `PairingUnavailableError` for a failed or repeated confirmation.
   - The device name rules of `Device.Create` (no control or bidi characters) apply to the panel input.
 - S03 (owner decision 1, AppSec M3):
   - Automatic code renewal stops 24 hours after the first start; pairing resumes only after an administrator starts it again on the PC. Test for the stop.
   - The code is shown only to agents in administrator sessions, never to a child's session.
   - On `503` from start the PC backs off.
+  - Renew only after `expired` or `404` for its pairing ID. Do not decide expiry using PC time or reject `pending` because the original expiry has passed.
 - E04-F04 (AppSec L5): a device whose PC never read its poll result keeps an active identity without a key holder; unpairing covers it.
 - E07: showing "paired with family X" on the PC after pairing would let a parent notice a foreign confirmation (idea, AppSec M3).
 
@@ -200,8 +216,7 @@ Option `PairingOptions` (owner decision of 2026-12-15: the ceiling is configurab
 Unit (`GameOver.Devices.UnitTests`, new project if none exists):
 
 - `UserCode`: generated codes have length 8 and use only the alphabet; `Parse` accepts lower case, `-`, and spaces and refuses other characters and lengths; display form `XXXX-XXXX`.
-- `Pairing.StateAt`: pending before expiry, expired at and after expiry, confirmed after `Confirm`.
-- `Pairing.Confirm`: succeeds once; a second call returns `PairingUnavailableError`; an expired pairing returns the same error.
+- Pairing transitions: pending and expired boundaries, claim, provisioning deadline, completion, abandonment and revocation, including invalid transitions and mutually exclusive terminal states.
 - `Device.Create`, `ReportClient`, `Pairing.Start`: valid input; empty, whitespace, and too long fields; client texts with characters outside the allowlist (Cyrillic, U+202E, a control character); device names with control and bidi characters.
 - Handlers with substitutes: start normalizes the key through Identity and stores the normalized PEM; an invalid key gives `ValidationError` and no row; a code collision retries; the ceiling gives `PairingCapacityError`; poll maps a missing identity to expired.
 - The client network partition key: IPv4, IPv4-mapped, two IPv6 addresses of one /64 give the same key, another /64 a different key.
@@ -212,16 +227,21 @@ Integration (`GameOver.Host.IntegrationTests`, `Devices/` folder; PostgreSQL in 
 - Start limit: the 21st request from one IP within the window gets `429` with `Retry-After`; another IP still gets `201`; two IPv6 addresses of one /64 share the limit.
 - Trusted proxies: with an empty list, a request with `X-Forwarded-For` counts against its own address, also from loopback; with a list, a request from a trusted address takes the right-most value of `X-Forwarded-For` (several values in one header, and several headers); a request from an untrusted address (loopback when the list lacks it) keeps its own address; `0.0.0.0/0` logs a Warning at start; an invalid range fails start validation.
 - Poll: pending; expired after the clock passes expiry; paired after the test helper confirms (response holds the identity fields, and no field contains the public key, a private key, or a token); paired with a deactivated identity reads as expired; unknown ID gives `404`; the 31st poll of one pairing within a minute gets `429` while another pairing from the same IP still gets `200`.
-- Single use in the database: two contexts confirm the same pending pairing and save; exactly one succeeds, the other gets a concurrency exception; a second pairing with the same device ID is refused by the index.
+- Concurrent completion and abandonment through two contexts: one transition wins. A second pairing with the same device ID is refused by the index.
 - `GET /api/v1/devices/me`: a device gets its own record; device A and device B of the same family each see only themselves; `CrossFamily` checks; a parent token gets `401`; no token gets `401`.
 - `PUT /api/v1/devices/me/client`: updates the values read back through `/me`; invalid values give `400`; device B's report does not change device A; a parent token gets `401`; the 7th report of one device within a minute gets `429`, while another device still gets `204`.
-- Cleanup job: deletes unconfirmed pairings 1 hour past expiry and confirmed ones 24 hours past confirmation; keeps newer and pending ones.
+- Cleanup: retention boundaries, idempotency, busy locks, per-entry failures, and retry of failed provider cleanup.
+- A gated late Create cannot pass the tombstone after a failed pairing has been revoked and deleted. Verify both ordering of Create and Revoke, plus a crash after Create and before compensation.
+- Compensator: an exception after Complete commits never revokes; before commit it abandons and revokes once. Cover transaction-commit gates, abandonment timeout, and concurrent poll attempts.
+- Poll: provisioning survives the original expiry, returns the claim deadline, performs no write before it, and issues exactly one abandonment write across parallel polls.
+- Device authorization: an active identity without the corresponding Device is unauthorized on every DeviceToken endpoint; a matching completed registration is authorized.
+- Provider adapter: deactivate by ID despite an empty read, failure leaves provider cleanup incomplete, and `400` followed by a stale read does not mark cleanup complete.
 - Logs (`LogCapture`): start, report, and ceiling logs contain no user code, public key, IP, device name, OS version, or client version.
 - Production registration: the user code generator resolves to the `RandomNumberGenerator` implementation.
 - Endpoint authorization test: passes with the two anonymous endpoints on the allowlist.
 - Migrations: the existing migration tests cover the new migration.
 
-The test helper that creates a confirmed pairing (device row through the Devices data layer plus identity through `IDeviceIdentities`) is listed in `.agents/rules/tests.md` if it is reusable by S02 and later device stories.
+The test helper creates a claimed and completed pairing with a Device row and identity.
 
 ### Documentation
 
@@ -236,8 +256,7 @@ The test helper that creates a confirmed pairing (device row through the Devices
 - `overview.md` section 7, `Device` row: replace `credential id` (the provider subject stays in Identity per ADR-0024) and note that `last seen` comes with E04-F03.
 - OpenAPI document regenerated; `bruno/Devices/` with start, poll, get current device, report client.
 - E2E: `docs/operations/test-scenarios/e2e/server/device-pairing.md` with start and poll scenarios (runnable now against the local API); the device endpoint scenarios become runnable with S02. Update the runnability notes in `device-identities.md`.
-- `.agents/rules/tests.md` for new reusable helpers.
-- No ADR: no architecture decision changes. The new host setting and the rate limiter follow existing rules (options from environment variables; rate limiting named in security and privacy section 5).
+- Owner instruction for this revision: do not modify repository rules or ADRs.
 
 ## Residual risks
 
@@ -248,6 +267,7 @@ The test helper that creates a confirmed pairing (device row through the Devices
 - Limits are per instance; several replicas multiply them.
 - Rate limiter partitions are in memory: a spray of random pairing IDs from many networks keeps one small partition per ID for about 70 seconds. Bounded per network by the chained limit, not globally.
 - The preview before confirming shows values the PC chose; only the start time is trustworthy.
+- A provider may finish a request after the client has timed out. An observed p99 does not prove a bound on provider processing. Tombstones and the Device registration gate prevent a late provider user from authorizing as a paired device; provider-side orphans remain an operational cleanup concern for E04-F04.
 
 ## Security review
 
@@ -259,7 +279,7 @@ Builder check and the owner-requested AppSec review of 2026-12-15, with the answ
 | Builder 2: `overview.md` `Device` row | Updated in this story |
 | H1 code guessing | Residual risk rewritten with the estimate; S02: limits per parent, network, and global (high), `VerifiedParent`; S03: renewal stops after 24 hours (decision 1) |
 | H2 IPv6 and no ceiling | Partition by /64, IPv4-mapped normalized; ceiling of 2,000 pending pairings with `503` and a Warning; unconfirmed rows deleted 1 hour after expiry (decision 2) |
-| H3 single use only in memory | `xmin` concurrency token, filtered unique index on `device_id`, race test; S02 maps the conflict to the same error and designs the compensation for a claimed code |
+| H3 single use only in memory | `xmin` concurrency token, filtered unique index on `device_id`, race test; S02 maps the conflict to the same error and uses the shared compensator for a claimed code |
 | M1 preview controlled by the PC | Allowlist for client texts in domain and edge; device name without control or bidi characters; preview recorded as a weak signal |
 | M2 trusting every proxy | `Proxy:TrustedNetworks` list instead of a switch; defaults cleared first; Warning for `0.0.0.0/0` and `::/0`; tests for right-most hop, several headers, untrusted loopback (decision 3) |
 | M3 code shown to a child | Invariant in security and privacy; S03 requirement; family message on the PC as an E07 idea |
@@ -270,6 +290,10 @@ Builder check and the owner-requested AppSec review of 2026-12-15, with the answ
 | L3 v7 random bits | Wording: at least 62 random bits |
 | L4 logging wording | OS and client version are not logged |
 | L5 identity without a key holder | Note for E04-F04 |
+| Late Create after failed claim | Permanent tombstone blocks subsequent Creates; the DeviceToken gate also requires a matching Device row |
+| Complete commit outcome unknown | Compensation rereads committed state and never revokes a completed pairing |
+| Cleanup contending with request | Identity cleanup uses try-lock for database revocation and performs provider HTTP outside the lock |
+| Deactivate returns `400` while lookup is stale | Provider cleanup remains incomplete until deactivation can be confirmed |
 
 Owner decisions of 2026-12-15: (1) S03 renewal stops after 24 hours until an administrator restarts pairing; (2) a global ceiling of pending pairings with `503` and quick deletion of unconfirmed rows; the ceiling starts at 2,000 (bounds storage at about 60 MB) and is configurable through `Devices:Pairing:MaxPending`; (3) `Proxy:TrustedNetworks`; (4) no proof of possession, recorded with the invariant.
 

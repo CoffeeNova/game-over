@@ -34,7 +34,7 @@ internal sealed class PairingCleanupBatchProbe : DbCommandInterceptor
         CancellationToken cancellationToken = default
     )
     {
-        if (!_enabled || eventData.CommandSource != CommandSource.ExecuteDelete)
+        if (!_enabled || !IsPairingDelete(command))
             return result;
 
         // Another PostgreSQL session can see the previous deletes only after their transaction has released its locks.
@@ -50,7 +50,7 @@ internal sealed class PairingCleanupBatchProbe : DbCommandInterceptor
         CancellationToken cancellationToken = default
     )
     {
-        if (_enabled && eventData.CommandSource == CommandSource.ExecuteDelete && result > 0)
+        if (_enabled && IsPairingDelete(command) && result > 0)
             _deletedRows.Add(result);
 
         return ValueTask.FromResult(result);
@@ -68,4 +68,7 @@ internal sealed class PairingCleanupBatchProbe : DbCommandInterceptor
         var count = await command.ExecuteScalarAsync(cancellationToken);
         return checked((int)count.ShouldBeOfType<long>());
     }
+
+    private static bool IsPairingDelete(DbCommand command) =>
+        command.CommandText.StartsWith("DELETE FROM devices.pairings", StringComparison.OrdinalIgnoreCase);
 }

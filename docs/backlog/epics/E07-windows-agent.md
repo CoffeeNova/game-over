@@ -36,7 +36,7 @@ Acceptance criteria:
 - In an administrator session on an unpaired PC, the agent opens a window with the user code, the panel URL, and a QR code of the URL; it updates when the code is renewed and shows success when paired.
 - Agents in standard user sessions show "This PC is not set up yet" in the tray only.
 
-Notes: consider showing the family after pairing so a parent can notice a foreign confirmation.
+Notes: consider showing the family after pairing so a parent can notice a foreign confirmation. Keep the pairing UI in its pending state while the service reports pending, even after the code's original expiry; renewal follows the service's expired or missing status.
 
 ### E07-F04-S01 Time-is-up overlay
 Milestone: M1 | Status: Todo | Depends on: E07-F01-S01

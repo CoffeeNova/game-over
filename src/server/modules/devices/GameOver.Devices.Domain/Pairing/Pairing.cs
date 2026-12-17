@@ -8,6 +8,7 @@ public sealed class Pairing : AggregateRoot
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan ProvisioningLifetime = TimeSpan.FromSeconds(60);
 
     private Pairing(string userCode, string publicKey, string osVersion, string clientVersion, DateTimeOffset startedAt)
     {
@@ -33,7 +34,13 @@ public sealed class Pairing : AggregateRoot
 
     public Guid? DeviceId { get; private set; }
 
-    public DateTimeOffset? ConfirmedAt { get; private set; }
+    public DateTimeOffset? ClaimedAt { get; private set; }
+
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    public DateTimeOffset? FailedAt { get; private set; }
+
+    public DateTimeOffset? RevokedAt { get; private set; }
 
     /// <summary>Starts a pairing using the public key already normalized by Identity.</summary>
     public static PairingStartResult Start(
@@ -52,23 +59,54 @@ public sealed class Pairing : AggregateRoot
         return new Pairing(code.Value, normalizedPublicKey, osVersion, clientVersion, now.ToUniversalTime());
     }
 
-    /// <summary>A confirmed pairing stays confirmed after its original expiry.</summary>
+    /// <summary>A claim remains active after the original pairing expiry.</summary>
     public PairingState StateAt(DateTimeOffset now)
     {
-        if (ConfirmedAt.HasValue)
-            return PairingState.Confirmed;
+        if (CompletedAt.HasValue)
+            return PairingState.Completed;
+        if (FailedAt.HasValue)
+            return PairingState.Failed;
+        if (ClaimedAt.HasValue)
+            return PairingState.Provisioning;
 
         return now < ExpiresAt ? PairingState.Pending : PairingState.Expired;
     }
 
-    /// <summary>Claims a pending pairing once; expired or previously confirmed pairings are unavailable.</summary>
-    public PairingConfirmResult Confirm(Guid deviceId, DateTimeOffset now)
+    /// <summary>Claims a pending pairing once; expired or previously claimed pairings are unavailable.</summary>
+    public PairingTransitionResult Claim(Guid deviceId, DateTimeOffset now)
     {
         if (StateAt(now) is not PairingState.Pending)
             return new PairingUnavailableError();
 
         DeviceId = deviceId;
-        ConfirmedAt = now.ToUniversalTime();
+        ClaimedAt = now.ToUniversalTime();
+        return this;
+    }
+
+    public PairingTransitionResult Complete(DateTimeOffset now)
+    {
+        if (StateAt(now) is not PairingState.Provisioning)
+            return new PairingUnavailableError();
+
+        CompletedAt = now.ToUniversalTime();
+        return this;
+    }
+
+    public PairingTransitionResult Abandon(DateTimeOffset now)
+    {
+        if (StateAt(now) is not PairingState.Provisioning)
+            return new PairingUnavailableError();
+
+        FailedAt = now.ToUniversalTime();
+        return this;
+    }
+
+    public PairingTransitionResult MarkRevoked(DateTimeOffset now)
+    {
+        if (StateAt(now) is not PairingState.Failed)
+            return new PairingUnavailableError();
+
+        RevokedAt ??= now.ToUniversalTime();
         return this;
     }
 
@@ -77,4 +115,4 @@ public sealed class Pairing : AggregateRoot
 
 public union PairingStartResult(Pairing, ValidationError);
 
-public union PairingConfirmResult(Pairing, PairingUnavailableError);
+public union PairingTransitionResult(Pairing, PairingUnavailableError);

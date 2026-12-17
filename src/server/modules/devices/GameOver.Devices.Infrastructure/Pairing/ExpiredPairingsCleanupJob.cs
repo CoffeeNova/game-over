@@ -1,7 +1,6 @@
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using PairingAggregate = GameOver.Devices.Domain.Pairing.Pairing;
 
 namespace GameOver.Devices.Infrastructure.Pairing;
 
@@ -27,21 +26,54 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
         var now = _clock.GetUtcNow();
         var unconfirmedCutoff = now.AddHours(-UnconfirmedRetention);
         var confirmedCutoff = now.AddHours(-ConfirmedRetention);
-        var pairings = _database.Set<PairingAggregate>();
-        await DeleteBatches(
-            pairings.Where(pairing => pairing.ConfirmedAt == null && pairing.ExpiresAt <= unconfirmedCutoff),
-            cancellationToken
-        );
-        await DeleteBatches(pairings.Where(pairing => pairing.ConfirmedAt <= confirmedCutoff), cancellationToken);
+        await DeleteBatches(() => DeleteUnclaimed(unconfirmedCutoff, cancellationToken));
+        await DeleteBatches(() => DeleteCompleted(confirmedCutoff, cancellationToken));
+        await DeleteBatches(() => DeleteRevoked(unconfirmedCutoff, cancellationToken));
     }
 
-    private static async Task DeleteBatches(IQueryable<PairingAggregate> eligible, CancellationToken cancellationToken)
+    private Task<int> DeleteUnclaimed(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+        _database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DELETE FROM devices.pairings
+            WHERE claimed_at IS NULL AND expires_at <= {cutoff} AND id IN (
+                SELECT id FROM devices.pairings
+                WHERE claimed_at IS NULL AND expires_at <= {cutoff}
+                ORDER BY id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED
+            )
+            """,
+            cancellationToken
+        );
+
+    private Task<int> DeleteCompleted(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+        _database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DELETE FROM devices.pairings
+            WHERE completed_at <= {cutoff} AND id IN (
+                SELECT id FROM devices.pairings
+                WHERE completed_at <= {cutoff}
+                ORDER BY id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED
+            )
+            """,
+            cancellationToken
+        );
+
+    private Task<int> DeleteRevoked(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+        _database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DELETE FROM devices.pairings
+            WHERE failed_at IS NOT NULL AND revoked_at <= {cutoff} AND id IN (
+                SELECT id FROM devices.pairings
+                WHERE failed_at IS NOT NULL AND revoked_at <= {cutoff}
+                ORDER BY id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED
+            )
+            """,
+            cancellationToken
+        );
+
+    private static async Task DeleteBatches(Func<Task<int>> delete)
     {
-        var batchIds = eligible.OrderBy(pairing => pairing.Id).Select(pairing => pairing.Id).Take(BatchSize);
-        // Keep the age predicate on the DELETE itself and let each statement commit before the next batch.
-        var batch = eligible.Where(pairing => batchIds.Contains(pairing.Id));
         int deleted;
-        do deleted = await batch.ExecuteDeleteAsync(cancellationToken);
+        do deleted = await delete();
         while (deleted > 0);
     }
 }

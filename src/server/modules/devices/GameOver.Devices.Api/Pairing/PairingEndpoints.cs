@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
+using GameOver.Devices.Application.Pairing.Compensation;
 using GameOver.Devices.Application.Pairing.GetPairingStatus;
 using GameOver.Devices.Application.Pairing.Models;
 using GameOver.Devices.Application.Pairing.StartPairing;
@@ -40,7 +41,8 @@ internal static class PairingEndpoints
                 .WithTags("Devices")
                 .AllowAnonymous()
                 .RequireRateLimiting(DeviceRateLimits.PairingPoll)
-                .Produces(StatusCodes.Status429TooManyRequests);
+                .Produces(StatusCodes.Status429TooManyRequests)
+                .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
             return group;
         }
     }
@@ -68,17 +70,27 @@ internal static class PairingEndpoints
         };
     }
 
-    private static async Task<Results<Ok<PairingStatusResponse>, NotFound>> GetPairingRequest(
+    private static async Task<Results<Ok<PairingStatusResponse>, NotFound, ProblemHttpResult>> GetPairingRequest(
         Guid pairingId,
         IMediator mediator,
+        [FromServices] IPairingCompensator compensator,
         CancellationToken cancellationToken
     )
     {
         var result = await mediator.Send(new GetPairingStatusQuery(pairingId), cancellationToken);
+        if (result is PairingProvisioningOverdue)
+        {
+            var compensation = await compensator.ForRequest(pairingId, cancellationToken);
+            if (compensation is not PairingCompensationFinished)
+                return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
+            result = await mediator.Send(new GetPairingStatusQuery(pairingId), cancellationToken);
+        }
+
         return result switch
         {
             PairingStatusModel status => TypedResults.Ok(PairingResponseMapper.ToStatusResponse(status)),
             NotFoundError => TypedResults.NotFound(),
+            PairingProvisioningOverdue => TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable),
             null => throw new UnreachableException(),
         };
     }
