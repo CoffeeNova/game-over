@@ -39,6 +39,7 @@ Implement the plan task by task with the superpowers executing-plans skill. If t
 - Stay within the story's scope. Existing code is not a precedent: follow the rules and ADRs.
 - Delegate read-only exploration and build or test runs to cheaper subagents when your tool has them.
 - A new question that does not block you: send it with the assumption you took (`Assumed:`), and continue. One that blocks you (it changes behavior, security, data, an API contract, or anything that needs an ADR or the owner's approval): send it, then listen as in step 2 and continue with the answer.
+- When a review by a subagent is required and the model it needs is unavailable, ask the owner which model to use instead. Never skip the review or report it as not done for that reason.
 - Anything that adds a dependency, a convention, an ADR, a new kind of child data, or hosting cost needs the owner's OK, even if the plan has it: ask it as a blocking question; the design session takes it to the owner.
 
 ## 4. Definition of done
