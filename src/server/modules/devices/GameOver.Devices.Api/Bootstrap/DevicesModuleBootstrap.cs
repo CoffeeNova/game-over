@@ -1,7 +1,9 @@
 using GameOver.BuildingBlocks.Api;
 using GameOver.Devices.Api.Devices;
+using GameOver.Devices.Api.Pairing;
 using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application.Bootstrap;
+using GameOver.Devices.Application.Pairing;
 using GameOver.Devices.Infrastructure.Bootstrap;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -16,15 +18,22 @@ public static class DevicesModuleBootstrap
 {
     extension(IServiceCollection services)
     {
-        public IServiceCollection AddDevicesModule() =>
-            services.AddValidation().AddDevicesApplication().AddDevicesInfrastructure().AddDeviceRateLimits();
+        public IServiceCollection AddDevicesModule()
+        {
+            services
+                .AddOptions<PairingOptions>()
+                .BindConfiguration(PairingOptions.SectionName)
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+            return services.AddValidation().AddDevicesApplication().AddDevicesInfrastructure().AddDeviceRateLimits();
+        }
     }
 
     extension(IEndpointRouteBuilder endpoints)
     {
         public IEndpointRouteBuilder MapDevicesEndpoints()
         {
-            endpoints.MapGroup(ApiRoutes.V1).MapDeviceEndpoints();
+            endpoints.MapGroup(ApiRoutes.V1).MapDeviceEndpoints().MapPairingEndpoints();
             return endpoints;
         }
     }

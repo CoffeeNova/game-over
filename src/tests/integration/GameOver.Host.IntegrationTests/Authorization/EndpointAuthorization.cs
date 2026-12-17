@@ -12,7 +12,13 @@ internal static class EndpointAuthorization
     private const string StaticAssetFallbackPattern = "{**path:file}";
     private const string StaticAssetFallbackDisplayName = "Fallback {**path:file}";
 
-    private static readonly HashSet<string> _anonymousEndpoints = ["/health/live", "/health/ready"];
+    private static readonly HashSet<string> _anonymousEndpoints =
+    [
+        "/health/live",
+        "/health/ready",
+        "/api/v1/devices/pairing-requests",
+        "/api/v1/devices/pairing-requests/{pairingId:guid}",
+    ];
 
     public static IReadOnlyList<string> Violations(IEnumerable<Endpoint> endpoints)
     {
