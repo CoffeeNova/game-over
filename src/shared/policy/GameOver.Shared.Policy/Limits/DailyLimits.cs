@@ -11,7 +11,7 @@ public sealed record DailyLimits
     private readonly int? _saturday;
     private readonly int? _sunday;
 
-    public const int MaxMinutes = 1440;
+    public const int MaxMinutes = (int)TimeSpan.MinutesPerDay;
 
     private DailyLimits(
         int? monday,

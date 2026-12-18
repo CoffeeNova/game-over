@@ -24,8 +24,11 @@ internal sealed class DailyLimitsTests
     [TestCase(1441)]
     public void Create_Throws_WhenLimitIsOutOfRange(int minutes)
     {
-        // Act and Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => DailyLimits.Create(60, 60, 60, 60, 60, 60, minutes));
+        // Act
+        Action act = () => _ = DailyLimits.Create(60, 60, 60, 60, 60, 60, minutes);
+
+        // Assert
+        Should.Throw<ArgumentOutOfRangeException>(act);
     }
 
     [Test]
@@ -45,7 +48,10 @@ internal sealed class DailyLimitsTests
         var first = DailyLimits.Create(60, 0, 1440, null, 30, 120, 90);
         var second = DailyLimits.Create(60, 0, 1440, null, 30, 120, 90);
 
-        // Act and Assert
-        first.ShouldBe(second);
+        // Act
+        var equal = first.Equals(second);
+
+        // Assert
+        equal.ShouldBeTrue();
     }
 }

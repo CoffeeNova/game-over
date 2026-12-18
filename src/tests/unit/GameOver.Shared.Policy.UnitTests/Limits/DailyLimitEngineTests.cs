@@ -379,8 +379,11 @@ internal sealed class DailyLimitEngineTests
         // Arrange
         var input = new DailyLimitInputBuilder().WithUsage(Laptop, -1).Build();
 
-        // Act and Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => DailyLimitEngine.Evaluate(input));
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentOutOfRangeException>(act);
     }
 
     [TestCase(0)]
@@ -390,8 +393,11 @@ internal sealed class DailyLimitEngineTests
         // Arrange
         var input = new DailyLimitInputBuilder().WithGrant(minutes, null).Build();
 
-        // Act and Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => DailyLimitEngine.Evaluate(input));
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentOutOfRangeException>(act);
     }
 
     [Test]
@@ -400,15 +406,79 @@ internal sealed class DailyLimitEngineTests
         // Arrange
         var input = new DailyLimitInputBuilder().WithUsage(Desktop, 10).WithUsage(Desktop, 20).Build();
 
-        // Act and Assert
-        Should.Throw<ArgumentException>(() => DailyLimitEngine.Evaluate(input));
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentException>(act);
     }
 
     [Test]
     public void Evaluate_Throws_WhenInputIsNull()
     {
-        // Act and Assert
-        Should.Throw<ArgumentNullException>(() => DailyLimitEngine.Evaluate(null!));
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(null!);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
+    }
+
+    [Test]
+    public void Evaluate_Throws_WhenDevicePolicyIsNull()
+    {
+        // Arrange
+        var input = new DailyLimitInputBuilder().Build() with
+        {
+            Policy = new DailyLimitPolicy(null!, DailyLimits.Unlimited),
+        };
+
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
+    }
+
+    [Test]
+    public void Evaluate_Throws_WhenSharedPolicyIsNull()
+    {
+        // Arrange
+        var input = new DailyLimitInputBuilder().Build() with
+        {
+            Policy = new DailyLimitPolicy(DailyLimits.Unlimited, null!),
+        };
+
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
+    }
+
+    [Test]
+    public void Evaluate_Throws_WhenUsageContainsNull()
+    {
+        // Arrange
+        var input = new DailyLimitInputBuilder().Build() with { Usage = [null!] };
+
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
+    }
+
+    [Test]
+    public void Evaluate_Throws_WhenGrantsContainNull()
+    {
+        // Arrange
+        var input = new DailyLimitInputBuilder().Build() with { Grants = [null!] };
+
+        // Act
+        Action act = () => _ = DailyLimitEngine.Evaluate(input);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
     }
 
     [Test]

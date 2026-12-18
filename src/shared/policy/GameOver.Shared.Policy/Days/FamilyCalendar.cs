@@ -4,7 +4,6 @@ namespace GameOver.Shared.Policy.Days;
 
 public static class FamilyCalendar
 {
-    /// <summary>Returns the family day that contains <paramref name="now" />.</summary>
     /// <param name="now">The instant; its offset does not matter.</param>
     /// <param name="timeZoneId">IANA time zone ID of the family, resolved with NodaTime's embedded TZDB.</param>
     public static FamilyDayResult Day(DateTimeOffset now, string timeZoneId)

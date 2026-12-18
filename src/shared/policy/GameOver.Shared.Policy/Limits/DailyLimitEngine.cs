@@ -3,11 +3,9 @@ using GameOver.Shared.Policy.Days;
 
 namespace GameOver.Shared.Policy.Limits;
 
-// Rule: ADR-0027. On the evaluated PC the child gets the smaller remainder of the device limit and the shared limit.
+// Rule: ADR-0027.
 public static class DailyLimitEngine
 {
-    private const long SecondsPerMinute = 60;
-
     /// <exception cref="ArgumentException">
     /// The input is null, has negative usage, a grant below 1 minute, or the same PC twice in the usage.
     /// </exception>
@@ -39,7 +37,6 @@ public static class DailyLimitEngine
         return new DailyLimitEvaluation(secondsLeft is null or > 0, secondsLeft, day.Date, day.End);
     }
 
-    // Grants for all PCs and grants for this PC raise the device limit.
     private static long DeviceGrantMinutes(DailyLimitInput input) =>
         input.Grants.Where(grant => grant.DeviceId is null || grant.DeviceId == input.DeviceId).Sum(Minutes);
 
@@ -54,7 +51,9 @@ public static class DailyLimitEngine
     private static long SharedUsageSeconds(DailyLimitInput input) => input.Usage.Sum(usage => usage.Seconds);
 
     private static long? Remainder(int? limitMinutes, long grantMinutes, long usedSeconds) =>
-        limitMinutes is { } limit ? Math.Max(0, (limit + grantMinutes) * SecondsPerMinute - usedSeconds) : null;
+        limitMinutes is { } limit
+            ? Math.Max(0, (limit + grantMinutes) * TimeSpan.SecondsPerMinute - usedSeconds)
+            : null;
 
     private static long? Smaller(long? first, long? second)
     {
@@ -67,11 +66,21 @@ public static class DailyLimitEngine
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(input.Policy);
+        ArgumentNullException.ThrowIfNull(input.Policy.Device);
+        ArgumentNullException.ThrowIfNull(input.Policy.Shared);
         ArgumentNullException.ThrowIfNull(input.Usage);
         ArgumentNullException.ThrowIfNull(input.Grants);
         ValidateUsage(input);
+        ValidateGrants(input);
+    }
+
+    private static void ValidateGrants(DailyLimitInput input)
+    {
         foreach (var grant in input.Grants)
+        {
+            ArgumentNullException.ThrowIfNull(grant, nameof(input));
             ArgumentOutOfRangeException.ThrowIfLessThan(grant.Minutes, 1, nameof(input));
+        }
     }
 
     private static void ValidateUsage(DailyLimitInput input)
@@ -79,6 +88,7 @@ public static class DailyLimitEngine
         HashSet<Guid> devices = [];
         foreach (var usage in input.Usage)
         {
+            ArgumentNullException.ThrowIfNull(usage, nameof(input));
             ArgumentOutOfRangeException.ThrowIfNegative(usage.Seconds, nameof(input));
             if (!devices.Add(usage.DeviceId))
                 throw new ArgumentException("A PC appears more than once in the usage.", nameof(input));

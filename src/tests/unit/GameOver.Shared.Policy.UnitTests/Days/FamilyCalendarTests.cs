@@ -37,7 +37,7 @@ internal sealed class FamilyCalendarTests
 
     [TestCase("2027-01-03T23:00:00.0000000", "2027-01-04")] // 00:00 in Berlin
     [TestCase("2027-01-03T22:59:59.9999999", "2027-01-03")] // one tick before 00:00 in Berlin
-    public void Day_UsesNewDay_WhenNowIsLocalMidnight(string utc, string expectedDate)
+    public void Day_SwitchesDate_WhenNowCrossesLocalMidnight(string utc, string expectedDate)
     {
         // Act
         var result = FamilyCalendar.Day(Utc(utc), Berlin);
@@ -136,8 +136,11 @@ internal sealed class FamilyCalendarTests
     [Test]
     public void Day_Throws_WhenTimeZoneIdIsNull()
     {
-        // Act and Assert
-        Should.Throw<ArgumentNullException>(() => FamilyCalendar.Day(Utc("2027-01-04T11:00:00"), null!));
+        // Act
+        Action act = () => _ = FamilyCalendar.Day(Utc("2027-01-04T11:00:00"), null!);
+
+        // Assert
+        Should.Throw<ArgumentNullException>(act);
     }
 
     private static DateTimeOffset Utc(string value) => DateTimeOffset.Parse(value + "Z", CultureInfo.InvariantCulture);
