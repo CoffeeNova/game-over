@@ -18,7 +18,7 @@ Priority inside a release: `Must`, `Should`, `Could`. A beta ships with all `Mus
 | [E02](epics/E02-identity.md) | Identity and access | Parent accounts, external login, recovery, OAuth server |
 | [E03](epics/E03-family.md) | Family management | Families, children, co-parents, PINs |
 | [E04](epics/E04-devices.md) | Device enrollment | Pairing PCs, mapping Windows accounts to children |
-| [E05](epics/E05-policies.md) | Screen time policies | Rules, limit modes, grants, requests, shared policy engine |
+| [E05](epics/E05-policies.md) | Screen time policies | Rules, device and shared limits, grants, requests, shared policy engine |
 | [E06](epics/E06-windows-service.md) | Windows service | Session tracking, accounting, enforcement, sync, offline |
 | [E07](epics/E07-windows-agent.md) | Windows agent UI | Tray, warnings, overlay, PIN prompt, pairing UI |
 | [E08](epics/E08-anti-tamper.md) | Anti-tamper | Bypass protection, tamper events, bypass test suite |

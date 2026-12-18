@@ -8,7 +8,7 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 |---|---|---|---|---|---|
 | E09-F01 | Panel shell | Blazor WASM app, sign-in through the panel host, navigation, responsive layout, localization (English, Russian), CSP | MVP | Must | E09-F11, E10-F02 |
 | E09-F02 | Dashboard | Per child: time left today, active device, live updates | MVP | Must | E09-F01, E11-F01 |
-| E09-F03 | Policy editor | Daily limits, allowed windows, limit mode, grants, lock now | MVP | Must | E05-F02 |
+| E09-F03 | Policy editor | Device and shared limits, allowed windows, grants, lock now | MVP | Must | E05-F02 |
 | E09-F04 | Usage reports | Per child per day for 7 and 30 days, per device breakdown | MVP | Must | E09-F01 |
 | E09-F05 | Time request inbox | Live list of requests, approve or decline | MVP | Should | E05-F06 |
 | E09-F06 | Devices screens | Pairing (enter code), account mapping, status, unpair, admin warning | MVP | Must | E04-F01 |

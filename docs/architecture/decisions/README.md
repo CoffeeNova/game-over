@@ -30,5 +30,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0024](0024-external-identity-provider.md) | Sign-in through an external OIDC provider | Accepted |
 | [0025](0025-outbound-http-api-client.md) | Outbound HTTP through a shared API client | Accepted |
 | [0026](0026-client-update-rollback.md) | Client update with health check and automatic rollback | Proposed |
+| [0027](0027-device-and-shared-daily-limits.md) | Device and shared daily limits | Accepted |
+| [0028](0028-nodatime-time-zone-rules.md) | NodaTime for time zone rules in the policy engine | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.
