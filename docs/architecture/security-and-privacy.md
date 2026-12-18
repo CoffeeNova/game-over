@@ -32,6 +32,7 @@ Principle: the **service** is the authority. Everything the child can touch (the
 | Change the system clock | Monotonic clock for accounting; server time from last sync for day boundaries; clock jumps reported as tamper events | Yes |
 | Change the time zone | Family time zone from the server is used, device time zone is ignored | Yes |
 | Edit local state or config | ACL: SYSTEM and Administrators only. HMAC over state. Server is the source of truth for policy and grants | Yes |
+| Pre-create or edit `%ProgramData%\GameOver\` or `appsettings.machine.json` as a standard user | `%ProgramData%` lets users create folders they own; the service or installer takes ownership and resets the ACL, not only repairs loosened entries (E06-F05-S01). The service reads no environment variables and its data root is not configurable | Yes |
 | Impersonate the service over IPC, or send fake commands to it | Named pipe ACL; the service checks the client executable path and signature; commands from the agent are limited to requests (it cannot grant time) | Yes |
 | Brute force a local parent PIN | Slow hash, exponential backoff shared across all PINs of the family, lockout, tamper event after repeated failures | Yes |
 | Spoof an update | Signed manifest (Ed25519, key never on the server), MSI hash check, signer checked against a trusted signer list shipped in the client, no downgrade | Yes |

@@ -153,6 +153,10 @@ Shared libraries:
 
 Local storage: SQLite file in a ProgramData folder with an ACL that grants access only to SYSTEM and Administrators. Device credential protected with DPAPI (machine scope). State integrity protected with an HMAC.
 
+Paths: binaries and the `appsettings.json` of the build live in `%ProgramFiles%\GameOver\` (written by the installer only, so the agent path check can trust it). Machine-level overrides are in `%ProgramData%\GameOver\appsettings.machine.json` (optional, written by an administrator), logs in `%ProgramData%\GameOver\logs\` (written by the service), and the SQLite file under `%ProgramData%\GameOver\`. The data root comes from `Environment.SpecialFolder.CommonApplicationData`, not from configuration, so no configuration file can redirect logs or the database. Per-user folders such as `%LOCALAPPDATA%` are not used: the child can write them and they belong to one profile, while the service serves the whole machine.
+
+Configuration sources, in order: `appsettings.json`, `appsettings.{Environment}.json` (optional, the environment is `Production` unless `--environment` is given), `appsettings.machine.json`, then command-line arguments. Environment variables and user secrets are not read, because a user can influence them.
+
 IPC: named pipe with an ACL. The service verifies the connecting process (executable path and Authenticode signature, see open question on code signing in [cost-model.md](cost-model.md)).
 
 ### 6.6 Theming ([ADR-0009](decisions/0009-design-tokens-theming.md))

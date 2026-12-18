@@ -265,11 +265,13 @@ Exit code 0 means no breaking change. An intended breaking change needs `/api/v2
 
 ## Run the Windows service
 
-Console mode, Windows only. E01-F03-S04 adds `--console` and a dev config pointing to the local API:
+Console mode, Windows only:
 
 ```
-dotnet run --project windows/GameOver.Windows.Service
+dotnet run --project windows/GameOver.Windows.Service -- --console
 ```
+
+Logs go to the console and to `%ProgramData%\GameOver\logs\`. `--environment <name>` also reads `appsettings.<name>.json` next to the executable. Environment variables are not read; use `appsettings.machine.json` in `%ProgramData%\GameOver\` or command-line arguments. E01-F03-S04 adds the dev config for the local API.
 
 ## Check dependency licenses
 
