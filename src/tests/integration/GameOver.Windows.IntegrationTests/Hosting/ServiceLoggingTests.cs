@@ -1,8 +1,11 @@
 using System.Text.Json;
 using GameOver.Windows.Service.Bootstrap;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Logging.EventLog;
+using Microsoft.Extensions.Options;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
@@ -22,7 +25,7 @@ public class ServiceLoggingTests
     [Test]
     public void CreateBuilder_AddsConsoleLogger_WhenConsoleArgumentIsGiven()
     {
-        // Arrange and Act
+        // Act
         var builder = ServiceHostFactory.CreateBuilder(["--console"], _folders.Paths);
 
         // Assert
@@ -32,7 +35,7 @@ public class ServiceLoggingTests
     [Test]
     public void CreateBuilder_AddsNoConsoleLogger_WhenConsoleArgumentIsMissing()
     {
-        // Arrange and Act
+        // Act
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
 
         // Assert
@@ -40,9 +43,26 @@ public class ServiceLoggingTests
     }
 
     [Test]
+    public void CreateBuilder_FiltersEventLogToWarning_WhenHostIsBuilt()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act
+        var options = host.Services.GetRequiredService<IOptions<LoggerFilterOptions>>().Value;
+
+        // Assert
+        var filter = options
+            .Rules.Single(rule => rule.ProviderName == typeof(EventLogLoggerProvider).FullName && rule.Filter != null)
+            .Filter!;
+        filter(null, null, LogLevel.Information).ShouldBeFalse();
+        filter(null, null, LogLevel.Warning).ShouldBeTrue();
+    }
+
+    [Test]
     public async Task StartAsync_WritesJsonLinesLogFile_WhenHostStartsAndStops()
     {
-        // Arrange and Act
+        // Act
         await RunHost(Token);
 
         // Assert
@@ -54,7 +74,7 @@ public class ServiceLoggingTests
     [Test]
     public async Task StartAsync_LogsNoUserOrMachineName_WhenHostStartsAndStops()
     {
-        // Arrange and Act
+        // Act
         await RunHost(Token);
 
         // Assert
@@ -93,9 +113,17 @@ public class ServiceLoggingTests
     // The host is disposed before the file is read, so that Serilog flushes and closes it.
     private async Task RunHost(CancellationToken cancellationToken)
     {
-        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
-        await host.StartAsync(cancellationToken);
-        await host.StopAsync(cancellationToken);
+        var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+        try
+        {
+            await host.StartAsync(cancellationToken);
+            await host.StopAsync(cancellationToken);
+        }
+        finally
+        {
+            if (host is IAsyncDisposable disposable)
+                await disposable.DisposeAsync();
+        }
     }
 
     private async Task<string[]> ReadLogLines(CancellationToken cancellationToken)

@@ -86,8 +86,26 @@ public class ServiceHostFactoryTests
         // Assert
         builder.Configuration[Key].ShouldBe("cli");
         builder.Configuration["console"].ShouldBeNull();
-        ServiceHostFactory.RunModeOf(args).ShouldBe(ServiceRunMode.Console);
-        ServiceHostFactory.RunModeOf([]).ShouldBe(ServiceRunMode.Service);
+    }
+
+    [Test]
+    public void RunModeOf_ReturnsConsole_WhenConsoleArgumentIsGiven()
+    {
+        // Act
+        var mode = ServiceHostFactory.RunModeOf(["--console", "--Test:Value=cli", "--console"]);
+
+        // Assert
+        mode.ShouldBe(ServiceRunMode.Console);
+    }
+
+    [Test]
+    public void RunModeOf_ReturnsService_WhenConsoleArgumentIsMissing()
+    {
+        // Act
+        var mode = ServiceHostFactory.RunModeOf([]);
+
+        // Assert
+        mode.ShouldBe(ServiceRunMode.Service);
     }
 
     [Test]
@@ -136,7 +154,7 @@ public class ServiceHostFactoryTests
     [Test]
     public void CreateBuilder_UsesProductionEnvironment_WhenNoEnvironmentArgumentIsGiven()
     {
-        // Arrange and Act
+        // Act
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
 
         // Assert

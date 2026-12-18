@@ -2,8 +2,7 @@ using GameOver.Windows.Service.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
-// Temporary content root (with the required appsettings.json) and a data root that does not exist until a test writes
-// the machine file, like a first start before the installer creates it.
+// The data root is not created, like a first start before the installer creates it.
 internal sealed class ServiceHostFolders : IDisposable
 {
     private readonly string _root = Path.Combine(

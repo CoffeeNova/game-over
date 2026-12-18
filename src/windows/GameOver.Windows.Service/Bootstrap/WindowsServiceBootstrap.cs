@@ -1,6 +1,7 @@
 using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
+using Microsoft.Extensions.Logging.EventLog;
 using Serilog;
 using Serilog.Core;
 using Serilog.Formatting.Compact;
@@ -16,20 +17,24 @@ internal static class WindowsServiceBootstrap
         // Configuration sources: docs/architecture/overview.md, section 6.5.
         public HostApplicationBuilder UseServiceConfiguration(ServiceHostPaths paths, string[] filteredArgs)
         {
-            var sources = builder.Configuration;
-            sources.Sources.Clear();
-            sources.AddJsonFile(Path.Combine(paths.ContentRoot, "appsettings.json"), optional: false, false);
-            sources.AddJsonFile(
+            var configuration = builder.Configuration;
+            configuration.Sources.Clear();
+            configuration.AddJsonFile(
+                Path.Combine(paths.ContentRoot, "appsettings.json"),
+                optional: false,
+                reloadOnChange: false
+            );
+            configuration.AddJsonFile(
                 Path.Combine(paths.ContentRoot, $"appsettings.{builder.Environment.EnvironmentName}.json"),
                 optional: true,
                 reloadOnChange: false
             );
-            sources.AddJsonFile(
+            configuration.AddJsonFile(
                 Path.Combine(paths.DataRoot, "appsettings.machine.json"),
                 optional: true,
                 reloadOnChange: false
             );
-            sources.AddCommandLine(filteredArgs);
+            configuration.AddCommandLine(filteredArgs);
             return builder;
         }
 
@@ -50,8 +55,10 @@ internal static class WindowsServiceBootstrap
         }
 
         // ClearProviders is never called: the Event Log provider that AddWindowsService adds must stay.
+        // The Warning filter is what the default builder sets and DisableDefaults skips.
         public HostApplicationBuilder AddServiceLogging(ServiceHostPaths paths, ServiceRunMode runMode)
         {
+            builder.Logging.AddFilter<EventLogLoggerProvider>(level => level >= LogLevel.Warning);
             builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
             builder.Logging.AddSerilog(CreateFileLogger(paths), dispose: true);
             if (runMode == ServiceRunMode.Console)

@@ -1,6 +1,5 @@
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
-// Sets a process environment variable and restores the previous value on dispose.
 internal sealed class ProcessVariable : IDisposable
 {
     private readonly string _name;
