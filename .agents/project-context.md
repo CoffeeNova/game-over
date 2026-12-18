@@ -36,7 +36,7 @@ Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime.
 | Child profile | A child in a family. No account, no email, no credentials |
 | Device | A paired PC |
 | Device account | A Windows user account (by SID) on a device, optionally mapped to a child profile |
-| Policy | Versioned screen time rules of a child (daily limit per weekday, allowed time windows) |
+| Policy | Versioned screen time rules of a child (daily limit per weekday for each PC and a shared daily limit across PCs, allowed time windows) |
 | Time grant | Extra minutes for a child for one day |
 | Time request | Child's request for extra time, approved or declined by a parent |
 | Usage interval | A period of counted active use of a device account |

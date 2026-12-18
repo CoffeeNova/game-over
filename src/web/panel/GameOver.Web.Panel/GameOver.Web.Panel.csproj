@@ -6,7 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
-    <ProjectReference Include="..\..\..\shared\policy\GameOver.Shared.Policy\GameOver.Shared.Policy.csproj" />
     <!-- Theme generator: built before this project, run by the imported targets, not referenced as an assembly. -->
     <ProjectReference
       Include="..\..\..\shared\theming\GameOver.Shared.Theming\GameOver.Shared.Theming.csproj"

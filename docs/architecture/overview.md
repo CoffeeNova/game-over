@@ -147,7 +147,7 @@ Two processes, both .NET 11:
 
 Shared libraries:
 
-- **Policy engine** (`GameOver.Policy`). Pure, deterministic evaluation of "how much time is left and is use allowed now" from rules, usage, grants, and time. Used by both the service (enforcement) and the server (display through the API; the web panel does not run it), so the parent sees exactly what the PC enforces.
+- **Policy engine** (`GameOver.Shared.Policy`, time zone rules from NodaTime, [ADR-0028](decisions/0028-nodatime-time-zone-rules.md)). Pure, deterministic evaluation of "how much time is left and is use allowed now" from rules, usage, grants, and time. Used by both the service (enforcement) and the server (display through the API; the web panel does not run it), so the parent sees exactly what the PC enforces.
 - **Contracts** shared with the server.
 - **Theming** shared with the web panel ([ADR-0009](decisions/0009-design-tokens-theming.md)).
 
@@ -186,20 +186,17 @@ erDiagram
 | ChildProfile | family, display name, avatar | No birth date, no surname (data minimization) |
 | Device | family, name, platform, OS and client version, creation time | Provider subject stays in Identity; last seen is planned for E04-F03 |
 | DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable) | Unmapped accounts (parents) are not controlled |
-| Policy | child, version, limit mode, rules (JSONB) | Limit mode: `SharedAcrossDevices` (default) or `PerDevice`. Rules: daily limit per weekday, allowed time windows per weekday |
-| TimeGrant | child, date, minutes, granted by | Extra time for one day |
+| Policy | child, version, shared limit per weekday, device limits per weekday for each PC of the child, rules (JSONB) | Rules: allowed time windows per weekday |
+| TimeGrant | child, date, minutes, target: one PC or all PCs, granted by | Extra time for one day |
 | TimeRequest | child, device, minutes, status, decided by | Child asks, parent approves or declines |
 | UsageInterval | device account, start, end | Idempotent upload, retained 90 days, then only daily aggregates |
 | TamperEvent | device, type, details, time | |
 | ParentPin | family, label, slow hash, created by, created at | Several PINs per family (for example one per parent, one for a grandparent), managed by any Admin, synced to devices. Up to 10 per family |
 | AuditLog | actor, action, target, time | All parent actions that change rules or membership |
 
-The parent chooses the limit mode per child:
+Each PC of a child has its own daily limit per weekday (device limit), and a shared daily limit per weekday covers the sum of the child's time on all PCs; both are 0 to 1440 minutes or unlimited and default to unlimited. On a PC the child gets the smaller of the two remainders. Shared usage is the **sum of per-device time**: if a child uses two PCs at the same time, both count. Each PC enforces using its local usage plus per-device daily totals of the child's other PCs received from the server in the sync payload (totals, not intervals); small overruns caused by sync delay are accepted (eventual consistency). A grant targets one PC or all PCs: a grant for all PCs raises the shared limit and every device limit, a grant for one PC raises that PC's device limit and the shared limit, so that PC gets the full granted minutes. Grants never change an unlimited limit ([ADR-0027](decisions/0027-device-and-shared-daily-limits.md)).
 
-- `SharedAcrossDevices` (default): the daily limit applies to the child as a whole, across all PCs mapped to the child. Usage is the **sum of per-device time**: if a child uses two PCs at the same time, both count. Each PC enforces using its local usage plus per-device daily totals of the child's other devices received from the server in the sync payload (totals, not intervals). Small overruns caused by sync delay are accepted (eventual consistency).
-- `PerDevice`: the same daily limit applies on each PC separately. No cross-device data is needed.
-
-Allowed time windows and extra time grants apply on every device in both modes.
+Allowed time windows apply on every PC of the child; extra time grants apply as described above.
 
 ## 8. Key flows
 
@@ -215,7 +212,7 @@ Allowed time windows and extra time grants apply on every device in both modes.
 
 1. Parent edits rules; the API stores a new policy version and an audit entry.
 2. Realtime sends a `SyncRequired` nudge to every device of the family over SignalR.
-3. Each device calls `GET /api/v1/devices/me/sync`, receives current policies, grants, family time zone, server time, and usage of the child from other devices.
+3. Each device calls `GET /api/v1/devices/me/sync`, receives current policies, grants, family time zone, server time, and per-device daily totals of the child on other PCs.
 4. Devices also sync on a timer (every 5 minutes) and at startup, so a lost nudge only delays changes.
 
 ### 8.3 Time accounting and enforcement
@@ -230,7 +227,7 @@ Allowed time windows and extra time grants apply on every device in both modes.
 
 - Parent grants extra time from the web panel: stored as a TimeGrant, pushed via nudge.
 - Child presses "request more time" in the overlay or the tray: agent → service → API → parents see it live in the web panel and get an email. Approval creates a TimeGrant.
-- Offline fallback: parent enters one of the family's PINs on the PC to unlock for a chosen duration. PIN hashes (slow password hash) are synced to devices and stored in the service's protected state, unreadable for standard users. Attempts are rate limited and reported as tamper events after repeated failures. A PIN unlock creates a local TimeGrant with source `Pin` and the ID of the PIN used, uploaded on the next sync and written to the audit log. It counts like any other grant.
+- Offline fallback: parent enters one of the family's PINs on the PC to unlock for a chosen duration. PIN hashes (slow password hash) are synced to devices and stored in the service's protected state, unreadable for standard users. Attempts are rate limited and reported as tamper events after repeated failures. A PIN unlock creates a local TimeGrant with source `Pin` and the ID of the PIN used, targeting the PC it was entered on, uploaded on the next sync and written to the audit log. It counts like any other grant.
 
 ### 8.4a Overlay strength
 
@@ -299,7 +296,7 @@ Details and naming rules: [ADR-0021](decisions/0021-repository-layout.md).
 - Target market EU (GDPR, EU hosting). Russia out of scope.
 - MVP release target: closed beta for about 10 families.
 - Code signing: free only (self-signed, pinned).
-- Daily limit mode is a per-child parent setting: shared across PCs or per PC.
+- Each PC of a child has its own daily limit, and a shared daily limit covers all PCs of the child; both default to unlimited ([ADR-0027](decisions/0027-device-and-shared-daily-limits.md)).
 - Several PINs per family.
 - Client auto-update from the first release.
 - MFA not required for the closed beta, required for public launch.
@@ -314,7 +311,7 @@ Details and naming rules: [ADR-0021](decisions/0021-repository-layout.md).
 - PCs are machine identities at the identity provider with key pairs generated on the PC; the API issues the pairing codes. The Identity module owns parent and device IDs and maps the provider's subjects to them ([ADR-0024](decisions/0024-external-identity-provider.md)).
 - Blazor WebAssembly for the parent panel; Avalonia for the Windows agent.
 - Design tokens as the single theme source.
-- In `SharedAcrossDevices` mode usage is the sum of per-device time, with eventual consistency. `SharedAcrossDevices` is the default.
+- Shared limit usage is the sum of per-device time, with eventual consistency ([ADR-0027](decisions/0027-device-and-shared-daily-limits.md)).
 - Family time zone as day boundary.
 - English and Russian UI from the start (resource files), more languages later.
 - PINs are labeled, up to 10 per family; PIN unlocks are audited grants that record the PIN used.
