@@ -43,20 +43,28 @@ public class ServiceLoggingTests
     }
 
     [Test]
-    public void CreateBuilder_FiltersEventLogToWarning_WhenHostIsBuilt()
+    public async Task CreateBuilder_FiltersEventLogToWarning_WhenHostIsBuilt()
     {
         // Arrange
-        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+        var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+        try
+        {
+            // Act
+            var options = host.Services.GetRequiredService<IOptions<LoggerFilterOptions>>().Value;
 
-        // Act
-        var options = host.Services.GetRequiredService<IOptions<LoggerFilterOptions>>().Value;
-
-        // Assert
-        var filter = options
-            .Rules.Single(rule => rule.ProviderName == typeof(EventLogLoggerProvider).FullName && rule.Filter != null)
-            .Filter!;
-        filter(null, null, LogLevel.Information).ShouldBeFalse();
-        filter(null, null, LogLevel.Warning).ShouldBeTrue();
+            // Assert
+            var filter = options
+                .Rules.Single(rule =>
+                    rule.ProviderName == typeof(EventLogLoggerProvider).FullName && rule.Filter != null
+                )
+                .Filter!;
+            filter(null, null, LogLevel.Information).ShouldBeFalse();
+            filter(null, null, LogLevel.Warning).ShouldBeTrue();
+        }
+        finally
+        {
+            await DisposeHost(host);
+        }
     }
 
     [Test]
@@ -121,9 +129,14 @@ public class ServiceLoggingTests
         }
         finally
         {
-            if (host is IAsyncDisposable disposable)
-                await disposable.DisposeAsync();
+            await DisposeHost(host);
         }
+    }
+
+    private static async Task DisposeHost(IHost host)
+    {
+        if (host is IAsyncDisposable disposable)
+            await disposable.DisposeAsync();
     }
 
     private async Task<string[]> ReadLogLines(CancellationToken cancellationToken)
