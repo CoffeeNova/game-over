@@ -7,7 +7,7 @@ namespace GameOver.Shared.Policy.Limits;
 public static class DailyLimitEngine
 {
     /// <exception cref="ArgumentException">
-    /// The input is null, has negative usage, a grant below 1 minute, or the same PC twice in the usage.
+    /// The input breaks the contract of <see cref="DailyLimitInput"/>: a null value, negative usage, a grant below 1 minute, or the same PC twice in the usage.
     /// </exception>
     public static DailyLimitResult Evaluate(DailyLimitInput input)
     {
@@ -43,7 +43,7 @@ public static class DailyLimitEngine
     // Every grant raises the shared limit, also one for another PC, so that PC gets its full grant (variant A).
     private static long SharedGrantMinutes(DailyLimitInput input) => input.Grants.Sum(Minutes);
 
-    private static long Minutes(GrantedTime grant) => grant.Minutes;
+    private static long Minutes(TimeGrant grant) => grant.Minutes;
 
     private static long DeviceUsageSeconds(DailyLimitInput input) =>
         input.Usage.FirstOrDefault(usage => usage.DeviceId == input.DeviceId)?.Seconds ?? 0;

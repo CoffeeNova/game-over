@@ -62,6 +62,7 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - `unit/GameOver.Families.UnitTests/Callers/`: `CallerResolverTests` and `FamilyScopeMiddlewareTests` (resolver and middleware behavior with substitutes).
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.
 - `unit/GameOver.Identity.UnitTests/Devices/`: `FakeMachineIdentities` (fails once before a chosen step, for retry tests), `InMemoryDeviceIdentities` (rows visible after `Commit`), `TestKeys` (RSA PEM keys).
+- `unit/GameOver.Shared.Policy.UnitTests/Limits/DailyLimitInputBuilder`: builds a `DailyLimitInput` (defaults in the class comment) and evaluates it; `Laptop` and `Desktop` are fixed PC IDs.
 - `unit/GameOver.Shared.Theming.UnitTests/`: `SourcePaths`, `Themes/RepositoryThemes`, `Themes/ThemeJsonBuilder`.
 
 ## Keeping this file current

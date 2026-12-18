@@ -11,7 +11,7 @@ public sealed record DailyLimitInput
     /// <summary>Usage per PC of the child, at most one entry per PC.</summary>
     public required IReadOnlyList<DeviceUsage> Usage { get; init; }
 
-    public required IReadOnlyList<GrantedTime> Grants { get; init; }
+    public required IReadOnlyList<TimeGrant> Grants { get; init; }
 
     public required DateTimeOffset Now { get; init; }
 

@@ -6,7 +6,7 @@ namespace GameOver.Shared.Policy.UnitTests.Limits;
 internal sealed class DailyLimitInputBuilder
 {
     private readonly List<DeviceUsage> _usage = [];
-    private readonly List<GrantedTime> _grants = [];
+    private readonly List<TimeGrant> _grants = [];
     private DailyLimits _device = DailyLimits.Unlimited;
     private DailyLimits _shared = DailyLimits.Unlimited;
     private DateTimeOffset _now = new(2027, 1, 4, 11, 0, 0, TimeSpan.Zero);
@@ -38,7 +38,7 @@ internal sealed class DailyLimitInputBuilder
 
     public DailyLimitInputBuilder WithGrant(int minutes, Guid? deviceId)
     {
-        _grants.Add(new GrantedTime(minutes, deviceId));
+        _grants.Add(new TimeGrant(minutes, deviceId));
         return this;
     }
 
