@@ -21,14 +21,19 @@ Architecture: [ADR-0005](../../architecture/decisions/0005-windows-client-servic
 Every story that touches sessions or enforcement adds its cases to the manual checklist `docs/operations/test-scenarios/windows-sessions.md` (created by E06-F02-S01).
 
 ### E06-F01-S01 Service host
-Milestone: M1 | Status: Todo | Depends on: E01-F01-S03
+Milestone: M1 | Status: Done | Depends on: E01-F01-S03
 
 Acceptance criteria:
 - .NET generic host running as a Windows service (LocalSystem) and in console mode with `--console`.
 - Rolling file logs in the service's ProgramData folder, no personal data; configuration from `appsettings.json` plus machine-level overrides.
 - Graceful stop within 10 seconds; unit-testable composition (no static singletons).
 
-Notes: decide whether the client uses Mediator ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Windows client: default is the same as the server) and record the outcome in ADR-0014. The host skeleton is `GameOver.Windows.Service` from E01-F01-S03.
+Notes:
+- The client uses Mediator, same as the server; the decision is in [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (Windows client).
+- Path layout and configuration sources are in [overview](../../architecture/overview.md) section 6.5. `--environment <name>` selects `appsettings.<name>.json`; environment variables, including the `DOTNET_` host variables, are not read. `--console` was delivered here instead of E01-F03-S04.
+- Logs use Serilog as an `ILogger` sink (`service-.log`, daily and 10 MB roll, 14 files, compact JSON lines, no enrichers).
+- `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` before installation. E06-F05-S01 must take ownership and reset the ACL.
+- The service-mode checks (LocalSystem under the SCM, stop time) are a manual checklist; automated tests cannot run under the SCM.
 
 ### E06-F01-S02 Developer install scripts
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
@@ -46,7 +51,18 @@ Acceptance criteria:
 - Device credential stored encrypted with DPAPI machine scope plus additional entropy.
 - Schema migrations for the local database run at service start.
 
-Notes: HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
+Notes: `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` and own it: take ownership of the folder and reset its ACL, not only repair loosened entries. HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
+
+### E06-F01-S03 Publishing spike: Native AOT or self-contained single-file
+Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
+
+The PC must run the service and the agent without an installed .NET runtime. Decide between Native AOT and self-contained single-file publishing for each of the two executables.
+
+Acceptance criteria:
+- Service (with EF Core and SQLite from E06-F05-S01) and agent (Avalonia) are published both ways; the outcome per executable (works or the blocking error, size, startup time) is recorded.
+- The chosen mode per executable is recorded in an ADR and applied to the publish settings used by the install scripts.
+
+Notes: no installed runtime is the goal; startup time is secondary. EF Core under Native AOT is documented as experimental (precompiled queries); confirm the state for the EF Core version in use.
 
 ### E06-F02-S01 Session tracking
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01

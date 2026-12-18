@@ -101,7 +101,7 @@ Notes:
 - Commands are plain `dotnet` and `docker` CLI calls, no wrapper scripts. Lines that set environment variables are given for bash and PowerShell, because the API reads configuration only from environment variables.
 - The dev environment is an interim `docker run` of `postgres:18-alpine` (the integration test image) with trust authentication, published on `127.0.0.1` only, so no password or secret is in the repository. E01-F03-S01 replaces it with the compose stack.
 - Verified on Linux only (owner decision): a fresh `git clone` in `mcr.microsoft.com/dotnet/sdk:11.0` on Docker Engine in WSL2 ran tool restore, build and test of `server.slnf` and `linux.slnf` (integration tests against PostgreSQL included), the architecture tests, and `csharpier check` and `format` (no changes). The dev database started with the documented command and the API, run with the documented bash lines in a container sharing the database's network, answered 200 on `/health/live` and `/health/ready`.
-- Not verified on a clean clone (owner decision): the Windows-only commands (`GameOver.slnx` build, `windows.slnf` tests, the Windows service), the PowerShell variant of the API lines, and the inspection gate (unchanged since E01-F01-S04). The Windows service runs as a console process through `dotnet run` today; E01-F03-S04 adds `--console` and updates the command.
+- Not verified on a clean clone (owner decision): the Windows-only commands (`GameOver.slnx` build, `windows.slnf` tests, the Windows service), the PowerShell variant of the API lines, and the inspection gate (unchanged since E01-F01-S04). The Windows service runs as a console process through `dotnet run` today; E01-F03-S04 adds `--console` and updates the command (`--console` was delivered by E06-F01-S01 instead).
 - Testcontainers needs a Linux Docker engine. Running integration tests from Windows against Docker Engine in WSL2 (without Docker Desktop) needs `DOCKER_HOST` set up; E01-F03-S01 documents it.
 - After review (owner decision): only the commands needed in almost every coding task stay in `AGENTS.md`, which is loaded into every agent session. Dev environment and run commands moved to `docs/operations/local-development.md`, which agents read on demand. The commands themselves did not change.
 
@@ -122,6 +122,17 @@ Notes:
 - "Logged once" means one record from the handler; EF Core's own error records for a failed command are out of scope (owner decision). `ExceptionHandlerMiddleware` skips its own error record when an `IExceptionHandler` returns `true`, the default of [`ExceptionHandlerOptions.SuppressDiagnosticsCallback`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.builder.exceptionhandleroptions.suppressdiagnosticscallback); a test asserts exactly one error record.
 - Client disconnect needed no code: the framework handles an `OperationCanceledException` of an aborted request before it calls the handler. The test was checked by a temporary mutation (an `InvalidOperationException` after the abort made it fail).
 - Tests replace the Identity port `IParentAccounts` with a substitute that throws, so the request runs through the real endpoint and Mediator pipeline. Substituting `IMediator.Send` was dropped: NSubstitute setup on a `ValueTask` return fails the build with CA2012.
+
+### E01-F01-S07 Package rules for Windows client layers
+Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
+
+The architecture tests restrict packages only for server layers. Add the same kind of rules for the Windows client layers, so a package cannot land in the wrong layer.
+
+Acceptance criteria:
+- Architecture tests fail when `GameOver.Windows.Domain` references Mediator, EF Core, or any other framework package; when `GameOver.Windows.Application` references EF Core, SQLite, or `Mediator.SourceGenerator`; when any project other than `GameOver.Windows.Service` references `Mediator.SourceGenerator`.
+- Each rule has fixtures that break it on purpose; the ADR-0014 Enforcement section lists the new rules.
+
+Notes: written after E06-F05-S01 so the rules reflect the packages the client really uses (EF Core, SQLite, Serilog, Mediator).
 
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
@@ -179,7 +190,9 @@ Acceptance criteria:
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- The service runs in console mode with `--console` and a dev config pointing to the local API; documented in `AGENTS.md` commands.
+- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API; documented in `AGENTS.md` commands.
+
+Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read.
 
 ### E01-F03-S05 M1 end-to-end scenario
 Milestone: M1 | Status: Todo | Depends on: all other M1 stories

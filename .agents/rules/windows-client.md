@@ -14,6 +14,8 @@ globs:
 - Identify users by SID, never by user name.
 - Local state: SQLite in the service's ProgramData folder with an ACL for SYSTEM and Administrators only. Credentials protected with DPAPI machine scope. State protected with HMAC.
 - Device identity ([ADR-0024](../../docs/architecture/decisions/0024-external-identity-provider.md)): the service generates the device's RSA key pair on the PC; the private key never leaves the PC and no code sends or logs it. Tokens come from the identity provider with the JWT profile grant; the provider's endpoint and scopes come from the pairing response or configuration, never hard-coded.
+- Every hosted or background service observes its stopping token (`stoppingToken`, or the `StopAsync` token) and finishes within the 10-second shutdown timeout; the timeout only abandons work that ignores it.
+- The data root is `%ProgramData%\GameOver` from `CommonApplicationData` and is never configurable. Configuration comes only from `appsettings.json`, `appsettings.{Environment}.json`, `appsettings.machine.json`, and the command line, never from environment variables.
 - Named pipe: explicit ACL; validate the connecting process before trusting messages.
 - Offline-first: every network call may fail; queue and retry with idempotent IDs.
 - P/Invoke: use source-generated `LibraryImport`, check every return value, cover with tests where possible.

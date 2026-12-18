@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\windows\GameOver.Windows.Infrastructure\GameOver.Windows.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\windows\GameOver.Windows.Service\GameOver.Windows.Service.csproj" />
   </ItemGroup>
 </Project>

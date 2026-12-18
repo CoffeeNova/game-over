@@ -1,7 +1,5 @@
-using GameOver.Windows.Application.Bootstrap;
-using GameOver.Windows.Infrastructure.Bootstrap;
+using GameOver.Windows.Service.Bootstrap;
+using GameOver.Windows.Service.Hosting;
 
-var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddWindowsApplication().AddWindowsInfrastructure();
-
-builder.Build().Run();
+var host = ServiceHostFactory.CreateBuilder(args, ServiceHostPaths.ForMachine()).Build();
+await host.RunAsync();
