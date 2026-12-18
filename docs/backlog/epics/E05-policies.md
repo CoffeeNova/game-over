@@ -18,7 +18,7 @@ Architecture: [overview](../../architecture/overview.md) sections 6.5, 7, 8.2 to
 ## Stories
 
 ### E05-F01-S01 Policy engine: daily limit
-Milestone: M1 | Status: Todo | Depends on: E01-F01-S03
+Milestone: M1 | Status: Done | Depends on: E01-F01-S03
 
 The shared, pure evaluation used by both the server and the PC.
 
