@@ -1,6 +1,6 @@
 namespace GameOver.Windows.Service.Hosting;
 
-// Neither root comes from configuration, so no settings file can redirect logs or data into an unprotected folder.
+// Not configurable: docs/architecture/overview.md, section 6.5.
 internal sealed record ServiceHostPaths(string DataRoot, string ContentRoot)
 {
     public static ServiceHostPaths ForMachine() =>

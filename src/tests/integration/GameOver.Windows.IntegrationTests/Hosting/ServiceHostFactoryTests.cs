@@ -10,9 +10,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServiceHostFactoryTests
 {
-    private const string Key = "Test:Value";
-
     private ServiceHostFolders _folders = null!;
+
+    private const string Key = "Test:Value";
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();
@@ -35,10 +35,10 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_UsesAppSettings_WhenMachineFileIsMissing()
+    public async Task CreateBuilder_UsesAppSettings_WhenMachineFileIsMissing()
     {
         // Arrange
-        _folders.WriteAppSettings(Setting("app"));
+        await _folders.WriteAppSettings(Setting("app"), Token);
 
         // Act
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
@@ -48,11 +48,11 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_PrefersMachineFile_WhenBothFilesSetSameKey()
+    public async Task CreateBuilder_PrefersMachineFile_WhenBothFilesSetSameKey()
     {
         // Arrange
-        _folders.WriteAppSettings(Setting("app"));
-        _folders.WriteMachineSettings(Setting("machine"));
+        await _folders.WriteAppSettings(Setting("app"), Token);
+        await _folders.WriteMachineSettings(Setting("machine"), Token);
 
         // Act
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
@@ -62,10 +62,10 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_PrefersCommandLine_WhenMachineFileSetsSameKey()
+    public async Task CreateBuilder_PrefersCommandLine_WhenMachineFileSetsSameKey()
     {
         // Arrange
-        _folders.WriteMachineSettings(Setting("machine"));
+        await _folders.WriteMachineSettings(Setting("machine"), Token);
 
         // Act
         var builder = ServiceHostFactory.CreateBuilder(["--Test:Value=cli"], _folders.Paths);
@@ -91,10 +91,10 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_IgnoresEnvironmentVariables_WhenVariableSetsSameKey()
+    public async Task CreateBuilder_IgnoresEnvironmentVariables_WhenVariableSetsSameKey()
     {
         // Arrange
-        _folders.WriteAppSettings(Setting("app"));
+        await _folders.WriteAppSettings(Setting("app"), Token);
         using var variable = new ProcessVariable("Test__Value", "env");
 
         // Act
@@ -144,16 +144,16 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_PrefersEnvironmentFile_WhenEnvironmentArgumentIsGiven()
+    public async Task CreateBuilder_PrefersEnvironmentFile_WhenEnvironmentArgumentIsGiven()
     {
         // Arrange
-        _folders.WriteAppSettings(Setting("app"));
-        _folders.WriteEnvironmentSettings("Development", Setting("dev"));
+        await _folders.WriteAppSettings(Setting("app"), Token);
+        await _folders.WriteEnvironmentSettings("Development", Setting("dev"), Token);
         string[] args = ["--environment", "Development"];
 
         // Act
         var withoutMachine = ServiceHostFactory.CreateBuilder(args, _folders.Paths).Configuration[Key];
-        _folders.WriteMachineSettings(Setting("machine"));
+        await _folders.WriteMachineSettings(Setting("machine"), Token);
         var withMachine = ServiceHostFactory.CreateBuilder(args, _folders.Paths).Configuration[Key];
 
         // Assert
@@ -162,10 +162,10 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_Throws_WhenMachineFileIsInvalidJson()
+    public async Task CreateBuilder_Throws_WhenMachineFileIsInvalidJson()
     {
         // Arrange
-        _folders.WriteMachineSettings("{");
+        await _folders.WriteMachineSettings("{", Token);
 
         // Act
         var exception = Should.Throw<InvalidDataException>(() => ServiceHostFactory.CreateBuilder([], _folders.Paths));
@@ -187,20 +187,7 @@ public class ServiceHostFactoryTests
         options.ShutdownTimeout.ShouldBe(TimeSpan.FromSeconds(10));
     }
 
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+
     private static string Setting(string value) => $$"""{ "Test": { "Value": "{{value}}" } }""";
-
-    private sealed class ProcessVariable : IDisposable
-    {
-        private readonly string _name;
-        private readonly string? _previous;
-
-        public ProcessVariable(string name, string value)
-        {
-            _name = name;
-            _previous = Environment.GetEnvironmentVariable(name);
-            Environment.SetEnvironmentVariable(name, value);
-        }
-
-        public void Dispose() => Environment.SetEnvironmentVariable(_name, _previous);
-    }
 }

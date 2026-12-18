@@ -7,13 +7,13 @@ using Serilog.Formatting.Compact;
 
 namespace GameOver.Windows.Service.Bootstrap;
 
-internal static class ServiceBootstrap
+internal static class WindowsServiceBootstrap
 {
     private const string ServiceName = "GameOver";
 
     extension(HostApplicationBuilder builder)
     {
-        // No environment variables and no user secrets: a standard user can influence both.
+        // Configuration sources: docs/architecture/overview.md, section 6.5.
         public HostApplicationBuilder UseServiceConfiguration(ServiceHostPaths paths, string[] filteredArgs)
         {
             var sources = builder.Configuration;
@@ -42,8 +42,10 @@ internal static class ServiceBootstrap
             builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
             builder.Services.AddWindowsApplication().AddWindowsInfrastructure();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
-            builder.Services.AddSingleton(typeof(ServiceRunMode), runMode);
-            builder.Services.AddHostedService<ServiceLifecycleLogger>();
+            builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
+                provider.GetRequiredService<ILogger<ServiceLifecycleLogger>>(),
+                runMode
+            ));
             return builder;
         }
 

@@ -60,6 +60,7 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 
 - `integration/GameOver.BuildingBlocks.IntegrationTests/`: `DataTestBase` (`CreateScope(params Guid[] familyIds)` for a parent, `CreateScopeWithoutFamilies()`, `CreateDeviceScope(params Guid[] familyIds)`, `CreateAnonymousScope()`; `Seed` writes through a scope of the items' families) and `TestModel/` (test `DbContext`s, entities, specifications, event handler, and `CommandProbe`, an EF command interceptor that records or holds commands) for building block persistence tests.
 - `integration/GameOver.Windows.IntegrationTests/Hosting/ServiceHostFolders`: temporary content and data roots for the service host, settings file writers (`WriteAppSettings`, `WriteEnvironmentSettings`, `WriteMachineSettings`), and `LogsFolder`.
+- `integration/GameOver.Windows.IntegrationTests/Hosting/ProcessVariable`: sets a process environment variable and restores it on dispose.
 - `unit/GameOver.Families.UnitTests/Callers/`: `CallerResolverTests` and `FamilyScopeMiddlewareTests` (resolver and middleware behavior with substitutes).
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.
 - `unit/GameOver.Identity.UnitTests/Devices/`: `FakeMachineIdentities` (fails once before a chosen step, for retry tests), `InMemoryDeviceIdentities` (rows visible after `Commit`), `TestKeys` (RSA PEM keys).

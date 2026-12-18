@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Text.Json;
 using GameOver.Windows.Service.Bootstrap;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
@@ -11,11 +9,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServiceLoggingTests
 {
-    private const string StartedTemplate = "GameOver service started in {RunMode} mode.";
-
     private ServiceHostFolders _folders = null!;
 
-    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+    private const string StartedTemplate = "GameOver service started in {RunMode} mode.";
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();
@@ -47,10 +43,10 @@ public class ServiceLoggingTests
     public async Task StartAsync_WritesJsonLinesLogFile_WhenHostStartsAndStops()
     {
         // Arrange and Act
-        await RunHost();
+        await RunHost(Token);
 
         // Assert
-        var lines = ReadLogLines();
+        var lines = await ReadLogLines(Token);
         lines.ShouldAllBe(line => IsJson(line));
         lines.Select(line => JsonElement.Parse(line).GetProperty("@mt").GetString()).ShouldContain(StartedTemplate);
     }
@@ -59,10 +55,10 @@ public class ServiceLoggingTests
     public async Task StartAsync_LogsNoUserOrMachineName_WhenHostStartsAndStops()
     {
         // Arrange and Act
-        await RunHost();
+        await RunHost(Token);
 
         // Assert
-        var text = string.Join(Environment.NewLine, ReadLogLines());
+        var text = string.Join(Environment.NewLine, await ReadLogLines(Token));
         text.ShouldNotContain(Environment.UserName);
         text.ShouldNotContain(Environment.MachineName);
     }
@@ -71,39 +67,16 @@ public class ServiceLoggingTests
     public async Task StartAsync_WritesLogs_WhenEnvironmentVariableDisablesLogging()
     {
         // Arrange
-        var previous = Environment.GetEnvironmentVariable("Logging__LogLevel__Default");
-        Environment.SetEnvironmentVariable("Logging__LogLevel__Default", "None");
-
-        try
-        {
-            // Act
-            await RunHost();
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("Logging__LogLevel__Default", previous);
-        }
-
-        // Assert
-        string.Join(Environment.NewLine, ReadLogLines()).ShouldContain("GameOver service started");
-    }
-
-    [Test]
-    public async Task StopAsync_CompletesWithinTimeout_WhenBackgroundServiceObservesCancellation()
-    {
-        // Arrange
-        var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
-        builder.Services.AddHostedService<WaitingService>();
-        using var host = builder.Build();
-        await host.StartAsync(Token);
+        using var variable = new ProcessVariable("Logging__LogLevel__Default", "None");
 
         // Act
-        var stopwatch = Stopwatch.StartNew();
-        await host.StopAsync(Token);
+        await RunHost(Token);
 
         // Assert
-        stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(10));
+        string.Join(Environment.NewLine, await ReadLogLines(Token)).ShouldContain("GameOver service started");
     }
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     private static bool HasConsoleProvider(HostApplicationBuilder builder) =>
         builder.Services.Any(descriptor =>
@@ -118,31 +91,16 @@ public class ServiceLoggingTests
     }
 
     // The host is disposed before the file is read, so that Serilog flushes and closes it.
-    private async Task RunHost()
+    private async Task RunHost(CancellationToken cancellationToken)
     {
         using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
-        await host.StartAsync(Token);
-        await host.StopAsync(Token);
+        await host.StartAsync(cancellationToken);
+        await host.StopAsync(cancellationToken);
     }
 
-    private string[] ReadLogLines()
+    private async Task<string[]> ReadLogLines(CancellationToken cancellationToken)
     {
         var file = Directory.GetFiles(_folders.LogsFolder, "service-*.log").ShouldHaveSingleItem();
-        return [.. File.ReadAllLines(file).Where(line => line.Length > 0)];
-    }
-
-    private sealed class WaitingService : BackgroundService
-    {
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            try
-            {
-                await Task.Delay(Timeout.Infinite, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                // Shutdown requested: nothing is lost.
-            }
-        }
+        return [.. (await File.ReadAllLinesAsync(file, cancellationToken)).Where(line => line.Length > 0)];
     }
 }

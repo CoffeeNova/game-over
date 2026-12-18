@@ -11,14 +11,13 @@ internal static class ServiceHostFactory
         var filteredArgs = args.Where(arg => !string.Equals(arg, ConsoleArgument, StringComparison.Ordinal)).ToArray();
         var runMode = RunModeOf(args);
 
-        // Defaults are off: the default builder also reads DOTNET_ environment variables and user secrets.
+        // The default builder reads DOTNET_ environment variables and user secrets.
         var builder = new HostApplicationBuilder(
             new HostApplicationBuilderSettings
             {
                 DisableDefaults = true,
                 Args = filteredArgs,
                 ContentRootPath = paths.ContentRoot,
-                EnvironmentName = EnvironmentOf(filteredArgs),
             }
         );
 
@@ -30,8 +29,4 @@ internal static class ServiceHostFactory
 
     public static ServiceRunMode RunModeOf(string[] args) =>
         args.Contains(ConsoleArgument, StringComparer.Ordinal) ? ServiceRunMode.Console : ServiceRunMode.Service;
-
-    private static string EnvironmentOf(string[] filteredArgs) =>
-        new ConfigurationBuilder().AddCommandLine(filteredArgs).Build()[HostDefaults.EnvironmentKey]
-        ?? Environments.Production;
 }
