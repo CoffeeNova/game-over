@@ -1,0 +1,75 @@
+using GameOver.Windows.Application.Bootstrap;
+using GameOver.Windows.Infrastructure.Bootstrap;
+using GameOver.Windows.Service.Hosting;
+using Serilog;
+using Serilog.Core;
+using Serilog.Formatting.Compact;
+
+namespace GameOver.Windows.Service.Bootstrap;
+
+internal static class ServiceBootstrap
+{
+    private const string ServiceName = "GameOver";
+
+    extension(HostApplicationBuilder builder)
+    {
+        // No environment variables and no user secrets: a standard user can influence both.
+        public HostApplicationBuilder UseServiceConfiguration(ServiceHostPaths paths, string[] filteredArgs)
+        {
+            var sources = builder.Configuration;
+            sources.Sources.Clear();
+            sources.AddJsonFile(Path.Combine(paths.ContentRoot, "appsettings.json"), optional: false, false);
+            sources.AddJsonFile(
+                Path.Combine(paths.ContentRoot, $"appsettings.{builder.Environment.EnvironmentName}.json"),
+                optional: true,
+                reloadOnChange: false
+            );
+            sources.AddJsonFile(
+                Path.Combine(paths.DataRoot, "appsettings.machine.json"),
+                optional: true,
+                reloadOnChange: false
+            );
+            sources.AddCommandLine(filteredArgs);
+            return builder;
+        }
+
+        public HostApplicationBuilder AddServiceHost(ServiceRunMode runMode)
+        {
+            builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(10));
+            if (runMode == ServiceRunMode.Service)
+                builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
+
+            builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
+            builder.Services.AddWindowsApplication().AddWindowsInfrastructure();
+            builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
+            builder.Services.AddSingleton(typeof(ServiceRunMode), runMode);
+            builder.Services.AddHostedService<ServiceLifecycleLogger>();
+            return builder;
+        }
+
+        // ClearProviders is never called: the Event Log provider that AddWindowsService adds must stay.
+        public HostApplicationBuilder AddServiceLogging(ServiceHostPaths paths, ServiceRunMode runMode)
+        {
+            builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+            builder.Logging.AddSerilog(CreateFileLogger(paths), dispose: true);
+            if (runMode == ServiceRunMode.Console)
+                builder.Logging.AddConsole();
+
+            return builder;
+        }
+    }
+
+    // Filtering stays with Microsoft.Extensions.Logging. No enrichers: they would add machine or user names.
+    private static Logger CreateFileLogger(ServiceHostPaths paths) =>
+        new LoggerConfiguration()
+            .MinimumLevel.Verbose()
+            .WriteTo.File(
+                new CompactJsonFormatter(),
+                Path.Combine(paths.DataRoot, "logs", "service-.log"),
+                rollingInterval: RollingInterval.Day,
+                fileSizeLimitBytes: 10 * 1024 * 1024,
+                rollOnFileSizeLimit: true,
+                retainedFileCountLimit: 14
+            )
+            .CreateLogger();
+}

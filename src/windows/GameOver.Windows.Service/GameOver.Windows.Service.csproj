@@ -7,6 +7,20 @@
     <ProjectReference Include="..\GameOver.Windows.Infrastructure\GameOver.Windows.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Formatting.Compact" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="Mediator.SourceGenerator"
+      PrivateAssets="all"
+      IncludeAssets="runtime; build; native; contentfiles; analyzers"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Windows.IntegrationTests" />
   </ItemGroup>
 </Project>

@@ -5,4 +5,7 @@
     <ProjectReference Include="..\..\shared\policy\GameOver.Shared.Policy\GameOver.Shared.Policy.csproj" />
     <ProjectReference Include="..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
+  </ItemGroup>
 </Project>
