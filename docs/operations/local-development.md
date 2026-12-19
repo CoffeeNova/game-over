@@ -273,6 +273,21 @@ dotnet run --project windows/GameOver.Windows.Service -- --console
 
 Logs go to the console and to `%ProgramData%\GameOver\logs\`. `--environment <name>` also reads `appsettings.<name>.json` next to the executable. Environment variables are not read; use `appsettings.machine.json` in `%ProgramData%\GameOver\` or command-line arguments. E01-F03-S04 adds the dev config for the local API.
 
+### Install as a service
+
+Runs the service under the Service Control Manager the way it runs on a child's PC. Needs an elevated terminal (Run as administrator) and the .NET 11 runtime. Run from `src/`:
+
+```
+dotnet run ../build/windows/dev-install.cs -- install
+dotnet run ../build/windows/dev-install.cs -- uninstall [--purge]
+```
+
+`install` builds both projects first (a compile error leaves the installed service running), stops the service if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
+
+`uninstall` stops and deletes the service, deletes `%ProgramFiles%\GameOver\`, and removes the Event Log source. It keeps `%ProgramData%\GameOver\` (logs, `appsettings.machine.json`, later the local database and the device credential) and prints that; `--purge` deletes that folder too. Without an installation, `uninstall` succeeds and says so.
+
+The script is temporary: the MSI replaces it.
+
 ## Check dependency licenses
 
 The `Licenses` CI job checks every NuGet package of `GameOver.slnx`, including transitive ones, against [build/license-allowlist.json](../../build/license-allowlist.json) ([ADR-0011](../architecture/decisions/0011-license-agpl.md)). Run the same check locally after adding or updating a package:

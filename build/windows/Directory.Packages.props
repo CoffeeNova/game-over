@@ -1,0 +1,6 @@
+<Project>
+  <!-- File-based apps pin each package with #:package <name>@<version>. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
