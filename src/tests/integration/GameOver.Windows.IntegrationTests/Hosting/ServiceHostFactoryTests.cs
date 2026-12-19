@@ -205,6 +205,19 @@ public class ServiceHostFactoryTests
         options.ShutdownTimeout.ShouldBe(TimeSpan.FromSeconds(10));
     }
 
+    [Test]
+    public void CreateBuilder_SetsThirtySecondServerTimeout_WhenHostIsBuilt()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act
+        var client = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("server");
+
+        // Assert
+        client.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
+    }
+
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     private static string Setting(string value) => $$"""{ "Test": { "Value": "{{value}}" } }""";
