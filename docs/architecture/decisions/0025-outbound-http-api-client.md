@@ -53,6 +53,7 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 ### Package and licenses
 
 - `Microsoft.Extensions.Http.Resilience` 11.1.0 ([NuGet](https://www.nuget.org/packages/Microsoft.Extensions.Http.Resilience), MIT) depends on Polly ([license](https://github.com/App-vNext/Polly/blob/main/LICENSE), BSD-3-Clause). Both are on the [ADR-0011](0011-license-agpl.md) allowlist. The package runs inside the API and adds no hosting cost, so [cost-model.md](../cost-model.md) does not change.
+- Polly only as a transitive dependency (owner decision of 2026-12-20): the owner reports that Polly's author moved it toward commercial licensing; this is not yet verified against a primary source. Until E01-F01-S08 settles it, no project references the `Polly` package directly, and new code does not use Polly types. Existing direct use of Polly types (`Polly.Retry` in `ApiRetryPolicy`, `Polly.CircuitBreaker` and `Polly.Timeout` exceptions in `ApiClient` and its resilience tests) is a known gap that E01-F01-S08 resolves: confirm the license state of each Polly version, then keep a permitted version (pinned), move to what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the package.
 
 ## Alternatives
 
@@ -74,4 +75,5 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 - Provider failures surface as `ExternalApiException` (500), not `HttpRequestException` or `JsonException`.
 - Tests that replace the primary handler of `identity-provider` also replace it for `identity-provider-management` and set zero retry delay through the `"<client name>-standard"` options.
 - A new package to keep patched. No change to hosting cost.
+- Polly is allowed only transitively; the outcome of E01-F01-S08 may change the resilience package or pin a Polly version.
 - Out of scope: Windows service and agent HTTP (its own offline-first rules), and web panel BFF proxying.

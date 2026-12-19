@@ -134,6 +134,19 @@ Acceptance criteria:
 
 Notes: written after E06-F05-S01 so the rules reflect the packages the client really uses (EF Core, SQLite, Serilog, Mediator).
 
+### E01-F01-S08 Polly license and usage check
+Milestone: M1 | Status: Todo | Depends on: none
+
+The owner reports that Polly's author moved it toward commercial licensing, so Polly may be used only as a transitive dependency ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses). Find out what is allowed and remove the direct use.
+
+Acceptance criteria:
+- The license of every Polly version that `Microsoft.Extensions.Http.Resilience` can pull in is checked against primary sources (license file in the package, repository, announcements) and recorded with links in ADR-0025.
+- One outcome is chosen with the owner and applied: pin a permitted Polly version (possibly an earlier one, if that is the simplest path), use only what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the resilience package with an OSI-licensed alternative on the [ADR-0011](../../architecture/decisions/0011-license-agpl.md) allowlist.
+- No code outside the chosen exception uses `Polly` namespaces: today `ApiRetryPolicy`, `ApiClient` (`BrokenCircuitException`, `TimeoutRejectedException`), and `ApiClientResilienceTests`. The resilience behavior of ADR-0025 (timeouts, retry rule, circuit breaker, `ExternalApiException` mapping) keeps its tests green.
+- An architecture test or the license check fails when a project references Polly directly or code uses `Polly` namespaces, unless the chosen outcome allows it; a planted violation proves it.
+
+Notes: found while designing E01-F03-S04. The Windows service HTTP client of E01-F03-S04 uses neither Polly nor `Microsoft.Extensions.Http.Resilience`.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
