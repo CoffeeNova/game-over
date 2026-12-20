@@ -39,7 +39,7 @@ Notes:
 Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- `build/windows/dev-install.cs` (C# file-based app) with `install`, which publishes service and agent to `%ProgramFiles%\GameOver\service\` and `agent\` and registers the service with automatic start and restart-on-failure recovery, and `uninstall`, which removes service, binaries, and Event Log source, keeping `%ProgramData%\GameOver\` unless `--purge` is given. Both require elevation and say so.
+- `deploy/windows/dev-install.cs` (C# file-based app) with `install`, which publishes service and agent to `%ProgramFiles%\GameOver\service\` and `agent\` and registers the service with automatic start and restart-on-failure recovery, and `uninstall`, which removes service, binaries, and Event Log source, keeping `%ProgramData%\GameOver\` unless `--purge` is given. Both require elevation and say so.
 
 Notes:
 - Replaced by the MSI in E12; kept for development.

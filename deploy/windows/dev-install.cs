@@ -32,8 +32,8 @@ internal static class Script
     private const string ElevationMessage = "Run from an elevated terminal (Run as administrator).";
     private const string UsageMessage = """
         Usage:
-          dotnet run ../build/windows/dev-install.cs -- install
-          dotnet run ../build/windows/dev-install.cs -- uninstall [--purge]
+          dotnet run ../deploy/windows/dev-install.cs -- install
+          dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
         """;
 
     public static async Task<int> Run(string[] args, CancellationToken cancellationToken)

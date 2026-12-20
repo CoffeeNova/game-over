@@ -278,8 +278,8 @@ Logs go to the console and to `%ProgramData%\GameOver\logs\`. `--environment <na
 Runs the service under the Service Control Manager the way it runs on a child's PC. Needs an elevated terminal (Run as administrator) and the .NET 11 runtime. Run from `src/`:
 
 ```
-dotnet run ../build/windows/dev-install.cs -- install
-dotnet run ../build/windows/dev-install.cs -- uninstall [--purge]
+dotnet run ../deploy/windows/dev-install.cs -- install
+dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 ```
 
 `install` builds both projects first (a compile error leaves the installed service running), stops the service if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
