@@ -165,58 +165,57 @@ internal static class ServiceControl
         if (await Query(cancellationToken) is ServiceState.NotInstalled or ServiceState.Stopped)
             return;
 
-        var processId = await QueryProcessId(cancellationToken);
+        // Open the process before the stop: the open handle keeps its ID from being reused by another process.
+        using var process = await OpenServiceProcess(cancellationToken);
 
         // A service that is already stopping answers with an error code, and the wait below covers it.
         await Commands.Run(Sc, ["stop", Installation.ServiceName], cancellationToken);
         await WaitFor(ServiceState.Stopped, cancellationToken);
-        await WaitForProcessExit(processId, cancellationToken);
+        await WaitForProcessExit(process, cancellationToken);
     }
 
-    // Matches the English sc.exe keys: development tool, English Windows only.
-    private static async Task<int> QueryProcessId(CancellationToken cancellationToken)
+    // Returns null when the service has no process (PID 0) or the process is already gone.
+    private static async Task<Process?> OpenServiceProcess(CancellationToken cancellationToken)
     {
         var result = await Commands.Run(Sc, ["queryex", Installation.ServiceName], cancellationToken);
-        var text = result
-            .Output.Split('\n')
-            .FirstOrDefault(line => line.TrimStart().StartsWith("PID", StringComparison.Ordinal))
-            ?.Split(':')
-            .ElementAtOrDefault(1)
-            ?.Trim();
-        return int.TryParse(text, out var processId)
-            ? processId
-            : throw new ScriptFailure(
+        if (!int.TryParse(ReadValue(result.Output, "PID"), out var processId))
+            throw new ScriptFailure(
                 $"Cannot read the service process ID from sc.exe output:{Environment.NewLine}{result.Output}"
             );
+
+        if (processId == 0)
+            return null;
+
+        try
+        {
+            var process = Process.GetProcessById(processId);
+            // Reading the handle opens it now instead of at the first wait.
+            _ = process.Handle;
+            return process;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static async Task WaitForProcessExit(int processId, CancellationToken cancellationToken)
+    private static async Task WaitForProcessExit(Process? process, CancellationToken cancellationToken)
     {
-        Process process;
+        if (process is null)
+            return;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(Timeout);
         try
         {
-            process = Process.GetProcessById(processId);
+            await process.WaitForExitAsync(timeout.Token);
         }
-        catch (ArgumentException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return;
-        }
-
-        using (process)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(Timeout);
-            try
-            {
-                await process.WaitForExitAsync(timeout.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new ScriptFailure(
-                    $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
-                );
-            }
+            throw new ScriptFailure(
+                $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
+            );
         }
     }
 
@@ -292,14 +291,17 @@ internal static class ServiceControl
         ];
 
     // Matches the English sc.exe keys: development tool, English Windows only.
-    private static ServiceState ParseState(string output)
-    {
-        var line = output
+    private static string? ReadValue(string output, string key) =>
+        output
             .Split('\n')
-            .FirstOrDefault(text => text.TrimStart().StartsWith("STATE", StringComparison.Ordinal));
-        var tokens = line
+            .FirstOrDefault(line => line.TrimStart().StartsWith(key, StringComparison.Ordinal))
             ?.Split(':')
             .ElementAtOrDefault(1)
+            ?.Trim();
+
+    private static ServiceState ParseState(string output)
+    {
+        var tokens = ReadValue(output, "STATE")
             ?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return tokens is [var code, ..] && int.TryParse(code, out var number)
             ? number switch
