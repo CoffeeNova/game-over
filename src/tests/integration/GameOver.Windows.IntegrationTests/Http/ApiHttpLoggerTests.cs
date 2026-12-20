@@ -1,17 +1,17 @@
-using GameOver.Windows.Infrastructure.Server;
+using GameOver.Windows.Infrastructure.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
-namespace GameOver.Windows.IntegrationTests.Server;
+namespace GameOver.Windows.IntegrationTests.Http;
 
-public class ServerHttpLoggerTests
+public class ApiHttpLoggerTests
 {
     [Test]
     public void LogRequestStop_LogsHostAndOperationOnly_WhenUriHasPathAndQuery()
     {
         // Arrange
-        var logger = new FakeLogger<ServerHttpLogger>();
-        var sut = new ServerHttpLogger(logger);
+        var logger = new FakeLogger<ApiHttpLogger>();
+        var sut = new ApiHttpLogger(logger);
         using var request = CreateRequest();
         using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK);
 
@@ -29,8 +29,8 @@ public class ServerHttpLoggerTests
     public void LogRequestFailed_LogsAtDebug_WhenRequestThrows()
     {
         // Arrange
-        var logger = new FakeLogger<ServerHttpLogger>();
-        var sut = new ServerHttpLogger(logger);
+        var logger = new FakeLogger<ApiHttpLogger>();
+        var sut = new ApiHttpLogger(logger);
         using var request = CreateRequest();
 
         // Act
@@ -46,7 +46,7 @@ public class ServerHttpLoggerTests
     private static HttpRequestMessage CreateRequest()
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "https://api.example.org/health/live?secret=1");
-        request.Options.Set(ServerHttpClient.Operation, "server.health.live");
+        request.Options.Set(ApiRequestOptions.Operation, "server.health.live");
         return request;
     }
 

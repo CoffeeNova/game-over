@@ -1,123 +1,85 @@
-using System.Net;
-using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
-using GameOver.Windows.Infrastructure.Bootstrap;
+using GameOver.Windows.Infrastructure.Http;
 using GameOver.Windows.Infrastructure.Server;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using GameOver.Windows.IntegrationTests.Http;
 
 namespace GameOver.Windows.IntegrationTests.Server;
 
 public class ServerReachabilityTests
 {
-    private const string BaseUrl = "http://localhost:5080";
-
     [Test]
-    public async Task Check_ReturnsReachable_WhenServerAnswersOk()
+    public async Task Check_SendsHealthLiveRequest_WhenCalled()
     {
         // Arrange
-        var stub = new StubServerHandler().RespondWith(HttpStatusCode.OK);
-        await using var provider = BuildProvider(stub, BaseUrl);
+        var client = new FakeApiClient(new ApiReplied(200));
+        var sut = new ServerReachability(client, TimeProvider.System);
 
         // Act
-        var result = await provider.GetRequiredService<IServerReachability>().Check(Token);
+        await sut.Check(Token);
 
         // Assert
-        result.Value.ShouldBeOfType<ServerReachable>().StatusCode.ShouldBe(200);
+        var request = client.Requests.ShouldHaveSingleItem();
+        request.Method.ShouldBe(HttpMethod.Get);
+        request.Uri.ShouldBe(new Uri("health/live", UriKind.Relative));
+        request.Operation.ShouldBe("server.health.live");
     }
 
-    [TestCase("http://localhost:5080")]
-    [TestCase("http://localhost:5080/")]
-    public async Task Check_RequestsHealthLive_WhenBaseUrlHasTrailingSlashOrNot(string baseUrl)
+    [TestCase(200)]
+    [TestCase(299)]
+    public async Task Check_ReturnsReachable_WhenServerRepliesWithSuccessStatus(int statusCode)
     {
         // Arrange
-        var stub = new StubServerHandler();
-        await using var provider = BuildProvider(stub, baseUrl);
+        var sut = new ServerReachability(new FakeApiClient(new ApiReplied(statusCode)), TimeProvider.System);
 
         // Act
-        await provider.GetRequiredService<IServerReachability>().Check(Token);
+        var result = await sut.Check(Token);
 
         // Assert
-        stub.Requests.ShouldHaveSingleItem().ShouldBe(new Uri("http://localhost:5080/health/live"));
+        result.Value.ShouldBeOfType<ServerReachable>().StatusCode.ShouldBe(statusCode);
+    }
+
+    [TestCase(199)]
+    [TestCase(302)]
+    [TestCase(503)]
+    public async Task Check_ReturnsUnexpectedStatus_WhenServerRepliesWithOtherStatus(int statusCode)
+    {
+        // Arrange
+        var sut = new ServerReachability(new FakeApiClient(new ApiReplied(statusCode)), TimeProvider.System);
+
+        // Act
+        var result = await sut.Check(Token);
+
+        // Assert
+        result.Value.ShouldBe(new ServerUnreachable(ServerUnreachableReason.UnexpectedStatus, statusCode));
     }
 
     [Test]
-    public async Task Check_ReturnsUnexpectedStatus_WhenServerAnswersServiceUnavailable()
+    public async Task Check_ReturnsConnectionFailed_WhenServerConnectionFailed()
     {
         // Arrange
-        var stub = new StubServerHandler().RespondWith(HttpStatusCode.ServiceUnavailable);
-        await using var provider = BuildProvider(stub, BaseUrl);
+        var client = new FakeApiClient(new ApiUnavailable(ApiUnavailableReason.ConnectionFailed));
+        var sut = new ServerReachability(client, TimeProvider.System);
 
         // Act
-        var result = await provider.GetRequiredService<IServerReachability>().Check(Token);
-
-        // Assert
-        result.Value.ShouldBe(new ServerUnreachable(ServerUnreachableReason.UnexpectedStatus, 503));
-    }
-
-    [Test]
-    public async Task Check_ReturnsConnectionFailed_WhenRequestThrows()
-    {
-        // Arrange
-        var stub = new StubServerHandler().Throw(new HttpRequestException("refused"));
-        await using var provider = BuildProvider(stub, BaseUrl);
-
-        // Act
-        var result = await provider.GetRequiredService<IServerReachability>().Check(Token);
+        var result = await sut.Check(Token);
 
         // Assert
         result.Value.ShouldBe(new ServerUnreachable(ServerUnreachableReason.ConnectionFailed, null));
     }
 
     [Test]
-    public async Task Check_ReturnsTimeout_WhenServerDoesNotAnswer()
+    public async Task Check_ReturnsTimeout_WhenServerTimedOut()
     {
         // Arrange
-        var stub = new StubServerHandler().Hang();
-        await using var provider = BuildProvider(stub, BaseUrl, services =>
-            services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
-        );
+        var client = new FakeApiClient(new ApiUnavailable(ApiUnavailableReason.Timeout));
+        var sut = new ServerReachability(client, TimeProvider.System);
 
         // Act
-        var result = await provider.GetRequiredService<IServerReachability>().Check(Token);
+        var result = await sut.Check(Token);
 
         // Assert
         result.Value.ShouldBe(new ServerUnreachable(ServerUnreachableReason.Timeout, null));
     }
 
-    [Test]
-    public async Task Check_ThrowsOperationCanceled_WhenCallerCancels()
-    {
-        // Arrange
-        var stub = new StubServerHandler().Hang();
-        await using var provider = BuildProvider(stub, BaseUrl);
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        source.CancelAfter(TimeSpan.FromMilliseconds(100));
-
-        // Act
-        var check = provider.GetRequiredService<IServerReachability>().Check(source.Token);
-
-        // Assert
-        await Should.ThrowAsync<OperationCanceledException>(() => check);
-    }
-
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
-
-    private static ServiceProvider BuildProvider(
-        StubServerHandler stub,
-        string baseUrl,
-        Action<IServiceCollection>? configure = null
-    )
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:BaseUrl"] = baseUrl })
-            .Build();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddWindowsApplication(configuration, ServerAddressPolicy.AllowHttp);
-        services.AddWindowsInfrastructure();
-        services.AddHttpClient(ServerHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => stub);
-        configure?.Invoke(services);
-        return services.BuildServiceProvider();
-    }
 }

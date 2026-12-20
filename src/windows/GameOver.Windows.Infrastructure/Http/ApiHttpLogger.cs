@@ -1,14 +1,14 @@
 using Microsoft.Extensions.Http.Logging;
 using Microsoft.Extensions.Logging;
 
-namespace GameOver.Windows.Infrastructure.Server;
+namespace GameOver.Windows.Infrastructure.Http;
 
 // What may be logged: ADR-0029, decision 4.
-internal sealed class ServerHttpLogger : IHttpClientLogger
+internal sealed class ApiHttpLogger : IHttpClientLogger
 {
-    private readonly ILogger<ServerHttpLogger> _logger;
+    private readonly ILogger<ApiHttpLogger> _logger;
 
-    public ServerHttpLogger(ILogger<ServerHttpLogger> logger)
+    public ApiHttpLogger(ILogger<ApiHttpLogger> logger)
     {
         _logger = logger;
     }
@@ -47,5 +47,5 @@ internal sealed class ServerHttpLogger : IHttpClientLogger
         );
 
     private static string? OperationOf(HttpRequestMessage request) =>
-        request.Options.TryGetValue(ServerHttpClient.Operation, out var operation) ? operation : null;
+        request.Options.TryGetValue(ApiRequestOptions.Operation, out var operation) ? operation : null;
 }

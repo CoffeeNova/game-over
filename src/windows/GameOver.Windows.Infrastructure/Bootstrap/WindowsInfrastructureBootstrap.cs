@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Infrastructure.Http;
 using GameOver.Windows.Infrastructure.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -8,30 +9,36 @@ namespace GameOver.Windows.Infrastructure.Bootstrap;
 
 public static class WindowsInfrastructureBootstrap
 {
+    private static readonly TimeSpan _apiTimeout = TimeSpan.FromSeconds(30);
+
     extension(IServiceCollection services)
     {
         public IServiceCollection AddWindowsInfrastructure()
         {
             services.TryAddSingleton(TimeProvider.System);
-            AddServerConnection(services);
+            services
+                .AddApiClient(ServerHttpClient.Name)
+                .ConfigureHttpClient(
+                    (provider, client) =>
+                        client.BaseAddress = new Uri(
+                            provider.GetRequiredService<IOptions<ServerOptions>>().Value.BaseUrl!,
+                            UriKind.Absolute
+                        )
+                );
             services.AddSingleton<IServerReachability, ServerReachability>();
             return services;
         }
-    }
 
-    private static void AddServerConnection(IServiceCollection services)
-    {
-        services.AddSingleton<ServerHttpLogger>();
-        services
-            .AddHttpClient(ServerHttpClient.Name, (provider, client) =>
-            {
-                client.BaseAddress = new Uri(
-                    provider.GetRequiredService<IOptions<ServerOptions>>().Value.BaseUrl!,
-                    UriKind.Absolute
-                );
-                client.Timeout = ServerHttpClient.Timeout;
-            })
-            .RemoveAllLoggers()
-            .AddLogger<ServerHttpLogger>(wrapHandlersPipeline: false);
+        internal IHttpClientBuilder AddApiClient(string name)
+        {
+            services.TryAddSingleton<ApiHttpLogger>();
+            services.AddKeyedSingleton<IApiClient>(name, (provider, _) =>
+                new ApiClient(provider.GetRequiredService<IHttpClientFactory>(), name)
+            );
+            return services
+                .AddHttpClient(name, client => client.Timeout = _apiTimeout)
+                .RemoveAllLoggers()
+                .AddLogger<ApiHttpLogger>(wrapHandlersPipeline: false);
+        }
     }
 }

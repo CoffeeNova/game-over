@@ -1,4 +1,5 @@
 using System.Net;
+using GameOver.Windows.Infrastructure.Http;
 
 namespace GameOver.Windows.IntegrationTests.Server;
 
@@ -8,6 +9,8 @@ internal sealed class StubServerHandler : HttpMessageHandler
         Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
 
     public List<Uri> Requests { get; } = [];
+
+    public List<string?> Operations { get; } = [];
 
     public StubServerHandler RespondWith(HttpStatusCode statusCode)
     {
@@ -37,6 +40,7 @@ internal sealed class StubServerHandler : HttpMessageHandler
     )
     {
         Requests.Add(request.RequestUri!);
+        Operations.Add(request.Options.TryGetValue(ApiRequestOptions.Operation, out var operation) ? operation : null);
         return _behavior(cancellationToken);
     }
 }
