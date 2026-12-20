@@ -29,24 +29,26 @@ internal sealed class ServerReachabilityCheck : BackgroundService
 
     private void Report(ServerReachabilityResult result)
     {
-        switch (result)
+        Action report = result switch
         {
-            case ServerReachable reachable:
-                _logger.LogInformation(
-                    "GameOver server reachable: status {StatusCode} in {ElapsedMilliseconds} ms.",
-                    reachable.StatusCode,
-                    reachable.Elapsed.TotalMilliseconds
-                );
-                break;
-            case ServerUnreachable unreachable:
-                _logger.LogWarning(
-                    "GameOver server unreachable: {Reason}, status {StatusCode}.",
-                    unreachable.Reason,
-                    unreachable.StatusCode
-                );
-                break;
-            case null:
-                throw new UnreachableException();
-        }
+            ServerReachable reachable => () => LogReachable(reachable),
+            ServerUnreachable unreachable => () => LogUnreachable(unreachable),
+            null => throw new UnreachableException(),
+        };
+        report();
     }
+
+    private void LogReachable(ServerReachable reachable) =>
+        _logger.LogInformation(
+            "GameOver server reachable: status {StatusCode} in {ElapsedMilliseconds} ms.",
+            reachable.StatusCode,
+            reachable.Elapsed.TotalMilliseconds
+        );
+
+    private void LogUnreachable(ServerUnreachable unreachable) =>
+        _logger.LogWarning(
+            "GameOver server unreachable: {Reason}, status {StatusCode}.",
+            unreachable.Reason,
+            unreachable.StatusCode
+        );
 }
