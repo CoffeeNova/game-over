@@ -1,8 +1,11 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
 // Usage and steps: docs/operations/local-development.md#run-the-windows-service
 #:property TargetFramework=net11.0-windows
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 
 return await Script.Run(args, CancellationToken.None);
 
@@ -151,6 +154,8 @@ internal static class ServiceControl
     private const int NotInstalledExitCode = 1060;
     private const int StoppedCode = 1;
     private const int RunningCode = 4;
+    private const uint Synchronize = 0x00100000;
+    private const int ErrorInvalidParameter = 87;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
@@ -175,7 +180,7 @@ internal static class ServiceControl
     }
 
     // Returns null when the service has no process (PID 0) or the process is already gone.
-    private static async Task<Process?> OpenServiceProcess(CancellationToken cancellationToken)
+    private static async Task<WaitHandle?> OpenServiceProcess(CancellationToken cancellationToken)
     {
         var result = await Commands.Run(Sc, ["queryex", Installation.ServiceName], cancellationToken);
         if (!int.TryParse(ReadValue(result.Output, "PID"), out var processId))
@@ -186,38 +191,31 @@ internal static class ServiceControl
         if (processId == 0)
             return null;
 
-        try
+        // Process.Handle would request PROCESS_ALL_ACCESS, which an administrator is denied on a LocalSystem process.
+        var handle = OpenProcess(Synchronize, false, processId);
+        if (handle == IntPtr.Zero)
         {
-            var process = Process.GetProcessById(processId);
-            // Reading the handle opens it now instead of at the first wait.
-            _ = process.Handle;
-            return process;
+            var error = Marshal.GetLastWin32Error();
+            return error == ErrorInvalidParameter ? null : throw new Win32Exception(error);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
-        {
-            return null;
-        }
+
+        return new ManualResetEvent(false) { SafeWaitHandle = new SafeWaitHandle(handle, true) };
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static async Task WaitForProcessExit(Process? process, CancellationToken cancellationToken)
+    private static async Task WaitForProcessExit(WaitHandle? process, CancellationToken cancellationToken)
     {
         if (process is null)
             return;
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
+        if (!await Task.Run(() => process.WaitOne(Timeout)).WaitAsync(cancellationToken))
             throw new ScriptFailure(
                 $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
             );
-        }
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint desiredAccess, bool inheritHandle, int processId);
 
     public static Task WaitFor(ServiceState expected, CancellationToken cancellationToken) =>
         PollUntil(
