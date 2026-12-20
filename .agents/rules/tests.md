@@ -21,6 +21,8 @@ Never skip the integration minimum. Every endpoint or feature has integration te
 
 Add more integration tests when your judgment says the risk is in the wiring, for example several success shapes that serialize differently.
 
+Exception: tests of `GameOver.Windows.Infrastructure` and `GameOver.Windows.Service` classes stay in `GameOver.Windows.IntegrationTests` even when a unit test could observe the behavior, because those projects target `net11.0-windows` and `GameOver.Windows.UnitTests` stays cross-platform ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md), Windows client).
+
 ## Shared test infrastructure
 
 Shared test code that already exists. Extend it instead of writing a parallel copy (workflow, Before coding, step 5). Paths are relative to `src/tests/`.
@@ -59,7 +61,8 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 ## Other test projects
 
 - `integration/GameOver.BuildingBlocks.IntegrationTests/`: `DataTestBase` (`CreateScope(params Guid[] familyIds)` for a parent, `CreateScopeWithoutFamilies()`, `CreateDeviceScope(params Guid[] familyIds)`, `CreateAnonymousScope()`; `Seed` writes through a scope of the items' families) and `TestModel/` (test `DbContext`s, entities, specifications, event handler, and `CommandProbe`, an EF command interceptor that records or holds commands) for building block persistence tests.
-- `integration/GameOver.Windows.IntegrationTests/Hosting/ServiceHostFolders`: temporary content and data roots for the service host, settings file writers (`WriteAppSettings`, `WriteEnvironmentSettings`, `WriteMachineSettings`), and `LogsFolder`.
+- `integration/GameOver.Windows.IntegrationTests/Hosting/ServiceHostFolders`: temporary content and data roots for the service host, settings file writers (`WriteAppSettings`, `WriteEnvironmentSettings`, `WriteMachineSettings`), and `LogsFolder`. Its default `appsettings.json` sets `Server:BaseUrl` to `UnreachableServer`, a closed loopback port, so a started host never reaches a real server; `WriteAppSettings("{}", token)` removes the value.
+- `integration/GameOver.Windows.IntegrationTests/Server/StubServerHandler`: scripted `HttpMessageHandler` (`RespondWith`, `Throw`, `Hang`) that records request URIs and operation names; replace the primary handler of the `server` client with it. `Http/FakeApiClient` is an `IApiClient` that returns one fixed `ApiResponse` and records requests; adapter tests use it instead of the handler. Deliberately not shared with `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: the Windows client project is self-contained and does not reference server test code (ADR-0014, Windows client).
 - `integration/GameOver.Windows.IntegrationTests/Hosting/ProcessVariable`: sets a process environment variable and restores it on dispose.
 - `unit/GameOver.Families.UnitTests/Callers/`: `CallerResolverTests` and `FamilyScopeMiddlewareTests` (resolver and middleware behavior with substitutes).
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.

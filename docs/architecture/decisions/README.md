@@ -32,5 +32,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0026](0026-client-update-rollback.md) | Client update with health check and automatic rollback | Proposed |
 | [0027](0027-device-and-shared-daily-limits.md) | Device and shared daily limits | Accepted |
 | [0028](0028-nodatime-time-zone-rules.md) | NodaTime for time zone rules in the policy engine | Accepted |
+| [0029](0029-windows-client-server-connection.md) | Windows client connection to the server | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.

@@ -18,6 +18,7 @@ globs:
 - The data root is `%ProgramData%\GameOver` from `CommonApplicationData` and is never configurable. Configuration comes only from `appsettings.json`, `appsettings.{Environment}.json`, `appsettings.machine.json`, and the command line, never from environment variables.
 - Named pipe: explicit ACL; validate the connecting process before trusting messages.
 - Offline-first: every network call may fail; queue and retry with idempotent IDs.
+- Outbound HTTP ([ADR-0029](../../docs/architecture/decisions/0029-windows-client-server-connection.md)): adapters send HTTP only through `[FromKeyedServices(name)] IApiClient`, one named client per host registered with `AddApiClient(name)`, with an `ApiRequest` that names its `Operation`, and branch on the `ApiResponse` union; never inject `IHttpClientFactory` or `HttpClient` into an adapter. Body, JSON, and token support goes into `ApiClient`, not into the adapter that first needs it.
 - P/Invoke: use source-generated `LibraryImport`, check every return value, cover with tests where possible.
 - Test session edge cases for every enforcement change: fast user switching, lock/unlock, sleep/hibernate, reboot, RDP, agent killed, network loss, clock change.
 - UI uses theme tokens only, no literal colors or sizes.

@@ -265,13 +265,26 @@ Exit code 0 means no breaking change. An intended breaking change needs `/api/v2
 
 ## Run the Windows service
 
-Console mode, Windows only:
+Console mode against the local API, Windows only. Start the dev compose stack and the API first (profile `GameOver.Host`, `http://localhost:5080`), then run from `src/`:
 
 ```
-dotnet run --project windows/GameOver.Windows.Service -- --console
+dotnet run --project windows/GameOver.Windows.Service --launch-profile GameOver.Windows.Service
 ```
 
-Logs go to the console and to `%ProgramData%\GameOver\logs\`. `--environment <name>` also reads `appsettings.<name>.json` next to the executable. Environment variables are not read; use `appsettings.machine.json` in `%ProgramData%\GameOver\` or command-line arguments. E01-F03-S04 adds the dev config for the local API.
+The launch profile (also used by Rider and Visual Studio) passes `--console --environment Development`, so the service reads `appsettings.Development.json`, which points `Server:BaseUrl` to `http://localhost:5080`. At startup the service calls `GET /health/live` once and logs one of:
+
+```
+GameOver server reachable: status 200 in 106.2821 ms.
+GameOver server unreachable: ConnectionFailed, status (null).
+```
+
+An unreachable server never stops the service. The check runs once, so restart the service after starting the API.
+
+`Server:BaseUrl` is required and has no default: without a value the service does not start in `Production`, and the error names the key. Outside `Development` it must be `https`. Override it in `%ProgramData%\GameOver\appsettings.machine.json` (`{ "Server": { "BaseUrl": "https://..." } }`) or with `--Server:BaseUrl=...`.
+
+Arguments after `--` replace the `commandLineArgs` of the profile, so `dotnet run ... --launch-profile GameOver.Windows.Service -- --console` runs in `Production` and fails with the `Server:BaseUrl` message. Repeat all arguments you need (`--console --environment Development`).
+
+Logs go to the console and to `%ProgramData%\GameOver\logs\`. Environment variables are not read.
 
 ### Install as a service
 

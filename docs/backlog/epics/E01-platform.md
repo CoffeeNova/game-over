@@ -134,6 +134,19 @@ Acceptance criteria:
 
 Notes: written after E06-F05-S01 so the rules reflect the packages the client really uses (EF Core, SQLite, Serilog, Mediator).
 
+### E01-F01-S08 Polly license and usage check
+Milestone: M1 | Status: Todo | Depends on: none
+
+The owner reports that Polly's author moved it toward commercial licensing, so Polly may be used only as a transitive dependency ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses). Find out what is allowed and remove the direct use.
+
+Acceptance criteria:
+- The license of every Polly version that `Microsoft.Extensions.Http.Resilience` can pull in is checked against primary sources (license file in the package, repository, announcements) and recorded with links in ADR-0025.
+- One outcome is chosen with the owner and applied: pin a permitted Polly version (possibly an earlier one, if that is the simplest path), use only what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the resilience package with an OSI-licensed alternative on the [ADR-0011](../../architecture/decisions/0011-license-agpl.md) allowlist.
+- No code outside the chosen exception uses `Polly` namespaces: today `ApiRetryPolicy`, `ApiClient` (`BrokenCircuitException`, `TimeoutRejectedException`), and `ApiClientResilienceTests`. The resilience behavior of ADR-0025 (timeouts, retry rule, circuit breaker, `ExternalApiException` mapping) keeps its tests green.
+- An architecture test or the license check fails when a project references Polly directly or code uses `Polly` namespaces, unless the chosen outcome allows it; a planted violation proves it.
+
+Notes: found while designing E01-F03-S04. The Windows service HTTP client of E01-F03-S04 uses neither Polly nor `Microsoft.Extensions.Http.Resilience`.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
@@ -187,12 +200,12 @@ Acceptance criteria:
 - A `seed-dev` command creates a verified parent, a family, and two children; idempotent; refuses to run when the environment is not Development.
 
 ### E01-F03-S04 Windows client against local API
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API; documented in `AGENTS.md` commands.
+- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API and logs whether the API is reachable; documented in [local development](../../operations/local-development.md).
 
-Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read.
+Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read. Owner decisions: a reachability check on `/health/live` instead of a setting only, 30-second timeout, no value in the production `appsettings.json`, [ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md), documentation in `local-development.md` instead of `AGENTS.md`, Polly rule moved to E01-F01-S08. Manual results: `appsettings.Development.json` is in the build output and not in the publish output; the launch profile logged "reachable" against a local stub answering 200 on `/health/live` and "unreachable" with nothing listening on port 5080, and the service kept running; arguments after `--` replace the profile's `commandLineArgs` (documented). The run against the real API with the dev compose stack was not done. Owner decision in review: the story is the skeleton for client HTTP calls, so adapters go through one generic `IApiClient` per host (the server now, the identity provider later) that returns transport failures as a union instead of each adapter handling `HttpClient` itself (ADR-0029, decision 1).
 
 ### E01-F03-S05 M1 end-to-end scenario
 Milestone: M1 | Status: Todo | Depends on: all other M1 stories

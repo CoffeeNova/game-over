@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using GameOver.Windows.Service.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
@@ -13,8 +15,14 @@ internal sealed class ServiceHostFolders : IDisposable
     public ServiceHostFolders()
     {
         Directory.CreateDirectory(ContentRoot);
-        File.WriteAllText(Path.Combine(ContentRoot, "appsettings.json"), "{}");
+        File.WriteAllText(
+            Path.Combine(ContentRoot, "appsettings.json"),
+            $$"""{ "Server": { "BaseUrl": "{{UnreachableServer}}" } }"""
+        );
     }
+
+    // A loopback port that was free a moment ago, so the startup check cannot reach anything.
+    public static Uri UnreachableServer { get; } = new($"https://127.0.0.1:{FreePort()}");
 
     public ServiceHostPaths Paths => new(DataRoot, ContentRoot);
 
@@ -37,4 +45,18 @@ internal sealed class ServiceHostFolders : IDisposable
     private string ContentRoot => Path.Combine(_root, "content");
 
     private string DataRoot => Path.Combine(_root, "data");
+
+    private static int FreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            return ((IPEndPoint)listener.LocalEndpoint).Port;
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
 }

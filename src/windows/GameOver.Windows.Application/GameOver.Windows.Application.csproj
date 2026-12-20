@@ -7,5 +7,9 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Windows.UnitTests" />
   </ItemGroup>
 </Project>

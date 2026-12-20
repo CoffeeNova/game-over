@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Bootstrap;
+using GameOver.Windows.Application.Server;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 using Microsoft.Extensions.Logging.EventLog;
@@ -45,7 +46,11 @@ internal static class WindowsServiceBootstrap
                 builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
 
             builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
-            builder.Services.AddWindowsApplication().AddWindowsInfrastructure();
+            var policy = builder.Environment.IsDevelopment()
+                ? ServerAddressPolicy.AllowHttp
+                : ServerAddressPolicy.HttpsOnly;
+            builder.Services.AddWindowsApplication(builder.Configuration, policy).AddWindowsInfrastructure();
+            builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
                 provider.GetRequiredService<ILogger<ServiceLifecycleLogger>>(),

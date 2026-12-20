@@ -22,6 +22,16 @@ Target `net11.0` with the default C# 15 language version ([ADR-0012](../../docs/
   public union PairingOutcome(Paired, CodeExpiredError, FamilyFullError);
   ```
 - Branch over a `closed` hierarchy or a `union` with a `switch` expression, not a `switch` statement: only expressions get exhaustiveness checking. Never add a `_ => throw` default arm: it hides missing cases that the compiler would report. A default `union` value has null contents, so add a `null` arm to a union `switch` instead ([union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)).
+- When the arms only have side effects (logging, sending) and produce no value, the `switch` expression still picks what to do: it returns an `Action` and the caller invokes it. A new case then fails the build instead of being skipped silently. Use this outside hot paths, where the delegate allocation does not matter.
+  ```csharp
+  Action report = result switch
+  {
+      ServerReachable reachable => () => LogReachable(reachable),
+      ServerUnreachable unreachable => () => LogUnreachable(unreachable),
+      null => throw new UnreachableException(),
+  };
+  report();
+  ```
 - Collection needs constructor arguments (capacity, comparer): `with(...)` as the first element of a collection expression, not `new` plus `Add` or `AddRange`.
   ```csharp
   HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase), .. source];
