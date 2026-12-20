@@ -13,9 +13,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServerReachabilityHostTests
 {
-    private const string CheckCategory = "GameOver.Windows.Service.Hosting.ServerReachabilityCheck";
-
     private ServiceHostFolders _folders = null!;
+
+    private const string CheckCategory = "GameOver.Windows.Service.Hosting.ServerReachabilityCheck";
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();
@@ -61,7 +61,7 @@ public class ServerReachabilityHostTests
 
         // Act
         await host.StartAsync(Token);
-        var record = await WaitForCheckRecord(collector);
+        var record = await WaitForCheckRecord(collector, Token);
         await host.StopAsync(Token);
 
         // Assert
@@ -77,7 +77,7 @@ public class ServerReachabilityHostTests
 
         // Act
         await host.StartAsync(Token);
-        var record = await WaitForCheckRecord(collector);
+        var record = await WaitForCheckRecord(collector, Token);
 
         // Assert
         record.Level.ShouldBe(LogLevel.Warning);
@@ -95,7 +95,7 @@ public class ServerReachabilityHostTests
 
         // Act
         await host.StartAsync(Token);
-        await WaitForCheckRecord(collector);
+        await WaitForCheckRecord(collector, Token);
         await host.StopAsync(Token);
 
         // Assert
@@ -140,7 +140,10 @@ public class ServerReachabilityHostTests
         return host;
     }
 
-    private static async Task<FakeLogRecord> WaitForCheckRecord(FakeLogCollector collector)
+    private static async Task<FakeLogRecord> WaitForCheckRecord(
+        FakeLogCollector collector,
+        CancellationToken cancellationToken
+    )
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (DateTime.UtcNow < deadline)
@@ -149,7 +152,7 @@ public class ServerReachabilityHostTests
             if (record is not null)
                 return record;
 
-            await Task.Delay(25, Token);
+            await Task.Delay(25, cancellationToken);
         }
 
         throw new TimeoutException("The server check did not log within 5 seconds.");

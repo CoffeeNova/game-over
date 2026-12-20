@@ -7,8 +7,6 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 
 public class ServerReachabilityCheckTests
 {
-    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task ExecuteAsync_LogsInformation_WhenServerIsReachable()
     {
@@ -21,7 +19,7 @@ public class ServerReachabilityCheckTests
         using var sut = new ServerReachabilityCheck(reachability, logger);
 
         // Act
-        await RunToCompletion(sut);
+        await RunToCompletion(sut, Token);
 
         // Assert
         var record = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
@@ -41,7 +39,7 @@ public class ServerReachabilityCheckTests
         using var sut = new ServerReachabilityCheck(reachability, logger);
 
         // Act
-        await RunToCompletion(sut);
+        await RunToCompletion(sut, Token);
 
         // Assert
         var record = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
@@ -76,9 +74,11 @@ public class ServerReachabilityCheckTests
         return new ServerReachable(200, TimeSpan.Zero);
     }
 
-    private static async Task RunToCompletion(ServerReachabilityCheck sut)
+    private static async Task RunToCompletion(ServerReachabilityCheck sut, CancellationToken cancellationToken)
     {
-        await sut.StartAsync(Token);
+        await sut.StartAsync(cancellationToken);
         await sut.ExecuteTask!;
     }
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 }

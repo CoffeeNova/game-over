@@ -11,8 +11,6 @@ public class ServerReachabilityTests
 {
     private const string BaseUrl = "http://localhost:5080";
 
-    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task Check_ReturnsReachable_WhenServerAnswersOk()
     {
@@ -75,8 +73,11 @@ public class ServerReachabilityTests
     {
         // Arrange
         var stub = new StubServerHandler().Hang();
-        await using var provider = BuildProvider(stub, BaseUrl, services =>
-            services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
+        await using var provider = BuildProvider(
+            stub,
+            BaseUrl,
+            services =>
+                services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
         );
 
         // Act
@@ -101,6 +102,8 @@ public class ServerReachabilityTests
         // Assert
         await Should.ThrowAsync<OperationCanceledException>(() => check);
     }
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     private static ServiceProvider BuildProvider(
         StubServerHandler stub,

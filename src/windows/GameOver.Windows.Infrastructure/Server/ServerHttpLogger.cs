@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Infrastructure.Server;
 
-// Logs host and operation only, never the path, query, headers, or body.
+// What may be logged: ADR-0029, decision 4.
 internal sealed class ServerHttpLogger : IHttpClientLogger
 {
     private readonly ILogger<ServerHttpLogger> _logger;

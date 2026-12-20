@@ -21,7 +21,17 @@ public static class WindowsInfrastructureBootstrap
                 .ValidateOnStart();
             services.AddSingleton<ServerHttpLogger>();
             services
-                .AddHttpClient(ServerHttpClient.Name, client => client.Timeout = ServerHttpClient.Timeout)
+                .AddHttpClient(
+                    ServerHttpClient.Name,
+                    (provider, client) =>
+                    {
+                        client.BaseAddress = new Uri(
+                            provider.GetRequiredService<IOptions<ServerOptions>>().Value.BaseUrl!,
+                            UriKind.Absolute
+                        );
+                        client.Timeout = ServerHttpClient.Timeout;
+                    }
+                )
                 .RemoveAllLoggers()
                 .AddLogger<ServerHttpLogger>(wrapHandlersPipeline: false);
             services.AddSingleton<IServerReachability, ServerReachability>();

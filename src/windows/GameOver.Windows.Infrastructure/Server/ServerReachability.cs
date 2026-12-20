@@ -1,25 +1,18 @@
 using GameOver.Windows.Application.Server;
-using Microsoft.Extensions.Options;
 
 namespace GameOver.Windows.Infrastructure.Server;
 
 internal sealed class ServerReachability : IServerReachability
 {
-    private const string HealthPath = "/health/live";
-    private const string HealthOperation = "server.health.live";
-
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IOptions<ServerOptions> _options;
     private readonly TimeProvider _timeProvider;
 
-    public ServerReachability(
-        IHttpClientFactory httpClientFactory,
-        IOptions<ServerOptions> options,
-        TimeProvider timeProvider
-    )
+    private const string HealthPath = "health/live";
+    private const string HealthOperation = "server.health.live";
+
+    public ServerReachability(IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
     {
         _httpClientFactory = httpClientFactory;
-        _options = options;
         _timeProvider = timeProvider;
     }
 
@@ -48,7 +41,7 @@ internal sealed class ServerReachability : IServerReachability
 
     private async Task<HttpResponseMessage> Send(CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_options.Value.BaseUri, HealthPath));
+        using var request = new HttpRequestMessage(HttpMethod.Get, HealthPath);
         request.Options.Set(ServerHttpClient.Operation, HealthOperation);
         var client = _httpClientFactory.CreateClient(ServerHttpClient.Name);
         return await client.SendAsync(request, cancellationToken);

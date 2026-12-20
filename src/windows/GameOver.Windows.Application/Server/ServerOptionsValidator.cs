@@ -2,12 +2,12 @@ using Microsoft.Extensions.Options;
 
 namespace GameOver.Windows.Application.Server;
 
-// These rules mirror the PublicBaseUrl validation of the server; the client cannot reference server code.
+// Rules: ADR-0029, decision 3.
 public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 {
-    private const string Key = $"{ServerOptions.SectionName}:{nameof(ServerOptions.BaseUrl)}";
-
     private readonly ServerAddressPolicy _policy;
+
+    private const string Key = $"{ServerOptions.SectionName}:{nameof(ServerOptions.BaseUrl)}";
 
     public ServerOptionsValidator(ServerAddressPolicy policy)
     {

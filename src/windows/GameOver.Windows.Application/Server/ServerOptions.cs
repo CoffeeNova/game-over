@@ -6,7 +6,4 @@ public sealed class ServerOptions
     public const string SectionName = "Server";
 
     public string? BaseUrl { get; set; }
-
-    // Read only after ServerOptionsValidator accepted the value.
-    public Uri BaseUri => new(BaseUrl!, UriKind.Absolute);
 }
