@@ -36,12 +36,15 @@ Notes:
 - The service-mode checks (LocalSystem under the SCM, stop time) are a manual checklist; automated tests cannot run under the SCM.
 
 ### E06-F01-S02 Developer install scripts
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- `build/windows/dev-install.ps1` publishes service and agent to Program Files, registers the service with automatic start and restart-on-failure recovery, and `dev-uninstall.ps1` removes everything. Both require elevation and say so.
+- `deploy/windows/dev-install.cs` (C# file-based app) with `install`, which publishes service and agent to `%ProgramFiles%\GameOver\service\` and `agent\` and registers the service with automatic start and restart-on-failure recovery, and `uninstall`, which removes service, binaries, and Event Log source, keeping `%ProgramData%\GameOver\` unless `--purge` is given. Both require elevation and say so.
 
-Notes: replaced by the MSI in E12; kept for development.
+Notes:
+- Replaced by the MSI in E12; kept for development.
+- One C# script instead of PowerShell, per [deploy.md](../../../.agents/rules/deploy.md).
+- Data is kept by default because later it holds the local database and the device credential.
 
 ### E06-F05-S01 Protected local storage
 Milestone: M1 | Status: Todo | Depends on: E06-F01-S01

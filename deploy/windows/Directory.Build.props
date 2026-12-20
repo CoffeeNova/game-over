@@ -1,0 +1,10 @@
+<Project>
+  <!-- Script folder settings: .agents/rules/deploy.md, Scripts. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)../../src/nuget.config</RestoreConfigFile>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project>
+  <!-- Script folder settings: .agents/rules/deploy.md, Scripts. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
