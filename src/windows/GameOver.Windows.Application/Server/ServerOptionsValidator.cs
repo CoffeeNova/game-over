@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 namespace GameOver.Windows.Application.Server;
 
 // Rules: ADR-0029, decision 3.
-public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
+internal sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 {
     private readonly ServerAddressPolicy _policy;
 

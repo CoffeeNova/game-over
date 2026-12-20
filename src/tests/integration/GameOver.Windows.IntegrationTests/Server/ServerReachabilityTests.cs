@@ -1,4 +1,5 @@
 using System.Net;
+using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Server;
@@ -73,11 +74,8 @@ public class ServerReachabilityTests
     {
         // Arrange
         var stub = new StubServerHandler().Hang();
-        await using var provider = BuildProvider(
-            stub,
-            BaseUrl,
-            services =>
-                services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
+        await using var provider = BuildProvider(stub, BaseUrl, services =>
+            services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
         );
 
         // Act
@@ -116,7 +114,8 @@ public class ServerReachabilityTests
             .Build();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddWindowsInfrastructure(configuration, ServerAddressPolicy.AllowHttp);
+        services.AddWindowsApplication(configuration, ServerAddressPolicy.AllowHttp);
+        services.AddWindowsInfrastructure();
         services.AddHttpClient(ServerHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => stub);
         configure?.Invoke(services);
         return services.BuildServiceProvider();

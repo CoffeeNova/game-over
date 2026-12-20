@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using GameOver.Windows.Infrastructure.Server;
 using GameOver.Windows.IntegrationTests.Server;
 using GameOver.Windows.Service.Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
@@ -118,6 +119,7 @@ public class ServerReachabilityHostTests
 
         // Assert
         stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(10));
+        stub.Requests.ShouldHaveSingleItem();
         collector
             .GetSnapshot()
             .Where(record => record.Category == CheckCategory)
@@ -133,7 +135,7 @@ public class ServerReachabilityHostTests
         var builder = ServiceHostFactory.CreateBuilder(args, _folders.Paths);
         builder.Logging.AddFakeLogging();
         if (stub is not null)
-            builder.Services.AddHttpClient("server").ConfigurePrimaryHttpMessageHandler(() => stub);
+            builder.Services.AddHttpClient(ServerHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => stub);
 
         var host = builder.Build();
         collector = host.Services.GetFakeLogCollector();

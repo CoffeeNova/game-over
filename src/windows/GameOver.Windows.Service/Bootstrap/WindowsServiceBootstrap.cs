@@ -49,7 +49,7 @@ internal static class WindowsServiceBootstrap
             var policy = builder.Environment.IsDevelopment()
                 ? ServerAddressPolicy.AllowHttp
                 : ServerAddressPolicy.HttpsOnly;
-            builder.Services.AddWindowsApplication().AddWindowsInfrastructure(builder.Configuration, policy);
+            builder.Services.AddWindowsApplication(builder.Configuration, policy).AddWindowsInfrastructure();
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
