@@ -21,7 +21,7 @@ Never skip the integration minimum. Every endpoint or feature has integration te
 
 Add more integration tests when your judgment says the risk is in the wiring, for example several success shapes that serialize differently.
 
-Exception: `GameOver.Windows.IntegrationTests/Hosting/ServerReachabilityCheckTests` and `GameOver.Windows.IntegrationTests/Server/ServerHttpLoggerTests` are host-free and use only substitutes and `FakeLogger`, so a unit test could observe the same behavior, but their classes under test (`GameOver.Windows.Infrastructure`, `GameOver.Windows.Service`) target `net11.0-windows`. `GameOver.Windows.UnitTests` stays cross-platform (Domain and Application only, part of `linux.slnf`), so it has no home for them; they stay in `GameOver.Windows.IntegrationTests` until a Windows-only unit test project exists.
+Exception: tests of `GameOver.Windows.Infrastructure` and `GameOver.Windows.Service` classes stay in `GameOver.Windows.IntegrationTests` even when a unit test could observe the behavior, because those projects target `net11.0-windows` and `GameOver.Windows.UnitTests` stays cross-platform ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md), Windows client).
 
 ## Shared test infrastructure
 
