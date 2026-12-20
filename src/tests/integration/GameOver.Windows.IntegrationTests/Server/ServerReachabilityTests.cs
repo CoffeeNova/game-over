@@ -75,14 +75,8 @@ public class ServerReachabilityTests
     {
         // Arrange
         var stub = new StubServerHandler().Hang();
-        await using var provider = BuildProvider(
-            stub,
-            BaseUrl,
-            services =>
-                services.AddHttpClient(
-                    ServerHttpClient.Name,
-                    client => client.Timeout = TimeSpan.FromMilliseconds(200)
-                )
+        await using var provider = BuildProvider(stub, BaseUrl, services =>
+            services.AddHttpClient(ServerHttpClient.Name, client => client.Timeout = TimeSpan.FromMilliseconds(200))
         );
 
         // Act

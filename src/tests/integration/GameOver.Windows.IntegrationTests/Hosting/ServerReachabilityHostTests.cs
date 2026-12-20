@@ -82,8 +82,8 @@ public class ServerReachabilityHostTests
         // Assert
         record.Level.ShouldBe(LogLevel.Warning);
         record.Message.ShouldContain("ConnectionFailed");
-        host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested
-            .ShouldBeFalse();
+        host.Services.GetRequiredService<IHostApplicationLifetime>()
+            .ApplicationStopping.IsCancellationRequested.ShouldBeFalse();
         await host.StopAsync(Token);
     }
 

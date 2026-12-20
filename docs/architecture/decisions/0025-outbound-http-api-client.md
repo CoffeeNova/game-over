@@ -76,4 +76,4 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 - Tests that replace the primary handler of `identity-provider` also replace it for `identity-provider-management` and set zero retry delay through the `"<client name>-standard"` options.
 - A new package to keep patched. No change to hosting cost.
 - Polly is allowed only transitively; the outcome of E01-F01-S08 may change the resilience package or pin a Polly version.
-- Out of scope: Windows service and agent HTTP (its own offline-first rules), and web panel BFF proxying.
+- Out of scope: Windows service and agent HTTP (its own offline-first rules, see [ADR-0029](0029-windows-client-server-connection.md)), and web panel BFF proxying.

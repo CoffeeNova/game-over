@@ -200,12 +200,12 @@ Acceptance criteria:
 - A `seed-dev` command creates a verified parent, a family, and two children; idempotent; refuses to run when the environment is not Development.
 
 ### E01-F03-S04 Windows client against local API
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API; documented in `AGENTS.md` commands.
+- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API and logs whether the API is reachable; documented in [local development](../../operations/local-development.md).
 
-Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read.
+Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read. Owner decisions: a reachability check on `/health/live` instead of a setting only, 30-second timeout, no value in the production `appsettings.json`, [ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md), documentation in `local-development.md` instead of `AGENTS.md`, Polly rule moved to E01-F01-S08. Manual results: `appsettings.Development.json` is in the build output and not in the publish output; the launch profile logged "reachable" against a local stub answering 200 on `/health/live` and "unreachable" with nothing listening on port 5080, and the service kept running; arguments after `--` replace the profile's `commandLineArgs` (documented). The run against the real API with the dev compose stack was not done.
 
 ### E01-F03-S05 M1 end-to-end scenario
 Milestone: M1 | Status: Todo | Depends on: all other M1 stories

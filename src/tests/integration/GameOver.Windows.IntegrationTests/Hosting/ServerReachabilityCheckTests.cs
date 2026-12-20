@@ -14,7 +14,9 @@ public class ServerReachabilityCheckTests
     {
         // Arrange
         var reachability = Substitute.For<IServerReachability>();
-        reachability.Check(Arg.Any<CancellationToken>()).Returns(new ServerReachable(200, TimeSpan.FromMilliseconds(12)));
+        reachability
+            .Check(Arg.Any<CancellationToken>())
+            .Returns(new ServerReachable(200, TimeSpan.FromMilliseconds(12)));
         var logger = new FakeLogger<ServerReachabilityCheck>();
         using var sut = new ServerReachabilityCheck(reachability, logger);
 

@@ -59,7 +59,8 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 ## Other test projects
 
 - `integration/GameOver.BuildingBlocks.IntegrationTests/`: `DataTestBase` (`CreateScope(params Guid[] familyIds)` for a parent, `CreateScopeWithoutFamilies()`, `CreateDeviceScope(params Guid[] familyIds)`, `CreateAnonymousScope()`; `Seed` writes through a scope of the items' families) and `TestModel/` (test `DbContext`s, entities, specifications, event handler, and `CommandProbe`, an EF command interceptor that records or holds commands) for building block persistence tests.
-- `integration/GameOver.Windows.IntegrationTests/Hosting/ServiceHostFolders`: temporary content and data roots for the service host, settings file writers (`WriteAppSettings`, `WriteEnvironmentSettings`, `WriteMachineSettings`), and `LogsFolder`.
+- `integration/GameOver.Windows.IntegrationTests/Hosting/ServiceHostFolders`: temporary content and data roots for the service host, settings file writers (`WriteAppSettings`, `WriteEnvironmentSettings`, `WriteMachineSettings`), and `LogsFolder`. Its default `appsettings.json` sets `Server:BaseUrl` to `UnreachableServer`, a closed loopback port, so a started host never reaches a real server; `WriteAppSettings("{}", token)` removes the value.
+- `integration/GameOver.Windows.IntegrationTests/Server/StubServerHandler`: scripted `HttpMessageHandler` (`RespondWith`, `Throw`, `Hang`) that records request URIs; replace the primary handler of the `server` client with it.
 - `integration/GameOver.Windows.IntegrationTests/Hosting/ProcessVariable`: sets a process environment variable and restores it on dispose.
 - `unit/GameOver.Families.UnitTests/Callers/`: `CallerResolverTests` and `FamilyScopeMiddlewareTests` (resolver and middleware behavior with substitutes).
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.
