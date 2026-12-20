@@ -1,6 +1,7 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
 // Usage and steps: docs/operations/local-development.md#run-the-windows-service
 #:property TargetFramework=net11.0-windows
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 
@@ -95,6 +96,8 @@ internal static class Installation
     public static string ServiceFolder => Path.Combine(Root, "service");
     public static string AgentFolder => Path.Combine(Root, "agent");
     public static string ServiceExecutable => Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
+
+    // Must equal DataRoot in GameOver.Windows.Service/Hosting/ServiceHostPaths.cs.
     public static string DataRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameOver");
     public static string SourceRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
@@ -170,31 +173,65 @@ internal static class ServiceControl
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static async Task WaitForProcessExit(CancellationToken cancellationToken)
+    private static Task WaitForProcessExit(CancellationToken cancellationToken) =>
+        PollUntil(
+            _ => Task.FromResult(!IsInstalledProcessRunning()),
+            $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds.",
+            cancellationToken
+        );
+
+    public static Task WaitFor(ServiceState expected, CancellationToken cancellationToken) =>
+        PollUntil(
+            async token => await Query(token) == expected,
+            $"Service {Installation.ServiceName} did not reach {expected} within {Timeout.TotalSeconds} seconds.",
+            cancellationToken
+        );
+
+    private static async Task PollUntil(
+        Func<CancellationToken, Task<bool>> isDone,
+        string timeoutMessage,
+        CancellationToken cancellationToken
+    )
     {
         var deadline = Stopwatch.StartNew();
-        while (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installation.ServiceExecutable)).Length > 0)
+        while (!await isDone(cancellationToken))
         {
             if (deadline.Elapsed > Timeout)
-                throw new ScriptFailure(
-                    $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
-                );
+                throw new ScriptFailure(timeoutMessage);
 
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
-    public static async Task WaitFor(ServiceState expected, CancellationToken cancellationToken)
+    // A console instance started from the working tree has the same process name, so match on the installed executable path.
+    private static bool IsInstalledProcessRunning()
     {
-        var deadline = Stopwatch.StartNew();
-        while (await Query(cancellationToken) != expected)
+        var name = Path.GetFileNameWithoutExtension(Installation.ServiceExecutable);
+        foreach (var process in Process.GetProcessesByName(name))
         {
-            if (deadline.Elapsed > Timeout)
-                throw new ScriptFailure(
-                    $"Service {Installation.ServiceName} did not reach {expected} within {Timeout.TotalSeconds} seconds."
-                );
+            using (process)
+            {
+                if (IsInstalledExecutable(process))
+                    return true;
+            }
+        }
 
-            await Task.Delay(PollInterval, cancellationToken);
+        return false;
+    }
+
+    private static bool IsInstalledExecutable(Process process)
+    {
+        try
+        {
+            return string.Equals(
+                process.MainModule?.FileName,
+                Installation.ServiceExecutable,
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return false;
         }
     }
 
@@ -215,7 +252,6 @@ internal static class ServiceControl
         );
     }
 
-    // The restart-on-failure policy of the production service: restart after 5 s, 5 s, then 30 s, and reset the count after a day.
     // failureflag 1 also applies the actions when the service stops itself with a non-zero exit code.
     public static async Task ConfigureRecovery(CancellationToken cancellationToken)
     {

@@ -1,5 +1,5 @@
 <Project>
-  <!-- File-based apps pin each package with #:package <name>@<version>. -->
+  <!-- Script folder settings: .agents/rules/deploy.md, Scripts. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
