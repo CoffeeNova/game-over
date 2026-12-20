@@ -1,7 +1,6 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
 // Usage and steps: docs/operations/local-development.md#run-the-windows-service
 #:property TargetFramework=net11.0-windows
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 
@@ -166,19 +165,60 @@ internal static class ServiceControl
         if (await Query(cancellationToken) is ServiceState.NotInstalled or ServiceState.Stopped)
             return;
 
+        var processId = await QueryProcessId(cancellationToken);
+
         // A service that is already stopping answers with an error code, and the wait below covers it.
         await Commands.Run(Sc, ["stop", Installation.ServiceName], cancellationToken);
         await WaitFor(ServiceState.Stopped, cancellationToken);
-        await WaitForProcessExit(cancellationToken);
+        await WaitForProcessExit(processId, cancellationToken);
+    }
+
+    // Matches the English sc.exe keys: development tool, English Windows only.
+    private static async Task<int> QueryProcessId(CancellationToken cancellationToken)
+    {
+        var result = await Commands.Run(Sc, ["queryex", Installation.ServiceName], cancellationToken);
+        var text = result
+            .Output.Split('\n')
+            .FirstOrDefault(line => line.TrimStart().StartsWith("PID", StringComparison.Ordinal))
+            ?.Split(':')
+            .ElementAtOrDefault(1)
+            ?.Trim();
+        return int.TryParse(text, out var processId)
+            ? processId
+            : throw new ScriptFailure(
+                $"Cannot read the service process ID from sc.exe output:{Environment.NewLine}{result.Output}"
+            );
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static Task WaitForProcessExit(CancellationToken cancellationToken) =>
-        PollUntil(
-            _ => Task.FromResult(!IsInstalledProcessRunning()),
-            $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds.",
-            cancellationToken
-        );
+    private static async Task WaitForProcessExit(int processId, CancellationToken cancellationToken)
+    {
+        Process process;
+        try
+        {
+            process = Process.GetProcessById(processId);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        using (process)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(Timeout);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new ScriptFailure(
+                    $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
+                );
+            }
+        }
+    }
 
     public static Task WaitFor(ServiceState expected, CancellationToken cancellationToken) =>
         PollUntil(
@@ -200,38 +240,6 @@ internal static class ServiceControl
                 throw new ScriptFailure(timeoutMessage);
 
             await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
-
-    // A console instance started from the working tree has the same process name, so match on the installed executable path.
-    private static bool IsInstalledProcessRunning()
-    {
-        var name = Path.GetFileNameWithoutExtension(Installation.ServiceExecutable);
-        foreach (var process in Process.GetProcessesByName(name))
-        {
-            using (process)
-            {
-                if (IsInstalledExecutable(process))
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool IsInstalledExecutable(Process process)
-    {
-        try
-        {
-            return string.Equals(
-                process.MainModule?.FileName,
-                Installation.ServiceExecutable,
-                StringComparison.OrdinalIgnoreCase
-            );
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-            return false;
         }
     }
 
@@ -283,7 +291,7 @@ internal static class ServiceControl
             Installation.DisplayName,
         ];
 
-    // The numeric state code does not depend on the display language.
+    // Matches the English sc.exe keys: development tool, English Windows only.
     private static ServiceState ParseState(string output)
     {
         var line = output
