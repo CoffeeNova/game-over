@@ -166,6 +166,22 @@ internal static class ServiceControl
         // A service that is already stopping answers with an error code, and the wait below covers it.
         await Commands.Run(Sc, ["stop", Installation.ServiceName], cancellationToken);
         await WaitFor(ServiceState.Stopped, cancellationToken);
+        await WaitForProcessExit(cancellationToken);
+    }
+
+    // The service reports Stopped before its process exits, and the files stay locked until then.
+    private static async Task WaitForProcessExit(CancellationToken cancellationToken)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installation.ServiceExecutable)).Length > 0)
+        {
+            if (deadline.Elapsed > Timeout)
+                throw new ScriptFailure(
+                    $"Process of service {Installation.ServiceName} did not exit within {Timeout.TotalSeconds} seconds."
+                );
+
+            await Task.Delay(PollInterval, cancellationToken);
+        }
     }
 
     public static async Task WaitFor(ServiceState expected, CancellationToken cancellationToken)
