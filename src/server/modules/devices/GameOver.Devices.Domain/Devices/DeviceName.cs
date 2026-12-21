@@ -1,12 +1,13 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
+using GameOver.BuildingBlocks.Contracts.Errors;
 
 namespace GameOver.Devices.Domain.Devices;
 
-internal static class DeviceName
+public static class DeviceName
 {
-    internal static bool IsValid(string name)
+    public static bool IsValid(string name)
     {
         if (name.Trim().Length is 0 or > Device.NameMaxLength)
             return false;
@@ -25,6 +26,11 @@ internal static class DeviceName
 
         return true;
     }
+
+    public static ValidationError Invalid() =>
+        new([
+            $"The device name must have 1 to {Device.NameMaxLength} characters and no control, invisible formatting, or line separator characters.",
+        ]);
 
     private static bool IsInvisible(Rune rune) =>
         Rune.GetUnicodeCategory(rune)

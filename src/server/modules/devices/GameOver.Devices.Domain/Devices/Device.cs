@@ -35,7 +35,7 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
     )
     {
         if (!DeviceName.IsValid(name))
-            return InvalidName();
+            return DeviceName.Invalid();
         if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
@@ -60,11 +60,6 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
         ClientVersion = clientVersion;
         return new ClientVersionsReplaced();
     }
-
-    private static ValidationError InvalidName() =>
-        new([
-            $"The device name must have 1 to {NameMaxLength} characters and no control, invisible formatting, or line separator characters.",
-        ]);
 }
 
 public union DeviceCreateResult(Device, ValidationError);
