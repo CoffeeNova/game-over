@@ -29,6 +29,8 @@ internal static partial class PairingResponseMapper
             ),
         };
 
+    public static partial PairingPreviewResponse ToResponse(PairingPreviewModel preview);
+
     private static partial PairingIdentityResponse ToIdentityResponse(PairingIdentityModel identity);
 
     private static int ToSeconds(TimeSpan interval) => (int)interval.TotalSeconds;
