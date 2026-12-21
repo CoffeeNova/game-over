@@ -36,7 +36,7 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
     }
 
     public Task<MachineUser?> FindMachineUser(Guid deviceId, CancellationToken cancellationToken) =>
-        Call<MachineUser?>(async () =>
+        Call(async () =>
         {
             var user = await _zitadel.GetUser(UserId(deviceId), cancellationToken);
             return user is null ? null : new MachineUser(UserId(deviceId), user.State == ActiveState);

@@ -104,7 +104,6 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("completed_at");
 
                 b.Property<int>("CompletionAttempts")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(0)
                     .HasColumnName("completion_attempts");

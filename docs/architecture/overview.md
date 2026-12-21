@@ -208,7 +208,7 @@ Allowed time windows apply on every PC of the child; extra time grants apply as 
 
 1. Parent installs the client on the PC (requires admin rights, the parent's account).
 2. The service generates an RSA key pair, starts pairing at the API with the public key, and the installer or agent shows a short code and URL.
-3. Parent opens the URL in the web panel (already logged in), enters the code, names the device, confirms the family.
+3. Parent opens the URL in the web panel (already logged in), enters the code, checks the preview (start time, OS and client version reported by the PC), names the device, confirms the family.
 4. The API creates the device and registers the public key as the device's machine identity at the identity provider, with the family as metadata. The service gets short-lived access tokens from the provider with its key (JWT profile grant); the private key is protected with DPAPI and never leaves the PC.
 5. The service uploads the list of local Windows accounts (SID, name, is-admin). The parent maps accounts to child profiles. The web panel warns if a mapped child account is an administrator.
 

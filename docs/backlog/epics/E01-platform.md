@@ -20,6 +20,8 @@ Notes on E01-F05 (from E02-F01-S02, [ADR-0022](../../architecture/decisions/0022
 
 Notes on E01-F05 (from E04-F01-S01): set `Devices__Pairing__MaxPending` for the API and jobs (default 2000). Configure `Proxy:TrustedNetworks` for `api`, preferring the Container Apps infrastructure range; use `0.0.0.0/0` only as a fallback. Confirm the ingress hop count and that the container cannot be reached around the ingress. Verify on `dev` that the limiter sees the client IP and ignores a client-sent `X-Forwarded-For`.
 
+Notes on E01-F05 (from E04-F01-S02): bring back a per-network failed-attempt limit for pairing preview and confirm once the panel host forwards the client address through a trusted proxy. Until then the API sees the panel host's address, so a network partition would be one bucket shared by all parents. Also confirm the hourly cleanup job can reach the identity provider, because the pairing compensation calls it.
+
 ## Stories
 
 ### E01-F01-S01 Repository basics

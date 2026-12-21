@@ -169,7 +169,7 @@ public sealed class PairingPersistenceTests
         reloaded.Complete(_confirmedAt);
 
         // Act
-        var failing = () => Commits(scope).Commit(CancellationToken);
+        var failing = Commits(scope).Commit(CancellationToken);
         await Should.ThrowAsync<DbUpdateException>(failing);
         var afterFailure = await Load(scope, pairing.Id);
         afterFailure.Abandon(_confirmedAt);

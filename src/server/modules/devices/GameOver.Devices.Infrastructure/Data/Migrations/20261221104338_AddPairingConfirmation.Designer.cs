@@ -102,7 +102,6 @@ partial class _20261221104338_AddPairingConfirmation
                     .HasColumnName("completed_at");
 
                 b.Property<int>("CompletionAttempts")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(0)
                     .HasColumnName("completion_attempts");

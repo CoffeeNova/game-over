@@ -12,7 +12,7 @@ Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0024]
 | E04-F04 | Unpair device | From the panel: deactivate the device's machine identity at the identity provider and mark the device unpaired; device stops enforcing and shows "unpaired" | MVP | Must | E04-F01 |
 | E04-F05 | Admin account warning | Persistent warning when a mapped child account has Windows admin rights, with a guide to fix it | MVP | Must | E04-F02 |
 
-Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder.
+Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder. The "not unpaired" check of the confirmation repeat (E04-F01-S02) becomes the device status. Device authentication must also require the `Devices` row, together with the unpaired status, with one ADR update: the API refuses tokens already issued, which needs a Devices-side check on every request.
 
 ## Stories
 
@@ -37,7 +37,7 @@ Notes:
 - Manual check on 2026-12-17: Bruno CLI 4.4.0 against the API on the host with a freshly migrated PostgreSQL 18 returned `201` for start, then `200` with `pending` and interval `5` for poll; the API log held the pairing ID but no code, key, or client versions. Paired polling becomes manually checkable with S02.
 
 ### E04-F01-S02 Confirm pairing endpoint
-Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
+Milestone: M1 | Status: Done | Depends on: E04-F01-S01
 
 Acceptance criteria:
 - `POST /api/v1/devices/pairings` with user code and device name, callable by Owners and Admins only, for their own family; returns the new device (cross-family test).
@@ -46,12 +46,18 @@ Acceptance criteria:
 - User code entry is rate limited (10 attempts per 10 minutes per parent); tested.
 - Confirming writes into Devices and Identity (E02-F05-S03) and is not atomic: the story designs the call order, idempotent retries, and compensation, so a failure between the two leaves no paired device without an identity and no active identity without a device (tests with a failing fake adapter).
 
-Notes: require `VerifiedParent` Owners or Admins; limit failed confirmations per parent, per client network, and globally, with a high global limit and a warning when it is reached. Map an `xmin` concurrency conflict to the same error as an expired or used code. Commit the claim before creating the identity; compensation releases the claim or makes the PC start again, never leaving a device without an identity. Apply `Device.Create` name restrictions against control and bidirectional formatting characters to the panel input. The preview is a weak signal: the PC controls OS and client version; only the start time is reliable.
-
-Open points for the design of this story (found while building S01):
-- Between the committed claim and the created identity, the S01 poll reads the confirmed pairing as `expired`, so the PC may start a new pairing while the parent's confirmation is still completing. Decide how the poll treats that window (for example `pending` for a bounded time after `ConfirmedAt`) and what happens to a device and identity the PC never picks up.
-- The provider may finish creating a machine user after the API call timed out. Compensation must make sure such a late identity is never usable without a matching device, and that a failed confirmation cannot be completed later.
-
+Notes (owner decisions of 2026-12-21):
+- Endpoints: `POST /api/v1/devices/pairings/preview` (family ID and code, returns OS version, client version, and start time) and `POST /api/v1/devices/pairings` (family ID, code, device name, returns the device with `201`). Both need a verified Owner or Admin of the family, answer `404` for other families before any code is read, and limit the body to 8 KB (`413`).
+- Flow: the confirmation claims the code and commits the claim, then creates the identity at the provider, then creates the device and completes the pairing. A failed completion answers `503` with `remainingAttempts` (3 attempts, counted in their own commit so an attempt whose transaction rolled back still counts). The same code can be retried by the parent who claimed it for 10 minutes after the claim, checked against time on every retry. When the attempts or the window are used up, the pairing is abandoned and the PC's poll reads `expired`.
+- Only the claiming parent can retry; any other parent, also of the same family, gets the identical code error. A repeat after success returns the same device if the parent is still a member of the family and the device is not unpaired.
+- Identical code error: `400` validation problem on the field `userCode`, the same for every unusable code, with no provider call before the code is decided to belong to the caller. An `xmin` conflict maps to it.
+- Preview is a separate step. Only the start time is reliable; the PC chooses OS and client version.
+- Failed attempt limits, beta values: 10 per 10 minutes per parent, 1000 per 10 minutes globally with a Warning log, and one preview or confirm request in flight per parent (`429` with `Retry-After`). Failed previews and failed confirmations count against the same limits; a refused request does not read the code. The per-network limit is dropped for these two endpoints: every parent call reaches the API through the panel host ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)), so the API most likely sees one shared address (hypothesis, not verified on the deployed topology). See E01-F05 and E09.
+- Compensation: the `devices-pairings` cleanup job abandons claims that lapsed, then repeats the identity `Deactivate` for abandoned pairings until it succeeds, one scope per row. Rows are deleted only after the identity is released, so no active identity outlives its pairing for long. The identity `Create` carries a deadline so a late create cannot start after the release.
+- Poll: a claimed pairing reads `pending` while the parent completes the confirmation, also after the code's `expiresAt`; see E04-F01-S03 (renew only on `expired`).
+- Device names: control, format, and line or paragraph separator characters and unpaired surrogates are refused.
+- Identity without a `Device` row: device authentication checks only the identity module, so such an identity could authenticate as a device of its family for up to about one to two hours after a failed confirmation. No response before completion carries the device ID. Every device endpoint loads the `Device` row and answers `404` without it (tests for `GET /devices/me` and `PUT /devices/me/client`); the rule is in the backend rules. Requiring the row inside device authentication moves to E04-F04.
+- Residual risks and review answers: [security and privacy](../../architecture/security-and-privacy.md#4-authentication-and-authorization).
 ### E04-F01-S03 Pairing on the PC
 Milestone: M1 | Status: Todo | Depends on: E06-F05-S01, E07-F07-S01
 
@@ -61,7 +67,7 @@ Acceptance criteria:
 - On success it gets access tokens from the identity provider with the JWT profile grant ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)), retries briefly while the new key becomes usable, renews tokens before they expire, and switches to paired mode without restart.
 - Expired codes are renewed automatically while unpaired.
 
-Notes: stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`.
+Notes: a `pending` poll may outlive the shown code's `expiresAt` while a parent completes the confirmation, so renew the code only on `expired`, never on time alone. Stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`.
 
 ### E04-F02-S01 Account inventory endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01

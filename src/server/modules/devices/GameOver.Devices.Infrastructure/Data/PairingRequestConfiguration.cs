@@ -21,7 +21,7 @@ internal sealed class PairingRequestConfiguration : IEntityTypeConfiguration<Pai
         builder.Property(pairing => pairing.OsVersion).HasMaxLength(ClientVersions.OsVersionMaxLength);
         builder.Property(pairing => pairing.ClientVersion).HasMaxLength(ClientVersions.ClientVersionMaxLength);
         builder.Property(pairing => pairing.DeviceName).HasMaxLength(Device.NameMaxLength);
-        builder.Property(pairing => pairing.CompletionAttempts).HasDefaultValue(0);
+        builder.Property(pairing => pairing.CompletionAttempts).HasDefaultValue(0).ValueGeneratedNever();
         builder
             .HasIndex(pairing => pairing.ConfirmedAt)
             .HasFilter("completed_at IS NULL AND identity_released_at IS NULL");

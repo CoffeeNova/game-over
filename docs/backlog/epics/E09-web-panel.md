@@ -72,6 +72,12 @@ Acceptance criteria:
 - "Add PC" page: short install instructions, user code entry (accepts lowercase and spaces), device name; success shows the new device.
 - The verification URL shown on the PC opens this page directly with the code prefilled.
 
+Notes (from E04-F01-S02):
+- Preview is its own step: after the code is entered, call `POST /api/v1/devices/pairings/preview` and show the start time, OS version, and client version before asking for the name. Only the start time is reliable; the PC chooses the other two. Show them as unverified.
+- Never retry a confirmation automatically: each `503` uses one of 3 attempts, so a short provider outage would use them all. Show `remainingAttempts` and let the parent retry by hand; at 0 the PC shows a new code.
+- Apply the device name rules (no control, format, or separator characters) in the form before sending.
+- The API has no per-network limit for preview and confirm because it sees the panel host's address. Once the panel host forwards the client address through a trusted proxy, bring the per-network limit back (see E01-F05).
+
 ### E09-F06-S02 Device list and account mapping
 Milestone: M1 | Status: Todo | Depends on: E09-F06-S01, E04-F02-S01
 

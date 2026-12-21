@@ -65,9 +65,7 @@ internal sealed class ZitadelFake : HttpMessageHandler
             ("POST", "/v2/users/keys/search") => ProviderResponses.Json(
                 new { result = Keys.Select(id => new { id }).ToArray() }
             ),
-            _ => FailUserRequests
-                ? new HttpResponseMessage(System.Net.HttpStatusCode.BadGateway)
-                : UserRoute(method, path),
+            _ => FailUserRequests ? new HttpResponseMessage(HttpStatusCode.BadGateway) : UserRoute(method, path),
         };
 
     private HttpResponseMessage UserRoute(HttpMethod method, string path)
