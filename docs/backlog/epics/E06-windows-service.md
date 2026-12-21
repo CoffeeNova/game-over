@@ -32,7 +32,7 @@ Notes:
 - The client uses Mediator, same as the server; the decision is in [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (Windows client).
 - Path layout and configuration sources are in [overview](../../architecture/overview.md) section 6.5. `--environment <name>` selects `appsettings.<name>.json`; environment variables, including the `DOTNET_` host variables, are not read. `--console` was delivered here instead of E01-F03-S04.
 - Logs use Serilog as an `ILogger` sink (`service-.log`, daily and 10 MB roll, 14 files, compact JSON lines, no enrichers).
-- `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` before installation. E06-F05-S01 must take ownership and reset the ACL.
+- `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` before installation. E06-F05-S01 recreates a foreign or linked root and resets the ACL ([ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md)).
 - The service-mode checks (LocalSystem under the SCM, stop time) are a manual checklist; automated tests cannot run under the SCM.
 
 ### E06-F01-S02 Developer install scripts
@@ -47,14 +47,14 @@ Notes:
 - Data is kept by default because later it holds the local database and the device credential.
 
 ### E06-F05-S01 Protected local storage
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
 - SQLite database in `%ProgramData%\GameOver\` whose folder ACL grants full control only to SYSTEM and Administrators, inheritance disabled; created at first start and repaired if loosened (test on a temp folder).
-- Device credential stored encrypted with DPAPI machine scope plus additional entropy.
+- Device credential stored encrypted with DPAPI user scope under the LocalSystem account, no additional entropy (machine scope lets any user of the PC decrypt, [CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)).
 - Schema migrations for the local database run at service start.
 
-Notes: `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` and own it: take ownership of the folder and reset its ACL, not only repair loosened entries. HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
+Notes: decisions, rejected alternatives, and residual risks are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` and own it: the service at every start and `dev-install.cs install` recreate a foreign or linked root and clean a trusted one, and the process enables RedirectionGuard. The HMAC key (M2, E08) uses the same DPAPI protection. The MSI (E12-F01) reuses the data root code with RedirectionGuard and refuses to run without it. HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
 
 ### E06-F01-S03 Publishing spike: Native AOT or self-contained single-file
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01

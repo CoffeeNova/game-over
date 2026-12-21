@@ -219,6 +219,7 @@ Architecture tests (E01-F01-S04) fail when:
 - A class derives from `DbContext` without deriving from `ModuleDbContext` (`ModuleDbContext` itself is exempt by full name).
 - `AddDbContext`, `AddDbContextPool`, or `AddDbContextFactory` is called from outside `GameOver.BuildingBlocks.Infrastructure`, so every context is registered through `AddModuleDbContext`.
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
+- Source under `src/windows/` uses `DataProtectionScope.LocalMachine` or casts to `DataProtectionScope` (`LocalMachineScopeViolations`, [ADR-0030](0030-windows-client-local-storage.md)).
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
 - A web project (the panel or the panel host) references a server project or `GameOver.Shared.Policy` ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md); added by E09-F11-S01).
