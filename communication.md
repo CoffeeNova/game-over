@@ -24,3 +24,10 @@ Meanwhile: I continue with work that does not depend on the answer (the credenti
 ### Q1
 Decision: A (owner approved). Add an entry for SQLite 3.53.4 to build/license-overrides.json with License "blessing" (SPDX id of the SQLite Blessing, https://spdx.org/licenses/blessing.html), exact version, and a reason: public domain per https://sqlite.org/copyright.html and the package LICENSE.txt, checked on the date you check it; pinned, verify again before updating. Add "blessing" to build/license-allowlist.json. In ADR-0011 add blessing to the allowed licenses in Dependency compatibility (reason: public domain dedication, no conditions, compatible with AGPL) and record the verified packages of this story, including this override, in a "Windows client local storage (E06-F05-S01 ...)" line. If the tool still rejects the package after the override, report it here.
 No spec or plan change beyond this; no pull needed.
+
+## M5 developer questions 2026-12-21T11:54Z
+
+### Q2 (non-blocking, I continue with Task 9)
+Two findings from the manual install check (check 19).
+1. Existing defect on main, not from this story: the published service has no AutoLoggerMessageGenerator.BuildOutput.dll (verified by publishing main e63a306). When the server is unreachable, ServerReachabilityCheck.LogUnreachable throws FileNotFoundException, the BackgroundService failure stops the host. Tests do not see it because the test bin folder has the file. I did not touch it. Suggest a separate fix or backlog item.
+2. In this story, the data root is sanitized before service.lock is acquired. A second instance (or any process holding service.lock without sharing) therefore dies in DataRootSanitizer with an unhandled Win32Exception 32 (Event Log 1026/1000, SCM 7009) instead of the "Another GameOver service instance is running" message. It fails closed. Do you want a clear message (catch sharing violation in ServiceStartup and rethrow as that message), or leave as is and record it in ADR-0030? Default if no answer: leave as is and record it.
