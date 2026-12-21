@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Server;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ public static class WindowsApplicationBootstrap
                 .AddOptions<ServerOptions>()
                 .Bind(configuration.GetSection(ServerOptions.SectionName))
                 .ValidateOnStart();
+            services.AddSingleton<IDeviceCredentials, DeviceCredentials>();
             return services;
         }
     }

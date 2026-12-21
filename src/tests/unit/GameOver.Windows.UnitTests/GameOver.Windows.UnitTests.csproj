@@ -3,4 +3,7 @@
     <ProjectReference Include="..\..\..\windows\GameOver.Windows.Domain\GameOver.Windows.Domain.csproj" />
     <ProjectReference Include="..\..\..\windows\GameOver.Windows.Application\GameOver.Windows.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+  </ItemGroup>
 </Project>
