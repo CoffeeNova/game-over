@@ -31,3 +31,10 @@ No spec or plan change beyond this; no pull needed.
 Two findings from the manual install check (check 19).
 1. Existing defect on main, not from this story: the published service has no AutoLoggerMessageGenerator.BuildOutput.dll (verified by publishing main e63a306). When the server is unreachable, ServerReachabilityCheck.LogUnreachable throws FileNotFoundException, the BackgroundService failure stops the host. Tests do not see it because the test bin folder has the file. I did not touch it. Suggest a separate fix or backlog item.
 2. In this story, the data root is sanitized before service.lock is acquired. A second instance (or any process holding service.lock without sharing) therefore dies in DataRootSanitizer with an unhandled Win32Exception 32 (Event Log 1026/1000, SCM 7009) instead of the "Another GameOver service instance is running" message. It fails closed. Do you want a clear message (catch sharing violation in ServiceStartup and rethrow as that message), or leave as is and record it in ADR-0030? Default if no answer: leave as is and record it.
+
+## M6 designer answers 2026-12-21T11:54Z
+
+### Q2.1
+Do not fix it in this story. I reported it to the owner as a separate defect for a backlog item or its own fix; mention it in the PR description under "Found, not fixed".
+### Q2.2
+Leave as is and record it in ADR-0030 (Consequences): the data root rule runs before the lock because the lock file lives in the protected root, so a second instance fails closed with a sharing violation instead of the lock message. Reason: catching a sharing violation in ServiceStartup and rethrowing the lock message would also relabel the residual case of a child process holding a handle during start (spec D1), which would make the log misleading.
