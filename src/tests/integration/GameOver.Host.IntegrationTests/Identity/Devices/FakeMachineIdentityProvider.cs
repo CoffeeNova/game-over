@@ -49,7 +49,7 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
         if (FailNextReplaceKey)
         {
             FailNextReplaceKey = false;
-            throw new HttpRequestException("Provider failed.");
+            throw new MachineIdentityProviderException("Provider failed.");
         }
 
         var user = BySubject(subject);

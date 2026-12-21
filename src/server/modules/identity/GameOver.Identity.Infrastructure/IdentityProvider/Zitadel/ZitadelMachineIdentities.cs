@@ -1,4 +1,5 @@
 using System.Text;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Domain.Devices;
 using GameOver.Identity.Infrastructure.IdentityProvider.Zitadel.Models;
@@ -34,50 +35,56 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
         _options = options;
     }
 
-    public async Task<MachineUser?> FindMachineUser(Guid deviceId, CancellationToken cancellationToken)
-    {
-        var user = await _zitadel.GetUser(UserId(deviceId), cancellationToken);
-        return user is null ? null : new MachineUser(UserId(deviceId), user.State == ActiveState);
-    }
+    public Task<MachineUser?> FindMachineUser(Guid deviceId, CancellationToken cancellationToken) =>
+        Call<MachineUser?>(async () =>
+        {
+            var user = await _zitadel.GetUser(UserId(deviceId), cancellationToken);
+            return user is null ? null : new MachineUser(UserId(deviceId), user.State == ActiveState);
+        });
 
-    public async Task<string> CreateMachineUser(Guid deviceId, Guid familyId, CancellationToken cancellationToken)
-    {
-        var userId = UserId(deviceId);
-        var organizationId = await _zitadel.GetOrganizationId(cancellationToken);
-        var request = new CreateUserRequest(
-            organizationId,
-            userId,
-            userId,
-            new MachineDetails(MachineName, JwtAccessTokens),
-            [Family(familyId)]
-        );
-        if (!await _zitadel.CreateUser(request, cancellationToken))
-            await SetFamily(userId, familyId, cancellationToken);
-        return userId;
-    }
+    public Task<string> CreateMachineUser(Guid deviceId, Guid familyId, CancellationToken cancellationToken) =>
+        Call(async () =>
+        {
+            var userId = UserId(deviceId);
+            var organizationId = await _zitadel.GetOrganizationId(cancellationToken);
+            var request = new CreateUserRequest(
+                organizationId,
+                userId,
+                userId,
+                new MachineDetails(MachineName, JwtAccessTokens),
+                [Family(familyId)]
+            );
+            if (!await _zitadel.CreateUser(request, cancellationToken))
+                await SetFamily(userId, familyId, cancellationToken);
+            return userId;
+        });
 
     public Task SetFamily(string subject, Guid familyId, CancellationToken cancellationToken) =>
-        _zitadel.SetUserMetadata(subject, new SetMetadataRequest([Family(familyId)]), cancellationToken);
+        Call(() => _zitadel.SetUserMetadata(subject, new SetMetadataRequest([Family(familyId)]), cancellationToken));
 
-    public async Task<string> ReplaceKey(string subject, DevicePublicKey publicKey, CancellationToken cancellationToken)
+    public Task<string> ReplaceKey(string subject, DevicePublicKey publicKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(publicKey);
-        foreach (var keyId in await _zitadel.ListUserKeyIds(subject, cancellationToken))
-            await _zitadel.RemoveUserKey(subject, keyId, cancellationToken);
+        return Call(async () =>
+        {
+            foreach (var keyId in await _zitadel.ListUserKeyIds(subject, cancellationToken))
+                await _zitadel.RemoveUserKey(subject, keyId, cancellationToken);
 
-        var request = new AddKeyRequest(Encoding.ASCII.GetBytes(publicKey.Pem), _keyExpiry);
-        return await _zitadel.AddUserKey(subject, request, cancellationToken);
+            var request = new AddKeyRequest(Encoding.ASCII.GetBytes(publicKey.Pem), _keyExpiry);
+            return await _zitadel.AddUserKey(subject, request, cancellationToken);
+        });
     }
 
-    public async Task Deactivate(string subject, CancellationToken cancellationToken)
-    {
-        if (await _zitadel.DeactivateUser(subject, cancellationToken))
-            return;
+    public Task Deactivate(string subject, CancellationToken cancellationToken) =>
+        Call(async () =>
+        {
+            if (await _zitadel.DeactivateUser(subject, cancellationToken))
+                return;
 
-        var user = await _zitadel.GetUser(subject, cancellationToken);
-        if (user is not null && user.State != InactiveState)
-            throw new InvalidOperationException("Identity provider refused to deactivate an active machine user.");
-    }
+            var user = await _zitadel.GetUser(subject, cancellationToken);
+            if (user is not null && user.State != InactiveState)
+                throw RefusedDeactivation();
+        });
 
     public async Task<MachineSignIn> GetSignIn(CancellationToken cancellationToken)
     {
@@ -89,6 +96,33 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
             ["openid", projectScope, ZitadelMetadata.Scope]
         );
     }
+
+    private static async Task Call(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (ExternalApiException exception)
+        {
+            throw new MachineIdentityProviderException(exception.Message, exception);
+        }
+    }
+
+    private static async Task<T> Call<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (ExternalApiException exception)
+        {
+            throw new MachineIdentityProviderException(exception.Message, exception);
+        }
+    }
+
+    private static MachineIdentityProviderException RefusedDeactivation() =>
+        new("Identity provider refused to deactivate an active machine user.");
 
     private static string UserId(Guid deviceId) => deviceId.ToString("D");
 

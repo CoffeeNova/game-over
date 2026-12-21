@@ -62,11 +62,22 @@ public sealed class CreateDeviceIdentityHandler
     )
     {
         await _lock.Acquire(command.DeviceId, cancellationToken);
-        var existing = await _identities.GetById(command.DeviceId, cancellationToken);
-        if (existing is not null)
-            return await ReturnStored(existing, command, publicKey, cancellationToken);
+        if (Now >= command.NotAfter)
+            return new ConflictError();
 
-        return await Create(command, publicKey, cancellationToken);
+        try
+        {
+            var existing = await _identities.GetById(command.DeviceId, cancellationToken);
+            if (existing is not null)
+                return await ReturnStored(existing, command, publicKey, cancellationToken);
+
+            return await Create(command, publicKey, cancellationToken);
+        }
+        catch (MachineIdentityProviderException exception)
+        {
+            _logger.LogWarning(exception, "Identity provider call failed for device {DeviceId}.", command.DeviceId);
+            return new IdentityProviderUnavailableError();
+        }
     }
 
     private async Task<CreateDeviceIdentityResult> ReturnStored(

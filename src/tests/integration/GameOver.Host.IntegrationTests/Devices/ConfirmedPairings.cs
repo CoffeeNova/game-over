@@ -15,7 +15,7 @@ internal static class ConfirmedPairings
         await using var scope = host.Factory.Services.CreateAsyncScope();
         var identities = scope.ServiceProvider.GetRequiredService<IDeviceIdentities>();
         var result = await identities.Create(
-            new CreateDeviceIdentityRequest(deviceId, Guid.NewGuid(), publicKey),
+            new CreateDeviceIdentityRequest(deviceId, Guid.NewGuid(), publicKey, DateTimeOffset.MaxValue),
             Cancellation
         );
         result.Value.ShouldBeOfType<DeviceIdentityModel>();
