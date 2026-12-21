@@ -86,7 +86,10 @@ public class ServiceLoggingTests
         await RunHost(Token);
 
         // Assert
-        var text = string.Join(Environment.NewLine, await ReadLogLines(Token));
+        // EF Core logs the database path, and the temporary data root of the test is inside the user's profile.
+        var dataRoot = JsonSerializer.Serialize(_folders.Paths.DataRoot).Trim('"');
+        var text = string.Join(Environment.NewLine, await ReadLogLines(Token))
+            .Replace(dataRoot, string.Empty, StringComparison.OrdinalIgnoreCase);
         text.ShouldNotContain(Environment.UserName);
         text.ShouldNotContain(Environment.MachineName);
     }

@@ -178,7 +178,7 @@ public class ApiClientTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddWindowsApplication(configuration, ServerAddressPolicy.AllowHttp);
-        services.AddWindowsInfrastructure();
+        services.AddWindowsInfrastructure(Path.Combine(Path.GetTempPath(), "gameover-unused"));
         services.AddApiClient(ExternalClient);
         services.AddHttpClient(ServerHttpClient.Name).ConfigurePrimaryHttpMessageHandler(() => stub);
         services.AddHttpClient(ExternalClient).ConfigurePrimaryHttpMessageHandler(() => stub);

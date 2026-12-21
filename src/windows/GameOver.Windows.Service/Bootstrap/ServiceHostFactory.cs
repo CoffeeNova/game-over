@@ -22,7 +22,7 @@ internal static class ServiceHostFactory
         );
 
         builder.UseServiceConfiguration(paths, filteredArgs);
-        builder.AddServiceHost(runMode);
+        builder.AddServiceHost(paths, runMode);
         builder.AddServiceLogging(paths, runMode);
         return builder;
     }
