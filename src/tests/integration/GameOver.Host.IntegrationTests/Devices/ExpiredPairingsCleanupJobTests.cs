@@ -1,7 +1,9 @@
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Pairing;
+using GameOver.Host.IntegrationTests.Identity.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
+using GameOver.Identity.Application.IdentityProvider;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -174,8 +176,81 @@ public sealed class ExpiredPairingsCleanupJobTests
         remaining.ShouldBe(0);
     }
 
+    [Test]
+    public async Task Run_AbandonsButKeepsPairing_WhenClaimLapsed()
+    {
+        // Arrange
+        var pairing = Claimed(_now - PairingRequest.CompletionWindow);
+        await Insert([pairing]);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull().AbandonedAt.ShouldBe(_now);
+        stored.IdentityReleasedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Run_KeepsClaimedPairing_WhenClaimIsWithinWindow()
+    {
+        // Arrange
+        var pairing = Claimed(_now.AddSeconds(1) - PairingRequest.CompletionWindow);
+        await Insert([pairing]);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull().AbandonedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Run_ReleasesIdentityAndKeepsPairing_WhenAbandonedLongAgo()
+    {
+        // Arrange
+        var pairing = Claimed(_now.AddDays(-2));
+        pairing.Abandon(_now - PairingRequest.CompletionWindow).Value.ShouldBeOfType<PairingRequest>();
+        await Insert([pairing]);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await Find(pairing.Id);
+        stored.ShouldNotBeNull().IdentityReleasedAt.ShouldBe(_now);
+    }
+
+    [Test]
+    public async Task Run_DeletesPairing_WhenIdentityReleasedMoreThanOneHourAgo()
+    {
+        // Arrange
+        var pairing = Claimed(_now.AddDays(-2));
+        pairing.Abandon(_now.AddDays(-1)).Value.ShouldBeOfType<PairingRequest>();
+        pairing.ReleaseIdentity(_now.AddHours(-1)).Value.ShouldBeOfType<PairingRequest>();
+        await Insert([pairing]);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await Find(pairing.Id);
+        stored.ShouldBeNull();
+    }
+
+    private PairingRequest Claimed(DateTimeOffset confirmedAt)
+    {
+        var pairing = Create(confirmedAt.AddMinutes(-1));
+        pairing.Claim(Guid.NewGuid(), Guid.NewGuid(), "PC", Guid.NewGuid(), confirmedAt);
+        return pairing;
+    }
+
     private static void ConfigureServices(IServiceCollection services) =>
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider(_now));
+        services
+            .AddSingleton<TimeProvider>(new FakeTimeProvider(_now))
+            .AddSingleton<IMachineIdentities>(new FakeMachineIdentityProvider());
 
     private PairingRequest Unconfirmed(DateTimeOffset expiresAt) => Create(expiresAt - PairingRequest.Lifetime);
 
