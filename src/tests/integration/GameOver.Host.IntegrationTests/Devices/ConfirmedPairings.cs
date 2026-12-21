@@ -9,6 +9,8 @@ internal static class ConfirmedPairings
 {
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
+    // Claims, records an attempt, creates the provider identity, and completes the pairing: the state after a confirmation
+    // without a device registry row.
     public static async Task<Guid> Confirm(PairingTestHost host, Guid pairingId)
     {
         var (deviceId, publicKey) = await Claim(host, pairingId);
@@ -19,11 +21,15 @@ internal static class ConfirmedPairings
             Cancellation
         );
         result.Value.ShouldBeOfType<DeviceIdentityModel>();
+        await Complete(host, pairingId);
         return deviceId;
     }
 
-    public static async Task ConfirmWithoutIdentity(PairingTestHost host, Guid pairingId) =>
+    public static async Task ConfirmWithoutIdentity(PairingTestHost host, Guid pairingId)
+    {
         await Claim(host, pairingId);
+        await Complete(host, pairingId);
+    }
 
     public static async Task<DeviceIdentityModel> Find(PairingTestHost host, Guid deviceId)
     {
@@ -33,15 +39,31 @@ internal static class ConfirmedPairings
         return result.Value.ShouldBeOfType<DeviceIdentityModel>();
     }
 
-    private static async Task<(Guid DeviceId, string PublicKey)> Claim(PairingTestHost host, Guid pairingId)
+    // Leaves the pairing claimed (one attempt recorded) and returns the claimed device ID and the stored public key.
+    public static async Task<(Guid DeviceId, string PublicKey)> Claim(PairingTestHost host, Guid pairingId)
     {
         await using var scope = host.Factory.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRepository<PairingRequest>>();
-        var pairing = await repository.GetById(pairingId, Cancellation);
-        var loaded = pairing.ShouldNotBeNull();
+        var loaded = await Load(scope, pairingId);
         var deviceId = Guid.NewGuid();
-        loaded.Confirm(deviceId, host.Clock.GetUtcNow()).Value.ShouldBeOfType<PairingRequest>();
+        var now = host.Clock.GetUtcNow();
+        loaded.Claim(deviceId, Guid.NewGuid(), "PC", Guid.NewGuid(), now).Value.ShouldBeOfType<PairingRequest>();
+        loaded.RecordAttempt(now).Value.ShouldBeOfType<PairingRequest>();
         await StoredPairings.Commit(scope);
         return (deviceId, loaded.PublicKey);
+    }
+
+    private static async Task Complete(PairingTestHost host, Guid pairingId)
+    {
+        await using var scope = host.Factory.Services.CreateAsyncScope();
+        var loaded = await Load(scope, pairingId);
+        loaded.Complete(host.Clock.GetUtcNow()).Value.ShouldBeOfType<PairingRequest>();
+        await StoredPairings.Commit(scope);
+    }
+
+    private static async Task<PairingRequest> Load(AsyncServiceScope scope, Guid pairingId)
+    {
+        var repository = scope.ServiceProvider.GetRequiredService<IRepository<PairingRequest>>();
+        var pairing = await repository.GetById(pairingId, Cancellation);
+        return pairing.ShouldNotBeNull();
     }
 }

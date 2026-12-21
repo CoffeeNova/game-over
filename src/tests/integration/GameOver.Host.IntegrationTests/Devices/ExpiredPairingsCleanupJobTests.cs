@@ -182,7 +182,8 @@ public sealed class ExpiredPairingsCleanupJobTests
     private PairingRequest Confirmed(DateTimeOffset confirmedAt)
     {
         var pairing = Create(confirmedAt.AddMinutes(-1));
-        return pairing.Confirm(Guid.NewGuid(), confirmedAt).Value.ShouldBeOfType<PairingRequest>();
+        pairing.Claim(Guid.NewGuid(), Guid.NewGuid(), "PC", Guid.NewGuid(), confirmedAt);
+        return pairing.Complete(confirmedAt).Value.ShouldBeOfType<PairingRequest>();
     }
 
     private PairingRequest Create(DateTimeOffset startedAt)
