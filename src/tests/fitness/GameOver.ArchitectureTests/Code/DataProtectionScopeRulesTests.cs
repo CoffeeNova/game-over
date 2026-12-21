@@ -1,0 +1,39 @@
+using GameOver.ArchitectureTests.Graph;
+
+namespace GameOver.ArchitectureTests.Code;
+
+public sealed class DataProtectionScopeRulesTests
+{
+    [Test]
+    public void LocalMachineScopeViolations_ReturnsNone_WhenRealWindowsCodeIsScanned()
+    {
+        // Act
+        var violations = CodeRules.LocalMachineScopeViolations(ProjectGraph.FindSourceRoot());
+
+        // Assert
+        violations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void LocalMachineScopeViolations_ReportsOnlyBrokenFiles_WhenFixtureSourcesAreScanned()
+    {
+        // Arrange
+        (string Path, string Text)[] files =
+        [
+            ("windows/A/Machine.cs", "ProtectedData.Protect(secret, null, DataProtectionScope.LocalMachine);"),
+            ("windows/A/Spaced.cs", "var scope = DataProtectionScope . LocalMachine;"),
+            ("windows/A/Cast.cs", "var scope = (DataProtectionScope)1;"),
+            ("windows/A/User.cs", "ProtectedData.Protect(secret, null, DataProtectionScope.CurrentUser);"),
+            ("windows/A/Comment.cs", "// DataProtectionScope.LocalMachine would let every user decrypt the blob."),
+        ];
+
+        // Act
+        var violations = CodeRules.LocalMachineScopeViolations(files);
+
+        // Assert
+        violations
+            .Select(violation => violation.Project)
+            .Order(StringComparer.Ordinal)
+            .ShouldBe(["windows/A/Cast.cs", "windows/A/Machine.cs", "windows/A/Spaced.cs"]);
+    }
+}

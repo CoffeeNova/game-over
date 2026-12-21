@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Service.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 using Mediator;
@@ -32,6 +33,19 @@ public class ServiceHostFactoryTests
 
         // Assert
         scope.ServiceProvider.GetRequiredService<IMediator>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenPathsAreTemporary()
+    {
+        // Arrange
+        var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
+
+        // Act
+        using var host = builder.Build();
+
+        // Assert
+        host.Services.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
     }
 
     [Test]

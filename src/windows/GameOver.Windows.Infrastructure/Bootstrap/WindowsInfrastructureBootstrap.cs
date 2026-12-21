@@ -1,4 +1,6 @@
+using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Infrastructure.Credentials;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.Infrastructure.Http;
 using GameOver.Windows.Infrastructure.Server;
@@ -23,6 +25,8 @@ public static class WindowsInfrastructureBootstrap
                 LocalDbContext.Configure(options, Path.Combine(dataRoot, LocalDbContext.FileName))
             );
             services.AddHostedService<LocalDatabaseMigration>();
+            services.AddSingleton<ICredentialProtection, DpapiCredentialProtection>();
+            services.AddSingleton<IDeviceCredentialRecords, DeviceCredentialRecords>();
             services
                 .AddApiClient(ServerHttpClient.Name)
                 .ConfigureHttpClient(
