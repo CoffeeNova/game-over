@@ -31,7 +31,6 @@ internal static partial class FileHandles
     private const int FileAttributeTagInfo = 9;
     private const int FileFullDirectoryInfo = 14;
     private const int FileFullDirectoryRestartInfo = 15;
-    private const int FileIdInfo = 18;
     private const int FileDispositionInfoEx = 21;
 
     // DELETE | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE
@@ -52,9 +51,6 @@ internal static partial class FileHandles
     private const int RenameInfoNameOffset = 20;
 
     // Never follows a link: every entry is opened as the entry itself and without sharing delete, so it stays pinned.
-    public static SafeFileHandle Open(string path, uint access) =>
-        TryOpen(path, access) ?? throw new Win32Exception(ErrorFileNotFound);
-
     public static SafeFileHandle? TryOpen(string path, uint access)
     {
         var handle = CreateFile(path, access, ShareReadWrite, 0, OpenExisting, BackupSemanticsAndOpenReparsePoint, 0);
@@ -80,13 +76,6 @@ internal static partial class FileHandles
         Span<byte> buffer = stackalloc byte[24];
         Query(handle, FileStandardInfo, buffer);
         return BitConverter.ToUInt32(buffer[16..]);
-    }
-
-    public static byte[] ReadFileId(SafeFileHandle handle)
-    {
-        var buffer = new byte[24];
-        Query(handle, FileIdInfo, buffer);
-        return buffer;
     }
 
     public static RawSecurityDescriptor ReadSecurity(SafeFileHandle handle, uint information)

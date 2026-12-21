@@ -416,7 +416,7 @@ internal static class Installer
             DataRootRecreated recreated => $"recreated ({recreated.Reason})",
             DataRootRepaired => "repaired",
             DataRootForeignEntriesRemoved => "repaired (foreign entries removed)",
-            _ => "unchanged",
+            DataRootUnchanged => "unchanged",
         };
         Console.WriteLine($"Data root {description}: {Installation.DataRoot}");
         if (result.AsideCleanupFailed)
