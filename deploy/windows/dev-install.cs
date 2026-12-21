@@ -1,10 +1,14 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
 // Usage and steps: docs/operations/local-development.md#run-the-windows-service
 #:property TargetFramework=net11.0-windows
+#:project ../../src/windows/GameOver.Windows.Infrastructure/GameOver.Windows.Infrastructure.csproj
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using GameOver.Windows.Application.Storage;
+using GameOver.Windows.Infrastructure.Bootstrap;
+using GameOver.Windows.Infrastructure.Security;
 using Microsoft.Win32.SafeHandles;
 
 return await Script.Run(args, CancellationToken.None);
@@ -51,7 +55,19 @@ internal static class Script
             return 2;
         }
 
-        return Elevation.IsElevated() ? await Execute(command, cancellationToken) : NotElevated();
+        if (!Elevation.IsElevated())
+            return NotElevated();
+
+        // The data root code must not follow junctions made by non-administrators. The setting lasts for the process.
+        if (RedirectionGuard.Enable().Value is RedirectionGuardUnavailable unavailable)
+        {
+            Console.Error.WriteLine(
+                $"RedirectionGuard is unavailable on this Windows build (error {unavailable.Win32Error}); install refused."
+            );
+            return 1;
+        }
+
+        return await Execute(command, cancellationToken);
     }
 
     private static async Task<int> Execute(
@@ -341,7 +357,7 @@ internal static class Uninstaller
         Folders.Delete(Installation.Root);
         await RemoveEventLogSource(cancellationToken);
         if (data == DataHandling.Purge)
-            Folders.Delete(Installation.DataRoot);
+            DataRootProtections.Create().Remove(Installation.DataRoot);
 
         Console.WriteLine(
             data == DataHandling.Purge
@@ -383,11 +399,30 @@ internal static class Installer
         await Dotnet(["build", ServiceProject, "-c", "Release"], cancellationToken);
         await Dotnet(["build", AgentProject, "-c", "Release"], cancellationToken);
         await ServiceControl.StopIfRunning(cancellationToken);
+        ProtectDataRoot();
         await Publish(ServiceProject, Installation.ServiceFolder, cancellationToken);
         await Publish(AgentProject, Installation.AgentFolder, cancellationToken);
         await Register(cancellationToken);
         Report();
         return 0;
+    }
+
+    private static void ProtectDataRoot()
+    {
+        var result = DataRootProtections.Create().Protect(Installation.DataRoot);
+        var description = result.Outcome switch
+        {
+            DataRootCreated => "created",
+            DataRootRecreated recreated => $"recreated ({recreated.Reason})",
+            DataRootRepaired => "repaired",
+            DataRootForeignEntriesRemoved => "repaired (foreign entries removed)",
+            _ => "unchanged",
+        };
+        Console.WriteLine($"Data root {description}: {Installation.DataRoot}");
+        if (result.AsideCleanupFailed)
+            Console.WriteLine(
+                "A leftover folder of an earlier data root could not be deleted; it is retried at the next install."
+            );
     }
 
     private static Task Dotnet(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
