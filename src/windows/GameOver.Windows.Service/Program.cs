@@ -1,5 +1,13 @@
-using GameOver.Windows.Service.Bootstrap;
+using GameOver.Windows.Infrastructure.Bootstrap;
+using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
 
-var host = ServiceHostFactory.CreateBuilder(args, ServiceHostPaths.ForMachine()).Build();
+// First: the process must not follow junctions made by non-administrators from here on.
+var redirectionGuard = RedirectionGuard.Enable();
+using var host = ServiceStartup.CreateHost(
+    args,
+    ServiceHostPaths.ForMachine(),
+    redirectionGuard,
+    DataRootProtections.Create()
+);
 await host.RunAsync();

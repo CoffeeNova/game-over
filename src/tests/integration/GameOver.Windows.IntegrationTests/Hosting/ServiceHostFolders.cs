@@ -4,7 +4,7 @@ using GameOver.Windows.Service.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
-// The data root is not created, like a first start before the installer creates it.
+// The data root is created, as the service startup does before the host is built.
 internal sealed class ServiceHostFolders : IDisposable
 {
     private readonly string _root = Path.Combine(
@@ -15,6 +15,7 @@ internal sealed class ServiceHostFolders : IDisposable
     public ServiceHostFolders()
     {
         Directory.CreateDirectory(ContentRoot);
+        Directory.CreateDirectory(DataRoot);
         File.WriteAllText(
             Path.Combine(ContentRoot, "appsettings.json"),
             $$"""{ "Server": { "BaseUrl": "{{UnreachableServer}}" } }"""
@@ -34,11 +35,8 @@ internal sealed class ServiceHostFolders : IDisposable
     public Task WriteEnvironmentSettings(string environment, string json, CancellationToken cancellationToken) =>
         File.WriteAllTextAsync(Path.Combine(ContentRoot, $"appsettings.{environment}.json"), json, cancellationToken);
 
-    public Task WriteMachineSettings(string json, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(DataRoot);
-        return File.WriteAllTextAsync(Path.Combine(DataRoot, "appsettings.machine.json"), json, cancellationToken);
-    }
+    public Task WriteMachineSettings(string json, CancellationToken cancellationToken) =>
+        File.WriteAllTextAsync(Path.Combine(DataRoot, "appsettings.machine.json"), json, cancellationToken);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
