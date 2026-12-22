@@ -36,3 +36,14 @@ A session line, with its values filled in, says `Session <number> started|change
 
 | Date | Windows build | Commit | Case | Result |
 |---|---|---|---|---|
+| 2026-12-22 | 26300.9457 | 12726f5 | 1 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 2 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 3 | Pass. The log line followed the Windows lock event (4800) by 13 ms and the unlock event (4801) by 38 ms |
+| 2026-12-22 | 26300.9457 | 12726f5 | 4 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 5 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 6 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 7 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 8 | Pass, connected from inside the VM |
+| 2026-12-22 | 26300.9457 | 12726f5 | 9 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 10 | Not run: the VM has no sleep states |
+| 2026-12-22 | 26300.9457 | 12726f5 | 11 | Pass, log files and Application event log |

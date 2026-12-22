@@ -96,13 +96,17 @@ Acceptance criteria:
 Notes: no installed runtime is the goal; startup time is secondary. EF Core under Native AOT is documented as experimental (precompiled queries); confirm the state for the EF Core version in use.
 
 ### E06-F02-S01 Session tracking
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
 - The service handles `SERVICE_CONTROL_SESSIONCHANGE` (logon, logoff, lock, unlock, console connect and disconnect, remote connect and disconnect) and enumerates existing sessions at startup.
 - A session model exposes for each session: SID, active console or not, locked or not.
 - Logic is behind an interface with a fake implementation; unit tests cover fast user switching between two children and lock and unlock sequences.
 - Manual checklist created and run on a Windows 11 VM with two standard accounts.
+
+Notes:
+- The service keeps sessions in memory behind `ISessionTracker`; every notification and a timer read the full state from Windows ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)).
+- The [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM except case 10 (sleep and wake): the VM has no sleep states. The owner accepted running it later on a real PC.
 
 ### E06-F08-S01 Agent launch and supervision
 Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
