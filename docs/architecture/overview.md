@@ -189,7 +189,7 @@ erDiagram
 | Invitation | family, email, token hash, expiry, status | Single use |
 | ChildProfile | family, display name, avatar | No birth date, no surname (data minimization) |
 | Device | family, name, platform, OS and client version, creation time | Provider subject stays in Identity; last seen is planned for E04-F03 |
-| DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable) | Unmapped accounts (parents) are not controlled |
+| DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable), removal time (nullable) | Unmapped accounts (parents) are not controlled; deleted 90 days after removal from the PC |
 | Policy | child, version, shared limit per weekday, device limits per weekday for each PC of the child, rules (JSONB) | Rules: allowed time windows per weekday |
 | TimeGrant | child, date, minutes, target: one PC or all PCs, granted by | Extra time for one day |
 | TimeRequest | child, device, minutes, status, decided by | Child asks, parent approves or declines |

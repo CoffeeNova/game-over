@@ -12,7 +12,7 @@ Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0024]
 | E04-F04 | Unpair device | From the panel: deactivate the device's machine identity at the identity provider and mark the device unpaired; device stops enforcing and shows "unpaired" | MVP | Must | E04-F01 |
 | E04-F05 | Admin account warning | Persistent warning when a mapped child account has Windows admin rights, with a guide to fix it | MVP | Must | E04-F02 |
 
-Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder. The "not unpaired" check of the confirmation repeat (E04-F01-S02) becomes the device status. Device authentication must also require the `Devices` row, together with the unpaired status, with one ADR update: the API refuses tokens already issued, which needs a Devices-side check on every request.
+Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder. The "not unpaired" check of the confirmation repeat (E04-F01-S02) becomes the device status. Device authentication must also require the `Devices` row, together with the unpaired status, with one ADR update: the API refuses tokens already issued, which needs a Devices-side check on every request. Unpairing must also remove or expire the device's accounts (E04-F02-S01), because their 90 days start only with a new report.
 
 ## Stories
 
@@ -123,12 +123,22 @@ Acceptance criteria, if the story is done:
 - Security and privacy, architecture overview, and cost model are updated where behavior changed.
 
 ### E04-F02-S01 Account inventory endpoint
-Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
+Milestone: M1 | Status: Done | Depends on: E04-F01-S01
 
 Acceptance criteria:
-- `PUT /api/v1/devices/me/accounts` replaces the device's account list (SID, display name, is-admin); unknown SIDs are added as unmapped; missing SIDs are marked removed, not deleted.
-- Parents map or unmap an account to a child of the same family (`PUT /api/v1/devices/{id}/accounts/{sid}`); mapping to a child of another family fails (test).
-- On `ChildProfileRemoved`, unmap the child's device accounts without changing other mappings (test). Account for lost events with an idempotent reconciliation job or a durable outbox decision before relying on the event alone.
+- `PUT /api/v1/devices/me/accounts` replaces the device's account list (SID, display name, is-admin); unknown SIDs are added as unmapped; missing SIDs are marked removed, not deleted, and keep their mapping when they return.
+- A parent reads the family's devices (`GET /api/v1/families/{familyId}/devices`) and the accounts of one device (`GET /api/v1/devices/{deviceId}/accounts`, without SIDs).
+- Parents map or unmap an account to a child of the same family (`PUT /api/v1/devices/{deviceId}/accounts/{accountId}`); mapping to a child of another family fails (test).
+- On `ChildProfileRemoved`, unmap the child's device accounts without changing other mappings (test). Lost events are handled by the transactional outbox (E01-F01-S09).
+- A removed account is deleted 90 days after it was marked (test).
+- A device holds at most 200 stored accounts, removed ones included (test).
+
+Notes:
+- Owner decisions of 2026-12-22: the PC reports the accounts of all real people, not only children; one full-list `PUT`; the route names our account ID, not the SID, which would reach request logs; a list holds 1 to 50 accounts, at most 6 reports per minute per device, and an empty list is refused; an invalid or duplicate SID refuses the whole list; display names are cleaned, never refused; any family member may list and map; several accounts, also administrator ones, may map to one child; removed accounts are not shown; a foreign device, a foreign child, and an unknown child give the same `404`; removing a child and unmapping share no transaction; mapping at the moment a child is removed is not guarded.
+- Above 200 stored accounts, removed ones are deleted early, unmapped before mapped, then the longest removed. The report itself is never refused for this reason.
+- Known limit until E01-F01-S09: a lost event leaves an account mapped to a child that no longer exists until a parent changes it. The outbox does not repair events lost before it.
+- A PC controls its own report, so someone with administrator rights on it can send a false list. New SIDs cannot grow the table past the cap but can push out removed, unmapped accounts early. The 90 days start only when a later list arrives.
+- SID forms accepted: `S-1-5-21-` and `S-1-12-1-` with four 32-bit numbers. That the second is the form of Microsoft Entra accounts is not verified on an Entra-joined PC (E04-F02-S02).
 
 ### E04-F02-S02 Account inventory on the PC
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S03
@@ -136,3 +146,5 @@ Milestone: M1 | Status: Todo | Depends on: E04-F01-S03
 Acceptance criteria:
 - The service enumerates local user profiles that can sign in interactively (local and Microsoft accounts), resolves SID, display name, and membership in the local Administrators group, and uploads the list after pairing and on change.
 - Built-in and service accounts are excluded (unit test with fixture data).
+
+Notes (from E04-F02-S01): send nothing when the list could not be collected completely; one request at a time; cut names to 256 characters; repeat after `429` and `5xx`; send the full list periodically, not only on change, so a delayed older report cannot hide a new account for long; confirm the SID form of Microsoft Entra accounts on a real PC (`whoami /user`), because a different form makes the API refuse the whole list.
