@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Security.Principal;
 using GameOver.Windows.Application.Sessions;
 using Microsoft.Win32.SafeHandles;
@@ -20,7 +22,7 @@ internal sealed partial class WindowsSessions : IWindowsSessions
 
     public ReadSessionsResult Read()
     {
-        if (!WTSEnumerateSessionsW(0, 0, 1, out var sessions, out var count))
+        if (!WtsEnumerateSessions(0, 0, 1, out var sessions, out var count))
             return new SessionsUnavailableError(Marshal.GetLastPInvokeError());
 
         try
@@ -29,7 +31,7 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         }
         finally
         {
-            WTSFreeMemory(sessions);
+            WtsFreeMemory(sessions);
         }
     }
 
@@ -46,7 +48,7 @@ internal sealed partial class WindowsSessions : IWindowsSessions
 
     private static ReadSessionsResult ReadEach(List<uint> sessionIds)
     {
-        var console = WTSGetActiveConsoleSessionId();
+        var console = WtsGetActiveConsoleSessionId();
         List<SessionReading> readings = [];
         foreach (var sessionId in sessionIds)
         {
@@ -71,16 +73,27 @@ internal sealed partial class WindowsSessions : IWindowsSessions
     // The token gives the SID without depending on a name. It needs LocalSystem, which --console does not have.
     private static UserResult ReadUser(uint sessionId)
     {
-        if (!WTSQueryUserToken(sessionId, out var token))
+        if (!WtsQueryUserToken(sessionId, out var token))
         {
             var error = Marshal.GetLastPInvokeError();
             return error == PrivilegeNotHeld ? ReadUserByAccountName(sessionId) : Failure(error);
         }
 
         using (token)
+            return ReadTokenUser(token);
+    }
+
+    // An exception here would end the process when it comes from a session notification.
+    private static UserResult ReadTokenUser(SafeAccessTokenHandle token)
+    {
+        try
         {
             using var identity = new WindowsIdentity(token.DangerousGetHandle());
             return new SignedInUser(identity.User!.Value);
+        }
+        catch (Exception exception) when (exception is ArgumentException or SecurityException)
+        {
+            return new SessionsUnavailableError(exception.HResult);
         }
     }
 
@@ -108,6 +121,10 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         {
             return new SessionsUnavailableError(NoneMapped);
         }
+        catch (Exception exception) when (exception is Win32Exception or UnauthorizedAccessException)
+        {
+            return new SessionsUnavailableError(exception.HResult);
+        }
     }
 
     private static UserResult Failure(int error) =>
@@ -121,17 +138,17 @@ internal sealed partial class WindowsSessions : IWindowsSessions
     private static bool TryReadText(uint sessionId, int infoClass, out string text)
     {
         text = string.Empty;
-        if (!WTSQuerySessionInformationW(0, sessionId, infoClass, out var buffer, out _))
+        if (!WtsQuerySessionInformation(0, sessionId, infoClass, out var buffer, out _))
             return false;
 
         text = Marshal.PtrToStringUni(buffer)!;
-        WTSFreeMemory(buffer);
+        WtsFreeMemory(buffer);
         return true;
     }
 
     private static SessionLockState ReadLockState(uint sessionId)
     {
-        if (!WTSQuerySessionInformationW(0, sessionId, SessionInfoExClass, out var buffer, out _))
+        if (!WtsQuerySessionInformation(0, sessionId, SessionInfoExClass, out var buffer, out _))
             return SessionLockState.Unknown;
 
         try
@@ -140,7 +157,7 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         }
         finally
         {
-            WTSFreeMemory(buffer);
+            WtsFreeMemory(buffer);
         }
     }
 
@@ -174,9 +191,9 @@ internal sealed partial class WindowsSessions : IWindowsSessions
 
     private union UserResult(SignedInUser, NoUser, SessionGone, SessionsUnavailableError);
 
-    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [LibraryImport("wtsapi32.dll", EntryPoint = "WTSEnumerateSessionsW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool WTSEnumerateSessionsW(
+    private static partial bool WtsEnumerateSessions(
         nint server,
         uint reserved,
         uint version,
@@ -184,9 +201,9 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         out int count
     );
 
-    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [LibraryImport("wtsapi32.dll", EntryPoint = "WTSQuerySessionInformationW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool WTSQuerySessionInformationW(
+    private static partial bool WtsQuerySessionInformation(
         nint server,
         uint sessionId,
         int infoClass,
@@ -194,13 +211,13 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         out uint bytes
     );
 
-    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [LibraryImport("wtsapi32.dll", EntryPoint = "WTSQueryUserToken", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool WTSQueryUserToken(uint sessionId, out SafeAccessTokenHandle token);
+    private static partial bool WtsQueryUserToken(uint sessionId, out SafeAccessTokenHandle token);
 
-    [LibraryImport("wtsapi32.dll")]
-    private static partial void WTSFreeMemory(nint memory);
+    [LibraryImport("wtsapi32.dll", EntryPoint = "WTSFreeMemory")]
+    private static partial void WtsFreeMemory(nint memory);
 
-    [LibraryImport("kernel32.dll")]
-    private static partial uint WTSGetActiveConsoleSessionId();
+    [LibraryImport("kernel32.dll", EntryPoint = "WTSGetActiveConsoleSessionId")]
+    private static partial uint WtsGetActiveConsoleSessionId();
 }

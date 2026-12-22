@@ -30,7 +30,8 @@ Several children may share one PC with separate Windows accounts, possibly logge
 - Rejected: building the state from the events (a reordered or lost event leaves a wrong state, and `--console` gets no events), and a timer alone (late reaction).
 - The SID comes from the session's user token (`WTSQueryUserToken`). Only when Windows refuses it for lack of the privilege (error 1314, `--console`), the session's account name is translated instead. `WTSUserSid` failed on the test VM with error 87 for an unknown reason.
 - A remote desktop session is never the active console session, so its time is not counted. Accepted: a parent must have allowed remote sign-in, and the device the child connects from is the one to control.
-- An unknown lock state counts as unlocked and logs a warning, so a failure never gives the child free time.
+- An unknown lock state counts as unlocked and logs a warning, so that failure never gives the child free time.
+- A failed read keeps the last known state, logs one warning, and is tried again at the next notification or timer tick. Consumers cannot tell yet that the state is old.
 
 Measured under LocalSystem on Windows 11 Enterprise 26300.9457:
 

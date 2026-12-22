@@ -178,6 +178,26 @@ public class SessionTrackerTests
         _tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
     }
 
+    [Test]
+    public async Task Current_ReturnsLastState_WhenReadDoesNotReturn()
+    {
+        // Arrange
+        Read(ChildA());
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var refresh = StartHeldRefresh(entered, release);
+
+        // Act
+        var current = Task.Run(() => _tracker.Current, Token);
+        var returnedDuringRead = await Task.WhenAny(current, Task.Delay(TimeSpan.FromSeconds(1), Token)) == current;
+        release.Set();
+        await refresh.WaitAsync(Timeout, Token);
+
+        // Assert
+        returnedDuringRead.ShouldBeTrue();
+        (await current).ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
+    }
+
     private static TimeSpan Timeout => TimeSpan.FromSeconds(5);
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;

@@ -11,7 +11,7 @@ internal sealed class SessionTracker : ISessionTracker
     private readonly ILogger<SessionTracker> _logger;
     private readonly Lock _gate = new();
     private readonly List<Channel<IReadOnlyList<UserSession>>> _subscribers = [];
-    private IReadOnlyList<UserSession> _current = [];
+    private volatile IReadOnlyList<UserSession> _current = [];
     private bool _readFailing;
     private SessionReading? _unknownLockReading;
 
@@ -21,14 +21,8 @@ internal sealed class SessionTracker : ISessionTracker
         _logger = logger;
     }
 
-    public IReadOnlyList<UserSession> Current
-    {
-        get
-        {
-            lock (_gate)
-                return _current;
-        }
-    }
+    // Without the lock, so a read that does not return cannot stall the consumers.
+    public IReadOnlyList<UserSession> Current => _current;
 
     // The read is inside the lock, so an older read never replaces a newer one.
     public void Refresh()

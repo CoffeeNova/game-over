@@ -348,6 +348,7 @@ Start-VM gameover-win11
 - Console cases need a basic session: `Set-VMHost -EnableEnhancedSessionMode $false`. Enhanced session mode uses Remote Desktop Services, so it is meant only for the remote desktop cases. The setting applies to every VM on the PC; restore the previous value afterwards.
 - The evaluation lasts 90 days from activation; then set the VM up again.
 - Delete the VM: `Stop-VM gameover-win11 -TurnOff`, `Remove-VM gameover-win11`, then delete `E:\HyperV\gameover-win11\`.
+
 ## Check dependency licenses
 
 The `Licenses` CI job checks every NuGet package of `GameOver.slnx`, including transitive ones, against [build/license-allowlist.json](../../build/license-allowlist.json) ([ADR-0011](../architecture/decisions/0011-license-agpl.md)). Run the same check locally after adding or updating a package:

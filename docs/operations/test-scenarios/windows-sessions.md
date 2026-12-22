@@ -7,9 +7,14 @@ Manual checks of the installed Windows service on the [Windows test VM](../local
 - The test VM restored to its `clean` checkpoint, enhanced session mode off (basic session) unless a case says otherwise.
 - The service installed in `%ProgramFiles%\GameOver\service\` as the LocalSystem service `GameOver` with automatic start. An unreachable server only logs a warning.
 - Client Windows allows one active session. For case 8 without a second PC: in the guest, run `tsdiscon` and then connect from the disconnected session with `mstsc /v:127.0.0.2` as the other child.
-- Read the log as the administrator: `Get-Content "$env:ProgramFiles\GameOver\data\logs\service-*.log"`.
+- Case 8 only: enable remote desktop in the guest (`Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0`, `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`) and add the connecting child to `Remote Desktop Users`.
+- Read the log as the administrator. The file holds one JSON object per line, so render the session lines:
 
-A session line says `Session <number> started|changed: active console <True|False>, locked <True|False>.` or `Session <number> ended.`
+```
+Get-Content "$env:ProgramFiles\GameOver\data\logs\service-*.log" | ConvertFrom-Json | Where-Object '@mt' -match 'ession' | ForEach-Object { "$($_.'@t') $($_.'@mt') $($_.SessionId) $($_.Change) $($_.IsActiveConsole) $($_.IsLocked)" }
+```
+
+A session line, with its values filled in, says `Session <number> started|changed: active console <True|False>, locked <True|False>.` or `Session <number> ended.`
 
 ## Cases
 
@@ -25,7 +30,7 @@ A session line says `Session <number> started|changed: active console <True|Fals
 | 8 | Connect with remote desktop, then disconnect | The remote session has console False, then stays signed in after disconnect |
 | 9 | Restart the PC and sign in | The service starts automatically and logs `started` |
 | 10 | Put the PC to sleep and wake it | The state after wake matches the PC within one refresh interval |
-| 11 | Search all log files for `S-1-` and for the account names | No match |
+| 11 | Search all log files and the `GameOver` entries of the Application event log for `S-1-` and for the account names | No match |
 
 ## Results
 
