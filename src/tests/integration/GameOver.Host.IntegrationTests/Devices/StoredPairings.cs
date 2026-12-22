@@ -20,9 +20,14 @@ internal static class StoredPairings
 
     public static string PublicKey => _publicKey.Value;
 
-    public static PairingRequest Create(string code, DateTimeOffset startedAt) =>
+    public static PairingRequest Create(
+        string code,
+        DateTimeOffset startedAt,
+        string osVersion = OsVersion,
+        string clientVersion = ClientVersion
+    ) =>
         PairingRequest
-            .Start(UserCode.From(code), PublicKey, OsVersion, ClientVersion, startedAt)
+            .Start(UserCode.From(code), PublicKey, osVersion, clientVersion, startedAt)
             .Value.ShouldBeOfType<PairingRequest>();
 
     public static async Task Save(IServiceProvider services, params PairingRequest[] pairings)

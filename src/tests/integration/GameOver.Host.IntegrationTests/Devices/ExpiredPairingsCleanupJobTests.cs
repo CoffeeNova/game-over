@@ -1,9 +1,13 @@
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Domain.Pairing;
+using GameOver.Devices.Infrastructure.Data;
 using GameOver.Host.IntegrationTests.Identity.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Identity.Application.IdentityProvider;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
@@ -12,12 +16,21 @@ namespace GameOver.Host.IntegrationTests.Devices;
 public sealed class ExpiredPairingsCleanupJobTests
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
+    private readonly FakeMachineIdentityProvider _provider = new();
     private GameOverFactory? _factory;
     private string _connectionString = string.Empty;
     private int _nextCode;
 
     // One more than the job's batch size of 1000, so the delete loop must repeat.
     private const int BacklogSize = 1001;
+
+    // One more than the compensation's batch size of 200, so it must read a second page.
+    private const int CompensationBacklogSize = 201;
+
+    // Values that cannot appear in a log by chance.
+    private const string MarkerOsVersion = "Windows Marker 7319";
+    private const string MarkerClientVersion = "7319.4826.9157";
+    private const string MarkerDeviceName = "Marker laptop";
 
     private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
@@ -34,6 +47,14 @@ public sealed class ExpiredPairingsCleanupJobTests
     {
         if (_factory is not null)
             await _factory.DisposeAsync();
+    }
+
+    // A row left unreleased by one test must not use up the provider failure of another.
+    [TearDown]
+    public void ResetProvider()
+    {
+        _provider.FailNextDeactivates = 0;
+        _provider.Users.Clear();
     }
 
     [Test]
@@ -239,6 +260,110 @@ public sealed class ExpiredPairingsCleanupJobTests
         stored.ShouldBeNull();
     }
 
+    [Test]
+    public async Task Run_AbandonsEveryClaim_WhenBacklogExceedsOneBatch()
+    {
+        // Arrange
+        var claims = Many(() => Claimed(_now - PairingRequest.CompletionWindow));
+        await Insert(claims);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await List(claims);
+        stored.Count.ShouldBe(CompensationBacklogSize);
+        stored.ShouldAllBe(pairing => pairing.AbandonedAt == _now);
+    }
+
+    [Test]
+    public async Task Run_ReleasesEveryIdentity_WhenBacklogExceedsOneBatch()
+    {
+        // Arrange
+        var abandoned = Many(Abandoned);
+        await Insert(abandoned);
+
+        // Act
+        await RunCleanup();
+
+        // Assert
+        var stored = await List(abandoned);
+        stored.Count.ShouldBe(CompensationBacklogSize);
+        stored.ShouldAllBe(pairing => pairing.IdentityReleasedAt == _now);
+    }
+
+    [Test]
+    public async Task Run_DeletesExpiredAndThrows_WhenReleaseFails()
+    {
+        // Arrange
+        var failing = Abandoned();
+        var expired = Unconfirmed(_now.AddHours(-2));
+        await Insert([failing, expired]);
+        FailRelease(failing);
+
+        // Act
+        var run = RunCleanup;
+
+        // Assert
+        var failure = await Should.ThrowAsync<InvalidOperationException>(run);
+        failure.Message.ShouldContain("1");
+        var stored = await List([failing, expired]);
+        stored.ShouldHaveSingleItem().Id.ShouldBe(failing.Id);
+        stored[0].IdentityReleasedAt.ShouldBeNull();
+        Logs.GetSnapshot().ShouldContain(record => IsBacklogWarning(record));
+    }
+
+    [Test]
+    public async Task Run_LogsNoPersonalData_WhenReleaseFails()
+    {
+        // Arrange
+        var failing = Marked("ZXWVTSRQ");
+        failing.Abandon(_now - PairingRequest.CompletionWindow).Value.ShouldBeOfType<PairingRequest>();
+        var lapsed = Marked("ZXWVTSRP");
+        await Insert([failing, lapsed]);
+        FailRelease(failing);
+        Logs.Clear();
+
+        // Act
+        await Should.ThrowAsync<InvalidOperationException>(RunCleanup);
+
+        // Assert
+        var texts = Logs.GetSnapshot().SelectMany(LogCapture.Texts).ToList();
+        texts.ShouldContain(text => text.Contains(failing.Id.ToString(), StringComparison.Ordinal));
+        var keyLine = StoredPairings.PublicKey.Split('\n')[1].Trim();
+        string[] personal = ["ZXWVTSR", MarkerOsVersion, MarkerClientVersion, MarkerDeviceName, keyLine];
+        texts.ShouldNotContain(text => personal.Any(value => text.Contains(value, StringComparison.Ordinal)));
+    }
+
+    private static PairingRequest[] Many(Func<PairingRequest> create) =>
+        [.. Enumerable.Range(0, CompensationBacklogSize).Select(_ => create())];
+
+    private PairingRequest Abandoned()
+    {
+        var pairing = Claimed(_now.AddMinutes(-30));
+        return pairing.Abandon(_now - PairingRequest.CompletionWindow).Value.ShouldBeOfType<PairingRequest>();
+    }
+
+    private static PairingRequest Marked(string code)
+    {
+        var claimedAt = _now.AddMinutes(-30);
+        var pairing = StoredPairings.Create(code, claimedAt, MarkerOsVersion, MarkerClientVersion);
+        return pairing
+            .Claim(Guid.NewGuid(), Guid.NewGuid(), MarkerDeviceName, Guid.NewGuid(), claimedAt)
+            .Value.ShouldBeOfType<PairingRequest>();
+    }
+
+    // The provider is asked to deactivate only a device it has a user for.
+    private void FailRelease(PairingRequest pairing)
+    {
+        var deviceId = pairing.DeviceId.ShouldNotBeNull();
+        _provider.Users[deviceId] = new FakeMachineUser(FakeMachineIdentityProvider.Subject(deviceId));
+        _provider.FailNextDeactivates = 1;
+    }
+
+    private static bool IsBacklogWarning(FakeLogRecord record) =>
+        record.Level == LogLevel.Warning && record.GetStructuredStateValue("PairingCount") is not null;
+
     private PairingRequest Claimed(DateTimeOffset confirmedAt)
     {
         var pairing = Create(confirmedAt.AddMinutes(-1));
@@ -246,10 +371,11 @@ public sealed class ExpiredPairingsCleanupJobTests
         return pairing;
     }
 
-    private static void ConfigureServices(IServiceCollection services) =>
+    private void ConfigureServices(IServiceCollection services) =>
         services
+            .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging())
             .AddSingleton<TimeProvider>(new FakeTimeProvider(_now))
-            .AddSingleton<IMachineIdentities>(new FakeMachineIdentityProvider());
+            .AddSingleton<IMachineIdentities>(_provider);
 
     private PairingRequest Unconfirmed(DateTimeOffset expiresAt) => Create(expiresAt - PairingRequest.Lifetime);
 
@@ -275,6 +401,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         }
     }
 
+    private FakeLogCollector Logs => _factory.ShouldNotBeNull().Services.GetRequiredService<FakeLogCollector>();
+
     private AsyncServiceScope CreateScope() => _factory.ShouldNotBeNull().Services.CreateAsyncScope();
 
     private Task Insert(PairingRequest[] pairings) =>
@@ -293,6 +421,18 @@ public sealed class ExpiredPairingsCleanupJobTests
         command.Parameters.AddWithValue("ids", pairings.Select(pairing => pairing.Id).ToArray());
         var count = await command.ExecuteScalarAsync(CancellationToken);
         return (int)count.ShouldBeOfType<long>();
+    }
+
+    private async Task<List<PairingRequest>> List(PairingRequest[] pairings)
+    {
+        await using var scope = CreateScope();
+        var ids = pairings.Select(pairing => pairing.Id).ToArray();
+        return await scope
+            .ServiceProvider.GetRequiredService<DevicesDbContext>()
+            .Set<PairingRequest>()
+            .AsNoTracking()
+            .Where(pairing => ids.Contains(pairing.Id))
+            .ToListAsync(CancellationToken);
     }
 
     private async Task<PairingRequest?> Find(Guid pairingId)

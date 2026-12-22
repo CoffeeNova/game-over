@@ -29,14 +29,18 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 
     public async Task Run(CancellationToken cancellationToken)
     {
+        PairingCompensationResult result;
         try
         {
-            await _compensation.Run(cancellationToken);
+            result = await _compensation.Run(cancellationToken);
         }
         finally
         {
             await DeleteExpired(cancellationToken);
         }
+
+        if (result is PairingCompensationError error)
+            throw new InvalidOperationException($"Compensation failed for {error.FailedRows} pairings.");
     }
 
     private async Task DeleteExpired(CancellationToken cancellationToken)
