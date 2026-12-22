@@ -1,5 +1,6 @@
 using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 using Microsoft.Extensions.Logging.EventLog;
@@ -49,6 +50,10 @@ internal static class WindowsServiceBootstrap
             var policy = builder.Environment.IsDevelopment()
                 ? ServerAddressPolicy.AllowHttp
                 : ServerAddressPolicy.HttpsOnly;
+            // Before the configuration is bound, so a configured interval wins. There are no notifications in console mode.
+            if (runMode == ServiceRunMode.Console)
+                builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
+
             builder
                 .Services.AddWindowsApplication(builder.Configuration, policy)
                 .AddWindowsInfrastructure(paths.DataRoot);

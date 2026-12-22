@@ -1,5 +1,6 @@
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Application.Sessions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -16,6 +17,11 @@ public static class WindowsApplicationBootstrap
             services
                 .AddOptions<ServerOptions>()
                 .Bind(configuration.GetSection(ServerOptions.SectionName))
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<SessionOptions>, SessionOptionsValidator>();
+            services
+                .AddOptions<SessionOptions>()
+                .Bind(configuration.GetSection(SessionOptions.SectionName))
                 .ValidateOnStart();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();
