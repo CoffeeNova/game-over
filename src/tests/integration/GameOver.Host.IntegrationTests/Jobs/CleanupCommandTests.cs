@@ -20,6 +20,7 @@ public sealed class CleanupCommandTests
         // Assert
         result.ExitCode.ShouldBe(0, result.Output);
         result.Output.ShouldContain("Running cleanup devices-pairings");
+        result.Output.ShouldContain("Running cleanup devices-accounts");
     }
 
     [Test]

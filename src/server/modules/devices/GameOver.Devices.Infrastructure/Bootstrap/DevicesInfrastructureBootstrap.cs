@@ -8,6 +8,7 @@ using GameOver.Devices.Application.Pairing;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
+using GameOver.Devices.Infrastructure.Accounts;
 using GameOver.Devices.Infrastructure.Data;
 using GameOver.Devices.Infrastructure.Devices.ReportClient;
 using GameOver.Devices.Infrastructure.Pairing;
@@ -31,6 +32,7 @@ public static class DevicesInfrastructureBootstrap
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
             services.AddScoped<IPairingCommits, PairingCommits>();
             services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
+            services.AddScoped<ICleanupJob, RemovedAccountsCleanupJob>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
         }
     }
