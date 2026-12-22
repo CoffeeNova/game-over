@@ -65,6 +65,25 @@ Acceptance criteria:
 
 Notes: today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
 
+### E06-F01-S05 Restrict access to the service program folder
+Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
+
+Acceptance criteria:
+- After an installation, `%ProgramFiles%\GameOver\service\` is accessible only to SYSTEM and Administrators; `agent\` stays readable and executable for standard users, because the agent runs in their session.
+- `dev-install.cs` applies this, and the MSI (E12-F01) does the same.
+- Manual check with a standard account: the service folder cannot be listed or read, and the agent starts.
+
+Notes: least privilege; standard users have no reason to read the service's files.
+
+### E06-F01-S06 Explain a refused service start
+Milestone: M2 | Status: Todo | Depends on: E06-F01-S04
+
+Acceptance criteria:
+- When the service refuses to start because of its data folder, a parent learns that screen time control is off, why, and what to do, without reading the Event Log.
+- The steps are safe for a non-technical parent and restore the start without losing data when only the permissions of the folder changed.
+
+Notes: the reasons are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 1. The service is not running in this state, so decide first who shows the message (installer repair, agent, or the device silent alert in the panel, E08-F05).
+
 ### E06-F01-S03 Publishing spike: Native AOT or self-contained single-file
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
 
