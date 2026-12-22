@@ -16,7 +16,7 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221104338_AddPairingConfirmation";
+    public override string LastMigrationId => "20261222145558_AddDeviceAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,60 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("GameOver.Devices.Domain.Accounts.DeviceAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("ChildId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("child_id");
+
+                b.Property<Guid>("DeviceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("device_id");
+
+                b.Property<string>("DisplayName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("display_name");
+
+                b.Property<Guid>("FamilyId")
+                    .IsConcurrencyToken()
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<bool>("IsAdmin")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_admin");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<string>("Sid")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("sid");
+
+                b.HasKey("Id")
+                    .HasName("pk_device_accounts");
+
+                b.HasIndex("ChildId")
+                    .HasDatabaseName("ix_device_accounts_child_id");
+
+                b.HasIndex("RemovedAt")
+                    .HasDatabaseName("ix_device_accounts_removed_at");
+
+                b.HasIndex("DeviceId", "Sid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_device_accounts_device_id_sid");
+
+                b.ToTable("device_accounts", "devices");
+            });
 
         modelBuilder.Entity("GameOver.Devices.Domain.Devices.Device", b =>
             {
@@ -186,6 +240,16 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_pairings_user_code");
 
                 b.ToTable("pairings", "devices");
+            });
+
+        modelBuilder.Entity("GameOver.Devices.Domain.Accounts.DeviceAccount", b =>
+            {
+                b.HasOne("GameOver.Devices.Domain.Devices.Device", null)
+                    .WithMany()
+                    .HasForeignKey("DeviceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_device_accounts_devices_device_id");
             });
 #pragma warning restore 612, 618
     }

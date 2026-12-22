@@ -5,6 +5,7 @@ using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Devices.ReportClient;
 using GameOver.Devices.Application.Pairing;
+using GameOver.Devices.Domain.Accounts;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
@@ -23,6 +24,8 @@ public static class DevicesInfrastructureBootstrap
             services.AddModuleDbContext<DevicesDbContext>(DevicesDbContext.Schema, DevicesModule.Key);
             services.AddScoped<IRepository<Device>, EfRepository<Device, DevicesDbContext>>();
             services.AddScoped<IClientVersionWrites, ClientVersionWrites>();
+            services.AddScoped<IRepository<DeviceAccount>, EfRepository<DeviceAccount, DevicesDbContext>>();
+            services.AddScoped<IReadRepository<DeviceAccount>, EfReadRepository<DeviceAccount, DevicesDbContext>>();
             services.AddScoped<IRepository<PairingRequest>, EfRepository<PairingRequest, DevicesDbContext>>();
             services.AddScoped<IReadRepository<PairingRequest>, EfReadRepository<PairingRequest, DevicesDbContext>>();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
