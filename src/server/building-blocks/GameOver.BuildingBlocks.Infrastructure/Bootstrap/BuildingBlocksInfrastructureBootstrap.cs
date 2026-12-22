@@ -1,6 +1,5 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Data;
-using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Events;
 using GameOver.BuildingBlocks.Infrastructure.Http;
@@ -25,7 +24,6 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddSingleton<AuditInterceptor>();
             services.TryAddSingleton<FamilyWriteGuard>();
             services.TryAddScoped<DomainEventDispatcher>();
-            services.TryAddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
             services.TryAddSingleton<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
             services.TryAddScoped(typeof(IOutboxStore<>), typeof(OutboxStore<>));
             services.TryAddSingleton(typeof(IOutboxDelivery<>), typeof(OutboxDelivery<>));

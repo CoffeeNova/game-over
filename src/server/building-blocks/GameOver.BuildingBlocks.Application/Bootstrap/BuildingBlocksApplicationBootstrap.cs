@@ -61,7 +61,6 @@ public static class BuildingBlocksApplicationBootstrap
             where TEvent : IIntegrationEvent
             where THandler : class, IIntegrationEventHandler<TEvent> =>
             services
-                .AddScoped<IIntegrationEventHandler<TEvent>, THandler>()
                 .AddKeyedScoped<IIntegrationEventHandler<TEvent>, THandler>(typeof(THandler))
                 .AddKeyedSingleton<IIntegrationEventSubscription>(
                     typeof(TEvent),
