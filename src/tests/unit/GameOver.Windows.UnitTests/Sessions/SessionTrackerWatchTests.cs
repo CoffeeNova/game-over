@@ -55,10 +55,13 @@ public class SessionTrackerWatchTests
 
         // Act
         Read(ChildA());
+        var pending = Next(states);
+        var publishedEqualState = pending.IsCompleted;
         Read(ChildB());
 
         // Assert
-        var next = await Next(states);
+        publishedEqualState.ShouldBeFalse();
+        var next = await pending;
         next.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
     }
 

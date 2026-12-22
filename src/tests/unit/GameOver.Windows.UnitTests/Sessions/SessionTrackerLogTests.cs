@@ -109,6 +109,17 @@ public class SessionTrackerLogTests
     }
 
     [Test]
+    public void Refresh_WarnsAgain_WhenUnknownSessionIdGetsAnotherUser()
+    {
+        // Act
+        Read(ChildA(lockState: SessionLockState.Unknown));
+        Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unknown));
+
+        // Assert
+        Warnings.Count.ShouldBe(2);
+    }
+
+    [Test]
     public void Refresh_DoesNotWarn_WhenOtherSessionLockStateIsUnknown()
     {
         // Act

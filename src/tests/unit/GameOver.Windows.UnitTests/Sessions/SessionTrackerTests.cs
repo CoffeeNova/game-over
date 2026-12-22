@@ -167,7 +167,9 @@ public class SessionTrackerTests
         _windows.Set(ChildB());
 
         // Act
-        var second = Task.Run(_tracker.Refresh, Token);
+        using var secondStarted = new ManualResetEventSlim();
+        var second = StartRefresh(secondStarted);
+        secondStarted.Wait(Timeout).ShouldBeTrue();
         await Task.WhenAny(second, Task.Delay(200, Token));
         release.Set();
         await Task.WhenAll(first, second).WaitAsync(Timeout, Token);
@@ -189,6 +191,19 @@ public class SessionTrackerTests
         _tracker.Refresh();
         return _tracker.Current;
     }
+
+    // A dedicated thread, so a busy thread pool cannot delay the call until after the release.
+    private Task StartRefresh(ManualResetEventSlim started) =>
+        Task.Factory.StartNew(
+            () =>
+            {
+                started.Set();
+                _tracker.Refresh();
+            },
+            Token,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default
+        );
 
     // A refresh that has read child A and is stopped before it can publish.
     private Task StartHeldRefresh(ManualResetEventSlim entered, ManualResetEventSlim release)

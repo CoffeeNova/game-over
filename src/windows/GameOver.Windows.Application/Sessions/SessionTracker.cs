@@ -13,7 +13,7 @@ internal sealed class SessionTracker : ISessionTracker
     private readonly List<Channel<IReadOnlyList<UserSession>>> _subscribers = [];
     private IReadOnlyList<UserSession> _current = [];
     private bool _readFailing;
-    private int? _unknownLockSessionId;
+    private SessionReading? _unknownLockReading;
 
     public SessionTracker(IWindowsSessions sessions, ILogger<SessionTracker> logger)
     {
@@ -114,7 +114,7 @@ internal sealed class SessionTracker : ISessionTracker
         var unknown = readings.FirstOrDefault(reading =>
             reading is { IsActiveConsole: true, LockState: SessionLockState.Unknown }
         );
-        if (unknown is not null && unknown.SessionId != _unknownLockSessionId)
+        if (unknown is not null && unknown != _unknownLockReading)
         {
             _logger.LogWarning(
                 "Lock state of session {SessionId} is unknown, it counts as unlocked.",
@@ -122,7 +122,7 @@ internal sealed class SessionTracker : ISessionTracker
             );
         }
 
-        _unknownLockSessionId = unknown?.SessionId;
+        _unknownLockReading = unknown;
     }
 
     private void Publish(IReadOnlyList<UserSession> sessions)
