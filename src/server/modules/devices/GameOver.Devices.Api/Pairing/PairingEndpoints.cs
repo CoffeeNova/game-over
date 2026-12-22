@@ -28,6 +28,7 @@ internal static class PairingEndpoints
     private const string Pairings = "/devices/pairings";
     private const string CodeErrorText = "The code is invalid, expired, or already used.";
     private const int StartBodyLimit = 8192;
+    private const int PairingBodyLimit = 8192;
     private const string CapacityRetryAfterSeconds = "60";
 
     extension(RouteGroupBuilder group)
@@ -49,32 +50,24 @@ internal static class PairingEndpoints
                 .WithTags(DevicesApiTags.Devices)
                 .RequirePairingPollLimits()
                 .Produces(StatusCodes.Status429TooManyRequests);
-            group
-                .MapPost($"{Pairings}/preview", Preview)
-                .RequireAuthorization(DeviceAccessPolicies.VerifiedParent)
-                .WithTags(DevicesApiTags.Devices)
-                .WithMetadata(new RequestSizeLimitAttribute(StartBodyLimit))
-                .RequirePairingAttemptLimits()
-                .Produces(StatusCodes.Status413PayloadTooLarge)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
-                .Produces(StatusCodes.Status404NotFound)
-                .Produces(StatusCodes.Status429TooManyRequests);
-            group
-                .MapPost(Pairings, Confirm)
-                .RequireAuthorization(DeviceAccessPolicies.VerifiedParent)
-                .WithTags(DevicesApiTags.Devices)
-                .WithMetadata(new RequestSizeLimitAttribute(StartBodyLimit))
-                .RequirePairingAttemptLimits()
-                .Produces(StatusCodes.Status413PayloadTooLarge)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
-                .Produces(StatusCodes.Status404NotFound)
-                .Produces(StatusCodes.Status429TooManyRequests)
-                .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            MapParentPairingCall(group, $"{Pairings}/preview", Preview);
+            MapParentPairingCall(group, Pairings, Confirm).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
             return group;
         }
     }
+
+    private static RouteHandlerBuilder MapParentPairingCall(RouteGroupBuilder group, string route, Delegate handler) =>
+        group
+            .MapPost(route, handler)
+            .RequireAuthorization(DeviceAccessPolicies.VerifiedParent)
+            .WithTags(DevicesApiTags.Devices)
+            .WithMetadata(new RequestSizeLimitAttribute(PairingBodyLimit))
+            .RequirePairingAttemptLimits()
+            .Produces(StatusCodes.Status413PayloadTooLarge)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status429TooManyRequests);
 
     private static async Task<Results<Created<PairingRequestResponse>, ValidationProblem, ProblemHttpResult>> Start(
         StartPairingRequest request,
