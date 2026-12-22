@@ -1,14 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Windows.Application\GameOver.Windows.Application.csproj" />
     <ProjectReference Include="..\GameOver.Windows.Domain\GameOver.Windows.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.Http" />
-    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Windows.IntegrationTests" />

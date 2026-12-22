@@ -21,7 +21,7 @@ The repository is public. The owner wants to prevent closed commercial clones. T
 
 ## Dependency compatibility
 
-Allowed licenses (compatible with AGPL-3.0 when combined): MIT, BSD-2-Clause, BSD-3-Clause, ISC, zlib, PostgreSQL, Apache-2.0, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0, GPL-3.0, AGPL-3.0. Per the [FSF license list](https://www.gnu.org/licenses/license-list.html), Apache-2.0 is compatible with GPLv3 (not GPLv2), MPL-2.0 with AGPLv3; the PostgreSQL license is not listed there, it is a permissive BSD-like license ([postgresql.org](https://www.postgresql.org/about/licence/)) and treated as compatible.
+Allowed licenses (compatible with AGPL-3.0 when combined): MIT, BSD-2-Clause, BSD-3-Clause, ISC, blessing, zlib, PostgreSQL, Apache-2.0, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0, GPL-3.0, AGPL-3.0. Per the [FSF license list](https://www.gnu.org/licenses/license-list.html), Apache-2.0 is compatible with GPLv3 (not GPLv2), MPL-2.0 with AGPLv3; the PostgreSQL license is not listed there, it is a permissive BSD-like license ([postgresql.org](https://www.postgresql.org/about/licence/)) and treated as compatible. `blessing` is the SPDX id of the SQLite Blessing ([spdx.org](https://spdx.org/licenses/blessing.html)), a public domain dedication without conditions, compatible with AGPL.
 
 Forbidden in shipped artifacts: GPL-2.0-only, MS-RL, EPL-1.0, SSPL, BSL, Commons Clause, any non-commercial or source-available license. The FSF lists MS-RL as GPL-incompatible.
 
@@ -82,3 +82,5 @@ WiX binary releases are subject to the Open Source Maintenance Fee for users wit
 - Closed forks are legally excluded; open commercial forks remain possible.
 - Relicensing later requires consent of all contributors (no CLA). DCO versus CLA is revisited at the first external contribution, or earlier if a future monetization model needs it. Until then the sign-off is not checked by CI (owner decision in E01-F04-S04: only the owner commits, so an automated check adds nothing); external pull requests are checked for it in review. Monetization is undecided; AGPL does not restrict the owner from monetizing.
 - Hypothesis to check before the iOS epic: Apple App Store terms may conflict with GPL-family licenses. Confirm with current App Store terms before E21.
+
+Windows client local storage (E06-F05-S01, verified 2026-12-21 with the CI `nuget-license` command): Microsoft.EntityFrameworkCore.Sqlite, EFCore.NamingConventions, Microsoft.EntityFrameworkCore.Design, System.Security.Cryptography.ProtectedData (MIT). The native SQLite package 3.53.4 (transitive) declares no SPDX license; it is public domain per [sqlite.org](https://sqlite.org/copyright.html) and the package `LICENSE.txt`, recorded as `blessing` through an entry in `build/license-overrides.json` (pinned, verify again before updating).

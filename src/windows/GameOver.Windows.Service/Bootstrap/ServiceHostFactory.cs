@@ -21,8 +21,15 @@ internal static class ServiceHostFactory
             }
         );
 
+        // DisableDefaults also turns off scope validation. Without it a scoped service resolved from the root provider
+        // would keep one database context for the process lifetime.
+        builder.ConfigureContainer(
+            new DefaultServiceProviderFactory(
+                new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
+            )
+        );
         builder.UseServiceConfiguration(paths, filteredArgs);
-        builder.AddServiceHost(runMode);
+        builder.AddServiceHost(paths, runMode);
         builder.AddServiceLogging(paths, runMode);
         return builder;
     }

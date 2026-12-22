@@ -1,4 +1,9 @@
+using GameOver.Windows.Application.Credentials;
+using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Domain.Credentials;
+using GameOver.Windows.Infrastructure.Credentials;
+using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.Infrastructure.Http;
 using GameOver.Windows.Infrastructure.Server;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,9 +18,22 @@ public static class WindowsInfrastructureBootstrap
 
     extension(IServiceCollection services)
     {
-        public IServiceCollection AddWindowsInfrastructure()
+        public IServiceCollection AddWindowsInfrastructure(string dataRoot)
         {
             services.TryAddSingleton(TimeProvider.System);
+
+            // First hosted service: the schema is ready before any other service starts.
+            services.AddDbContext<LocalDbContext>(options =>
+                LocalDbContext.Configure(options, Path.Combine(dataRoot, LocalDbContext.FileName))
+            );
+            services.AddHostedService<LocalDatabaseMigration>();
+            services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
+            services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
+            services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();
+            services.AddScoped<
+                IRepository<StoredDeviceCredential>,
+                EfRepository<StoredDeviceCredential, LocalDbContext>
+            >();
             services
                 .AddApiClient(ServerHttpClient.Name)
                 .ConfigureHttpClient(

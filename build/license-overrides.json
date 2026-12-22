@@ -4,5 +4,11 @@
     "Version": "2.1.1",
     "License": "MIT",
     "Reason": "Transitive through AutoFixture. The nuspec has only a licenseUrl, which returns 404. The repository license is MIT (https://api.github.com/repos/moodmosaic/Fare/license), checked 2026-12-03. Pinned to this version: verify the license again before updating the entry."
+  },
+  {
+    "Id": "SQLite",
+    "Version": "3.53.4",
+    "License": "blessing",
+    "Reason": "Transitive through Microsoft.EntityFrameworkCore.Sqlite (native SQLite library package). Public domain per https://sqlite.org/copyright.html and the package LICENSE.txt, checked 2026-12-21. Pinned to this version: verify the license again before updating the entry."
   }
 ]

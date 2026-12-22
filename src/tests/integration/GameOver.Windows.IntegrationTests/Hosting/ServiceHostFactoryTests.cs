@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Service.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 using Mediator;
@@ -32,6 +33,30 @@ public class ServiceHostFactoryTests
 
         // Assert
         scope.ServiceProvider.GetRequiredService<IMediator>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenScopeIsCreated()
+    {
+        // Arrange
+        var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
+
+        // Act
+        using var host = builder.Build();
+        using var scope = host.Services.CreateScope();
+
+        // Assert
+        scope.ServiceProvider.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void CreateBuilder_BuildsHostThatRejectsScopedService_WhenResolvedFromRoot()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act and assert
+        Should.Throw<InvalidOperationException>(() => host.Services.GetRequiredService<IDeviceCredentials>());
     }
 
     [Test]

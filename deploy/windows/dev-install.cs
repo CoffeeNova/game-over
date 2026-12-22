@@ -1,10 +1,14 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
 // Usage and steps: docs/operations/local-development.md#run-the-windows-service
 #:property TargetFramework=net11.0-windows
+#:project ../../src/windows/GameOver.Windows.Infrastructure/GameOver.Windows.Infrastructure.csproj
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using GameOver.Windows.Application.Bootstrap;
+using GameOver.Windows.Application.Storage;
+using GameOver.Windows.Infrastructure.Bootstrap;
 using Microsoft.Win32.SafeHandles;
 
 return await Script.Run(args, CancellationToken.None);
@@ -51,7 +55,10 @@ internal static class Script
             return 2;
         }
 
-        return Elevation.IsElevated() ? await Execute(command, cancellationToken) : NotElevated();
+        if (!Elevation.IsElevated())
+            return NotElevated();
+
+        return await Execute(command, cancellationToken);
     }
 
     private static async Task<int> Execute(
@@ -100,8 +107,7 @@ internal static class Installation
     public static string ServiceExecutable => Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
 
     // Must equal DataRoot in GameOver.Windows.Service/Hosting/ServiceHostPaths.cs.
-    public static string DataRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameOver");
+    public static string DataRoot => Path.Combine(Root, "data");
     public static string SourceRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
 
     private static string ScriptDirectory =>
@@ -328,6 +334,12 @@ internal static class Folders
             throw new ScriptFailure($"Cannot delete {path}: {exception.Message}");
         }
     }
+
+    public static void DeleteIfEmpty(string path)
+    {
+        if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            Delete(path);
+    }
 }
 
 internal static class Uninstaller
@@ -338,17 +350,27 @@ internal static class Uninstaller
     public static async Task<int> Uninstall(DataHandling data, CancellationToken cancellationToken)
     {
         await RemoveService(cancellationToken);
-        Folders.Delete(Installation.Root);
+        DeleteFolders(data);
         await RemoveEventLogSource(cancellationToken);
-        if (data == DataHandling.Purge)
-            Folders.Delete(Installation.DataRoot);
-
         Console.WriteLine(
             data == DataHandling.Purge
                 ? $"Data deleted: {Installation.DataRoot}"
                 : $"Data kept: {Installation.DataRoot}"
         );
         return 0;
+    }
+
+    private static void DeleteFolders(DataHandling data)
+    {
+        if (data == DataHandling.Purge)
+        {
+            Folders.Delete(Installation.Root);
+            return;
+        }
+
+        Folders.Delete(Installation.ServiceFolder);
+        Folders.Delete(Installation.AgentFolder);
+        Folders.DeleteIfEmpty(Installation.Root);
     }
 
     private static async Task RemoveService(CancellationToken cancellationToken)
@@ -377,11 +399,12 @@ internal static class Installer
     private const string ServiceProject = "windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj";
     private const string AgentProject = "windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj";
 
-    // Both builds run before the installed service is touched, so a compile error leaves it running.
+    // The build and the data root check run before the installed service is touched, so a failure in either leaves it running.
     public static async Task<int> Install(CancellationToken cancellationToken)
     {
         await Dotnet(["build", ServiceProject, "-c", "Release"], cancellationToken);
         await Dotnet(["build", AgentProject, "-c", "Release"], cancellationToken);
+        EnsureDataRoot();
         await ServiceControl.StopIfRunning(cancellationToken);
         await Publish(ServiceProject, Installation.ServiceFolder, cancellationToken);
         await Publish(AgentProject, Installation.AgentFolder, cancellationToken);
@@ -389,6 +412,26 @@ internal static class Installer
         Report();
         return 0;
     }
+
+    private static void EnsureDataRoot()
+    {
+        var outcome = DataRootProtections
+            .Create(StartupAdapters.CreateFileSystem())
+            .Ensure(Installation.DataRoot) switch
+        {
+            DataRootCreated => "created",
+            DataRootVerified => "verified",
+            DataRootRejectedError rejected => throw Rejected(rejected.Defect),
+            null => throw new UnreachableException(),
+        };
+        Console.WriteLine($"Data root {outcome}: {Installation.DataRoot}");
+    }
+
+    private static ScriptFailure Rejected(DataRootDefect defect) =>
+        new(
+            $"Data root rejected ({defect.Describe()}): {Installation.DataRoot}. "
+                + "Check the folder and restore its permissions, or run uninstall --purge and install again."
+        );
 
     private static Task Dotnet(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
         Commands.RunChecked("dotnet", arguments, cancellationToken);

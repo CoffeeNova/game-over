@@ -62,7 +62,7 @@ Notes (owner decisions of 2026-12-21):
 Milestone: M1 | Status: Todo | Depends on: E06-F05-S01, E07-F07-S01
 
 Acceptance criteria:
-- An unpaired service generates an RSA key pair; the private key is stored with DPAPI (machine scope) in protected storage and never leaves the PC.
+- An unpaired service generates an RSA key pair; the private key is stored with DPAPI (user scope under the LocalSystem account, [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md)) in protected storage and never leaves the PC.
 - The service starts pairing with the public key, publishes the code to agents running in administrator sessions, and polls at the interval returned by the API.
 - On success it gets access tokens from the identity provider with the JWT profile grant ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)), retries briefly while the new key becomes usable, renews tokens before they expire, and switches to paired mode without restart.
 - Expired codes are renewed automatically while unpaired.

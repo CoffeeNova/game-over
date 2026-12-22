@@ -10,7 +10,7 @@ public sealed class LoggingBehaviorTests
     {
         // Arrange
         var logger = new FakeLogger<LoggingBehavior<TestCommand, TestResult>>();
-        var behavior = new LoggingBehavior<TestCommand, TestResult>(logger);
+        var behavior = new LoggingBehavior<TestCommand, TestResult>(logger, TimeProvider.System);
 
         // Act
         await behavior.Handle(new TestCommand(), (_, _) => new ValueTask<TestResult>(new TestSuccess()), default);

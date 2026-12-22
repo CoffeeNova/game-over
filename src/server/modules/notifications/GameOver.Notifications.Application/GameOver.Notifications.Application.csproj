@@ -15,6 +15,9 @@
     <InternalsVisibleTo Include="GameOver.Notifications.IntegrationTests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
   </ItemGroup>
 </Project>

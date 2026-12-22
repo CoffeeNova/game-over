@@ -180,6 +180,20 @@ The structure makes extraction possible without rewriting module code:
 - The module's schema moves to its own database; no cross-schema queries or foreign keys exist ([backend.md](../../../.agents/rules/backend.md)).
 - Token validation runs in each service, not through shared host state: JWT validation against the identity provider ([ADR-0024](0024-external-identity-provider.md)).
 
+### Infrastructure calls
+
+Owner decision of 2026-12-22 (E06-F05-S01), for all code under `src/`, server and clients:
+
+- Code never calls infrastructure directly: file system, registry, processes, network, environment variables and known folders, system clock, data protection, Windows identity, P/Invoke. It uses a port (an interface named after what the code needs) with an adapter. This makes the logic testable with a substitute and keeps it free of platform types. The port for the clock, including elapsed time, is `TimeProvider`.
+- The port lives in `Application`, the adapter in `Infrastructure`. An adapter only translates: it calls the platform API and turns its results and expected failures into the port's types. Decisions stay in `Application`. `UnauthorizedAccessException` may pass through a port, because any operation can be denied and the type is not tied to a platform; the logic that expects it turns it into its own result.
+- Every native call (P/Invoke) goes through a port, also when there is only one call and no test replaces the port. The port describes the capability, not the native function. The native function is a `private` member of the adapter, never part of a shared class such as `NativeMethods`.
+- A project without these layers (the theme generator) keeps the port and its adapter next to the code that uses them.
+- In every project that has a DI container, server and clients, an adapter used while the application runs is registered in the container by the project's `Bootstrap` code, and its consumers receive the port through the constructor. They never create the adapter themselves or take it from a static factory.
+- The only exception is code that runs before the container exists: its adapters are created by a factory in the `Bootstrap` namespace of `Infrastructure` (`StartupAdapters` in the Windows client). When a port from that factory is also needed at run time, it is registered in the container too.
+- Configuring a framework that does its own I/O (JSON configuration files, Serilog sinks, EF Core providers, the HTTP client factory) in a `Bootstrap` namespace is not a direct call.
+- Exempt: C# scripts outside `src/` (`build/scripts/`, `deploy/`) and tests.
+- Rejected: [System.IO.Abstractions](https://github.com/TestableIO/System.IO.Abstractions). It covers only the file system, its interface is as wide as `System.IO`, and Windows access rules would still reach the logic.
+
 ### Windows client
 
 The Windows client mirrors the layers of a server module, so that humans and agents read server and client code the same way (decided in E01-F01-S03). The client is one area, not several modules:
@@ -198,6 +212,7 @@ The Windows client mirrors the layers of a server module, so that humans and age
 - Same conventions as the server: `Bootstrap/<Project>Bootstrap.cs` entry points (`AddWindowsApplication()`, `AddWindowsInfrastructure()`), slices in `Application`, unions for expected errors, `Models` folders, test naming.
 - Tests: `GameOver.Windows.UnitTests` (Domain and Application, Linux), `GameOver.Windows.IntegrationTests` (Infrastructure and the service host composition, Windows), `GameOver.Windows.Agent.UnitTests`.
 - Mediator on the client. Update of 2026-12-18 (owner decision, E06-F01-S01): the client uses Mediator, as the server does, for CQRS and the mediator pattern without custom dispatch code, not for pipeline behaviors. `GameOver.Windows.Application` references `Mediator.Abstractions`; only `GameOver.Windows.Service`, the composition root, references `Mediator.SourceGenerator` and calls `AddMediator()` with the scoped lifetime, so that hosted services create a scope per operation. There are no pipeline behaviors yet; the client adds its own when it needs them. The client never references server building blocks and shares no project with the server: it is self-contained although it lives in this repository (a separate repository may make sense later). Rejected: no Mediator (direct use-case interfaces), and moving the behaviors into a shared project.
+- Data access on the client. Update of 2026-12-22 (owner decision, E06-F05-S01): the client has its own `Entity` and `AggregateRoot` (`GameOver.Windows.Domain`), `IRepository<T>` and `IUnitOfWork` (`GameOver.Windows.Application`), and their EF Core implementations (`GameOver.Windows.Infrastructure`), with the server's names and roles. The unit of work is not keyed, because the client has one database, and command handlers commit explicitly, because there is no transaction behavior. Specifications, `IReadRepository<T>`, and domain events are added when a story needs them ([ADR-0030](0030-windows-client-local-storage.md)). The rules about `ModuleDbContext` and `AddDbContext` in Enforcement apply to server code only.
 - The client does not reference server building blocks. If it needs `IError` or the shared errors, they move to a dependency-free shared project (see Building blocks).
 
 The web panel follows its own ADRs ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md)); from this ADR only the reference rule in Enforcement applies to it.
@@ -219,6 +234,9 @@ Architecture tests (E01-F01-S04) fail when:
 - A class derives from `DbContext` without deriving from `ModuleDbContext` (`ModuleDbContext` itself is exempt by full name).
 - `AddDbContext`, `AddDbContextPool`, or `AddDbContextFactory` is called from outside `GameOver.BuildingBlocks.Infrastructure`, so every context is registered through `AddModuleDbContext`.
 - A Mediator handler is referenced outside its own module. The only exemption is the registration code that Mediator.SourceGenerator emits into the host assembly, recognized by `[GeneratedCode("Mediator.SourceGenerator", ...)]`. A handler declared outside any module (in a building block or the host) has no owning module, so references to it are not checked.
+- Source under `src/windows/` uses `DataProtectionScope.LocalMachine`, casts to `DataProtectionScope`, or imports it with `using static` or an alias (`LocalMachineScopeViolations`, [ADR-0030](0030-windows-client-local-storage.md)).
+- Source under `src/`, outside `src/tests/` and `*.Infrastructure` projects, calls infrastructure directly (`DirectInfrastructureCallViolations`, see Infrastructure calls). The rule matches a list of known APIs in the source text, so an API missing from the list is found only in review and then added. The one named exemption is the adapter `ThemeFiles` of the theme generator. That adapters in `Infrastructure` hold no decisions is checked in review.
+- Source under `src/`, outside `src/tests/`, declares a native function (`LibraryImport`, `DllImport`) that is not `private`, or declares it in a file without a class that implements an interface (`NativeCallViolations`, see Infrastructure calls). Whether the port is well chosen is checked in review.
 - `GameOver.Windows.Domain` or `GameOver.Windows.Application` references a `net11.0-windows` project, or the Agent references anything except `GameOver.Windows.Contracts` and `GameOver.Shared.Theming`.
 - A `GameOver.Shared.*` project references (directly or transitively) a server, web panel, or Windows project.
 - A web project (the panel or the panel host) references a server project or `GameOver.Shared.Policy` ([ADR-0016](0016-web-panel-bff.md), [ADR-0017](0017-independent-web-panel.md); added by E09-F11-S01).

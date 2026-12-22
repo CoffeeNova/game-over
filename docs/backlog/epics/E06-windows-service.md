@@ -25,21 +25,21 @@ Milestone: M1 | Status: Done | Depends on: E01-F01-S03
 
 Acceptance criteria:
 - .NET generic host running as a Windows service (LocalSystem) and in console mode with `--console`.
-- Rolling file logs in the service's ProgramData folder, no personal data; configuration from `appsettings.json` plus machine-level overrides.
+- Rolling file logs in the service's data folder, no personal data; configuration from `appsettings.json` plus machine-level overrides.
 - Graceful stop within 10 seconds; unit-testable composition (no static singletons).
 
 Notes:
 - The client uses Mediator, same as the server; the decision is in [ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) (Windows client).
 - Path layout and configuration sources are in [overview](../../architecture/overview.md) section 6.5. `--environment <name>` selects `appsettings.<name>.json`; environment variables, including the `DOTNET_` host variables, are not read. `--console` was delivered here instead of E01-F03-S04.
 - Logs use Serilog as an `ILogger` sink (`service-.log`, daily and 10 MB roll, 14 files, compact JSON lines, no enrichers).
-- `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` before installation. E06-F05-S01 must take ownership and reset the ACL.
+- E06-F05-S01 moved the data folder from `%ProgramData%\GameOver\` to `%ProgramFiles%\GameOver\data\` ([ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md)).
 - The service-mode checks (LocalSystem under the SCM, stop time) are a manual checklist; automated tests cannot run under the SCM.
 
 ### E06-F01-S02 Developer install scripts
 Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- `deploy/windows/dev-install.cs` (C# file-based app) with `install`, which publishes service and agent to `%ProgramFiles%\GameOver\service\` and `agent\` and registers the service with automatic start and restart-on-failure recovery, and `uninstall`, which removes service, binaries, and Event Log source, keeping `%ProgramData%\GameOver\` unless `--purge` is given. Both require elevation and say so.
+- `deploy/windows/dev-install.cs` (C# file-based app) with `install`, which publishes service and agent to `%ProgramFiles%\GameOver\service\` and `agent\` and registers the service with automatic start and restart-on-failure recovery, and `uninstall`, which removes service, binaries, and Event Log source, keeping `%ProgramFiles%\GameOver\data\` unless `--purge` is given. Both require elevation and say so.
 
 Notes:
 - Replaced by the MSI in E12; kept for development.
@@ -47,14 +47,42 @@ Notes:
 - Data is kept by default because later it holds the local database and the device credential.
 
 ### E06-F05-S01 Protected local storage
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- SQLite database in `%ProgramData%\GameOver\` whose folder ACL grants full control only to SYSTEM and Administrators, inheritance disabled; created at first start and repaired if loosened (test on a temp folder).
-- Device credential stored encrypted with DPAPI machine scope plus additional entropy.
+- SQLite database in `%ProgramFiles%\GameOver\data\` whose folder ACL grants full control only to SYSTEM and Administrators, inheritance disabled; created when missing; a folder with another owner, other permissions, or that is a link is rejected with the reason (test on a temp folder).
+- Device credential stored encrypted with DPAPI user scope under the LocalSystem account, no additional entropy (machine scope lets any user of the PC decrypt, [CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)).
 - Schema migrations for the local database run at service start.
 
-Notes: `%ProgramData%` lets standard users create folders they own, so a child could pre-create `%ProgramData%\GameOver\` and own it: take ownership of the folder and reset its ACL, not only repair loosened entries. HMAC over state is M2 (E08). The service is a long-lived process: create a `DbContext` per operation (`IDbContextFactory` or an explicit scope), never one for the process lifetime. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
+Notes: decisions, rejected alternatives, and residual risks are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). The data root is in Program Files because standard users can create entries in `%ProgramData%`. The HMAC key (M2, E08) uses the same DPAPI protection. The MSI (E12-F01) uses the same data root code. HMAC over state is M2 (E08). The service is a long-lived process: one operation is one scope with its own `DbContext`, never one for the process lifetime. Changes go through `IRepository<T>` and are committed by `IUnitOfWork`; saving the credential does not commit, so pairing (E04-F01-S03) commits it together with its state. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
+
+### E06-F01-S04 Connect to the service control manager before initialization
+Milestone: M1 | Status: Todo | Depends on: E06-F05-S01
+
+Acceptance criteria:
+- The service connects to the service control manager before the data root rule, the single-instance lock, and the host build run.
+- A failure in any of these steps ends the service with a non-zero exit code, is written to the Event Log with its reason, and is restarted by the recovery actions (manual check on an installed service).
+
+Notes: today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
+
+### E06-F01-S05 Restrict access to the service program folder
+Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
+
+Acceptance criteria:
+- After an installation, `%ProgramFiles%\GameOver\service\` is accessible only to SYSTEM and Administrators; `agent\` stays readable and executable for standard users, because the agent runs in their session.
+- `dev-install.cs` applies this, and the MSI (E12-F01) does the same.
+- Manual check with a standard account: the service folder cannot be listed or read, and the agent starts.
+
+Notes: least privilege; standard users have no reason to read the service's files.
+
+### E06-F01-S06 Explain a refused service start
+Milestone: M2 | Status: Todo | Depends on: E06-F01-S04
+
+Acceptance criteria:
+- When the service refuses to start because of its data folder, a parent learns that screen time control is off, why, and what to do, without reading the Event Log.
+- The steps are safe for a non-technical parent and restore the start without losing data when only the permissions of the folder changed; they restore the permissions of its files and subfolders too.
+
+Notes: the reasons are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 1. The service is not running in this state, so decide first who shows the message (installer repair, agent, or the device silent alert in the panel, E08-F05).
 
 ### E06-F01-S03 Publishing spike: Native AOT or self-contained single-file
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01

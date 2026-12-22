@@ -39,7 +39,7 @@ internal static class WindowsServiceBootstrap
             return builder;
         }
 
-        public HostApplicationBuilder AddServiceHost(ServiceRunMode runMode)
+        public HostApplicationBuilder AddServiceHost(ServiceHostPaths paths, ServiceRunMode runMode)
         {
             builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(10));
             if (runMode == ServiceRunMode.Service)
@@ -49,7 +49,9 @@ internal static class WindowsServiceBootstrap
             var policy = builder.Environment.IsDevelopment()
                 ? ServerAddressPolicy.AllowHttp
                 : ServerAddressPolicy.HttpsOnly;
-            builder.Services.AddWindowsApplication(builder.Configuration, policy).AddWindowsInfrastructure();
+            builder
+                .Services.AddWindowsApplication(builder.Configuration, policy)
+                .AddWindowsInfrastructure(paths.DataRoot);
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(

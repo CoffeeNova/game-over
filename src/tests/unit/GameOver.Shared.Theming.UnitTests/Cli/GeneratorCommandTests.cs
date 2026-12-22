@@ -98,7 +98,7 @@ internal sealed class GeneratorCommandTests
     public void Run_ReturnsTwo_WhenArgumentsAreIncomplete(params string[] args)
     {
         // Act
-        var exitCode = GeneratorCommand.Run(args, _error);
+        var exitCode = Create().Run(args);
 
         // Assert
         exitCode.ShouldBe(2);
@@ -108,10 +108,7 @@ internal sealed class GeneratorCommandTests
     public void Run_ReturnsTwo_WhenThemesDirectoryIsMissing()
     {
         // Act
-        var exitCode = GeneratorCommand.Run(
-            ["--themes", Path.Combine(_root, "missing"), "--format", "css", "--out", _output],
-            _error
-        );
+        var exitCode = Create().Run(["--themes", Path.Combine(_root, "missing"), "--format", "css", "--out", _output]);
 
         // Assert
         exitCode.ShouldBe(2);
@@ -150,8 +147,9 @@ internal sealed class GeneratorCommandTests
         File.Exists(Path.Combine(_output, "theme.schema.css")).ShouldBeFalse();
     }
 
-    private int Run(string format) =>
-        GeneratorCommand.Run(["--themes", _themes, "--format", format, "--out", _output], _error);
+    private int Run(string format) => Create().Run(["--themes", _themes, "--format", format, "--out", _output]);
+
+    private GeneratorCommand Create() => new GeneratorCommand(new ThemeFiles(), _error);
 
     private void WriteTheme(string id, string json) => File.WriteAllText(Path.Combine(_themes, $"{id}.json"), json);
 }
