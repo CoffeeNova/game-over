@@ -1,0 +1,20 @@
+using GameOver.Windows.Application.Data;
+using GameOver.Windows.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace GameOver.Windows.Infrastructure.Data;
+
+internal sealed class EfRepository<T, TContext> : IRepository<T>
+    where T : AggregateRoot
+    where TContext : DbContext
+{
+    private readonly TContext _context;
+
+    public EfRepository(TContext context) => _context = context;
+
+    // FindAsync, not a query: it also returns an aggregate that this operation added but has not committed.
+    public async Task<T?> GetById(Guid id, CancellationToken cancellationToken) =>
+        await _context.Set<T>().FindAsync([id], cancellationToken);
+
+    public void Add(T aggregate) => _context.Set<T>().Add(aggregate);
+}

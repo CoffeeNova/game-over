@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace GameOver.Windows.Infrastructure.Data;
 
 internal sealed class LocalDatabaseMigration : IHostedService
 {
-    private readonly IDbContextFactory<LocalDbContext> _factory;
+    private readonly IServiceScopeFactory _scopes;
 
     private const string LockTable = "__EFMigrationsLock";
     private const string CountRows = $"SELECT COUNT(*) AS Value FROM \"{LockTable}\"";
@@ -13,13 +14,14 @@ internal sealed class LocalDatabaseMigration : IHostedService
 
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
 
-    public LocalDatabaseMigration(IDbContextFactory<LocalDbContext> factory) => _factory = factory;
+    public LocalDatabaseMigration(IServiceScopeFactory scopes) => _scopes = scopes;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(_timeout);
-        await using var context = await _factory.CreateDbContextAsync(limit.Token);
+        await using var scope = _scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         await ClearStaleLock(context, limit.Token);
         var pending = await context.Database.GetPendingMigrationsAsync(limit.Token);
         if (pending.Any())

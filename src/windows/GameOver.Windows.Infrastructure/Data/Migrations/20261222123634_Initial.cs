@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GameOver.Windows.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261221111842_Initial : Migration
+public partial class _20261222123634_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -15,7 +15,7 @@ public partial class _20261221111842_Initial : Migration
             name: "device_credentials",
             columns: table => new
             {
-                id = table.Column<int>(type: "INTEGER", nullable: false),
+                id = table.Column<Guid>(type: "TEXT", nullable: false),
                 protected_key = table.Column<byte[]>(type: "BLOB", nullable: false),
                 written_at = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
             },

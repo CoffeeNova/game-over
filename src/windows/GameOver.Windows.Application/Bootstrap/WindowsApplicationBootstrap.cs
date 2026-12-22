@@ -17,7 +17,7 @@ public static class WindowsApplicationBootstrap
                 .AddOptions<ServerOptions>()
                 .Bind(configuration.GetSection(ServerOptions.SectionName))
                 .ValidateOnStart();
-            services.AddSingleton<IDeviceCredentials, DeviceCredentials>();
+            services.AddScoped<IDeviceCredentials, DeviceCredentials>();
             return services;
         }
     }

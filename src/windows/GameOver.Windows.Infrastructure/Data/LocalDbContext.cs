@@ -11,13 +11,11 @@ internal sealed class LocalDbContext : DbContext
     public LocalDbContext(DbContextOptions<LocalDbContext> options)
         : base(options) { }
 
-    public DbSet<DeviceCredentialRecord> DeviceCredentials => Set<DeviceCredentialRecord>();
-
     public static void Configure(DbContextOptionsBuilder options, string databasePath) =>
         options
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString())
             .UseSnakeCaseNamingConvention();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
-        modelBuilder.Entity<DeviceCredentialRecord>().Property(record => record.Id).ValueGeneratedNever();
+        modelBuilder.ApplyConfiguration(new StoredDeviceCredentialConfiguration());
 }

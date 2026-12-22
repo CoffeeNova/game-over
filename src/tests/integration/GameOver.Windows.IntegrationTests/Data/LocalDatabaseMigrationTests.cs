@@ -62,7 +62,7 @@ public class LocalDatabaseMigrationTests
                 Token
             );
             await first.Execute(
-                "INSERT INTO device_credentials (id, protected_key, written_at) VALUES (1, x'0102', '2030-01-01 00:00:00+00:00')",
+                "INSERT INTO device_credentials (id, protected_key, written_at) VALUES ('00000000-0000-0000-0000-000000000001', x'0102', '2030-01-01 00:00:00+00:00')",
                 Token
             );
         }

@@ -36,16 +36,22 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenPathsAreTemporary()
+    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenScopesAreValidated()
     {
         // Arrange
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
+        builder.ConfigureContainer(
+            new DefaultServiceProviderFactory(
+                new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
+            )
+        );
 
         // Act
         using var host = builder.Build();
+        using var scope = host.Services.CreateScope();
 
         // Assert
-        host.Services.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
     }
 
     [Test]

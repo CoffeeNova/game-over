@@ -1,5 +1,7 @@
 using GameOver.Windows.Application.Credentials;
+using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Domain.Credentials;
 using GameOver.Windows.Infrastructure.Credentials;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.Infrastructure.Http;
@@ -21,12 +23,16 @@ public static class WindowsInfrastructureBootstrap
             services.TryAddSingleton(TimeProvider.System);
 
             // First hosted service: the schema is ready before any other service starts.
-            services.AddDbContextFactory<LocalDbContext>(options =>
+            services.AddDbContext<LocalDbContext>(options =>
                 LocalDbContext.Configure(options, Path.Combine(dataRoot, LocalDbContext.FileName))
             );
             services.AddHostedService<LocalDatabaseMigration>();
             services.AddSingleton<ICredentialProtection, DpapiCredentialProtection>();
-            services.AddSingleton<IDeviceCredentialRecords, DeviceCredentialRecords>();
+            services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();
+            services.AddScoped<
+                IRepository<StoredDeviceCredential>,
+                EfRepository<StoredDeviceCredential, LocalDbContext>
+            >();
             services
                 .AddApiClient(ServerHttpClient.Name)
                 .ConfigureHttpClient(

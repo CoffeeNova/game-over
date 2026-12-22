@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GameOver.Windows.Infrastructure.Data.Migrations;
 
 [DbContext(typeof(LocalDbContext))]
-[Migration("20261221111842_Initial")]
-partial class _20261221111842_Initial
+[Migration("20261222123634_Initial")]
+partial class _20261222123634_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -20,10 +20,10 @@ partial class _20261221111842_Initial
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
-        modelBuilder.Entity("GameOver.Windows.Infrastructure.Data.DeviceCredentialRecord", b =>
+        modelBuilder.Entity("GameOver.Windows.Domain.Credentials.StoredDeviceCredential", b =>
             {
-                b.Property<int>("Id")
-                    .HasColumnType("INTEGER")
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT")
                     .HasColumnName("id");
 
                 b.Property<byte[]>("ProtectedKey")
