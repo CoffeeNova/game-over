@@ -8,66 +8,40 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 
 internal sealed class StartupReportTests
 {
-    private const string DeveloperModeText =
-        "Developer Mode is enabled; symbolic links by standard users are outside the protection.";
-
-    private static readonly RedirectionGuardResult _guarded = new RedirectionGuardEnabled();
-
-    public static IEnumerable<TestCaseData> Cases()
+    [Test]
+    public void Write_LogsCreation_WhenDataRootWasCreated()
     {
-        yield return Case(Facts(new DataRootCreated()), (LogLevel.Information, "Data root created."));
-        yield return Case(Facts(new DataRootRepaired()), (LogLevel.Information, "Data root repaired."));
-        yield return Case(Facts(new DataRootUnchanged()), (LogLevel.Information, "Data root unchanged."));
-        yield return Case(
-            Facts(new DataRootRecreated(RecreateReason.ReparsePoint)),
-            (LogLevel.Warning, "Data root recreated (reparse point).")
-        );
-        yield return Case(
-            Facts(new DataRootForeignEntriesRemoved()),
-            (LogLevel.Warning, "Data root repaired (foreign entries removed).")
-        );
-        yield return Case(
-            Facts(new DataRootUnchanged(), asideCleanupFailed: true),
-            (LogLevel.Information, "Data root unchanged."),
-            (LogLevel.Warning, "Removed data root copy could not be deleted; retrying at next start.")
-        );
-        yield return Case(
-            Facts(new DataRootUnchanged(), new RedirectionGuardUnavailable(87)),
-            (LogLevel.Warning, "RedirectionGuard unavailable: error 87."),
-            (LogLevel.Information, "Data root unchanged.")
-        );
-        yield return Case(
-            Facts(new DataRootUnchanged(), developerMode: true),
-            (LogLevel.Information, "Data root unchanged."),
-            (LogLevel.Warning, DeveloperModeText)
-        );
-    }
-
-    [TestCaseSource(nameof(Cases))]
-    public void Write_LogsExpectedRecords_WhenFactsAreGiven(
-        StartupFacts facts,
-        (LogLevel Level, string Message)[] expected
-    )
-    {
-        // Arrange
-        var logger = new FakeLogger();
-
         // Act
-        StartupReport.Write(logger, facts);
+        var records = Write(new StartupFacts(new RedirectionGuardEnabled(), new DataRootCreated()));
 
         // Assert
-        var records = logger.Collector.GetSnapshot().Select(record => (record.Level, record.Message)).ToList();
-        records.ShouldBe(expected, ignoreOrder: true);
-        records.ShouldAllBe(record => !record.Message.Contains("S-1-"));
+        records.ShouldBe([(LogLevel.Information, "Data root created.")]);
     }
 
-    private static TestCaseData Case(StartupFacts facts, params (LogLevel, string)[] expected) =>
-        new TestCaseData(facts, expected).SetArgDisplayNames(expected[0].Item2);
+    [Test]
+    public void Write_LogsNothing_WhenDataRootWasVerified()
+    {
+        // Act
+        var records = Write(new StartupFacts(new RedirectionGuardEnabled(), new DataRootVerified()));
 
-    private static StartupFacts Facts(
-        DataRootOutcome outcome,
-        RedirectionGuardResult? guard = null,
-        bool asideCleanupFailed = false,
-        bool developerMode = false
-    ) => new(guard ?? _guarded, new DataRootProtectionResult(outcome, asideCleanupFailed), developerMode);
+        // Assert
+        records.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Write_LogsWarning_WhenRedirectionGuardIsUnavailable()
+    {
+        // Act
+        var records = Write(new StartupFacts(new RedirectionGuardUnavailable(87), new DataRootVerified()));
+
+        // Assert
+        records.ShouldBe([(LogLevel.Warning, "RedirectionGuard unavailable: error 87.")]);
+    }
+
+    private static List<(LogLevel Level, string Message)> Write(StartupFacts facts)
+    {
+        var logger = new FakeLogger();
+        StartupReport.Write(logger, facts);
+        return [.. logger.Collector.GetSnapshot().Select(record => (record.Level, record.Message))];
+    }
 }

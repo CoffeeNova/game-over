@@ -7,12 +7,14 @@ public static class DataRootPolicy
         if (!facts.Exists)
             return new CreateDataRoot();
         if (facts.IsReparsePoint)
-            return new RecreateDataRoot(RecreateReason.ReparsePoint);
+            return new RejectDataRoot(DataRootDefect.ReparsePoint);
         if (!facts.IsDirectory)
-            return new RecreateDataRoot(RecreateReason.NotDirectory);
+            return new RejectDataRoot(DataRootDefect.NotDirectory);
         if (!facts.OwnerIsTrusted)
-            return new RecreateDataRoot(RecreateReason.ForeignOwner);
+            return new RejectDataRoot(DataRootDefect.ForeignOwner);
+        if (!facts.HasProtectedAcl)
+            return new RejectDataRoot(DataRootDefect.PermissionsChanged);
 
-        return new SanitizeDataRoot();
+        return new UseDataRoot();
     }
 }

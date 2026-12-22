@@ -5,93 +5,51 @@ namespace GameOver.Windows.Infrastructure.Storage;
 
 internal static class ProtectedAcl
 {
-    private const int FullControl = 0x1F01FF;
-    private const AceFlags RootFlags = AceFlags.ContainerInherit | AceFlags.ObjectInherit;
-
     private static readonly SecurityIdentifier _system = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier _administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
 
-    public static bool IsTrusted(SecurityIdentifier? owner) => owner == _system || owner == _administrators;
+    private const InheritanceFlags Inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
 
-    // Owner Administrators and two inheritable allow entries, inheritance from the parent disabled.
     public static DirectorySecurity CreateRootSecurity()
     {
         var security = new DirectorySecurity();
         security.SetOwner(_administrators);
         security.SetAccessRuleProtection(true, false);
-        foreach (var sid in (SecurityIdentifier[])[_system, _administrators])
-        {
-            security.AddAccessRule(
-                new FileSystemAccessRule(
-                    sid,
-                    FileSystemRights.FullControl,
-                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                    PropagationFlags.None,
-                    AccessControlType.Allow
-                )
-            );
-        }
-
+        security.AddAccessRule(FullControl(_system));
+        security.AddAccessRule(FullControl(_administrators));
         return security;
     }
 
-    public static byte[] RootDescriptor() => CreateRootSecurity().GetSecurityDescriptorBinaryForm();
-
-    // What the system would inherit from the protected root: no explicit entries.
-    public static byte[] InheritedDescriptor(bool isDirectory) =>
-        Serialize(
-            ControlFlags.DiscretionaryAclAutoInherited,
-            null,
-            BuildAcl(InheritedFlags(isDirectory), _system, _administrators)
-        );
-
-    public static byte[] OwnerDescriptor() => Serialize(ControlFlags.None, _administrators, null);
-
-    public static byte[] AdministratorsOnlyDescriptor() =>
-        Serialize(ControlFlags.None, null, BuildAcl(AceFlags.None, _administrators));
-
-    public static bool IsProtected(RawSecurityDescriptor descriptor) =>
-        descriptor.Owner == _administrators
-        && descriptor.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected)
-        && Matches(descriptor.DiscretionaryAcl, RootFlags);
-
-    public static bool IsInheritedOnly(RawSecurityDescriptor descriptor, bool isDirectory) =>
-        !descriptor.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected)
-        && Matches(descriptor.DiscretionaryAcl, InheritedFlags(isDirectory));
-
-    private static AceFlags InheritedFlags(bool isDirectory) =>
-        AceFlags.Inherited | (isDirectory ? RootFlags : AceFlags.None);
-
-    private static bool Matches(RawAcl? acl, AceFlags flags)
+    public static bool HasTrustedOwner(DirectorySecurity security)
     {
-        if (acl is null || acl.Count != 2)
+        var owner = security.GetOwner(typeof(SecurityIdentifier));
+        return _system.Equals(owner) || _administrators.Equals(owner);
+    }
+
+    public static bool IsProtected(DirectorySecurity security)
+    {
+        if (!security.AreAccessRulesProtected)
             return false;
 
-        var matching = acl.OfType<CommonAce>()
-            .Where(ace =>
-                ace.AceFlags == flags && ace.AceQualifier == AceQualifier.AccessAllowed && ace.AccessMask == FullControl
-            )
-            .Select(ace => ace.SecurityIdentifier)
+        var rules = security
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
             .ToList();
-        return matching.Contains(_system) && matching.Contains(_administrators);
+        return rules.Count == 2
+            && rules.TrueForAll(IsInheritableFullControl)
+            && rules.Exists(rule => _system.Equals(rule.IdentityReference))
+            && rules.Exists(rule => _administrators.Equals(rule.IdentityReference));
     }
 
-    private static RawAcl BuildAcl(AceFlags flags, params ReadOnlySpan<SecurityIdentifier> sids)
-    {
-        var acl = new RawAcl(GenericAcl.AclRevision, sids.Length);
-        foreach (var sid in sids)
-            acl.InsertAce(acl.Count, new CommonAce(flags, AceQualifier.AccessAllowed, FullControl, sid, false, null));
+    private static FileSystemAccessRule FullControl(SecurityIdentifier sid) =>
+        new(sid, FileSystemRights.FullControl, Inheritance, PropagationFlags.None, AccessControlType.Allow);
 
-        return acl;
-    }
-
-    private static byte[] Serialize(ControlFlags flags, SecurityIdentifier? owner, RawAcl? dacl)
-    {
-        // Without DiscretionaryAclPresent the system reads the descriptor as having no DACL, which grants everyone access.
-        var present = dacl is null ? ControlFlags.None : ControlFlags.DiscretionaryAclPresent;
-        var descriptor = new RawSecurityDescriptor(flags | present, owner, null, null, dacl);
-        var bytes = new byte[descriptor.BinaryLength];
-        descriptor.GetBinaryForm(bytes, 0);
-        return bytes;
-    }
+    private static bool IsInheritableFullControl(FileSystemAccessRule rule) =>
+        rule
+            is {
+                AccessControlType: AccessControlType.Allow,
+                FileSystemRights: FileSystemRights.FullControl,
+                InheritanceFlags: Inheritance,
+                PropagationFlags: PropagationFlags.None
+            };
 }

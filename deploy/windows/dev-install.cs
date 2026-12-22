@@ -8,7 +8,6 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Bootstrap;
-using GameOver.Windows.Infrastructure.Security;
 using Microsoft.Win32.SafeHandles;
 
 return await Script.Run(args, CancellationToken.None);
@@ -58,14 +57,6 @@ internal static class Script
         if (!Elevation.IsElevated())
             return NotElevated();
 
-        if (RedirectionGuard.Enable().Value is RedirectionGuardUnavailable unavailable)
-        {
-            Console.Error.WriteLine(
-                $"RedirectionGuard is unavailable on this Windows build (error {unavailable.Win32Error}); install refused."
-            );
-            return 1;
-        }
-
         return await Execute(command, cancellationToken);
     }
 
@@ -95,7 +86,9 @@ internal static class Script
 internal static class Elevation
 {
     public static bool IsElevated() =>
-        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(
+            WindowsBuiltInRole.Administrator
+        );
 }
 
 internal static class Installation
@@ -112,12 +105,13 @@ internal static class Installation
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GameOver");
     public static string ServiceFolder => Path.Combine(Root, "service");
     public static string AgentFolder => Path.Combine(Root, "agent");
-    public static string ServiceExecutable => Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
+    public static string ServiceExecutable =>
+        Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
 
     // Must equal DataRoot in GameOver.Windows.Service/Hosting/ServiceHostPaths.cs.
-    public static string DataRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameOver");
-    public static string SourceRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
+    public static string DataRoot => Path.Combine(Root, "data");
+    public static string SourceRoot =>
+        Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
 
     private static string ScriptDirectory =>
         AppContext.GetData("EntryPointFileDirectoryPath") as string
@@ -141,7 +135,8 @@ internal static class Commands
         foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
 
-        using var process = Process.Start(startInfo) ?? throw new ScriptFailure($"Cannot start {fileName}.");
+        using var process = Process.Start(startInfo)
+            ?? throw new ScriptFailure($"Cannot start {fileName}.");
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -159,7 +154,11 @@ internal static class Commands
             throw new ScriptFailure(Failed(fileName, arguments, result));
     }
 
-    private static string Failed(string fileName, IReadOnlyList<string> arguments, CommandResult result) =>
+    private static string Failed(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        CommandResult result
+    ) =>
         $"Command failed with exit code {result.ExitCode}: {fileName} {string.Join(' ', arguments)}{Environment.NewLine}{result.Output}";
 }
 
@@ -177,7 +176,9 @@ internal static class ServiceControl
     public static async Task<ServiceState> Query(CancellationToken cancellationToken)
     {
         var result = await Commands.Run(Sc, ["query", Installation.ServiceName], cancellationToken);
-        return result.ExitCode == NotInstalledExitCode ? ServiceState.NotInstalled : ParseState(result.Output);
+        return result.ExitCode == NotInstalledExitCode
+            ? ServiceState.NotInstalled
+            : ParseState(result.Output);
     }
 
     public static async Task StopIfRunning(CancellationToken cancellationToken)
@@ -197,7 +198,11 @@ internal static class ServiceControl
     // Returns null when the service has no process (PID 0) or the process is already gone.
     private static async Task<WaitHandle?> OpenServiceProcess(CancellationToken cancellationToken)
     {
-        var result = await Commands.Run(Sc, ["queryex", Installation.ServiceName], cancellationToken);
+        var result = await Commands.Run(
+            Sc,
+            ["queryex", Installation.ServiceName],
+            cancellationToken
+        );
         if (!int.TryParse(ReadValue(result.Output, "PID"), out var processId))
             throw new ScriptFailure(
                 $"Cannot read the service process ID from sc.exe output:{Environment.NewLine}{result.Output}"
@@ -218,7 +223,10 @@ internal static class ServiceControl
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static async Task WaitForProcessExit(WaitHandle? process, CancellationToken cancellationToken)
+    private static async Task WaitForProcessExit(
+        WaitHandle? process,
+        CancellationToken cancellationToken
+    )
     {
         if (process is null)
             return;
@@ -263,8 +271,13 @@ internal static class ServiceControl
 
     public static async Task Register(CancellationToken cancellationToken)
     {
-        var verb = await Query(cancellationToken) == ServiceState.NotInstalled ? "create" : "config";
-        await Commands.RunChecked(Sc, [verb, Installation.ServiceName, .. RegistrationOptions], cancellationToken);
+        var verb =
+            await Query(cancellationToken) == ServiceState.NotInstalled ? "create" : "config";
+        await Commands.RunChecked(
+            Sc,
+            [verb, Installation.ServiceName, .. RegistrationOptions],
+            cancellationToken
+        );
         await Commands.RunChecked(
             Sc,
             ["description", Installation.ServiceName, Installation.Description],
@@ -287,7 +300,11 @@ internal static class ServiceControl
             ],
             cancellationToken
         );
-        await Commands.RunChecked(Sc, ["failureflag", Installation.ServiceName, "1"], cancellationToken);
+        await Commands.RunChecked(
+            Sc,
+            ["failureflag", Installation.ServiceName, "1"],
+            cancellationToken
+        );
     }
 
     // sc.exe needs the space after each option=, so each option and its value are separate arguments.
@@ -343,6 +360,12 @@ internal static class Folders
             throw new ScriptFailure($"Cannot delete {path}: {exception.Message}");
         }
     }
+
+    public static void DeleteIfEmpty(string path)
+    {
+        if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            Delete(path);
+    }
 }
 
 internal static class Uninstaller
@@ -353,17 +376,27 @@ internal static class Uninstaller
     public static async Task<int> Uninstall(DataHandling data, CancellationToken cancellationToken)
     {
         await RemoveService(cancellationToken);
-        Folders.Delete(Installation.Root);
+        DeleteFolders(data);
         await RemoveEventLogSource(cancellationToken);
-        if (data == DataHandling.Purge)
-            DataRootProtections.Create().Remove(Installation.DataRoot);
-
         Console.WriteLine(
             data == DataHandling.Purge
                 ? $"Data deleted: {Installation.DataRoot}"
                 : $"Data kept: {Installation.DataRoot}"
         );
         return 0;
+    }
+
+    private static void DeleteFolders(DataHandling data)
+    {
+        if (data == DataHandling.Purge)
+        {
+            Folders.Delete(Installation.Root);
+            return;
+        }
+
+        Folders.Delete(Installation.ServiceFolder);
+        Folders.Delete(Installation.AgentFolder);
+        Folders.DeleteIfEmpty(Installation.Root);
     }
 
     private static async Task RemoveService(CancellationToken cancellationToken)
@@ -389,8 +422,10 @@ internal static class Uninstaller
 
 internal static class Installer
 {
-    private const string ServiceProject = "windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj";
-    private const string AgentProject = "windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj";
+    private const string ServiceProject =
+        "windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj";
+    private const string AgentProject =
+        "windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj";
 
     // Both builds run before the installed service is touched, so a compile error leaves it running.
     public static async Task<int> Install(CancellationToken cancellationToken)
@@ -398,7 +433,7 @@ internal static class Installer
         await Dotnet(["build", ServiceProject, "-c", "Release"], cancellationToken);
         await Dotnet(["build", AgentProject, "-c", "Release"], cancellationToken);
         await ServiceControl.StopIfRunning(cancellationToken);
-        ProtectDataRoot();
+        EnsureDataRoot();
         await Publish(ServiceProject, Installation.ServiceFolder, cancellationToken);
         await Publish(AgentProject, Installation.AgentFolder, cancellationToken);
         await Register(cancellationToken);
@@ -406,23 +441,36 @@ internal static class Installer
         return 0;
     }
 
-    private static void ProtectDataRoot()
+    private static void EnsureDataRoot()
     {
-        var result = DataRootProtections.Create().Protect(Installation.DataRoot);
-        Console.WriteLine($"Data root {result.Outcome.Describe()}: {Installation.DataRoot}");
-        if (result.AsideCleanupFailed)
-            Console.WriteLine(
-                "A leftover folder of an earlier data root could not be deleted; it is retried at the next install."
-            );
+        var outcome = DataRootProtections.Create().Ensure(Installation.DataRoot) switch
+        {
+            DataRootCreated => "created",
+            DataRootVerified => "verified",
+            DataRootRejectedError rejected => throw Rejected(rejected.Defect),
+            null => throw new UnreachableException(),
+        };
+        Console.WriteLine($"Data root {outcome}: {Installation.DataRoot}");
     }
 
-    private static Task Dotnet(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-        Commands.RunChecked("dotnet", arguments, cancellationToken);
+    private static ScriptFailure Rejected(DataRootDefect defect) =>
+        new(
+            $"Data root rejected ({defect.Describe()}): {Installation.DataRoot}. "
+                + "Check the folder and restore its permissions, or run uninstall --purge and install again."
+        );
+
+    private static Task Dotnet(
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken
+    ) => Commands.RunChecked("dotnet", arguments, cancellationToken);
 
     private static Task Publish(string project, string folder, CancellationToken cancellationToken)
     {
         Folders.Delete(folder);
-        return Dotnet(["publish", project, "-c", "Release", "--no-build", "-o", folder], cancellationToken);
+        return Dotnet(
+            ["publish", project, "-c", "Release", "--no-build", "-o", folder],
+            cancellationToken
+        );
     }
 
     private static async Task Register(CancellationToken cancellationToken)

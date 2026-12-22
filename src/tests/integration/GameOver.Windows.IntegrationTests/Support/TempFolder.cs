@@ -1,8 +1,5 @@
-using GameOver.Windows.Infrastructure.Storage;
-
 namespace GameOver.Windows.IntegrationTests.Support;
 
-// Dispose uses the link-safe deletion, so folders with a protected ACL, a foreign owner, or junctions are removable.
 internal sealed class TempFolder : IDisposable
 {
     public TempFolder()
@@ -15,8 +12,6 @@ internal sealed class TempFolder : IDisposable
 
     public string Combine(string name) => System.IO.Path.Combine(Path, name);
 
-    public string[] Asides() => Directory.GetFileSystemEntries(Path, "GameOver.removed-*");
-
     public string CreateFolderWithFile(string name)
     {
         var folder = Combine(name);
@@ -25,5 +20,6 @@ internal sealed class TempFolder : IDisposable
         return folder;
     }
 
-    public void Dispose() => LinkSafeDeletion.DeleteTree(Path);
+    // Removes a junction without following it.
+    public void Dispose() => Directory.Delete(Path, true);
 }

@@ -6,147 +6,127 @@ using GameOver.Windows.IntegrationTests.Support;
 
 namespace GameOver.Windows.IntegrationTests.Storage;
 
-[Category("Elevated")]
 public class DataRootProtectionTests
 {
     private static readonly SecurityIdentifier _system = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier _administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
-
-    [SetUp]
-    public void RequireElevation() => Elevation.Require();
+    private static readonly SecurityIdentifier _users = new(WellKnownSidType.BuiltinUsersSid, null);
 
     [Test]
-    public void Protect_CreatesRootWithProtectedAcl_WhenRootIsMissing()
+    [Category("Elevated")]
+    public void Ensure_CreatesRootWithProtectedAcl_WhenRootIsMissing()
     {
         // Arrange
+        Elevation.Require();
         using var temp = new TempFolder();
         var root = temp.Combine("root");
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootCreated>();
+        result.Value.ShouldBeOfType<DataRootCreated>();
+        AssertProtected(root);
+    }
+
+    // A protected parent would hide the agent, which is installed next to the data root, from the child's session.
+    [Test]
+    [Category("Elevated")]
+    public void Ensure_KeepsParentInheritance_WhenParentIsMissing()
+    {
+        // Arrange
+        Elevation.Require();
+        using var temp = new TempFolder();
+        var parent = temp.Combine("parent");
+        var root = Path.Combine(parent, "data");
+
+        // Act
+        DataRootProtections.Create().Ensure(root);
+
+        // Assert
+        new DirectoryInfo(parent).GetAccessControl().AreAccessRulesProtected.ShouldBeFalse();
         AssertProtected(root);
     }
 
     [Test]
-    public void Protect_RepairsRootAndResetsTrustedEntries_WhenAclIsLoosened()
+    [Category("Elevated")]
+    public void Ensure_KeepsContents_WhenRootIsProtected()
     {
         // Arrange
+        Elevation.Require();
         using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        DataRootProtections.Create().Protect(root);
-        var keep = LoosenWithExplicitUsersEntry(root);
+        var root = ProtectedRootWithFile(temp);
+        var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootRepaired>();
-        AssertProtected(root);
-        File.Exists(keep).ShouldBeTrue();
-        var rules = new FileInfo(keep).GetAccessControl().GetAccessRules(true, false, typeof(SecurityIdentifier));
-        rules.Count.ShouldBe(0);
+        result.Value.ShouldBeOfType<DataRootVerified>();
+        AssertUnchanged(root, sddl);
     }
 
     [Test]
-    public void Protect_ReturnsUnchanged_WhenRootIsAlreadyProtected()
+    [Category("Elevated")]
+    public void Ensure_RejectsChangedPermissions_WhenRootHasUsersEntry()
     {
         // Arrange
+        Elevation.Require();
         using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        DataRootProtections.Create().Protect(root);
+        var root = ProtectedRootWithFile(temp);
+        ChangeAcl(root, security =>
+            security.AddAccessRule(
+                new FileSystemAccessRule(_users, FileSystemRights.CreateFiles, AccessControlType.Allow)
+            )
+        );
+        var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootUnchanged>();
-        result.AsideCleanupFailed.ShouldBeFalse();
+        AssertRejected(result, DataRootDefect.PermissionsChanged);
+        AssertUnchanged(root, sddl);
     }
 
     [Test]
-    public void Protect_RemovesForeignEntries_WhenTrustedRootIsUnprotected()
+    [Category("Elevated")]
+    public void Ensure_RejectsChangedPermissions_WhenInheritanceIsEnabled()
     {
         // Arrange
+        Elevation.Require();
         using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        Directory.CreateDirectory(Path.Combine(root, "logs"));
-        File.WriteAllText(Path.Combine(root, "logs", "service.log"), "x");
-        File.WriteAllText(Path.Combine(root, "appsettings.machine.json"), "{}");
-        File.WriteAllText(Path.Combine(root, "keep.txt"), "x");
-        Owners.SetForeign(Path.Combine(root, "appsettings.machine.json"));
-        Owners.SetForeign(Path.Combine(root, "logs"));
+        var root = ProtectedRootWithFile(temp);
+        ChangeAcl(root, security => security.SetAccessRuleProtection(false, true));
+        var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootForeignEntriesRemoved>();
-        Directory.GetFileSystemEntries(root).Select(Path.GetFileName).ShouldBe(["keep.txt"]);
-        AssertProtected(root);
+        AssertRejected(result, DataRootDefect.PermissionsChanged);
+        AssertUnchanged(root, sddl);
     }
 
     [Test]
-    public void Protect_RemovesForeignEntries_WhenTrustedRootHasForeignFileWithPathOverMaxPath()
+    public void Ensure_RejectsForeignOwner_WhenOwnerIsNotTrusted()
     {
         // Arrange
         using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        DataRootProtections.Create().Protect(root);
-        var longPath = Path.Combine(root, new string('a', 240) + ".txt");
-        File.WriteAllText(longPath, "x");
-        Owners.SetForeign(longPath);
+        var root = temp.CreateFolderWithFile("root");
+        Owners.SetForeign(root);
+        var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootForeignEntriesRemoved>();
-        File.Exists(longPath).ShouldBeFalse();
+        AssertRejected(result, DataRootDefect.ForeignOwner);
+        AssertUnchanged(root, sddl);
     }
 
     [Test]
-    public async Task Protect_DeletesHardLinkedFile_WhenTrustedRootContainsHardLink()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        Directory.CreateDirectory(root);
-        var outside = temp.Combine("outside.txt");
-        File.WriteAllText(outside, "x");
-        var outsideSddl = Owners.Sddl(outside);
-        await Links.CreateHardLink(Path.Combine(root, "linked.txt"), outside, Token);
-
-        // Act
-        DataRootProtections.Create().Protect(root);
-
-        // Assert
-        File.Exists(Path.Combine(root, "linked.txt")).ShouldBeFalse();
-        File.Exists(outside).ShouldBeTrue();
-        Owners.Sddl(outside).ShouldBe(outsideSddl);
-    }
-
-    [Test]
-    public void Protect_RecreatesEmptyRoot_WhenOwnerIsForeign()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = ForeignRootWith(temp, "appsettings.machine.json");
-
-        // Act
-        var result = DataRootProtections.Create().Protect(root);
-
-        // Assert
-        result.Outcome.ShouldBeOfType<DataRootRecreated>().Reason.ShouldBe(RecreateReason.ForeignOwner);
-        Directory.GetFileSystemEntries(root).ShouldBeEmpty();
-        temp.Asides().ShouldBeEmpty();
-        AssertProtected(root);
-    }
-
-    [Test]
-    public void Protect_ReplacesFileWithProtectedFolder_WhenRootIsFile()
+    public void Ensure_RejectsNotDirectory_WhenRootIsFile()
     {
         // Arrange
         using var temp = new TempFolder();
@@ -154,15 +134,15 @@ public class DataRootProtectionTests
         File.WriteAllText(root, "x");
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootRecreated>().Reason.ShouldBe(RecreateReason.NotDirectory);
-        AssertProtected(root);
+        AssertRejected(result, DataRootDefect.NotDirectory);
+        File.ReadAllText(root).ShouldBe("x");
     }
 
     [Test]
-    public async Task Protect_ReplacesJunctionAndKeepsTarget_WhenRootIsJunction()
+    public async Task Ensure_RejectsReparsePoint_WhenRootIsJunction()
     {
         // Arrange
         using var temp = new TempFolder();
@@ -171,165 +151,56 @@ public class DataRootProtectionTests
         await Links.CreateAsAdministrator(root, target, Token);
 
         // Act
-        var result = DataRootProtections.Create().Protect(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        result.Outcome.ShouldBeOfType<DataRootRecreated>().Reason.ShouldBe(RecreateReason.ReparsePoint);
-        File.Exists(Path.Combine(target, "target.txt")).ShouldBeTrue();
-        File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint).ShouldBeFalse();
-        AssertProtected(root);
-    }
-
-    [Test]
-    public async Task Protect_DoesNotFollowJunction_WhenForeignRootContainsJunction()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var target = temp.CreateFolderWithFile("target");
-        var root = ForeignRootWith(temp, "other.txt");
-        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target, Token);
-
-        // Act
-        DataRootProtections.Create().Protect(root);
-
-        // Assert
+        AssertRejected(result, DataRootDefect.ReparsePoint);
         File.Exists(Path.Combine(target, "target.txt")).ShouldBeTrue();
     }
 
     [Test]
-    public void Protect_RecreatesRoot_WhenForeignEntriesDenyAccess()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        Directory.CreateDirectory(root);
-        var locked = Path.Combine(root, "locked.txt");
-        File.WriteAllText(locked, "x");
-        File.SetAttributes(locked, FileAttributes.ReadOnly);
-        Owners.SetForeign(locked);
-        Owners.DenyEveryone(locked);
-        Owners.SetForeign(root);
-
-        // Act
-        DataRootProtections.Create().Protect(root);
-
-        // Assert
-        Directory.GetFileSystemEntries(root).ShouldBeEmpty();
-        temp.Asides().ShouldBeEmpty();
-    }
-
-    [Test]
-    public void Protect_ReportsFailedCleanupAndRetriesNextStart_WhenAsideFolderCannotBeDeleted()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        var leftover = temp.Combine("GameOver.removed-0123456789abcdef");
-        Directory.CreateDirectory(leftover);
-        File.WriteAllText(Path.Combine(leftover, "held.txt"), "x");
-        var held = new FileStream(Path.Combine(leftover, "held.txt"), FileMode.Open, FileAccess.Read, FileShare.None);
-
-        // Act
-        var first = DataRootProtections.Create().Protect(root);
-        held.Dispose();
-        var second = DataRootProtections.Create().Protect(root);
-
-        // Assert
-        first.AsideCleanupFailed.ShouldBeTrue();
-        AssertProtected(root);
-        second.AsideCleanupFailed.ShouldBeFalse();
-        temp.Asides().ShouldBeEmpty();
-    }
-
-    [Test]
-    public void Protect_DeletesLeftoverAsideFolder_WhenItContainsFileWithPathOverMaxPath()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = temp.Combine("root");
-        var leftover = temp.Combine("GameOver.removed-0123456789abcdef");
-        Directory.CreateDirectory(leftover);
-        var longPath = Path.Combine(leftover, new string('a', 240) + ".txt");
-        File.WriteAllText(longPath, "x");
-
-        // Act
-        var result = DataRootProtections.Create().Protect(root);
-
-        // Assert
-        result.AsideCleanupFailed.ShouldBeFalse();
-        temp.Asides().ShouldBeEmpty();
-    }
-
-    // NTFS does not rename a folder while a file inside it is open, so the root cannot be moved aside here. The foreign
-    // file cannot be removed either, and keeping it would let its holder change the service's settings: the start fails.
-    [Test]
-    public void Protect_Throws_WhenForeignRootHoldsOpenFile()
-    {
-        // Arrange
-        using var temp = new TempFolder();
-        var root = ForeignRootWith(temp, "held.txt");
-        using var held = new FileStream(Path.Combine(root, "held.txt"), FileMode.Open, FileAccess.Read, FileShare.None);
-
-        // Act
-        var protect = () => DataRootProtections.Create().Protect(root);
-
-        // Assert
-        protect.ShouldThrow<System.ComponentModel.Win32Exception>();
-    }
-
-    [Test]
-    public async Task Remove_DeletesRootWithoutFollowingJunction_WhenRootContainsJunction()
+    public async Task Ensure_RejectsReparsePoint_WhenJunctionTargetIsMissing()
     {
         // Arrange
         using var temp = new TempFolder();
         var target = temp.CreateFolderWithFile("target");
         var root = temp.Combine("root");
-        Directory.CreateDirectory(root);
-        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target, Token);
+        await Links.CreateAsAdministrator(root, target, Token);
+        Directory.Delete(target, true);
 
         // Act
-        DataRootProtections.Create().Remove(root);
+        var result = DataRootProtections.Create().Ensure(root);
 
         // Assert
-        Directory.Exists(root).ShouldBeFalse();
-        File.Exists(Path.Combine(target, "target.txt")).ShouldBeTrue();
+        AssertRejected(result, DataRootDefect.ReparsePoint);
+        Directory.Exists(target).ShouldBeFalse();
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
-    private static string ForeignRootWith(TempFolder temp, string fileName)
+    private static string ProtectedRootWithFile(TempFolder temp)
     {
         var root = temp.Combine("root");
-        Directory.CreateDirectory(root);
-        File.WriteAllText(Path.Combine(root, fileName), "x");
-        Owners.SetForeign(root);
+        DataRootProtections.Create().Ensure(root);
+        File.WriteAllText(Path.Combine(root, "root.txt"), "x");
         return root;
     }
 
-    private static string LoosenWithExplicitUsersEntry(string root)
+    private static void ChangeAcl(string root, Action<DirectorySecurity> change)
     {
         var directory = new DirectoryInfo(root);
         var security = directory.GetAccessControl();
-        security.SetAccessRuleProtection(false, true);
-        security.AddAccessRule(
-            new FileSystemAccessRule(
-                Owners.Users,
-                FileSystemRights.CreateFiles,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Allow
-            )
-        );
+        change(security);
         directory.SetAccessControl(security);
-        var keep = Path.Combine(root, "keep.txt");
-        File.WriteAllText(keep, "x");
-        var file = new FileInfo(keep);
-        var fileSecurity = file.GetAccessControl();
-        fileSecurity.AddAccessRule(
-            new FileSystemAccessRule(Owners.Users, FileSystemRights.Read, AccessControlType.Allow)
-        );
-        file.SetAccessControl(fileSecurity);
-        return keep;
+    }
+
+    private static void AssertRejected(EnsureDataRootResult result, DataRootDefect defect) =>
+        result.Value.ShouldBeOfType<DataRootRejectedError>().Defect.ShouldBe(defect);
+
+    private static void AssertUnchanged(string root, string sddl)
+    {
+        Owners.Sddl(root).ShouldBe(sddl);
+        File.ReadAllText(Path.Combine(root, "root.txt")).ShouldBe("x");
     }
 
     private static void AssertProtected(string root)

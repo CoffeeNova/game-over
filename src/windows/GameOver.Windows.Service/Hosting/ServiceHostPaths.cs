@@ -5,7 +5,7 @@ internal sealed record ServiceHostPaths(string DataRoot, string ContentRoot)
 {
     public static ServiceHostPaths ForMachine() =>
         new(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameOver"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GameOver", "data"),
             AppContext.BaseDirectory
         );
 }

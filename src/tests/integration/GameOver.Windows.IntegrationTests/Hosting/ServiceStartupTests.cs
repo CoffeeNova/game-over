@@ -1,7 +1,6 @@
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
-using NSubstitute.ExceptionExtensions;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
@@ -17,46 +16,45 @@ public class ServiceStartupTests
     public void TearDown() => _folders.Dispose();
 
     [Test]
-    public void CreateHost_Throws_WhenDataRootCannotBeProtected()
+    public void CreateHost_ThrowsWithReason_WhenDataRootIsRejected()
     {
         // Arrange
-        var protection = Substitute.For<IDataRootProtection>();
-        protection.Protect(Arg.Any<string>()).Throws(new InvalidOperationException("Data root could not be secured."));
+        var protection = ProtectionReturning(new DataRootRejectedError(DataRootDefect.ForeignOwner));
 
         // Act
         var start = () => CreateHost(protection);
 
         // Assert
-        start.ShouldThrow<InvalidOperationException>();
+        start.ShouldThrow<InvalidOperationException>().Message.ShouldBe("Data root rejected: foreign owner.");
+        File.Exists(Path.Combine(_folders.Paths.DataRoot, "service.lock")).ShouldBeFalse();
         Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
     }
 
     [Test]
-    public void CreateHost_ProtectsDataRootBeforeBuilding_WhenProtectionSucceeds()
+    public void CreateHost_EnsuresDataRootBeforeBuilding_WhenDataRootIsVerified()
     {
         // Arrange
-        var result = new DataRootProtectionResult(new DataRootUnchanged(), false);
         var protection = Substitute.For<IDataRootProtection>();
         protection
-            .Protect(Arg.Any<string>())
+            .Ensure(Arg.Any<string>())
             .Returns(_ =>
             {
                 Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
-                return result;
+                return new DataRootVerified();
             });
 
         // Act
         using var started = CreateHost(protection);
 
         // Assert
-        protection.Received(1).Protect(_folders.Paths.DataRoot);
+        protection.Received(1).Ensure(_folders.Paths.DataRoot);
     }
 
     [Test]
     public void CreateHost_Throws_WhenAnotherInstanceHoldsTheLock()
     {
         // Arrange
-        var protection = ProtectionReturning(new DataRootUnchanged());
+        var protection = ProtectionReturning(new DataRootVerified());
         using var first = CreateHost(protection);
 
         // Act
@@ -69,10 +67,10 @@ public class ServiceStartupTests
     private SingleInstanceHost CreateHost(IDataRootProtection protection) =>
         ServiceStartup.CreateHost([], _folders.Paths, new RedirectionGuardEnabled(), protection);
 
-    private static IDataRootProtection ProtectionReturning(DataRootOutcome outcome)
+    private static IDataRootProtection ProtectionReturning(EnsureDataRootResult result)
     {
         var protection = Substitute.For<IDataRootProtection>();
-        protection.Protect(Arg.Any<string>()).Returns(new DataRootProtectionResult(outcome, false));
+        protection.Ensure(Arg.Any<string>()).Returns(result);
         return protection;
     }
 }

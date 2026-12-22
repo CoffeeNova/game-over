@@ -14,12 +14,15 @@ internal static class ServiceStartup
         IDataRootProtection protection
     )
     {
-        var dataRoot = protection.Protect(paths.DataRoot);
+        var dataRoot = protection.Ensure(paths.DataRoot);
+        if (dataRoot is DataRootRejectedError rejected)
+            throw new InvalidOperationException($"Data root rejected: {rejected.Defect.Describe()}.");
+
         var instanceLock = SingleInstanceLock.Acquire(paths.DataRoot);
         var builder = ServiceHostFactory.CreateBuilder(args, paths);
         var host = builder.Build();
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ServiceStartup));
-        StartupReport.Write(logger, new StartupFacts(redirectionGuard, dataRoot, DeveloperMode.IsEnabled()));
+        StartupReport.Write(logger, new StartupFacts(redirectionGuard, dataRoot));
         return new SingleInstanceHost(host, instanceLock);
     }
 }

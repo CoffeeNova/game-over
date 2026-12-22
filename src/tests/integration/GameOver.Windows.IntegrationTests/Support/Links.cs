@@ -12,12 +12,6 @@ internal static class Links
         File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint).ShouldBeTrue();
     }
 
-    public static async Task CreateHardLink(string link, string target, CancellationToken cancellationToken)
-    {
-        await Mklink($"/H \"{link}\" \"{target}\"", cancellationToken);
-        File.Exists(link).ShouldBeTrue();
-    }
-
     // runas starts the process and returns at once, so the test waits for the link to appear.
     public static async Task CreateAsBasicUser(string link, string target, CancellationToken cancellationToken)
     {

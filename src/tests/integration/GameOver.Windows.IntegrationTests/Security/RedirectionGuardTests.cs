@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.IntegrationTests.Support;
 
@@ -48,36 +47,6 @@ public partial class RedirectionGuardTests
         // Assert
         (exception.HResult & 0xFFFF).ShouldBe(ErrorUntrustedMountPoint);
     }
-
-    [TestCase("basic user")]
-    [TestCase("administrator")]
-    [Category("Elevated")]
-    public async Task Protect_RemovesJunctionWithoutTouchingTarget_WhenTrustedRootContainsJunction(string madeBy)
-    {
-        // Arrange
-        Elevation.Require();
-        using var temp = new TempFolder();
-        var target = temp.CreateFolderWithFile("target");
-        var targetSddl = Owners.Sddl(target);
-        var root = temp.Combine("root");
-        Directory.CreateDirectory(root);
-        var link = Path.Combine(root, "link");
-        await CreateJunction(madeBy, link, target);
-        RedirectionGuard.Enable();
-
-        // Act
-        DataRootProtections.Create().Protect(root);
-
-        // Assert
-        Directory.Exists(link).ShouldBeFalse();
-        File.Exists(Path.Combine(target, "target.txt")).ShouldBeTrue();
-        Owners.Sddl(target).ShouldBe(targetSddl);
-    }
-
-    private static Task CreateJunction(string madeBy, string link, string target) =>
-        madeBy == "basic user"
-            ? Links.CreateAsBasicUser(link, target, Token)
-            : Links.CreateAsAdministrator(link, target, Token);
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
