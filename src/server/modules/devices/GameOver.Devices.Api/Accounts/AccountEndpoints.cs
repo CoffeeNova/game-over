@@ -94,6 +94,7 @@ internal static class AccountEndpoints
     )
     {
         // The JSON reader accepts a null item, and built-in validation skips it.
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract : a JSON array can hold null
         if (request.Accounts.Any(account => account is null))
             return NullAccount();
 

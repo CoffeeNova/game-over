@@ -240,7 +240,7 @@ public sealed class MapAccountTests
     {
         var device = await SaveDevice(familyId);
         var account = StoredAccounts.Create(device, Sid, Name);
-        if (childId is Guid mapped)
+        if (childId is { } mapped)
             account.MapTo(mapped);
         await StoredAccounts.Save(_host.Factory.Services, account);
         return account;

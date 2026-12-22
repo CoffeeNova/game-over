@@ -31,7 +31,7 @@ public sealed class MapAccountHandler : ICommandHandler<MapAccountCommand, MapAc
         if (account is null || account.DeviceId != command.DeviceId || account.RemovedAt is not null)
             return new NotFoundError();
 
-        if (command.ChildId is not Guid childId)
+        if (command.ChildId is not { } childId)
             return Unmap(account);
 
         // The family of the account, not any family of the caller: a parent of two families must not mix them.

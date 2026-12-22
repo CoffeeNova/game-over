@@ -22,7 +22,7 @@ public static class AccountInventory
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(reported);
-        if (Validate(reported) is ValidationError invalid)
+        if (Validate(reported) is { } invalid)
             return invalid;
 
         var added = AddOrUpdate(device, stored, reported);

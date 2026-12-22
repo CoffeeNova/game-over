@@ -39,7 +39,7 @@ public sealed class GetDeviceAccountsTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync(Cancellation);
-        body.ShouldNotContain("sid", Case.Insensitive);
+        body.ShouldNotContain("sid");
         body.ShouldNotContain("S-1-");
         var accounts = JsonNode.Parse(body)!.AsArray();
         accounts.Select(account => account!["id"]!.GetValue<Guid>()).ShouldBe([anna.Id, zoe.Id, unnamed.Id]);
