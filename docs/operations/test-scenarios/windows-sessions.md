@@ -49,3 +49,14 @@ The enhanced session mode was not measured: it uses Remote Desktop Services, and
 | 2026-12-22 | 26300.9457 | 12726f5 | 9 | Pass |
 | 2026-12-22 | 26300.9457 | 12726f5 | 10 | Not run: the VM has no sleep states |
 | 2026-12-22 | 26300.9457 | 12726f5 | 11 | Pass, log files and Application event log |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 1 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 2 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 3 | Pass. The log line followed the Windows lock event (4800) by 13 ms and the unlock event (4801) by 37 ms |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 4 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 5 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 6 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 7 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 8 | Pass, connected from inside the VM |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 9 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 10 | Not run: the VM has no sleep states |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 11 | Pass, log files and Application event log |
