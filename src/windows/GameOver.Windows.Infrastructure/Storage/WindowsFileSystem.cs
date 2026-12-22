@@ -6,7 +6,6 @@ internal sealed class WindowsFileSystem : IFileSystem
 {
     private const int ErrorSharingViolation = unchecked((int)0x80070020);
 
-    // File.GetAttributes reads a link itself, also when its target is gone; Directory.Exists follows it.
     public FileAttributes? GetAttributes(string path)
     {
         try
@@ -15,7 +14,6 @@ internal sealed class WindowsFileSystem : IFileSystem
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            // Missing is an expected state, reported as null.
             return null;
         }
     }
@@ -39,7 +37,6 @@ internal sealed class WindowsFileSystem : IFileSystem
         }
         catch (IOException exception) when (exception.HResult == ErrorSharingViolation)
         {
-            // In use is an expected state, reported as null.
             return null;
         }
     }
