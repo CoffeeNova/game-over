@@ -97,17 +97,12 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
         );
     }
 
-    private static async Task Call(Func<Task> action)
-    {
-        try
+    private static Task<bool> Call(Func<Task> action) =>
+        Call(async () =>
         {
             await action();
-        }
-        catch (ExternalApiException exception)
-        {
-            throw new MachineIdentityProviderException(exception.Message, exception);
-        }
-    }
+            return true;
+        });
 
     private static async Task<T> Call<T>(Func<Task<T>> action)
     {
