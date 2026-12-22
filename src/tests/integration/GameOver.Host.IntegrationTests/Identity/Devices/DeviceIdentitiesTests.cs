@@ -95,7 +95,8 @@ public sealed class DeviceIdentitiesTests
     {
         // Arrange
         _provider.FailNextReplaceKey = true;
-        (await Create()).Value.ShouldBeOfType<IdentityProviderUnavailableError>();
+        var failed = await Create();
+        failed.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
         var rowAfterFailure = await Row();
 
         // Act

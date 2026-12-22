@@ -96,8 +96,10 @@ public sealed class PairingAttemptLimitTests
 
         // Assert
         PairingTestHost.AssertRateLimit(response);
-        (await PairingApi.Stored(_host, pairing.Id)).DeviceId.ShouldBeNull();
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("pending");
+        var stored = await PairingApi.Stored(_host, pairing.Id);
+        stored.DeviceId.ShouldBeNull();
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("pending");
     }
 
     [Test]

@@ -163,7 +163,8 @@ public sealed class PairingPersistenceTests
             .Value.ShouldBeOfType<Device>();
         loaded.Claim(Guid.NewGuid(), duplicate.FamilyId, "PC", Guid.NewGuid(), _confirmedAt);
         loaded.RecordAttempt(_confirmedAt);
-        (await Commits(scope).Commit(CancellationToken)).Value.ShouldBeOfType<PairingCommitted>();
+        var committed = await Commits(scope).Commit(CancellationToken);
+        committed.Value.ShouldBeOfType<PairingCommitted>();
         scope.ServiceProvider.GetRequiredService<IRepository<Device>>().Add(duplicate);
         var reloaded = await Load(scope, pairing.Id);
         reloaded.Complete(_confirmedAt);
@@ -198,7 +199,8 @@ public sealed class PairingPersistenceTests
         );
         command.Parameters.AddWithValue("id", pairingId);
         await using var reader = await command.ExecuteReaderAsync(CancellationToken);
-        (await reader.ReadAsync(CancellationToken)).ShouldBeTrue();
+        var hasRow = await reader.ReadAsync(CancellationToken);
+        hasRow.ShouldBeTrue();
         return (
             reader.GetFieldValue<Guid?>(0),
             reader.IsDBNull(1) ? null : reader.GetString(1),
@@ -220,7 +222,8 @@ public sealed class PairingPersistenceTests
         );
         command.Parameters.AddWithValue("id", pairingId);
         await using var reader = await command.ExecuteReaderAsync(CancellationToken);
-        (await reader.ReadAsync(CancellationToken)).ShouldBeTrue();
+        var hasRow = await reader.ReadAsync(CancellationToken);
+        hasRow.ShouldBeTrue();
         return (
             reader.GetInt32(0),
             reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),

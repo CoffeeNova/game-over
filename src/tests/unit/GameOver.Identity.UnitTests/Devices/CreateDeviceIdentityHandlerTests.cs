@@ -78,7 +78,8 @@ public sealed class CreateDeviceIdentityHandlerTests
     {
         // Arrange
         _provider.FailBefore = step;
-        (await Send(Command())).Value.ShouldBeOfType<IdentityProviderUnavailableError>();
+        var failed = await Send(Command());
+        failed.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
 
         // Act
         var result = await Send(Command());
@@ -96,9 +97,11 @@ public sealed class CreateDeviceIdentityHandlerTests
     {
         // Arrange
         _provider.FailBefore = FakeStep.ReplaceKey;
-        (await Send(Command())).Value.ShouldBeOfType<IdentityProviderUnavailableError>();
+        var failedAtReplaceKey = await Send(Command());
+        failedAtReplaceKey.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
         _provider.FailBefore = FakeStep.SetFamily;
-        (await Send(Command())).Value.ShouldBeOfType<IdentityProviderUnavailableError>();
+        var failedAtSetFamily = await Send(Command());
+        failedAtSetFamily.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
 
         // Act
         var result = await Send(Command());

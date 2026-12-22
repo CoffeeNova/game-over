@@ -35,7 +35,8 @@ public sealed class ConfirmPairingTests
         device.Platform.ShouldBe("Windows");
         device.OsVersion.ShouldBe(PairingTestHost.SampleOs);
         device.ClientVersion.ShouldBe(PairingTestHost.SampleVersion);
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("paired");
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("paired");
         await AssertDeviceTokenReadsDevice(device.Id, familyId);
     }
 
@@ -50,7 +51,8 @@ public sealed class ConfirmPairingTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PairingApi.UserCodeErrors(response)).ShouldBe([PairingApi.CodeErrorText]);
+        var errors = await PairingApi.UserCodeErrors(response);
+        errors.ShouldBe([PairingApi.CodeErrorText]);
     }
 
     [Test]
@@ -70,7 +72,8 @@ public sealed class ConfirmPairingTests
             .AsObject()
             .Select(error => error.Key)
             .ShouldContain(key => key.Equals("name", StringComparison.OrdinalIgnoreCase));
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("pending");
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("pending");
     }
 
     [Test]
@@ -87,7 +90,8 @@ public sealed class ConfirmPairingTests
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var body = await PairingApi.ReadJson(response);
         body["errors"]!["name"].ShouldNotBeNull();
-        (await PairingApi.Stored(_host, pairing.Id)).DeviceId.ShouldBeNull();
+        var stored = await PairingApi.Stored(_host, pairing.Id);
+        stored.DeviceId.ShouldBeNull();
     }
 
     [Test]
@@ -109,9 +113,11 @@ public sealed class ConfirmPairingTests
         var deviceId = stored.DeviceId.ShouldNotBeNull();
         body.ShouldNotContain(deviceId.ToString("D"));
         body.ShouldNotContain(deviceId.ToString("N"));
-        (await PairingApi.ReadJson(failed))["remainingAttempts"]!.GetValue<int>().ShouldBe(2);
+        var problem = await PairingApi.ReadJson(failed);
+        problem["remainingAttempts"]!.GetValue<int>().ShouldBe(2);
         retried.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await FamilyApi.Read<DeviceResponse>(retried)).Id.ShouldBe(deviceId);
+        var device = await FamilyApi.Read<DeviceResponse>(retried);
+        device.Id.ShouldBe(deviceId);
     }
 
     [Test]
@@ -128,7 +134,8 @@ public sealed class ConfirmPairingTests
         {
             using var response = await PairingApi.Confirm(_host, owner, familyId, pairing.Code);
             response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-            remaining.Add((await PairingApi.ReadJson(response))["remainingAttempts"]!.GetValue<int>());
+            var problem = await PairingApi.ReadJson(response);
+            remaining.Add(problem["remainingAttempts"]!.GetValue<int>());
         }
 
         using var next = await PairingApi.Confirm(_host, owner, familyId, pairing.Code);
@@ -136,8 +143,10 @@ public sealed class ConfirmPairingTests
         // Assert
         remaining.ShouldBe([2, 1, 0]);
         next.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("expired");
-        (await PairingApi.Stored(_host, pairing.Id)).IsAbandoned.ShouldBeTrue();
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("expired");
+        var stored = await PairingApi.Stored(_host, pairing.Id);
+        stored.IsAbandoned.ShouldBeTrue();
     }
 
     [Test]
@@ -154,8 +163,10 @@ public sealed class ConfirmPairingTests
         // Assert
         second.StatusCode.ShouldBe(HttpStatusCode.Created);
         var firstDevice = await FamilyApi.Read<DeviceResponse>(first);
-        (await FamilyApi.Read<DeviceResponse>(second)).Id.ShouldBe(firstDevice.Id);
-        (await PairingApi.CountDevices(_host, familyId)).ShouldBe(1);
+        var secondDevice = await FamilyApi.Read<DeviceResponse>(second);
+        secondDevice.Id.ShouldBe(firstDevice.Id);
+        var deviceCount = await PairingApi.CountDevices(_host, familyId);
+        deviceCount.ShouldBe(1);
     }
 
     [Test]
@@ -184,7 +195,8 @@ public sealed class ConfirmPairingTests
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var pairing = await PairingApi.Start(_host);
         using var first = await PairingApi.Confirm(_host, owner, familyId, pairing.Code);
-        await _host.Unpair((await FamilyApi.Read<DeviceResponse>(first)).Id);
+        var device = await FamilyApi.Read<DeviceResponse>(first);
+        await _host.Unpair(device.Id);
 
         // Act
         using var second = await PairingApi.Confirm(_host, owner, familyId, pairing.Code);
@@ -212,7 +224,8 @@ public sealed class ConfirmPairingTests
         {
             responses.ShouldAllBe(response => response.StatusCode != HttpStatusCode.InternalServerError);
             responses.Count(response => response.StatusCode == HttpStatusCode.Created).ShouldBeGreaterThanOrEqualTo(1);
-            (await PairingApi.CountDevices(_host, familyId)).ShouldBe(1);
+            var deviceCount = await PairingApi.CountDevices(_host, familyId);
+            deviceCount.ShouldBe(1);
             (provider.CreateCalls - createsBefore).ShouldBe(1);
         }
         finally
@@ -249,7 +262,8 @@ public sealed class ConfirmPairingTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        (await PairingApi.ReadJson(response))["remainingAttempts"]!.GetValue<int>().ShouldBe(0);
+        var problem = await PairingApi.ReadJson(response);
+        problem["remainingAttempts"]!.GetValue<int>().ShouldBe(0);
         var stored = await PairingApi.Stored(_host, pairing.Id);
         stored.IsAbandoned.ShouldBeTrue();
         stored.DeviceRows.ShouldBe(0);
@@ -264,7 +278,8 @@ public sealed class ConfirmPairingTests
 
         // Act / Assert
         await _host.AssertNotFoundForOtherFamilyParent(() => PairingApi.ConfirmRequest(familyId, pairing.Code));
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("pending");
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("pending");
     }
 
     [Test]
@@ -347,6 +362,7 @@ public sealed class ConfirmPairingTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/devices/me");
         using var response = await _host.Send(request, token);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await FamilyApi.Read<DeviceResponse>(response)).Id.ShouldBe(deviceId);
+        var device = await FamilyApi.Read<DeviceResponse>(response);
+        device.Id.ShouldBe(deviceId);
     }
 }

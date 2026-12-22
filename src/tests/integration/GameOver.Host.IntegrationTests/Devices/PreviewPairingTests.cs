@@ -33,8 +33,10 @@ public sealed class PreviewPairingTests
         preview.ShouldBe(
             new PairingPreviewResponse(PairingTestHost.SampleOs, PairingTestHost.SampleVersion, startedAt)
         );
-        (await PairingApi.PollStatus(_host, pairing.Id)).ShouldBe("pending");
-        (await PairingApi.Stored(_host, pairing.Id)).DeviceId.ShouldBeNull();
+        var status = await PairingApi.PollStatus(_host, pairing.Id);
+        status.ShouldBe("pending");
+        var stored = await PairingApi.Stored(_host, pairing.Id);
+        stored.DeviceId.ShouldBeNull();
     }
 
     [Test]
@@ -48,7 +50,8 @@ public sealed class PreviewPairingTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PairingApi.UserCodeErrors(response)).ShouldBe([PairingApi.CodeErrorText]);
+        var errors = await PairingApi.UserCodeErrors(response);
+        errors.ShouldBe([PairingApi.CodeErrorText]);
     }
 
     [Test]

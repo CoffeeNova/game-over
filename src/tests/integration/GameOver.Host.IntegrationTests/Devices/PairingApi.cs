@@ -114,7 +114,8 @@ internal static class PairingApi
         );
         command.Parameters.AddWithValue("id", pairingId);
         await using var reader = await command.ExecuteReaderAsync(Cancellation);
-        (await reader.ReadAsync(Cancellation)).ShouldBeTrue();
+        var hasRow = await reader.ReadAsync(Cancellation);
+        hasRow.ShouldBeTrue();
         return new StoredPairing(
             reader.GetFieldValue<Guid?>(0),
             reader.GetInt32(1),
