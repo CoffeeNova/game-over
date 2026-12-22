@@ -71,6 +71,7 @@ Milestone: M1 | Status: Todo | Depends on: E09-F01-S01, E04-F01-S02
 Acceptance criteria:
 - "Add PC" page: short install instructions, user code entry (accepts lowercase and spaces), device name; success shows the new device.
 - The verification URL shown on the PC opens this page directly with the code prefilled.
+- Before confirming, the page asks the parent to check that the PC is in front of them and that it shows the same code, also when the code came prefilled. It warns not to confirm a code that someone else sent ([RFC 8628, section 5.4](https://www.rfc-editor.org/rfc/rfc8628#section-5.4)).
 
 Notes (from E04-F01-S02):
 - Preview is its own step: after the code is entered, call `POST /api/v1/devices/pairings/preview` and show the start time, OS version, and client version before asking for the name. Only the start time is reliable; the PC chooses the other two. Show them as unverified.
