@@ -25,7 +25,9 @@ public class ServiceStartupTests
         var start = () => CreateHost(protection);
 
         // Assert
-        start.ShouldThrow<InvalidOperationException>().Message.ShouldBe("Data root rejected: foreign owner.");
+        start
+            .ShouldThrow<InvalidOperationException>()
+            .Message.ShouldBe($"Data root rejected (foreign owner): {_folders.Paths.DataRoot}.");
         File.Exists(Path.Combine(_folders.Paths.DataRoot, "service.lock")).ShouldBeFalse();
         Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
     }

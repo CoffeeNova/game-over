@@ -6,4 +6,7 @@ public sealed record DataRootFacts(
     bool IsReparsePoint,
     bool OwnerIsTrusted,
     bool HasProtectedAcl
-);
+)
+{
+    public static readonly DataRootFacts Missing = new(false, false, false, false, false);
+}

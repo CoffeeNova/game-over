@@ -17,4 +17,17 @@ internal static class Owners
 
     public static string Sddl(string folder) =>
         new DirectoryInfo(folder).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.All);
+
+    // OWNER RIGHTS (S-1-3-4) stands for the object's owner in the DACL. A deny ACE on it overrides the
+    // Windows access check that would otherwise still let the owner read the security descriptor.
+    public static void DenyReadPermissions(string folder)
+    {
+        var ownerRights = new SecurityIdentifier("S-1-3-4");
+        var directory = new DirectoryInfo(folder);
+        var security = directory.GetAccessControl();
+        security.AddAccessRule(
+            new FileSystemAccessRule(ownerRights, FileSystemRights.ReadPermissions, AccessControlType.Deny)
+        );
+        directory.SetAccessControl(security);
+    }
 }

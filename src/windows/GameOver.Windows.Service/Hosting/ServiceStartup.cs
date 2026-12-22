@@ -16,7 +16,11 @@ internal static class ServiceStartup
     {
         var dataRoot = protection.Ensure(paths.DataRoot);
         if (dataRoot is DataRootRejectedError rejected)
-            throw new InvalidOperationException($"Data root rejected: {rejected.Defect.Describe()}.");
+        {
+            throw new InvalidOperationException(
+                $"Data root rejected ({rejected.Defect.Describe()}): {paths.DataRoot}."
+            );
+        }
 
         var instanceLock = SingleInstanceLock.Acquire(paths.DataRoot);
         var builder = ServiceHostFactory.CreateBuilder(args, paths);

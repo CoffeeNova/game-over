@@ -4,13 +4,19 @@ namespace GameOver.Windows.UnitTests.Storage;
 
 public class DataRootPolicyTests
 {
-    private static readonly DataRootFacts _protectedRoot = new(true, true, false, true, true);
+    private static readonly DataRootFacts _protectedRoot = new(
+        Exists: true,
+        IsDirectory: true,
+        IsReparsePoint: false,
+        OwnerIsTrusted: true,
+        HasProtectedAcl: true
+    );
 
     [Test]
     public void Decide_ReturnsCreate_WhenRootIsMissing()
     {
         // Act
-        var action = DataRootPolicy.Decide(new DataRootFacts(false, false, false, false, false));
+        var action = DataRootPolicy.Decide(DataRootFacts.Missing);
 
         // Assert
         action.ShouldBeOfType<CreateDataRoot>();

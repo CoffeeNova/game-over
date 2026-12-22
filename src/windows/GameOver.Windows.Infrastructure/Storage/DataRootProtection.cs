@@ -6,7 +6,19 @@ namespace GameOver.Windows.Infrastructure.Storage;
 // Works on paths, not on one open handle: only administrators can change the parent folder (ADR-0030, decision 1).
 internal sealed class DataRootProtection : IDataRootProtection
 {
-    public EnsureDataRootResult Ensure(string dataRoot) =>
+    public EnsureDataRootResult Ensure(string dataRoot)
+    {
+        try
+        {
+            return Decide(dataRoot);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new DataRootRejectedError(DataRootDefect.AccessDenied);
+        }
+    }
+
+    private static EnsureDataRootResult Decide(string dataRoot) =>
         DataRootPolicy.Decide(ReadFacts(dataRoot)) switch
         {
             CreateDataRoot => Create(dataRoot),
@@ -18,20 +30,28 @@ internal sealed class DataRootProtection : IDataRootProtection
     private static DataRootFacts ReadFacts(string dataRoot)
     {
         if (ReadAttributes(dataRoot) is not { } attributes)
-            return new DataRootFacts(false, false, false, false, false);
+            return DataRootFacts.Missing;
 
         var isDirectory = attributes.HasFlag(FileAttributes.Directory);
         var isReparsePoint = attributes.HasFlag(FileAttributes.ReparsePoint);
         if (!isDirectory || isReparsePoint)
-            return new DataRootFacts(true, isDirectory, isReparsePoint, false, false);
+        {
+            return new DataRootFacts(
+                Exists: true,
+                IsDirectory: isDirectory,
+                IsReparsePoint: isReparsePoint,
+                OwnerIsTrusted: false,
+                HasProtectedAcl: false
+            );
+        }
 
         var security = new DirectoryInfo(dataRoot).GetAccessControl();
         return new DataRootFacts(
-            true,
-            true,
-            false,
-            ProtectedAcl.HasTrustedOwner(security),
-            ProtectedAcl.IsProtected(security)
+            Exists: true,
+            IsDirectory: true,
+            IsReparsePoint: false,
+            OwnerIsTrusted: ProtectedAcl.HasTrustedOwner(security),
+            HasProtectedAcl: ProtectedAcl.IsProtected(security)
         );
     }
 

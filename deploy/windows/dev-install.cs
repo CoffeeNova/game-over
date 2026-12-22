@@ -86,9 +86,7 @@ internal static class Script
 internal static class Elevation
 {
     public static bool IsElevated() =>
-        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(
-            WindowsBuiltInRole.Administrator
-        );
+        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
 }
 
 internal static class Installation
@@ -105,13 +103,11 @@ internal static class Installation
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GameOver");
     public static string ServiceFolder => Path.Combine(Root, "service");
     public static string AgentFolder => Path.Combine(Root, "agent");
-    public static string ServiceExecutable =>
-        Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
+    public static string ServiceExecutable => Path.Combine(ServiceFolder, "GameOver.Windows.Service.exe");
 
     // Must equal DataRoot in GameOver.Windows.Service/Hosting/ServiceHostPaths.cs.
     public static string DataRoot => Path.Combine(Root, "data");
-    public static string SourceRoot =>
-        Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
+    public static string SourceRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", "src"));
 
     private static string ScriptDirectory =>
         AppContext.GetData("EntryPointFileDirectoryPath") as string
@@ -135,8 +131,7 @@ internal static class Commands
         foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new ScriptFailure($"Cannot start {fileName}.");
+        using var process = Process.Start(startInfo) ?? throw new ScriptFailure($"Cannot start {fileName}.");
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -154,11 +149,7 @@ internal static class Commands
             throw new ScriptFailure(Failed(fileName, arguments, result));
     }
 
-    private static string Failed(
-        string fileName,
-        IReadOnlyList<string> arguments,
-        CommandResult result
-    ) =>
+    private static string Failed(string fileName, IReadOnlyList<string> arguments, CommandResult result) =>
         $"Command failed with exit code {result.ExitCode}: {fileName} {string.Join(' ', arguments)}{Environment.NewLine}{result.Output}";
 }
 
@@ -176,9 +167,7 @@ internal static class ServiceControl
     public static async Task<ServiceState> Query(CancellationToken cancellationToken)
     {
         var result = await Commands.Run(Sc, ["query", Installation.ServiceName], cancellationToken);
-        return result.ExitCode == NotInstalledExitCode
-            ? ServiceState.NotInstalled
-            : ParseState(result.Output);
+        return result.ExitCode == NotInstalledExitCode ? ServiceState.NotInstalled : ParseState(result.Output);
     }
 
     public static async Task StopIfRunning(CancellationToken cancellationToken)
@@ -198,11 +187,7 @@ internal static class ServiceControl
     // Returns null when the service has no process (PID 0) or the process is already gone.
     private static async Task<WaitHandle?> OpenServiceProcess(CancellationToken cancellationToken)
     {
-        var result = await Commands.Run(
-            Sc,
-            ["queryex", Installation.ServiceName],
-            cancellationToken
-        );
+        var result = await Commands.Run(Sc, ["queryex", Installation.ServiceName], cancellationToken);
         if (!int.TryParse(ReadValue(result.Output, "PID"), out var processId))
             throw new ScriptFailure(
                 $"Cannot read the service process ID from sc.exe output:{Environment.NewLine}{result.Output}"
@@ -223,10 +208,7 @@ internal static class ServiceControl
     }
 
     // The service reports Stopped before its process exits, and the files stay locked until then.
-    private static async Task WaitForProcessExit(
-        WaitHandle? process,
-        CancellationToken cancellationToken
-    )
+    private static async Task WaitForProcessExit(WaitHandle? process, CancellationToken cancellationToken)
     {
         if (process is null)
             return;
@@ -271,13 +253,8 @@ internal static class ServiceControl
 
     public static async Task Register(CancellationToken cancellationToken)
     {
-        var verb =
-            await Query(cancellationToken) == ServiceState.NotInstalled ? "create" : "config";
-        await Commands.RunChecked(
-            Sc,
-            [verb, Installation.ServiceName, .. RegistrationOptions],
-            cancellationToken
-        );
+        var verb = await Query(cancellationToken) == ServiceState.NotInstalled ? "create" : "config";
+        await Commands.RunChecked(Sc, [verb, Installation.ServiceName, .. RegistrationOptions], cancellationToken);
         await Commands.RunChecked(
             Sc,
             ["description", Installation.ServiceName, Installation.Description],
@@ -300,11 +277,7 @@ internal static class ServiceControl
             ],
             cancellationToken
         );
-        await Commands.RunChecked(
-            Sc,
-            ["failureflag", Installation.ServiceName, "1"],
-            cancellationToken
-        );
+        await Commands.RunChecked(Sc, ["failureflag", Installation.ServiceName, "1"], cancellationToken);
     }
 
     // sc.exe needs the space after each option=, so each option and its value are separate arguments.
@@ -422,18 +395,16 @@ internal static class Uninstaller
 
 internal static class Installer
 {
-    private const string ServiceProject =
-        "windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj";
-    private const string AgentProject =
-        "windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj";
+    private const string ServiceProject = "windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj";
+    private const string AgentProject = "windows/GameOver.Windows.Agent/GameOver.Windows.Agent.csproj";
 
-    // Both builds run before the installed service is touched, so a compile error leaves it running.
+    // The build and the data root check run before the installed service is touched, so a failure in either leaves it running.
     public static async Task<int> Install(CancellationToken cancellationToken)
     {
         await Dotnet(["build", ServiceProject, "-c", "Release"], cancellationToken);
         await Dotnet(["build", AgentProject, "-c", "Release"], cancellationToken);
-        await ServiceControl.StopIfRunning(cancellationToken);
         EnsureDataRoot();
+        await ServiceControl.StopIfRunning(cancellationToken);
         await Publish(ServiceProject, Installation.ServiceFolder, cancellationToken);
         await Publish(AgentProject, Installation.AgentFolder, cancellationToken);
         await Register(cancellationToken);
@@ -459,18 +430,13 @@ internal static class Installer
                 + "Check the folder and restore its permissions, or run uninstall --purge and install again."
         );
 
-    private static Task Dotnet(
-        IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken
-    ) => Commands.RunChecked("dotnet", arguments, cancellationToken);
+    private static Task Dotnet(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        Commands.RunChecked("dotnet", arguments, cancellationToken);
 
     private static Task Publish(string project, string folder, CancellationToken cancellationToken)
     {
         Folders.Delete(folder);
-        return Dotnet(
-            ["publish", project, "-c", "Release", "--no-build", "-o", folder],
-            cancellationToken
-        );
+        return Dotnet(["publish", project, "-c", "Release", "--no-build", "-o", folder], cancellationToken);
     }
 
     private static async Task Register(CancellationToken cancellationToken)

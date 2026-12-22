@@ -6,6 +6,7 @@ public enum DataRootDefect
     ReparsePoint,
     ForeignOwner,
     PermissionsChanged,
+    AccessDenied,
 }
 
 public static class DataRootDefectText
@@ -19,6 +20,7 @@ public static class DataRootDefectText
                 DataRootDefect.ReparsePoint => "reparse point",
                 DataRootDefect.ForeignOwner => "foreign owner",
                 DataRootDefect.PermissionsChanged => "permissions changed",
+                DataRootDefect.AccessDenied => "access denied",
                 _ => throw new ArgumentOutOfRangeException(nameof(defect)),
             };
     }

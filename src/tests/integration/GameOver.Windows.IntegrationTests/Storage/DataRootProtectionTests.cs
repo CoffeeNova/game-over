@@ -126,6 +126,21 @@ public class DataRootProtectionTests
     }
 
     [Test]
+    public void Ensure_RejectsAccessDenied_WhenSecurityDescriptorIsUnreadable()
+    {
+        // Arrange
+        using var temp = new TempFolder();
+        var root = temp.CreateFolderWithFile("root");
+        Owners.DenyReadPermissions(root);
+
+        // Act
+        var result = DataRootProtections.Create().Ensure(root);
+
+        // Assert
+        AssertRejected(result, DataRootDefect.AccessDenied);
+    }
+
+    [Test]
     public void Ensure_RejectsNotDirectory_WhenRootIsFile()
     {
         // Arrange
