@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -37,17 +38,25 @@ internal static partial class TokenPrivileges
     private static Scope EnableOne(string privilegeName)
     {
         var token = OpenToken();
-        var luid = LookupLuid(privilegeName);
-        var previous = Adjust(token, luid, PrivilegeEnabled);
+        try
+        {
+            var luid = LookupLuid(privilegeName);
+            var previous = Adjust(token, luid, PrivilegeEnabled);
 
-        // The previous state lists only privileges that the call changed: none means it was enabled already.
-        if (previous.Count == 0)
+            // The previous state lists only privileges that the call changed: none means it was enabled already.
+            if (previous.Count == 0)
+            {
+                token.Dispose();
+                return new Scope(null, luid);
+            }
+
+            return new Scope(token, luid);
+        }
+        catch
         {
             token.Dispose();
-            return new Scope(null, luid);
+            throw;
         }
-
-        return new Scope(token, luid);
     }
 
     private static SafeFileHandle OpenToken()
@@ -129,7 +138,7 @@ internal static partial class TokenPrivileges
 
         public void Dispose()
         {
-            List<Exception>? exceptions = null;
+            ExceptionDispatchInfo? first = null;
             foreach (var scope in _scopes)
             {
                 try
@@ -138,12 +147,11 @@ internal static partial class TokenPrivileges
                 }
                 catch (Exception exception)
                 {
-                    (exceptions ??= []).Add(exception);
+                    first ??= ExceptionDispatchInfo.Capture(exception);
                 }
             }
 
-            if (exceptions is not null)
-                throw new AggregateException(exceptions);
+            first?.Throw();
         }
     }
 

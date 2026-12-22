@@ -19,23 +19,25 @@ public class TokenPrivilegesTests
 
         // Act
         inner.Dispose();
-        var afterInner = await RestoreState();
+        var afterInner = await RestoreState(Token);
         outer.Dispose();
-        var afterOuter = await RestoreState();
+        var afterOuter = await RestoreState(Token);
 
         // Assert
         afterInner.ShouldBe("Enabled");
         afterOuter.ShouldBe("Disabled");
     }
 
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+
     // A child process starts with the current privilege state of this process.
-    private static async Task<string> RestoreState()
+    private static async Task<string> RestoreState(CancellationToken cancellationToken)
     {
         using var process = Process.Start(
             new ProcessStartInfo("whoami", "/priv") { RedirectStandardOutput = true, UseShellExecute = false }
         )!;
-        var output = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
         var line = output.Split('\n').Single(text => text.StartsWith("SeRestorePrivilege", StringComparison.Ordinal));
         return line.TrimEnd().Split(' ', StringSplitOptions.RemoveEmptyEntries).Last();
     }
