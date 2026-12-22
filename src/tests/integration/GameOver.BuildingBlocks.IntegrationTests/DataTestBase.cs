@@ -33,23 +33,12 @@ public abstract class DataTestBase
         Time = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
         Probe = new EventProbe();
         _dataSource = NpgsqlDataSource.Create(PostgresFixture.ConnectionString);
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(_dataSource);
-        services.AddSingleton<TimeProvider>(Time);
-        services.AddSingleton(Probe);
-        services.AddDomainEventHandler<TestItemCreated, TestItemCreatedHandler>();
-        services.AddDomainEventHandler<TestItemCreated, CreationFailingTestItemCreatedHandler>();
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, ModuleKey);
-        services.AddScoped<IRepository<TestItem>, EfRepository<TestItem, TestDbContext>>();
-        services.AddScoped<IReadRepository<TestItem>, EfReadRepository<TestItem, TestDbContext>>();
-        _services = services.BuildServiceProvider();
+        _services = BuildServices(_dataSource);
 
         await using var scope = _services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         await context.Database.EnsureCreatedAsync();
-        await context.Database.ExecuteSqlRawAsync("TRUNCATE test.items, test.groups");
+        await context.Database.ExecuteSqlRawAsync("TRUNCATE test.items, test.groups, test.outbox_messages");
     }
 
     [TearDown]
@@ -59,6 +48,25 @@ public abstract class DataTestBase
             await _services.DisposeAsync();
         if (_dataSource is not null)
             await _dataSource.DisposeAsync();
+    }
+
+    protected virtual void ConfigureServices(IServiceCollection services) { }
+
+    protected ServiceProvider BuildServices(NpgsqlDataSource dataSource)
+    {
+        var services = new ServiceCollection();
+        services.AddFakeLogging();
+        services.AddSingleton(dataSource);
+        services.AddSingleton<TimeProvider>(Time);
+        services.AddSingleton(Probe);
+        services.AddDomainEventHandler<TestItemCreated, TestItemCreatedHandler>();
+        services.AddDomainEventHandler<TestItemCreated, CreationFailingTestItemCreatedHandler>();
+        services.AddBuildingBlocksInfrastructure();
+        services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, ModuleKey);
+        services.AddScoped<IRepository<TestItem>, EfRepository<TestItem, TestDbContext>>();
+        services.AddScoped<IReadRepository<TestItem>, EfReadRepository<TestItem, TestDbContext>>();
+        ConfigureServices(services);
+        return services.BuildServiceProvider();
     }
 
     protected AsyncServiceScope CreateScope(params Guid[] familyIds)

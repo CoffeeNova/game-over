@@ -4,6 +4,7 @@ using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Events;
 using GameOver.BuildingBlocks.Infrastructure.Http;
+using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddScoped<DomainEventDispatcher>();
             services.TryAddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
             services.TryAddSingleton<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
+            services.TryAddScoped(typeof(IOutboxStore<>), typeof(OutboxStore<>));
+            services.TryAddSingleton(typeof(IOutboxDelivery<>), typeof(OutboxDelivery<>));
             return services;
         }
 
