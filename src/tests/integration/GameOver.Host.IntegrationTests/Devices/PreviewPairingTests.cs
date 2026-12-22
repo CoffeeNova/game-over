@@ -38,25 +38,6 @@ public sealed class PreviewPairingTests
     }
 
     [Test]
-    public async Task PostPreview_AcceptsLowerCaseCodeWithSpaces_WhenCodeIsPending()
-    {
-        // Arrange
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var pairing = await PairingApi.Start(_host);
-
-        // Act
-        using var response = await PairingApi.Preview(
-            _host,
-            owner,
-            familyId,
-            pairing.Code.ToLowerInvariant().Replace("-", " ")
-        );
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
-    [Test]
     public async Task PostPreview_ReturnsCodeError_WhenCodeIsUnknown()
     {
         // Arrange

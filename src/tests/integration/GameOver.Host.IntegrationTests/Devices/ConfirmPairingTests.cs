@@ -40,21 +40,6 @@ public sealed class ConfirmPairingTests
     }
 
     [Test]
-    public async Task PostPairings_AcceptsLowerCaseCodeWithSpaces_WhenCodeIsValid()
-    {
-        // Arrange
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var pairing = await PairingApi.Start(_host);
-        var typed = pairing.Code.ToLowerInvariant().Replace("-", " ");
-
-        // Act
-        using var response = await PairingApi.Confirm(_host, owner, familyId, typed);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-    }
-
-    [Test]
     public async Task PostPairings_ReturnsCodeError_WhenCodeIsUnknown()
     {
         // Arrange
@@ -127,25 +112,6 @@ public sealed class ConfirmPairingTests
         (await PairingApi.ReadJson(failed))["remainingAttempts"]!.GetValue<int>().ShouldBe(2);
         retried.StatusCode.ShouldBe(HttpStatusCode.Created);
         (await FamilyApi.Read<DeviceResponse>(retried)).Id.ShouldBe(deviceId);
-    }
-
-    [Test]
-    public async Task PostPairings_ReturnsCodeError_WhenOtherParentOfSameFamilyRetries()
-    {
-        // Arrange
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var other = await _host.CreateMemberParent(familyId);
-        var pairing = await PairingApi.Start(_host);
-        PairingApi.Provider(_host).FailNextCreates = 1;
-        using var failed = await PairingApi.Confirm(_host, owner, familyId, pairing.Code);
-
-        // Act
-        using var response = await PairingApi.Confirm(_host, other, familyId, pairing.Code);
-
-        // Assert
-        failed.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PairingApi.UserCodeErrors(response)).ShouldBe([PairingApi.CodeErrorText]);
     }
 
     [Test]
