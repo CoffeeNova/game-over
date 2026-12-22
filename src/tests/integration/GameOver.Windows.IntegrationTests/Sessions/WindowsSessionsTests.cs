@@ -8,8 +8,6 @@ namespace GameOver.Windows.IntegrationTests.Sessions;
 // Without LocalSystem there is no session token, so these tests cover the account name path.
 public class WindowsSessionsTests
 {
-    private const int AccessDenied = 5;
-
     [Test]
     public void Read_ReturnsSessionZeroWithoutUser_WhenCalled()
     {
@@ -48,13 +46,6 @@ public class WindowsSessionsTests
         readings.Count(reading => reading.IsActiveConsole).ShouldBeLessThanOrEqualTo(1);
     }
 
-    // Access is denied when another user is signed in and the test is not elevated.
-    private static IReadOnlyList<SessionReading> Read()
-    {
-        var result = new WindowsSessions().Read();
-        if (result is SessionsUnavailableError error)
-            Assume.That(error.Win32Error, Is.Not.EqualTo(AccessDenied));
-
-        return result.Value.ShouldBeOfType<SessionReadings>().Sessions;
-    }
+    private static IReadOnlyList<SessionReading> Read() =>
+        new WindowsSessions().Read().Value.ShouldBeOfType<SessionReadings>().Sessions;
 }

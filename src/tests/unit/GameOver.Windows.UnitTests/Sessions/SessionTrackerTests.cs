@@ -1,72 +1,66 @@
 using GameOver.Windows.Application.Sessions;
-using Microsoft.Extensions.Logging.Testing;
 using static GameOver.Windows.UnitTests.Sessions.TestSessions;
 
 namespace GameOver.Windows.UnitTests.Sessions;
 
 public class SessionTrackerTests
 {
-    private FakeWindowsSessions _windows = null!;
-    private SessionTracker _tracker = null!;
+    private TrackerFixture _fixture = null!;
 
     [SetUp]
-    public void SetUp()
-    {
-        _windows = new FakeWindowsSessions();
-        _tracker = new SessionTracker(_windows, new FakeLogger<SessionTracker>());
-    }
+    public void SetUp() => _fixture = new TrackerFixture();
 
     [Test]
-    public void Current_IsEmpty_WhenNothingWasRead() => _tracker.Current.ShouldBeEmpty();
+    public void Current_IsEmpty_WhenNothingWasRead() => _fixture.Tracker.Current.ShouldBeEmpty();
 
     [Test]
     public void Refresh_ExposesSession_WhenUserIsSignedIn()
     {
         // Act
-        Read(ChildA());
+        _fixture.Read(ChildA());
 
         // Assert
-        _tracker.Current.ShouldBe([new UserSession(1, SidA, IsActiveConsole: true, IsLocked: false)]);
+        _fixture.Tracker.Current.ShouldBe([new UserSession(1, SidA, IsActiveConsole: true, IsLocked: false)]);
     }
 
     [Test]
     public void Refresh_SkipsSession_WhenNoUserIsSignedIn()
     {
         // Act
-        Read(new SessionReading(3, null, IsActiveConsole: true, SessionLockState.Unknown));
+        _fixture.Read(new SessionReading(3, null, IsActiveConsole: true, SessionLockState.Unknown));
 
         // Assert
-        _tracker.Current.ShouldBeEmpty();
+        _fixture.Tracker.Current.ShouldBeEmpty();
     }
 
     [Test]
     public void Refresh_SkipsSessionZero_WhenItIsReported()
     {
         // Act
-        Read(new SessionReading(0, SidA, IsActiveConsole: false, SessionLockState.Unlocked));
+        _fixture.Read(new SessionReading(0, SidA, IsActiveConsole: false, SessionLockState.Unlocked));
 
         // Assert
-        _tracker.Current.ShouldBeEmpty();
+        _fixture.Tracker.Current.ShouldBeEmpty();
     }
 
     [Test]
     public void Refresh_MarksRemoteSessionInactive_WhenItIsNotTheConsole()
     {
         // Act
-        Read(ChildA(console: false));
+        _fixture.Read(ChildA(console: false));
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().IsActiveConsole.ShouldBeFalse();
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsActiveConsole.ShouldBeFalse();
     }
 
     [Test]
     public void Refresh_FollowsActiveChild_WhenUsersSwitch()
     {
         // Act
-        var first = Read(ChildA());
-        var switching = Read(ChildA(console: false), ChildB());
-        var second = Read(ChildA(console: false), ChildB(console: true));
-        var back = Read(ChildA(), ChildB());
+        var first = _fixture.Read(ChildA());
+        var switching = _fixture.Read(ChildA(console: false), ChildB());
+        var second = _fixture.Read(ChildA(console: false), ChildB(console: true));
+        var back = _fixture.Read(ChildA(), ChildB());
 
         // Assert
         Active(first).ShouldBe([SidA]);
@@ -89,7 +83,7 @@ public class SessionTrackerTests
         ];
 
         // Act
-        var locked = states.Select(state => Read(ChildA(lockState: state)).Single().IsLocked).ToList();
+        var locked = states.Select(state => _fixture.Read(ChildA(lockState: state)).Single().IsLocked).ToList();
 
         // Assert
         locked.ShouldBe([false, true, true, false]);
@@ -99,62 +93,62 @@ public class SessionTrackerTests
     public void Refresh_TreatsSessionAsUnlocked_WhenLockStateIsUnknown()
     {
         // Act
-        Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeFalse();
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeFalse();
     }
 
     [Test]
     public void Refresh_RemovesSession_WhenUserSignsOut()
     {
         // Arrange
-        Read(ChildA(), ChildB());
+        _fixture.Read(ChildA(), ChildB());
 
         // Act
-        Read(ChildB());
+        _fixture.Read(ChildB());
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
+        _fixture.Tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
     }
 
     [Test]
     public void Refresh_OrdersSessionsById_WhenReadingIsUnordered()
     {
         // Act
-        Read(ChildB(), ChildA());
+        _fixture.Read(ChildB(), ChildA());
 
         // Assert
-        _tracker.Current.Select(session => session.SessionId).ShouldBe([1, 2]);
+        _fixture.Tracker.Current.Select(session => session.SessionId).ShouldBe([1, 2]);
     }
 
     [Test]
     public void Refresh_KeepsLastState_WhenReadFails()
     {
         // Arrange
-        Read(ChildA());
-        _windows.Fail(5);
+        _fixture.Read(ChildA());
+        _fixture.Windows.Fail(5);
 
         // Act
-        _tracker.Refresh();
+        _fixture.Tracker.Refresh();
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
+        _fixture.Tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
     }
 
     [Test]
     public void Refresh_PublishesNewState_WhenReadWorksAgain()
     {
         // Arrange
-        Read(ChildA());
-        _windows.Fail(5);
-        _tracker.Refresh();
+        _fixture.Read(ChildA());
+        _fixture.Windows.Fail(5);
+        _fixture.Tracker.Refresh();
 
         // Act
-        Read(ChildB());
+        _fixture.Read(ChildB());
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
+        _fixture.Tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
     }
 
     [Test]
@@ -164,7 +158,7 @@ public class SessionTrackerTests
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var first = StartHeldRefresh(entered, release);
-        _windows.Set(ChildB());
+        _fixture.Windows.Set(ChildB());
 
         // Act
         using var secondStarted = new ManualResetEventSlim();
@@ -175,20 +169,20 @@ public class SessionTrackerTests
         await Task.WhenAll(first, second).WaitAsync(Timeout, Token);
 
         // Assert
-        _tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
+        _fixture.Tracker.Current.ShouldHaveSingleItem().UserSid.ShouldBe(SidB);
     }
 
     [Test]
     public async Task Current_ReturnsLastState_WhenReadDoesNotReturn()
     {
         // Arrange
-        Read(ChildA());
+        _fixture.Read(ChildA());
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var refresh = StartHeldRefresh(entered, release);
 
         // Act
-        var current = Task.Run(() => _tracker.Current, Token);
+        var current = Task.Run(() => _fixture.Tracker.Current, Token);
         var returnedDuringRead = await Task.WhenAny(current, Task.Delay(TimeSpan.FromSeconds(1), Token)) == current;
         release.Set();
         await refresh.WaitAsync(Timeout, Token);
@@ -198,6 +192,70 @@ public class SessionTrackerTests
         (await current).ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
     }
 
+    [Test]
+    public async Task Watch_YieldsStateAndEnds_WhenReadDoesNotReturn()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var refresh = StartHeldRefresh(entered, release);
+
+        // Act
+        var watch = Task.Run(WatchOnceAndCancel, Token);
+        var endedDuringRead = await Task.WhenAny(watch, Task.Delay(TimeSpan.FromSeconds(1), Token)) == watch;
+        release.Set();
+        await Task.WhenAll(refresh, watch).WaitAsync(Timeout, Token);
+
+        // Assert
+        endedDuringRead.ShouldBeTrue();
+        (await watch).ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
+    }
+
+    [Test]
+    public void Refresh_FollowsOtherSessions_WhenOneSessionCannotBeRead()
+    {
+        // Arrange
+        _fixture.Read(ChildA(), ChildB());
+        _fixture.Windows.SetWithUnread(Unread(1, console: false), ChildB(console: true));
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.Current.ShouldBe([
+            new UserSession(1, SidA, IsActiveConsole: false, IsLocked: false),
+            new UserSession(2, SidB, IsActiveConsole: true, IsLocked: false),
+        ]);
+    }
+
+    [Test]
+    public void Refresh_FollowsLock_WhenUserOfSessionCannotBeRead()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Windows.SetWithUnread(Unread(1, console: true, SessionLockState.Locked));
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Refresh_SkipsSession_WhenItWasNeverRead()
+    {
+        // Arrange
+        _fixture.Windows.SetWithUnread(Unread(1, console: true));
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.Current.ShouldBeEmpty();
+    }
+
     private static TimeSpan Timeout => TimeSpan.FromSeconds(5);
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
@@ -205,11 +263,15 @@ public class SessionTrackerTests
     private static IEnumerable<string> Active(IReadOnlyList<UserSession> state) =>
         state.Where(session => session.IsActiveConsole).Select(session => session.UserSid);
 
-    private IReadOnlyList<UserSession> Read(params SessionReading[] sessions)
+    private async Task<IReadOnlyList<UserSession>> WatchOnceAndCancel()
     {
-        _windows.Set(sessions);
-        _tracker.Refresh();
-        return _tracker.Current;
+        using var cancellation = new CancellationTokenSource();
+        await using var states = _fixture.Tracker.Watch(cancellation.Token).GetAsyncEnumerator(Token);
+        await states.MoveNextAsync();
+        var first = states.Current;
+        await cancellation.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => states.MoveNextAsync().AsTask());
+        return first;
     }
 
     // A dedicated thread, so a busy thread pool cannot delay the call until after the release.
@@ -218,7 +280,7 @@ public class SessionTrackerTests
             () =>
             {
                 started.Set();
-                _tracker.Refresh();
+                _fixture.Tracker.Refresh();
             },
             Token,
             TaskCreationOptions.LongRunning,
@@ -228,14 +290,14 @@ public class SessionTrackerTests
     // A refresh that has read child A and is stopped before it can publish.
     private Task StartHeldRefresh(ManualResetEventSlim entered, ManualResetEventSlim release)
     {
-        _windows.Set(ChildA());
-        _windows.DuringRead = () =>
+        _fixture.Windows.Set(ChildA());
+        _fixture.Windows.DuringRead = () =>
         {
-            _windows.DuringRead = null;
+            _fixture.Windows.DuringRead = null;
             entered.Set();
             release.Wait(Timeout);
         };
-        var refresh = Task.Run(_tracker.Refresh, Token);
+        var refresh = Task.Run(_fixture.Tracker.Refresh, Token);
         entered.Wait(Timeout).ShouldBeTrue();
         return refresh;
     }

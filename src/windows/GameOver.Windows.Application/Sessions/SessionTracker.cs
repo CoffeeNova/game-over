@@ -9,11 +9,13 @@ internal sealed class SessionTracker : ISessionTracker
 {
     private readonly IWindowsSessions _sessions;
     private readonly ILogger<SessionTracker> _logger;
-    private readonly Lock _gate = new();
+    private readonly Lock _refreshGate = new();
+    private readonly Lock _subscribersGate = new();
     private readonly List<Channel<IReadOnlyList<UserSession>>> _subscribers = [];
     private volatile IReadOnlyList<UserSession> _current = [];
     private bool _readFailing;
     private SessionReading? _unknownLockReading;
+    private IReadOnlyList<UnreadSession> _unread = [];
 
     public SessionTracker(IWindowsSessions sessions, ILogger<SessionTracker> logger)
     {
@@ -25,14 +27,15 @@ internal sealed class SessionTracker : ISessionTracker
     public IReadOnlyList<UserSession> Current => _current;
 
     // The read is inside the lock, so an older read never replaces a newer one.
+    // Subscribers have their own lock, because a read may not return.
     public void Refresh()
     {
-        lock (_gate)
+        lock (_refreshGate)
         {
             var result = _sessions.Read();
             Action apply = result switch
             {
-                SessionReadings readings => () => Apply(readings.Sessions),
+                SessionReadings readings => () => Apply(readings),
                 SessionsUnavailableError error => () => ReportFailure(error),
                 null => throw new UnreachableException(),
             };
@@ -61,7 +64,7 @@ internal sealed class SessionTracker : ISessionTracker
         var subscriber = Channel.CreateBounded<IReadOnlyList<UserSession>>(
             new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest }
         );
-        lock (_gate)
+        lock (_subscribersGate)
         {
             _subscribers.Add(subscriber);
             subscriber.Writer.TryWrite(_current);
@@ -72,7 +75,7 @@ internal sealed class SessionTracker : ISessionTracker
 
     private void Unsubscribe(Channel<IReadOnlyList<UserSession>> subscriber)
     {
-        lock (_gate)
+        lock (_subscribersGate)
             _subscribers.Remove(subscriber);
     }
 
@@ -85,13 +88,44 @@ internal sealed class SessionTracker : ISessionTracker
         _logger.LogWarning("Reading the Windows sessions failed with error {Win32Error}.", error.Win32Error);
     }
 
-    private void Apply(IReadOnlyList<SessionReading> readings)
+    private void Apply(SessionReadings readings)
     {
         ReportRecovery();
-        var signedIn = readings.Where(reading => reading.SessionId != 0 && reading.UserSid is not null).ToList();
+        ReportUnread(readings.Unread);
+        var signedIn = readings
+            .Sessions.Where(reading => reading.SessionId != 0 && reading.UserSid is not null)
+            .ToList();
         ReportUnknownLockState(signedIn);
-        Publish([.. signedIn.OrderBy(reading => reading.SessionId).Select(ToSession)]);
+        var sessions = signedIn.Select(ToSession).Concat(KeptSessions(readings.Unread));
+        Publish([.. sessions.OrderBy(session => session.SessionId)]);
     }
+
+    private void ReportUnread(IReadOnlyList<UnreadSession> unread)
+    {
+        foreach (var session in unread.Where(session => !WasUnread(session)))
+        {
+            _logger.LogWarning(
+                "Reading the user of session {SessionId} failed with error {Win32Error}.",
+                session.SessionId,
+                session.Win32Error
+            );
+        }
+
+        _unread = unread;
+    }
+
+    private bool WasUnread(UnreadSession session) =>
+        _unread.Any(old => old.SessionId == session.SessionId && old.Win32Error == session.Win32Error);
+
+    // Only the user is carried over: the console and lock state of the session are current.
+    private IEnumerable<UserSession> KeptSessions(IReadOnlyList<UnreadSession> unread) =>
+        from session in unread
+        join old in _current on session.SessionId equals old.SessionId
+        select old with
+        {
+            IsActiveConsole = session.IsActiveConsole,
+            IsLocked = session.LockState == SessionLockState.Locked,
+        };
 
     private void ReportRecovery()
     {
@@ -125,9 +159,12 @@ internal sealed class SessionTracker : ISessionTracker
             return;
 
         LogChanges(_current, sessions);
-        _current = sessions;
-        foreach (var subscriber in _subscribers)
-            subscriber.Writer.TryWrite(sessions);
+        lock (_subscribersGate)
+        {
+            _current = sessions;
+            foreach (var subscriber in _subscribers)
+                subscriber.Writer.TryWrite(sessions);
+        }
     }
 
     private void LogChanges(IReadOnlyList<UserSession> before, IReadOnlyList<UserSession> after)

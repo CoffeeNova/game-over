@@ -53,11 +53,7 @@ internal static class WindowsServiceBootstrap
                 : ServerAddressPolicy.HttpsOnly;
             // Before the configuration is bound, so a configured interval wins. There are no notifications in console mode.
             if (runMode == ServiceRunMode.Console)
-            {
-                builder.Services.Configure<SessionOptions>(options =>
-                    options.RefreshInterval = TimeSpan.FromSeconds(5)
-                );
-            }
+                builder.AddConsoleRefreshInterval();
 
             builder
                 .Services.AddWindowsApplication(builder.Configuration, policy)
@@ -79,6 +75,9 @@ internal static class WindowsServiceBootstrap
             if (WindowsServiceHelpers.IsWindowsService())
                 builder.Services.AddSingleton<IHostLifetime, SessionAwareServiceLifetime>();
         }
+
+        private void AddConsoleRefreshInterval() =>
+            builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
 
         // ClearProviders is never called: the Event Log provider that AddWindowsService adds must stay.
         // The Warning filter is what the default builder sets and DisableDefaults skips.

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace GameOver.Windows.Service.Hosting;
 
-// Reads the sessions at start and then periodically, which repairs a lost notification.
 internal sealed class SessionMonitor : BackgroundService
 {
     private readonly ISessionTracker _tracker;

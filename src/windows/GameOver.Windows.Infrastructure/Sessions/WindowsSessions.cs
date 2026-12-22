@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Principal;
@@ -10,6 +11,8 @@ namespace GameOver.Windows.Infrastructure.Sessions;
 internal sealed partial class WindowsSessions : IWindowsSessions
 {
     private const int FileNotFound = 2;
+    private const int AccessDenied = 5;
+    private const int InvalidHandle = 6;
     private const int NoToken = 1008;
     private const int PrivilegeNotHeld = 1314;
     private const int NoneMapped = 1332;
@@ -46,29 +49,37 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         ];
     }
 
-    private static ReadSessionsResult ReadEach(List<uint> sessionIds)
+    private static SessionReadings ReadEach(List<uint> sessionIds)
     {
         var console = WtsGetActiveConsoleSessionId();
         List<SessionReading> readings = [];
+        List<UnreadSession> unread = [];
         foreach (var sessionId in sessionIds)
         {
+            var isConsole = sessionId == console;
             var user = ReadUser(sessionId);
-            if (user is SessionsUnavailableError error)
-                return error;
-
-            if (user is SessionGone)
-                continue;
-
-            readings.Add(ToReading(sessionId, user, sessionId == console));
+            Action add = user switch
+            {
+                SignedInUser signedIn => () => readings.Add(SignedIn(sessionId, signedIn.Sid, isConsole)),
+                NoUser => () => readings.Add(SignedOut(sessionId, isConsole)),
+                SessionGone => () => { },
+                UnreadableUser failed => () => unread.Add(Unread(sessionId, isConsole, failed.Win32Error)),
+                null => throw new UnreachableException(),
+            };
+            add();
         }
 
-        return new SessionReadings(readings);
+        return new SessionReadings(readings, unread);
     }
 
-    private static SessionReading ToReading(uint sessionId, UserResult user, bool isActiveConsole) =>
-        user is SignedInUser signedIn
-            ? new SessionReading((int)sessionId, signedIn.Sid, isActiveConsole, ReadLockState(sessionId))
-            : new SessionReading((int)sessionId, null, isActiveConsole, SessionLockState.Unknown);
+    private static SessionReading SignedIn(uint sessionId, string sid, bool isActiveConsole) =>
+        new((int)sessionId, sid, isActiveConsole, ReadLockState(sessionId));
+
+    private static SessionReading SignedOut(uint sessionId, bool isActiveConsole) =>
+        new((int)sessionId, null, isActiveConsole, SessionLockState.Unknown);
+
+    private static UnreadSession Unread(uint sessionId, bool isActiveConsole, int error) =>
+        new((int)sessionId, isActiveConsole, ReadLockState(sessionId), error);
 
     // The token gives the SID without depending on a name. It needs LocalSystem, which --console does not have.
     private static UserResult ReadUser(uint sessionId)
@@ -91,9 +102,13 @@ internal sealed partial class WindowsSessions : IWindowsSessions
             using var identity = new WindowsIdentity(token.DangerousGetHandle());
             return new SignedInUser(identity.User!.Value);
         }
-        catch (Exception exception) when (exception is ArgumentException or SecurityException)
+        catch (ArgumentException)
         {
-            return new SessionsUnavailableError(exception.HResult);
+            return new UnreadableUser(InvalidHandle);
+        }
+        catch (SecurityException)
+        {
+            return new UnreadableUser(AccessDenied);
         }
     }
 
@@ -119,11 +134,15 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         }
         catch (IdentityNotMappedException)
         {
-            return new SessionsUnavailableError(NoneMapped);
+            return new UnreadableUser(NoneMapped);
         }
-        catch (Exception exception) when (exception is Win32Exception or UnauthorizedAccessException)
+        catch (Win32Exception exception)
         {
-            return new SessionsUnavailableError(exception.HResult);
+            return new UnreadableUser(exception.NativeErrorCode);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new UnreadableUser(AccessDenied);
         }
     }
 
@@ -132,7 +151,7 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         {
             NoToken => new NoUser(),
             FileNotFound or SessionNotFound => new SessionGone(),
-            _ => new SessionsUnavailableError(error),
+            _ => new UnreadableUser(error),
         };
 
     private static bool TryReadText(uint sessionId, int infoClass, out string text)
@@ -189,7 +208,9 @@ internal sealed partial class WindowsSessions : IWindowsSessions
 
     private sealed record SessionGone;
 
-    private union UserResult(SignedInUser, NoUser, SessionGone, SessionsUnavailableError);
+    private sealed record UnreadableUser(int Win32Error);
+
+    private union UserResult(SignedInUser, NoUser, SessionGone, UnreadableUser);
 
     [LibraryImport("wtsapi32.dll", EntryPoint = "WTSEnumerateSessionsW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

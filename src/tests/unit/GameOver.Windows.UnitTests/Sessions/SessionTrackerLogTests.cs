@@ -7,27 +7,20 @@ namespace GameOver.Windows.UnitTests.Sessions;
 
 public class SessionTrackerLogTests
 {
-    private FakeWindowsSessions _windows = null!;
-    private FakeLogger<SessionTracker> _logger = null!;
-    private SessionTracker _tracker = null!;
+    private TrackerFixture _fixture = null!;
 
     [SetUp]
-    public void SetUp()
-    {
-        _windows = new FakeWindowsSessions();
-        _logger = new FakeLogger<SessionTracker>();
-        _tracker = new SessionTracker(_windows, _logger);
-    }
+    public void SetUp() => _fixture = new TrackerFixture();
 
     [Test]
     public void Refresh_LogsNothing_WhenStateIsEqual()
     {
         // Arrange
-        Read(ChildA());
-        _logger.Collector.Clear();
+        _fixture.Read(ChildA());
+        _fixture.Logger.Collector.Clear();
 
         // Act
-        Read(ChildA());
+        _fixture.Read(ChildA());
 
         // Assert
         Records.ShouldBeEmpty();
@@ -37,9 +30,9 @@ public class SessionTrackerLogTests
     public void Refresh_LogsChange_WhenSessionStartsLocksAndEnds()
     {
         // Act
-        Read(ChildA());
-        Read(ChildA(lockState: SessionLockState.Locked));
-        Read();
+        _fixture.Read(ChildA());
+        _fixture.Read(ChildA(lockState: SessionLockState.Locked));
+        _fixture.Read();
 
         // Assert
         Records.Count.ShouldBe(3);
@@ -51,11 +44,11 @@ public class SessionTrackerLogTests
     public void Refresh_LogsEndAndStart_WhenSessionIdGetsAnotherUser()
     {
         // Arrange
-        Read(ChildA());
-        _logger.Collector.Clear();
+        _fixture.Read(ChildA());
+        _fixture.Logger.Collector.Clear();
 
         // Act
-        Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unlocked));
+        _fixture.Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unlocked));
 
         // Assert
         Records.Count.ShouldBe(2);
@@ -68,15 +61,15 @@ public class SessionTrackerLogTests
     public void Refresh_WarnsOnce_WhenReadKeepsFailing()
     {
         // Arrange
-        _windows.Fail(5);
+        _fixture.Windows.Fail(5);
 
         // Act
-        _tracker.Refresh();
-        _tracker.Refresh();
-        _tracker.Refresh();
-        Read();
-        _windows.Fail(5);
-        _tracker.Refresh();
+        _fixture.Tracker.Refresh();
+        _fixture.Tracker.Refresh();
+        _fixture.Tracker.Refresh();
+        _fixture.Read();
+        _fixture.Windows.Fail(5);
+        _fixture.Tracker.Refresh();
 
         // Assert
         Records.Select(record => record.Level).ShouldBe([LogLevel.Warning, LogLevel.Information, LogLevel.Warning]);
@@ -84,13 +77,29 @@ public class SessionTrackerLogTests
     }
 
     [Test]
+    public void Refresh_WarnsOnce_WhenSessionStaysUnreadable()
+    {
+        // Arrange
+        _fixture.Windows.SetWithUnread(Unread(1, console: true));
+
+        // Act
+        _fixture.Tracker.Refresh();
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        var warning = Records.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.GetStructuredStateValue("Win32Error").ShouldBe("1332");
+    }
+
+    [Test]
     public void Refresh_WarnsOnce_WhenConsoleLockStateStaysUnknown()
     {
         // Act
-        Read(ChildA(lockState: SessionLockState.Unknown));
-        Read(ChildA(lockState: SessionLockState.Unknown));
-        Read(ChildA());
-        Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA());
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
 
         // Assert
         Warnings.Count.ShouldBe(2);
@@ -100,9 +109,9 @@ public class SessionTrackerLogTests
     public void Refresh_WarnsAgain_WhenUnknownSessionReturnsToConsole()
     {
         // Act
-        Read(ChildA(lockState: SessionLockState.Unknown));
-        Read(ChildA(console: false, lockState: SessionLockState.Unknown));
-        Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(console: false, lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
 
         // Assert
         Warnings.Count.ShouldBe(2);
@@ -112,8 +121,8 @@ public class SessionTrackerLogTests
     public void Refresh_WarnsAgain_WhenUnknownSessionIdGetsAnotherUser()
     {
         // Act
-        Read(ChildA(lockState: SessionLockState.Unknown));
-        Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unknown));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unknown));
 
         // Assert
         Warnings.Count.ShouldBe(2);
@@ -123,7 +132,7 @@ public class SessionTrackerLogTests
     public void Refresh_DoesNotWarn_WhenOtherSessionLockStateIsUnknown()
     {
         // Act
-        Read(ChildA(), ChildB(lockState: SessionLockState.Unknown));
+        _fixture.Read(ChildA(), ChildB(lockState: SessionLockState.Unknown));
 
         // Assert
         Warnings.ShouldBeEmpty();
@@ -133,25 +142,19 @@ public class SessionTrackerLogTests
     public void Refresh_LogsNoSid_WhenSessionsChange()
     {
         // Act
-        Read(ChildA(lockState: SessionLockState.Unknown), ChildB());
-        Read(ChildB(console: true));
-        Read();
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown), ChildB());
+        _fixture.Read(ChildB(console: true));
+        _fixture.Read();
 
         // Assert
         Records.ShouldNotBeEmpty();
         Records.SelectMany(Texts).ShouldNotContain(text => text.Contains("S-1-", StringComparison.Ordinal));
     }
 
-    private IReadOnlyList<FakeLogRecord> Records => _logger.Collector.GetSnapshot();
+    private IReadOnlyList<FakeLogRecord> Records => _fixture.Logger.Collector.GetSnapshot();
 
     private IReadOnlyList<FakeLogRecord> Warnings => [.. Records.Where(record => record.Level == LogLevel.Warning)];
 
     private static IEnumerable<string> Texts(FakeLogRecord record) =>
         [record.Message, .. record.StructuredState?.Select(value => value.Value ?? string.Empty) ?? []];
-
-    private void Read(params SessionReading[] sessions)
-    {
-        _windows.Set(sessions);
-        _tracker.Refresh();
-    }
 }
