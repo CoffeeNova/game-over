@@ -17,11 +17,10 @@ public static partial class CodeRules
         "tests/fitness/GameOver.ArchitectureTests/",
     ];
 
-    [GeneratedRegex(@"\bPolly\b")]
-    private static partial Regex PollyNamespace();
-
-    public static IReadOnlyList<Violation> PollyUsageViolations(string sourceRoot) =>
-        PollyUsageViolations(ReadSources(sourceRoot, sourceRoot));
+    public static async Task<IReadOnlyList<Violation>> PollyUsageViolations(
+        string sourceRoot,
+        CancellationToken cancellationToken
+    ) => PollyUsageViolations(await ReadSources(sourceRoot, sourceRoot, cancellationToken));
 
     public static IReadOnlyList<Violation> PollyUsageViolations(IEnumerable<(string Path, string Text)> files) =>
         [
@@ -30,4 +29,7 @@ public static partial class CodeRules
                 .Where(file => PollyNamespace().IsMatch(CodeText(file.Text)))
                 .Select(file => new Violation(file.Path, "uses Polly outside the HTTP client folders")),
         ];
+
+    [GeneratedRegex(@"\bPolly\b")]
+    private static partial Regex PollyNamespace();
 }

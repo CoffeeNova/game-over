@@ -11,10 +11,13 @@ public sealed class NativeCallRulesTests
         + "private static partial bool Beep(int frequency);";
 
     [Test]
-    public void NativeCallViolations_ReturnsNone_WhenRealCodeIsScanned()
+    public async Task NativeCallViolations_ReturnsNone_WhenRealCodeIsScanned()
     {
         // Act
-        var violations = CodeRules.NativeCallViolations(ProjectGraph.FindSourceRoot());
+        var violations = await CodeRules.NativeCallViolations(
+            ProjectGraph.FindSourceRoot(),
+            TestContext.CurrentContext.CancellationToken
+        );
 
         // Assert
         violations.ShouldBeEmpty();

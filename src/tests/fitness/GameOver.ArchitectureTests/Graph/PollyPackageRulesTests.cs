@@ -5,10 +5,13 @@ public sealed class PollyPackageRulesTests
     private const string ProjectFile = "tests/unit/Any/Any.csproj";
 
     [Test]
-    public void DirectReferenceViolations_ReturnsNone_WhenRealBuildFilesAreScanned()
+    public async Task DirectReferenceViolations_ReturnsNone_WhenRealBuildFilesAreScanned()
     {
         // Act
-        var violations = PollyPackageRules.DirectReferenceViolations(ProjectGraph.FindSourceRoot());
+        var violations = await PollyPackageRules.DirectReferenceViolations(
+            ProjectGraph.FindSourceRoot(),
+            TestContext.CurrentContext.CancellationToken
+        );
 
         // Assert
         violations.ShouldBeEmpty();

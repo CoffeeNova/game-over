@@ -7,10 +7,13 @@ public sealed class PollyUsageRulesTests
     private const string ModuleFile = "server/modules/devices/GameOver.Devices.Infrastructure/Any.cs";
 
     [Test]
-    public void PollyUsageViolations_ReturnsNone_WhenRealCodeIsScanned()
+    public async Task PollyUsageViolations_ReturnsNone_WhenRealCodeIsScanned()
     {
         // Act
-        var violations = CodeRules.PollyUsageViolations(ProjectGraph.FindSourceRoot());
+        var violations = await CodeRules.PollyUsageViolations(
+            ProjectGraph.FindSourceRoot(),
+            TestContext.CurrentContext.CancellationToken
+        );
 
         // Assert
         violations.ShouldBeEmpty();

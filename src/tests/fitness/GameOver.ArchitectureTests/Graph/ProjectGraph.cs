@@ -40,6 +40,13 @@ public sealed class ProjectGraph
     public static bool IsBuildOutput(string relativePath) =>
         relativePath.Split('/').Any(segment => segment is "bin" or "obj");
 
+    // MSBuild accepts a ';' separated list in Include.
+    internal static string[] IncludedNames(XElement element) =>
+        (element.Attribute("Include")?.Value ?? string.Empty).Split(
+            ';',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
     public static ProjectGraph Load(string sourceRoot)
     {
         var defaultFrameworks = ReadDefaultTargetFrameworks(sourceRoot);
@@ -137,9 +144,5 @@ public sealed class ProjectGraph
     }
 
     private static IEnumerable<string> Includes(XDocument document, string elementName) =>
-        document
-            .Descendants()
-            .Where(element => element.Name.LocalName == elementName)
-            .Select(element => element.Attribute("Include")?.Value)
-            .OfType<string>();
+        document.Descendants().Where(element => element.Name.LocalName == elementName).SelectMany(IncludedNames);
 }
