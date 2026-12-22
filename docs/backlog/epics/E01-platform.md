@@ -8,7 +8,7 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 |---|---|---|---|---|---|
 | E01-F01 | Solution skeleton | `.editorconfig`, solution and project structure per the repository layout, module skeletons, shared projects, architecture tests that enforce module boundaries, AGENTS.md commands | MVP | Must | |
 | E01-F02 | Hosting cost and sizing spike | Run the API in the dev Container Apps environment at min 1 replica under simulated load of 10 families for at least 3 days; record billed meters, peak memory, p95 latency, and panel cold start in the cost model; escalate to owner if prod plus dev exceed $20/month; must finish before prod is created | MVP | Must | E01-F05, E01-F06, E11-F01, E06-F06, E09-F11 |
-| E01-F03 | Local development environment | Docker Compose for dev, seed data, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
+| E01-F03 | Local development environment | Docker Compose for dev, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
 | E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry, OpenAPI contract check | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for `gameover-dev` and `gameover-prod` in North Europe (Container Apps environment, apps, jobs including the hourly `cleanup` job of E02-F01-S02 per ADR-0022, Key Vault, managed identity, Log Analytics, Application Insights, backup storage in prod), budgets; runbook for `proxy_group` and the VM (NSG rules, DNS label, PostgreSQL compose in `deploy/vm/`, CA and certificates, databases and roles) per ADR-0018. Verify that the environment's outbound IPs fall inside the NSG service tag `AzureCloud.NorthEurope` (widen to `AzureCloud` if not) and check the ingestion of the existing `DefaultWorkspace-...-NEU`, which shares the free 5 GB log allowance. Only dev is provisioned at first; the prod resource group is deployed before the first external family joins, after E01-F02-S01, never earlier | MVP | Must | E01-F04 |
 | E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
@@ -23,6 +23,8 @@ Notes on E01-F05 (from E04-F01-S01): set `Devices__Pairing__MaxPending` for the 
 Notes on E01-F05 (from E04-F01-S02): bring back a per-network failed-attempt limit for pairing preview and confirm once the panel host forwards the client address through a trusted proxy. Until then the API sees the panel host's address, so a network partition would be one bucket shared by all parents. Also confirm the hourly cleanup job can reach the identity provider, because the pairing compensation calls it.
 
 Notes on running two or more `api` replicas (from E04-F01-S02, owner decision of 2026-12-22): move the rate limit counters to a store shared by all replicas before adding the second one. All limits are in memory per instance (pairing start, poll, preview, confirm, and device client reports), so N replicas allow up to N times each limit. No story is needed while prod runs one replica ([scaling stages](../../architecture/deployment.md#6-scaling-stages)).
+
+Notes on E01-F03: E01-F03-S03 (Dev seed data, a `seed-dev` host command) was dropped before implementation (owner decision of 2026-12-23); the ID is not reused. It predates [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md): parents sign in at Zitadel, so rows in our database alone give no usable parent, and the API should not get code that creates people at the provider only for development. If creating a test parent by hand slows down the panel work (E09), plan a development script next to `deploy/compose/scripts/zitadel-bootstrap.cs` instead.
 
 ## Stories
 
@@ -209,12 +211,6 @@ Notes:
 - Two `migrate` runs started at the same time against one fresh database both exited 0: EF Core 11 locks each history table (`LOCK TABLE ... IN ACCESS EXCLUSIVE MODE`), so one applied all seven migrations and the other found nothing pending. No pending-model-changes warning was logged.
 - Tests run the built host as a process (`dotnet exec GameOver.Host.dll migrate`), each against its own database in the shared Testcontainers PostgreSQL.
 - Logging convention (owner decision, recorded in `csharp-style.md`): plain `ILogger` extension calls instead of hand-written `[LoggerMessage]` partial methods; `stbychkov.AutoLoggerMessage` 1.0.17 (MIT) generates the `LoggerMessage` code through interceptors and keeps CA1848 and CA1873 satisfied. `MigrateCommand`, `LoggingBehavior`, and `DomainEventInvoker` were converted and are no longer `partial`. The generator emits types into foreign namespaces, so the assembly namespace architecture rule got a narrow exemption for them (owner decision, ADR-0014 Enforcement).
-
-### E01-F03-S03 Dev seed data
-Milestone: M1 | Status: Todo | Depends on: E03-F02-S01
-
-Acceptance criteria:
-- A `seed-dev` command creates a verified parent, a family, and two children; idempotent; refuses to run when the environment is not Development.
 
 ### E01-F03-S04 Windows client against local API
 Milestone: M1 | Status: Done | Depends on: E06-F01-S01
