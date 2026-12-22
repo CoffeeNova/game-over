@@ -375,6 +375,102 @@ public sealed class PairingCompensationTests
         await Should.ThrowAsync<InvalidOperationException>(run);
     }
 
+    [Test]
+    public async Task Run_StopsStartingRows_WhenTimeLimitIsReached()
+    {
+        // Arrange
+        Rows(Many(15, Abandoned));
+        DeactivateTakesOneMinute(Unavailable());
+
+        // Act
+        var result = await _compensation.Run(Cancellation);
+
+        // Assert
+        await _identities.ReceivedWithAnyArgs(10).Deactivate(default, default);
+        FailedRows(result).ShouldBe(10);
+    }
+
+    [Test]
+    public async Task Run_ReturnsCompensated_WhenOnlyTimeLimitIsReached()
+    {
+        // Arrange
+        var rows = Many(15, Abandoned);
+        Rows(rows);
+        DeactivateTakesOneMinute(Deactivated());
+
+        // Act
+        var result = await _compensation.Run(Cancellation);
+
+        // Assert
+        rows.Count(row => row.IdentityReleasedAt.HasValue).ShouldBe(10);
+        result.Value.ShouldBeOfType<PairingsCompensated>();
+    }
+
+    [Test]
+    public async Task Run_ContinuesWithRest_WhenPreviousRunStopped()
+    {
+        // Arrange
+        var rows = Many(15, Abandoned);
+        Rows(rows);
+        DeactivateTakesOneMinute(Deactivated());
+        await _compensation.Run(Cancellation);
+
+        // Act
+        await _compensation.Run(Cancellation);
+
+        // Assert
+        rows.ShouldAllBe(row => row.IdentityReleasedAt.HasValue);
+        await _identities.ReceivedWithAnyArgs(15).Deactivate(default, default);
+    }
+
+    [Test]
+    public async Task Run_ReportsIdentityBacklog_WhenClaimsUseTimeLimit()
+    {
+        // Arrange
+        Rows([.. Many(10, Lapsed), AbandonedAgo(TimeSpan.FromHours(2))]);
+        _commits
+            .Commit(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _clock.Advance(TimeSpan.FromMinutes(1));
+                return Task.FromResult<PairingCommitResult>(new PairingCommitted());
+            });
+
+        // Act
+        await _compensation.Run(Cancellation);
+
+        // Assert
+        await _identities.DidNotReceiveWithAnyArgs().Deactivate(default, default);
+        AssertBacklog("1", "02:00:00");
+    }
+
+    [Test]
+    public async Task Run_LogsBacklog_WhenRowsRemain()
+    {
+        // Arrange
+        Rows(AbandonedAgo(TimeSpan.FromHours(1)), AbandonedAgo(TimeSpan.FromHours(3)));
+        _identities.Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Unavailable());
+
+        // Act
+        await _compensation.Run(Cancellation);
+
+        // Assert
+        AssertBacklog("2", "03:00:00");
+    }
+
+    [Test]
+    public async Task Run_LogsNoBacklog_WhenQueueIsEmpty()
+    {
+        // Arrange
+        Rows(Lapsed(), Abandoned());
+
+        // Act
+        await _compensation.Run(Cancellation);
+
+        // Assert
+        _logger.Collector.GetSnapshot().ShouldNotContain(entry => entry.Level == LogLevel.Warning);
+    }
+
     // Evaluates each specification over the current state of the rows, so a second run sees what the first one changed.
     private void Rows(params PairingRequest[] rows)
     {
@@ -413,6 +509,15 @@ public sealed class PairingCompensationTests
                 _ => Task.FromResult(Deactivated())
             );
 
+    private void DeactivateTakesOneMinute(DeactivateDeviceIdentityResult result) =>
+        _identities
+            .Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _clock.Advance(TimeSpan.FromMinutes(1));
+                return result;
+            });
+
     private static async Task<DeactivateDeviceIdentityResult> CancelAndFail(CancellationTokenSource source)
     {
         await source.CancelAsync();
@@ -424,6 +529,16 @@ public sealed class PairingCompensationTests
         var record = _logger.Collector.GetSnapshot().Single(entry => entry.Level == LogLevel.Error);
         record.Exception.ShouldBe(exception);
         record.GetStructuredStateValue("PairingId").ShouldBe(pairingId.ToString());
+    }
+
+    private void AssertBacklog(string count, string oldestAge)
+    {
+        var record = _logger
+            .Collector.GetSnapshot()
+            .Single(entry => entry.GetStructuredStateValue("PairingCount") is not null);
+        record.Level.ShouldBe(LogLevel.Warning);
+        record.GetStructuredStateValue("PairingCount").ShouldBe(count);
+        record.GetStructuredStateValue("OldestAge").ShouldBe(oldestAge);
     }
 
     private static int FailedRows(PairingCompensationResult result) =>
@@ -444,11 +559,13 @@ public sealed class PairingCompensationTests
         return pairing;
     }
 
-    private static PairingRequest Abandoned()
+    private static PairingRequest Abandoned() => AbandonedAgo(PairingRequest.CompletionWindow);
+
+    private static PairingRequest AbandonedAgo(TimeSpan age)
     {
-        var claimedAt = _now - TimeSpan.FromMinutes(30);
-        var pairing = Claimed(claimedAt);
-        pairing.Abandon(_now - PairingRequest.CompletionWindow).Value.ShouldBeOfType<PairingRequest>();
+        var abandonedAt = _now - age;
+        var pairing = Claimed(abandonedAt - TimeSpan.FromMinutes(20));
+        pairing.Abandon(abandonedAt).Value.ShouldBeOfType<PairingRequest>();
         return pairing;
     }
 

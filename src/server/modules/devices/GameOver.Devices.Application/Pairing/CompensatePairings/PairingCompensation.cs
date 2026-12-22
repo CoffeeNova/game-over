@@ -13,12 +13,12 @@ namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 // next run repeats it.
 internal sealed class PairingCompensation : IPairingCompensation
 {
-    private const int BatchSize = 200;
-
+    private static readonly TimeSpan _timeLimit = TimeSpan.FromMinutes(10);
     private readonly IServiceScopeFactory _scopes;
     private readonly IReadRepository<PairingRequest> _reader;
     private readonly TimeProvider _clock;
     private readonly ILogger<PairingCompensation> _logger;
+    private const int BatchSize = 200;
 
     public PairingCompensation(
         IServiceScopeFactory scopes,
@@ -38,14 +38,12 @@ internal sealed class PairingCompensation : IPairingCompensation
     public async Task<PairingCompensationResult> Run(CancellationToken cancellationToken)
     {
         var startedAt = Now;
-        var failedRows = await HandleQueue(
-            afterId => new LapsedClaimsAt(startedAt, afterId, BatchSize),
-            AbandonLapsed,
-            cancellationToken
-        );
-        failedRows += await HandleQueue(
-            afterId => new AbandonedPairingsToRelease(startedAt, afterId, BatchSize),
-            ReleaseIdentity,
+        var failedRows = await HandleQueues(startedAt, cancellationToken);
+        await ReportBacklog("lapsed claims", new LapsedClaimsByAge(startedAt), startedAt, cancellationToken);
+        await ReportBacklog(
+            "identities to release",
+            new AbandonedPairingsByAge(startedAt),
+            startedAt,
             cancellationToken
         );
         if (failedRows > 0)
@@ -54,15 +52,36 @@ internal sealed class PairingCompensation : IPairingCompensation
         return new PairingsCompensated();
     }
 
+    private async Task<int> HandleQueues(DateTimeOffset startedAt, CancellationToken cancellationToken)
+    {
+        var startTimestamp = _clock.GetTimestamp();
+        var failedClaims = await HandleQueue(
+            afterId => new LapsedClaimsAt(startedAt, afterId, BatchSize),
+            AbandonLapsed,
+            startTimestamp,
+            cancellationToken
+        );
+        var failedReleases = await HandleQueue(
+            afterId => new AbandonedPairingsToRelease(startedAt, afterId, BatchSize),
+            ReleaseIdentity,
+            startTimestamp,
+            cancellationToken
+        );
+        return failedClaims + failedReleases;
+    }
+
     private async Task<int> HandleQueue(
         Func<Guid, ISpecification<PairingRequest, Guid>> pageAfter,
         Func<Guid, CancellationToken, Task<RowOutcome>> handle,
+        long startTimestamp,
         CancellationToken cancellationToken
     )
     {
         var failedRows = 0;
         await foreach (var pairingId in Rows(pageAfter, cancellationToken))
         {
+            if (_clock.GetElapsedTime(startTimestamp) >= _timeLimit)
+                break;
             if (await HandleIsolated(pairingId, handle, cancellationToken) is RowOutcome.Failed)
                 failedRows++;
         }
@@ -145,6 +164,26 @@ internal sealed class PairingCompensation : IPairingCompensation
 
         var result = await Commits(scope).Commit(cancellationToken);
         LogReleased(pairing.Id, result);
+    }
+
+    private async Task ReportBacklog(
+        string queue,
+        ISpecification<PairingRequest, DateTimeOffset?> byAge,
+        DateTimeOffset startedAt,
+        CancellationToken cancellationToken
+    )
+    {
+        var count = await _reader.Count(byAge, cancellationToken);
+        if (count == 0)
+            return;
+
+        var oldest = await _reader.FirstOrDefault(byAge, cancellationToken);
+        _logger.LogWarning(
+            "Pairing compensation left {PairingCount} rows in the queue {Queue}, the oldest is {OldestAge} old.",
+            count,
+            queue,
+            startedAt - oldest
+        );
     }
 
     private static async Task<PairingRequest?> Load(
