@@ -53,6 +53,8 @@ Dispatch a read-only subagent on a mid-tier model (in OpenCode `claude-agent/son
 
 Fix the problems whose answer is clear from the spec and the sources. Bring the rest to the owner in one message, most important first, then update spec and plan with the answers.
 
+If the owner asked for a security audit of the design, follow `.agents/skills/security-design-audit/SKILL.md` now, before publishing.
+
 ## 6. Commit, publish, open the channel
 
 Invoking this skill is the owner's request to do all of this, with no further confirmation. Both pushes below are the only pushes this skill makes.
