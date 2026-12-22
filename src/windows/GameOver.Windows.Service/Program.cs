@@ -4,10 +4,10 @@ using GameOver.Windows.Service.Hosting;
 
 // First statement of Main: ADR-0030, decision 2.
 var redirectionGuard = RedirectionGuard.Enable();
-using var startedHost = ServiceStartup.CreateHost(
+using var singleInstanceHost = ServiceStartup.CreateHost(
     args,
     ServiceHostPaths.ForMachine(),
     redirectionGuard,
     DataRootProtections.Create()
 );
-await startedHost.Host.RunAsync();
+await singleInstanceHost.Host.RunAsync();

@@ -26,9 +26,8 @@ internal static partial class FileHandles
     private const uint OpenExisting = 3;
     private const uint BackupSemanticsAndOpenReparsePoint = 0x02000000 | 0x00200000;
 
-    // https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation: this prefix lifts the
-    // MAX_PATH (260) limit on its own, unlike the per-PC LongPathsEnabled setting, which also needs an application
-    // manifest declaring longPathAware.
+    // Lifts the MAX_PATH limit without a manifest. Prefixed paths are not normalized: pass absolute paths with
+    // backslashes. https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
     private const string ExtendedLengthPrefix = @"\\?\";
 
     private const int FileStandardInfo = 1;

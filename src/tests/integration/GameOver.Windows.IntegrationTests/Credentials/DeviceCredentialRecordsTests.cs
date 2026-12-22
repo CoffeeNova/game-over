@@ -14,7 +14,7 @@ public class DeviceCredentialRecordsTests
     public async Task SetUp()
     {
         _folders = new ServiceHostFolders();
-        _database = await LocalDatabase.Migrate(_folders.Paths.DataRoot, CancellationToken.None);
+        _database = await LocalDatabase.Migrate(_folders.Paths.DataRoot, Token);
     }
 
     [TearDown]
@@ -28,7 +28,7 @@ public class DeviceCredentialRecordsTests
     public async Task Read_ReturnsNull_WhenNothingIsStored()
     {
         // Act
-        var blob = await Records().Read(CancellationToken.None);
+        var blob = await Records().Read(Token);
 
         // Assert
         blob.ShouldBeNull();
@@ -39,13 +39,13 @@ public class DeviceCredentialRecordsTests
     {
         // Arrange
         var records = Records();
-        await records.Write([1, 2, 3], CancellationToken.None);
+        await records.Write([1, 2, 3], Token);
 
         // Act
-        await records.Write([4, 5], CancellationToken.None);
+        await records.Write([4, 5], Token);
 
         // Assert
-        var blob = await records.Read(CancellationToken.None);
+        var blob = await records.Read(Token);
         blob.ShouldBe([4, 5]);
         var rows = await _database.Scalar("SELECT COUNT(*) FROM device_credentials", Token);
         rows.ShouldBe(1);
@@ -55,11 +55,11 @@ public class DeviceCredentialRecordsTests
     public async Task Read_ReturnsBlobOfEarlierContext_WhenProviderIsRecreated()
     {
         // Arrange
-        await Records().Write([7, 7, 7], CancellationToken.None);
-        await using var other = await LocalDatabase.Migrate(_folders.Paths.DataRoot, CancellationToken.None);
+        await Records().Write([7, 7, 7], Token);
+        await using var other = await LocalDatabase.Migrate(_folders.Paths.DataRoot, Token);
 
         // Act
-        var blob = await other.Services.GetRequiredService<IDeviceCredentialRecords>().Read(CancellationToken.None);
+        var blob = await other.Services.GetRequiredService<IDeviceCredentialRecords>().Read(Token);
 
         // Assert
         blob.ShouldBe([7, 7, 7]);
