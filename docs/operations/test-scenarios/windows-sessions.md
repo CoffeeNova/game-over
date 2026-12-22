@@ -34,6 +34,8 @@ A session line, with its values filled in, says `Session <number> started|change
 
 ## Results
 
+The enhanced session mode was not measured: it uses Remote Desktop Services, and the console cases run in a basic session.
+
 | Date | Windows build | Commit | Case | Result |
 |---|---|---|---|---|
 | 2026-12-22 | 26300.9457 | 12726f5 | 1 | Pass |

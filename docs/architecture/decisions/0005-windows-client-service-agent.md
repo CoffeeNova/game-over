@@ -31,7 +31,7 @@ Several children may share one PC with separate Windows accounts, possibly logge
 - The SID comes from the session's user token (`WTSQueryUserToken`). Only when Windows refuses it for lack of the privilege (error 1314, `--console`), the session's account name is translated instead. `WTSUserSid` failed on the test VM with error 87 for an unknown reason.
 - A remote desktop session is never the active console session, so its time is not counted. Accepted: a parent must have allowed remote sign-in, and the device the child connects from is the one to control.
 - An unknown lock state counts as unlocked and logs a warning, so that failure never gives the child free time.
-- A failed read keeps the last known state, logs one warning, and is tried again at the next notification or timer tick. Consumers cannot tell yet that the state is old.
+- A failed read keeps the last known state, logs one warning, and is tried again at the next notification or timer tick. Consumers cannot tell yet that the state is old; E06-F03-S01 (time accounting) resolves this.
 - When only the user of one session cannot be read, the others are still followed. That session keeps its last known user, takes the console and lock state from the current read, and logs one warning. A session never read before is not tracked.
 - Accepted gap, to be decided with time accounting: a session that is not tracked for this reason looks to consumers like no session. After a service restart, a signed-in child whose user cannot be read is missing from the state, so nothing would be counted while the error lasts. Only the warning in the log shows it.
 

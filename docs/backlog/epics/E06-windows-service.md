@@ -123,8 +123,9 @@ Acceptance criteria:
 - For each mapped SID, time accrues only while its session is the active console session and unlocked.
 - Accounting uses `QueryUnbiasedInterruptTime` deltas, so sleep, hibernate, and wall clock changes do not add or remove time (tests with a fake clock).
 - Usage is persisted at least every 30 seconds and as closed intervals with client-generated IDs; a crash loses at most 30 seconds.
+- A lasting failure to read the Windows sessions does not silently give free time: accounting tells a stale or never read session state from "nobody is signed in" (test).
 
-Notes: idle detection is M2.
+Notes: idle detection is M2. Today `ISessionTracker` keeps the last state, or an empty list before the first successful read, and only logs a warning ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)); how consumers learn about it is decided in this story.
 
 ### E06-F03-S02 Day boundary from server time
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01
