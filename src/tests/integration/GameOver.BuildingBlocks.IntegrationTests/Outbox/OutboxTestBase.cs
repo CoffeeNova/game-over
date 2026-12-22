@@ -46,12 +46,17 @@ public abstract class OutboxTestBase : DataTestBase
 
     protected async Task<Guid> StoreFailedEvent()
     {
+        await ArchiveWithFailingHandler();
+        var messages = await Messages();
+        return messages.ShouldHaveSingleItem().Id;
+    }
+
+    protected async Task ArchiveWithFailingHandler()
+    {
         var item = await SeedItem();
         Outbox.FailHandler = true;
         await Archive(item.Id);
         Outbox.FailHandler = false;
-        var messages = await Messages();
-        return messages.ShouldHaveSingleItem().Id;
     }
 
     protected Task<DeliveryResult> Deliver(Guid messageId) =>
