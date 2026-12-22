@@ -186,10 +186,11 @@ public class SessionTrackerTests
         var returnedDuringRead = await Task.WhenAny(current, Task.Delay(TimeSpan.FromSeconds(1), Token)) == current;
         release.Set();
         await refresh.WaitAsync(Timeout, Token);
+        var state = await current;
 
         // Assert
         returnedDuringRead.ShouldBeTrue();
-        (await current).ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
+        state.ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
     }
 
     [Test]
@@ -206,10 +207,11 @@ public class SessionTrackerTests
         var endedDuringRead = await Task.WhenAny(watch, Task.Delay(TimeSpan.FromSeconds(1), Token)) == watch;
         release.Set();
         await Task.WhenAll(refresh, watch).WaitAsync(Timeout, Token);
+        var state = await watch;
 
         // Assert
         endedDuringRead.ShouldBeTrue();
-        (await watch).ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
+        state.ShouldHaveSingleItem().UserSid.ShouldBe(SidA);
     }
 
     [Test]
