@@ -1,4 +1,3 @@
-using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
@@ -113,8 +112,6 @@ public sealed class RemovedAccountsCleanupJobTests
         rows.ShouldHaveSingleItem().Id.ShouldBe(kept.Id);
     }
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     private IServiceProvider Services => _factory.ShouldNotBeNull().Services;
 
     private DeviceAccount Present(Device device) => StoredAccounts.Create(device, $"S-1-5-21-1-2-3-{++_nextSid}");
@@ -129,12 +126,5 @@ public sealed class RemovedAccountsCleanupJobTests
     private Task<IReadOnlyList<DeviceAccount>> Rows(Device device) =>
         StoredAccounts.List(Services, device.FamilyId, device.Id);
 
-    private async Task RunCleanup()
-    {
-        await using var scope = Services.CreateAsyncScope();
-        var job = scope
-            .ServiceProvider.GetServices<ICleanupJob>()
-            .SingleOrDefault(job => job.Name == "devices-accounts");
-        await job.ShouldNotBeNull("Devices must register the account cleanup job.").Run(CancellationToken);
-    }
+    private Task RunCleanup() => CleanupJobs.Run(Services, "devices-accounts");
 }

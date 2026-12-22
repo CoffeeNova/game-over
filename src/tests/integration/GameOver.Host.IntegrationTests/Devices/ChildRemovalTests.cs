@@ -4,6 +4,7 @@ using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
+using GameOver.Host.IntegrationTests.Identity.Parents;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
@@ -39,11 +40,7 @@ public sealed class ChildRemovalTests
         _host.ClearLogs();
 
         // Act
-        var request = new HttpRequestMessage(
-            HttpMethod.Delete,
-            $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}"
-        );
-        using var response = await _host.Send(request, owner.Token);
+        using var response = await DeleteChild(owner, familyId, childId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -54,6 +51,50 @@ public sealed class ChildRemovalTests
         onDesktop.Single(account => account.Id == sibling.Id).ChildId.ShouldBe(siblingId);
         _host.ShouldNotLogAny(["S-1-5-21-", Name]);
     }
+
+    [Test]
+    public async Task DeleteChild_UnmapsPresentAccount_WhenLockHolderDeletesAnotherOfItsAccounts()
+    {
+        // Arrange
+        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
+        var childId = await CreateChild(owner, familyId);
+        var laptop = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
+        var present = Mapped(laptop, "S-1-5-21-1-2-3-1001", childId);
+        var removed = Mapped(laptop, "S-1-5-21-1-2-3-1002", childId);
+        removed.MarkRemoved(DateTimeOffset.UtcNow);
+        await StoredAccounts.Save(_host.Factory.Services, present, removed);
+
+        // Act
+        using var response = await DeleteWhileDeleting(owner, familyId, childId, removed);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var rows = await StoredAccounts.List(_host.Factory.Services, familyId, laptop.Id);
+        rows.ShouldHaveSingleItem().ChildId.ShouldBeNull();
+    }
+
+    // Deletes the account under the lock of its device, as a report does, once the child removal waits for that lock.
+    private async Task<HttpResponseMessage> DeleteWhileDeleting(
+        TestParent owner,
+        Guid familyId,
+        Guid childId,
+        DeviceAccount account
+    )
+    {
+        await using var report = await StoredAccounts.Lock(_host.Factory.Services, account.DeviceId);
+        var deletion = DeleteChild(owner, familyId, childId);
+        await new ParentDatabase(_host.Database.ConnectionString).WaitUntilBlocked(1, Cancellation);
+        await StoredAccounts.Delete(report, account);
+        return await deletion;
+    }
+
+    private Task<HttpResponseMessage> DeleteChild(TestParent owner, Guid familyId, Guid childId)
+    {
+        var path = $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}";
+        return _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), owner.Token);
+    }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static DeviceAccount Mapped(Device device, string sid, Guid childId)
     {

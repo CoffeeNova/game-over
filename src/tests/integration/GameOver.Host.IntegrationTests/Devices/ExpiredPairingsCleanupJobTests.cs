@@ -1,5 +1,4 @@
 using GameOver.BuildingBlocks.Application.Data;
-using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Host.IntegrationTests.Identity.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
@@ -281,14 +280,7 @@ public sealed class ExpiredPairingsCleanupJobTests
     private Task Insert(PairingRequest[] pairings) =>
         StoredPairings.Save(_factory.ShouldNotBeNull().Services, pairings);
 
-    private async Task RunCleanup()
-    {
-        await using var scope = CreateScope();
-        var job = scope
-            .ServiceProvider.GetServices<ICleanupJob>()
-            .SingleOrDefault(job => job.Name == "devices-pairings");
-        await job.ShouldNotBeNull("Devices must register the pairing cleanup job.").Run(CancellationToken);
-    }
+    private Task RunCleanup() => CleanupJobs.Run(_factory.ShouldNotBeNull().Services, "devices-pairings");
 
     private async Task<int> CountExisting(PairingRequest[] pairings)
     {

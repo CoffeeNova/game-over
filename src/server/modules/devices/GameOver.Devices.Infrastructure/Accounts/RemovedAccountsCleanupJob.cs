@@ -37,18 +37,10 @@ internal sealed class RemovedAccountsCleanupJob : ICleanupJob
     )
     {
         await using var transaction = await _database.Database.BeginTransactionAsync(cancellationToken);
-        if (!await TryLock(deviceId, cancellationToken))
+        if (!await _database.TryAcquireTransactionLock(DeviceAccountsLockKey.For(deviceId), cancellationToken))
             return;
 
         await expired.Where(account => account.DeviceId == deviceId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private Task<bool> TryLock(Guid deviceId, CancellationToken cancellationToken)
-    {
-        var key = DeviceAccountsLockKey.For(deviceId);
-        return _database
-            .Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtextextended({key}, 0)) AS \"Value\"")
-            .SingleAsync(cancellationToken);
     }
 }

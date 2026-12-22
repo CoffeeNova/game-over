@@ -69,7 +69,7 @@ internal sealed class ParentDatabase
         return response.StatusCode;
     }
 
-    private async Task WaitUntilBlocked(int count, CancellationToken cancellationToken)
+    public async Task WaitUntilBlocked(int count, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));

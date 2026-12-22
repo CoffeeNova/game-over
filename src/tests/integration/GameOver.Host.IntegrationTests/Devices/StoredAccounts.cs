@@ -43,6 +43,17 @@ internal static class StoredAccounts
         return scope;
     }
 
+    // Deletes in the scope that holds the lock and commits, which releases it.
+    public static async Task Delete(AsyncServiceScope locked, DeviceAccount account)
+    {
+        locked
+            .ServiceProvider.GetRequiredService<ICallerContextWriter>()
+            .Initialize(new ParentCaller(Guid.NewGuid()), [account.FamilyId]);
+        var repository = locked.ServiceProvider.GetRequiredService<IRepository<DeviceAccount>>();
+        repository.Remove(account);
+        await locked.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key).SaveChanges(Cancellation);
+    }
+
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static AsyncServiceScope CreateScope(IServiceProvider services, Guid familyId)
