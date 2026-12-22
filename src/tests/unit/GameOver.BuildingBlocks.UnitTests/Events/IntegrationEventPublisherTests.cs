@@ -146,7 +146,10 @@ public sealed class IntegrationEventPublisherTests
             throw new InvalidOperationException(integrationEvent.Content, new FormatException(PrivateInnerMessage));
     }
 
-    internal sealed record TestEvent(string Content) : IIntegrationEvent;
+    internal sealed record TestEvent(string Content) : IIntegrationEvent
+    {
+        public Guid FamilyId { get; } = Guid.NewGuid();
+    }
 }
 
 internal static class IntegrationEventRecorderRegistration

@@ -25,6 +25,7 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddSingleton<FamilyWriteGuard>();
             services.TryAddScoped<DomainEventDispatcher>();
             services.TryAddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
+            services.TryAddSingleton<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
             return services;
         }
 
