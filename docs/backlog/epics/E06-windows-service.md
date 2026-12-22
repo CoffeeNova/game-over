@@ -80,7 +80,7 @@ Milestone: M2 | Status: Todo | Depends on: E06-F01-S04
 
 Acceptance criteria:
 - When the service refuses to start because of its data folder, a parent learns that screen time control is off, why, and what to do, without reading the Event Log.
-- The steps are safe for a non-technical parent and restore the start without losing data when only the permissions of the folder changed.
+- The steps are safe for a non-technical parent and restore the start without losing data when only the permissions of the folder changed; they restore the permissions of its files and subfolders too.
 
 Notes: the reasons are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 1. The service is not running in this state, so decide first who shows the message (installer repair, agent, or the device silent alert in the panel, E08-F05).
 

@@ -302,7 +302,7 @@ dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 Working with files in `%ProgramFiles%\GameOver\data\`:
 
 - Read the logs from an elevated terminal, for example `Get-Content "$env:ProgramFiles\GameOver\data\logs\service-*.log" -Tail 50`. Do not open the folder in File Explorer: its Continue button [adds your account to the folder permissions permanently](https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/dont-have-permission-access-folder), and the service then refuses to start ("permissions changed").
-- To undo that, run `icacls "$env:ProgramFiles\GameOver\data" /remove:g "<account>"` in an elevated terminal, then check with `icacls "$env:ProgramFiles\GameOver\data"` that only SYSTEM and Administrators are listed.
+- To undo that, run `icacls "$env:ProgramFiles\GameOver\data" /remove:g "<account>" /T` in an elevated terminal, then check with `icacls "$env:ProgramFiles\GameOver\data" /T` that only SYSTEM and Administrators are listed for the folder and everything in it. Keep `/T`: the button can change the files and subfolders too, and the service checks only the folder itself.
 - Create `appsettings.machine.json` in the folder or copy it there, never move it: a file moved within the same volume keeps its old permissions instead of taking those of the folder.
 
 The script is temporary: the MSI replaces it.
