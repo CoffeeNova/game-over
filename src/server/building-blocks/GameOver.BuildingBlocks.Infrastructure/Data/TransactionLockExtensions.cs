@@ -20,7 +20,6 @@ public static class TransactionLockExtensions
             await context.Database.ExecuteSqlRawAsync(Lock, [key], cancellationToken);
         }
 
-        // Takes the same lock without waiting. False when another transaction holds it.
         public async Task<bool> TryAcquireTransactionLock(string key, CancellationToken cancellationToken)
         {
             await context.BeginTransactionIfNone(cancellationToken);
