@@ -49,6 +49,7 @@ A PC reports the Windows accounts of the real people who use it. A parent decide
 | 16 | Display names are cleaned, never refused: invisible characters are dropped, long names are cut | A child may be able to change the name of their own Microsoft account, and a refused name would block reporting for the whole PC |
 | 17 | Names and SIDs never appear in logs | They identify people |
 | 18 | The mapping route is `PUT /devices/{deviceId}/accounts/{accountId}` with our own GUID, not the SID as the story said. The read endpoint returns no SID | A SID in the URL would reach the request logs of proxies, the hosting ingress, and later telemetry. The panel does not need it |
+| 19 | At most 200 stored accounts per device, removed ones included. When a report would exceed that, removed accounts are deleted early: unmapped ones first, then those removed longest ago. The report itself is never refused for this reason | The owner requires a cap (audit note 1). The number and the order are the designer's choice. Refusing the report would hide new accounts from parents. A device cannot create mappings, so a flood of new SIDs does not push out the mapped accounts |
 
 Open points: none.
 
@@ -91,6 +92,7 @@ All under `/api/v1`, tag `Devices`. Records live in `GameOver.Shared.Contracts.D
 3. Load all accounts of the device, including removed ones.
 4. For every reported SID: add it unmapped, or update name and admin flag and clear the removed mark.
 5. Mark every stored account that is not in the list as removed now. An account already marked keeps its first removal time.
+6. If the device now has more than 200 stored accounts, delete removed ones down to 200: unmapped before mapped, then the earliest removal time, then ID. Accounts in the list are never deleted; there are at most 50, so 200 can always be reached.
 
 A valid SID is `S-1-5-21-` or `S-1-12-1-` followed by exactly four decimal numbers without leading zeros, each fitting 32 bits. The first form covers local and domain accounts, also those linked to a Microsoft account. That the second form is the one of Microsoft Entra accounts is still to verify, see Security design audit.
 
@@ -127,7 +129,7 @@ No locks (designer's call, to keep it simple):
 
 ### Logging
 
-Device ID and the counts of reported, added, and removed accounts; account, device, and child IDs on mapping; child ID and count on unmapping by event. Never a SID or a name.
+Device ID and the counts of reported, added, removed, and early deleted accounts; account, device, and child IDs on mapping; child ID and count on unmapping by event. Never a SID or a name.
 
 ## Data
 
@@ -168,11 +170,12 @@ Unit tests in `GameOver.Devices.UnitTests`, integration tests in `GameOver.Host.
 | 14 | The unique index refuses a second row for the same device and SID | integration |
 | 15 | No SID or name in logs for report, mapping, unmapping, a refused list, and an unhandled exception | integration |
 | 16 | Limits in the request records match the domain constants | unit |
+| 17 | Stored accounts of a device never exceed 200 after a report: exactly 200 deletes nothing; above it, unmapped removed accounts go first, then the longest removed; accounts in the list and mapped accounts stay while unmapped removed ones are left | unit |
 
 ## Documentation
 
 - ADR-0014, Family isolation: decision 6. The sentence that no job writes family-owned data yet is replaced.
-- `security-and-privacy.md`: section 4 the cleanup job exception next to the `ExecuteDelete` residual risk; section 5 the new rate limit; section 7 the account inventory (what is stored, for whom, 90 days, never logged) and in Retention.
+- `security-and-privacy.md`: section 4 the cleanup job exception next to the `ExecuteDelete` residual risk; section 5 the new rate limit; section 7 the account inventory (what is stored, for whom, 90 days, at most 200 per device, never logged) and in Retention.
 - `overview.md` section 7: `DeviceAccount` row gets the removal time and the 90 days.
 - `.agents/rules/backend.md`: the exception of decision 6 in the family scope rule.
 - `docs/operations/local-development.md`: the new cleanup job.
@@ -191,14 +194,14 @@ Unit tests in `GameOver.Devices.UnitTests`, integration tests in `GameOver.Host.
 ## Known limits and residual risks
 
 - Until E01-F01-S09, a lost event leaves an account mapped to a child that no longer exists until a parent changes it. The outbox does not repair events lost before it. Accepted before the first external family.
-- A PC controls its own report. Someone with administrator rights on it, or any verified parent who pairs a self-made device, can send a false list for that device. By sending ever new SIDs they can add up to 300 rows per minute; the rows disappear after 90 days. There is no cap on stored rows per device.
+- A PC controls its own report. Someone with administrator rights on it, or any verified parent who pairs a self-made device, can send a false list for that device. Ever new SIDs cannot grow the table beyond 200 rows per device, but they can push out removed unmapped accounts before their 90 days end.
 - The 90 days start only when a later list arrives, so accounts of an unpaired or discarded PC stay until its `Device` row is deleted. E04-F04 must cover this.
 - A delayed older report that is processed after a newer one can hide a new account until the next report. E04-F02-S02 adds a periodic full report.
 - The rate limit is in memory and per API instance, like the others.
 
 ## Security design audit (2026-12-22)
 
-Verdict: passed, no defects. Its notes are covered under Known limits and residual risks.
+Verdict: passed, no defects. Its first note led to decision 19, which was added after the audit and not audited again. The others are covered under Known limits and residual risks.
 
 To verify: the SID form of Microsoft Entra accounts. If a real SID differs from `S-1-12-1-` plus four 32-bit numbers, the whole list of such a PC is refused and parents see no new accounts. Experiment: run `whoami /user` on an Entra-joined PC and compare. Several independent third-party converters use exactly this form; no Microsoft document was found, and the development PC is not Entra-joined.
 

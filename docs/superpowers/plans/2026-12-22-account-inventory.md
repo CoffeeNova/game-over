@@ -19,7 +19,7 @@ Communication: OpenCode session `ses_d62042a38ffd3W8ipUzJCVyOsM` on this PC, no 
 ## Global Constraints
 
 - Read `.agents/rules/backend.md`, `tests.md`, `csharp.md`, and `csharp-style.md` first. Run `dotnet` from `src/`.
-- 1 to 50 accounts per list; names at most 256 characters; SID column 64; 6 requests per minute per device; body limit 128 KB (131072 bytes); retention 90 days; delete batches of 1000.
+- 1 to 50 accounts per list; at most 200 stored accounts per device, removed ones included; names at most 256 characters; SID column 64; 6 requests per minute per device; body limit 128 KB (131072 bytes); retention 90 days; delete batches of 1000.
 - Names and SIDs never appear in logs, error texts, or `ToString`. The parent API never returns a SID.
 - A foreign device, a foreign child, and an unknown child give the same `404`.
 - No locks, no new dependency, no outbox, no reconciliation job.
@@ -32,6 +32,7 @@ Communication: OpenCode session `ses_d62042a38ffd3W8ipUzJCVyOsM` on this PC, no 
 - An item without `isAdmin`: `400`, because a silent `false` would hide an administrator (Task 3).
 - Names with Cyrillic letters or an emoji outside the basic plane stay intact (Task 1).
 - Two accounts of one child: unmapping one leaves the other mapped (Task 5).
+- A device at the cap of 200 stored accounts: the report still succeeds, and mapped accounts outlive unmapped removed ones (Task 1).
 - Two overlapping reports with the same new SID: one gets `500`, no duplicate row appears, and no SID or name is logged (Task 3).
 
 ---
@@ -69,10 +70,12 @@ public sealed class DeviceAccount : AggregateRoot, IFamilyOwned
 public static class AccountInventory
 {
     public const int MaxAccounts = 50;
+    public const int MaxStored = 200; // per device, removed ones included
     public static AccountInventoryResult Apply(
         Device device, IReadOnlyList<DeviceAccount> stored, IReadOnlyList<AccountReport> reported, DateTimeOffset now);
 }
-public sealed record AccountInventoryApplied(IReadOnlyList<DeviceAccount> Added, int RemovedCount); // newly marked only
+// RemovedCount: newly marked only. Evicted: stored accounts to delete now because of MaxStored
+public sealed record AccountInventoryApplied(IReadOnlyList<DeviceAccount> Added, int RemovedCount, IReadOnlyList<DeviceAccount> Evicted);
 public union AccountInventoryResult(AccountInventoryApplied, ValidationError);
 ```
 
@@ -84,9 +87,10 @@ public union AccountInventoryResult(AccountInventoryApplied, ValidationError);
   - `Clean_CutsWithoutSplittingCharacter_WhenNameIsTooLong`: 255 `a` plus `🦊` gives 255 `a`; 257 `a` gives 256 `a`. Trim again after the cut, so 255 `a`, a space, and `b` gives 255 `a`.
   - `Apply_AddsUnmappedAccount_WhenSidIsUnknown` (family and device IDs from the device, `ChildId` and `RemovedAt` null); `Apply_UpdatesAndKeepsMapping_WhenSidIsKnown`; `Apply_MarksRemovedAndKeepsMapping_WhenSidIsMissing`; `Apply_KeepsFirstRemovalTime_WhenSidIsStillMissing` (`RemovedCount` is 0); `Apply_RestoresMappedAccount_WhenRemovedSidReturns`.
   - `Apply_ReturnsValidationErrorAndChangesNothing_WhenListIsInvalid`: 0 accounts, 51 accounts, a duplicate SID, one invalid SID among valid ones. Stored accounts are unchanged and no error text contains the SID or the name.
+  - `Apply_EvictsNothing_WhenStoredAccountsReachCap` (exactly 200 after the report); `Apply_EvictsLongestRemovedUnmapped_WhenCapIsExceeded` (a mapped account removed even earlier stays); `Apply_EvictsLongestRemovedMapped_WhenNoUnmappedIsLeft`; `Apply_KeepsReturningAccount_WhenCapIsExceeded` (the longest removed account is in the list again).
   - `ToString_ContainsNoPersonalData_WhenReportIsPrinted`.
 - [ ] **Step 2: Run** `dotnet test --project tests/unit/GameOver.Devices.UnitTests/GameOver.Devices.UnitTests.csproj`. Expected: build fails because the types are missing.
-- [ ] **Step 3: Implement.** SID: a generated regex with `[0-9]` (not `\d`) and `\z`, two alternatives for the prefix, exactly four numbers without leading zeros, then `uint.TryParse` per number. Validate the whole list before touching any account.
+- [ ] **Step 3: Implement.** SID: a generated regex with `[0-9]` (not `\d`) and `\z`, two alternatives for the prefix, exactly four numbers without leading zeros, then `uint.TryParse` per number. Validate the whole list before touching any account. Choose the evicted accounts last, after adding, restoring, and marking: only removed ones, ordered by unmapped first, then `RemovedAt`, then `Id`, as many as exceed `MaxStored`.
 - [ ] **Step 4: Run** the same command. Expected: all pass, including the existing `DeviceName` tests.
 
 ### Task 2: Persistence
@@ -123,7 +127,7 @@ public sealed record ReportedAccount(
     [property: Required] string Sid, string? DisplayName, [property: JsonRequired] bool IsAdmin);
 
 public sealed record ReportAccountsCommand(IReadOnlyList<AccountReport> Accounts) : ICommand<ReportAccountsResult>;
-public sealed record AccountsReported(int Reported, int Added, int Removed);
+public sealed record AccountsReported(int Reported, int Added, int Removed, int Evicted);
 public union ReportAccountsResult(AccountsReported, ValidationError, NotFoundError);
 
 internal sealed class AccountsOfDevice : Specification<DeviceAccount> // (Guid deviceId), removed ones included
@@ -134,7 +138,7 @@ internal sealed class AccountsOfDevice : Specification<DeviceAccount> // (Guid d
 
 All request records and the command override `ToString` to the type name.
 
-- [ ] **Step 1: Write the failing unit tests**: `Handle_ReturnsNotFound_WhenDeviceRowIsMissing` (nothing added); `Handle_AddsNewAccounts_WhenListIsValid` (repository `Add` per new account, counts correct); `Handle_ReturnsValidationError_WhenListIsInvalid` (no `Add`); `GetCustomAttribute_MatchesDomainLimit_WhenRequestIsRead` (`AccountInventory.MaxAccounts`).
+- [ ] **Step 1: Write the failing unit tests**: `Handle_ReturnsNotFound_WhenDeviceRowIsMissing` (nothing added); `Handle_AddsNewAccounts_WhenListIsValid` (repository `Add` per new account, counts correct); `Handle_DeletesEvictedAccounts_WhenCapIsExceeded` (repository `Remove` per evicted account); `Handle_ReturnsValidationError_WhenListIsInvalid` (no `Add`); `GetCustomAttribute_MatchesDomainLimit_WhenRequestIsRead` (`AccountInventory.MaxAccounts`).
 - [ ] **Step 2: Write the failing integration tests** in `ReportAccountsTests`:
   - `PutAccounts_StoresAndReplacesList_WhenRequestIsValid`: `204`, then a second list updates one account, adds one, and marks one removed (`StoredAccounts.List`).
   - `PutAccounts_ReturnsBadRequest_WhenListIsInvalid`: empty list, `null` item, item without `isAdmin`, duplicate SID; stored accounts unchanged and the body contains no SID.
@@ -146,7 +150,7 @@ All request records and the command override `ToString` to the type name.
   - `PutAccounts_LogsNoPersonalData_WhenListIsAcceptedOrRefused`: logs contain the device ID, but no SID and no name.
   - `PutAccounts_LogsNoPersonalData_WhenUniqueIndexRefusesRow`: on a host of its own, a test `IRepository<DeviceAccount>` hides the stored accounts and passes `Add` through, as if a parallel report had just saved them. The request gives `500` through the global exception handler, one row exists, and logs and body contain no SID and no name.
 - [ ] **Step 3: Run** both test projects, filtered to the new classes. Expected: FAIL.
-- [ ] **Step 4: Implement.** The endpoint `PUT /devices/me/accounts` uses `DeviceAccessPolicies.DeviceToken`, `DeviceRateLimits.AccountsReport`, and `RequestSizeLimitAttribute(131072)`, and declares `204`, `400`, `401`, `404`, `413`, `429`. It answers `400` for a `null` item before building the command. The handler loads the `Device` row with `RequiredDeviceId`, takes the time from `TimeProvider`, and logs the device ID and the three counts.
+- [ ] **Step 4: Implement.** The endpoint `PUT /devices/me/accounts` uses `DeviceAccessPolicies.DeviceToken`, `DeviceRateLimits.AccountsReport`, and `RequestSizeLimitAttribute(131072)`, and declares `204`, `400`, `401`, `404`, `413`, `429`. It answers `400` for a `null` item before building the command. The handler loads the `Device` row with `RequiredDeviceId`, takes the time from `TimeProvider`, calls `Remove` for every evicted account, and logs the device ID and the four counts.
 - [ ] **Step 5: Build the host**, commit the regenerated OpenAPI document with the change, and add the Bruno request in the format of `report-client.yml`.
 - [ ] **Step 6: Run** the tests of Step 3 and `OpenApiTests`. Expected: pass.
 
@@ -245,11 +249,11 @@ public union MapAccountResult(AccountMapped, NotFoundError);
 
 ### Task 8: Documentation and final checks
 
-- [ ] **Step 1: Architecture docs.** `security-and-privacy.md`: section 4, the residual risk about raw SQL, `ExecuteUpdate`, and `ExecuteDelete` names the cleanup job exception of ADR-0014; section 5, account reports are limited to six per minute per device; section 7, a bullet "Windows accounts (E04-F02-S01)" (table `devices.device_accounts`; SID, name, admin flag, mapping, and removal time of every real person with an account on the PC, adults included; never logged; SID never returned to parents; deleted 90 days after removal) and the 90 days in Retention. `overview.md` section 7: removal time and 90 days in the `DeviceAccount` row.
+- [ ] **Step 1: Architecture docs.** `security-and-privacy.md`: section 4, the residual risk about raw SQL, `ExecuteUpdate`, and `ExecuteDelete` names the cleanup job exception of ADR-0014; section 5, account reports are limited to six per minute per device; section 7, a bullet "Windows accounts (E04-F02-S01)" (table `devices.device_accounts`; SID, name, admin flag, mapping, and removal time of every real person with an account on the PC, adults included; never logged; SID never returned to parents; deleted 90 days after removal, or earlier when a device exceeds 200 stored accounts) and the 90 days in Retention. `overview.md` section 7: removal time and 90 days in the `DeviceAccount` row.
 - [ ] **Step 2: E2E scenarios.** Create `docs/operations/test-scenarios/e2e/server/device-accounts.md` in the catalog format, status `Planned: E15-F02-S01`: `SRV-ACC-01` report, list, map, and unmap; `SRV-ACC-02` an account that disappears and returns keeps its mapping; `SRV-ACC-03` removing a child unmaps its account; `SRV-ACC-04` another family gets `404`.
 - [ ] **Step 3: Test helpers.** Describe `StoredAccounts` and `AccountApi` in `.agents/rules/tests.md`.
 - [ ] **Step 4: Backlog.**
-  - E04-F02-S01: status `Done`; acceptance criteria adjusted (route with the account ID, two read endpoints, 90-day deletion, lost events handled by E01-F01-S09); notes with the owner decisions of 2026-12-22 and the known limit until the outbox exists.
+  - E04-F02-S01: status `Done`; acceptance criteria adjusted (route with the account ID, two read endpoints, 90-day deletion, at most 200 stored accounts per device, lost events handled by E01-F01-S09); notes with the owner decisions of 2026-12-22 and the known limit until the outbox exists.
   - E04-F02-S02 notes: send nothing when the list could not be collected completely; one request at a time; cut names to 256 characters; repeat after `429` and `5xx`; send the full list periodically, not only on change, so a delayed older report cannot hide a new account for long; confirm the SID form of Microsoft Entra accounts on a real PC (`whoami /user`), because a different form makes the API refuse the whole list.
   - Notes on E04-F04: unpairing must also remove or expire the device's accounts, because their 90 days start only with a new report.
   - New `### E01-F01-S09 Transactional outbox for integration events` in `E01-platform.md`, milestone M1, `Todo`, depends on E04-F02-S01. Criteria: an event is stored in the transaction of the change that caused it; it is delivered right after commit and, after a failure, again by a scheduled job (ADR-0022) until handled (test with a failing handler and a simulated crash); handlers are idempotent and get the family scope without a request caller; delivered events are deleted; `ChildProfileRemoved` uses it first; a new ADR records the design, and ADR-0014 (Events) links to it.
