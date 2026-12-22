@@ -1,7 +1,7 @@
 using System.Buffers;
-using System.Globalization;
 using System.Text;
 using GameOver.BuildingBlocks.Contracts.Errors;
+using GameOver.Devices.Domain.Text;
 
 namespace GameOver.Devices.Domain.Devices;
 
@@ -18,7 +18,7 @@ public static class DeviceName
             if (Rune.DecodeFromUtf16(remaining, out var rune, out var consumed) is not OperationStatus.Done)
                 return false;
 
-            if (IsInvisible(rune))
+            if (InvisibleCharacters.Contains(rune))
                 return false;
 
             remaining = remaining[consumed..];
@@ -31,11 +31,4 @@ public static class DeviceName
         new([
             $"The device name must have 1 to {Device.NameMaxLength} characters and no control, invisible formatting, or line separator characters.",
         ]);
-
-    private static bool IsInvisible(Rune rune) =>
-        Rune.GetUnicodeCategory(rune)
-            is UnicodeCategory.Control
-                or UnicodeCategory.Format
-                or UnicodeCategory.LineSeparator
-                or UnicodeCategory.ParagraphSeparator;
 }
