@@ -89,6 +89,25 @@ public class DataRootProtectionTests
     }
 
     [Test]
+    public void Protect_RemovesForeignEntries_WhenTrustedRootHasForeignFileWithPathOverMaxPath()
+    {
+        // Arrange
+        using var temp = new TempFolder();
+        var root = temp.Combine("root");
+        DataRootProtections.Create().Protect(root);
+        var longPath = Path.Combine(root, new string('a', 240) + ".txt");
+        File.WriteAllText(longPath, "x");
+        Owners.SetForeign(longPath);
+
+        // Act
+        var result = DataRootProtections.Create().Protect(root);
+
+        // Assert
+        result.Outcome.ShouldBeOfType<DataRootForeignEntriesRemoved>();
+        File.Exists(longPath).ShouldBeFalse();
+    }
+
+    [Test]
     public async Task Protect_DeletesHardLinkedFile_WhenTrustedRootContainsHardLink()
     {
         // Arrange
@@ -98,7 +117,7 @@ public class DataRootProtectionTests
         var outside = temp.Combine("outside.txt");
         File.WriteAllText(outside, "x");
         var outsideSddl = Owners.Sddl(outside);
-        await Links.CreateHardLink(Path.Combine(root, "linked.txt"), outside);
+        await Links.CreateHardLink(Path.Combine(root, "linked.txt"), outside, Token);
 
         // Act
         DataRootProtections.Create().Protect(root);
@@ -149,7 +168,7 @@ public class DataRootProtectionTests
         using var temp = new TempFolder();
         var target = temp.CreateFolderWithFile("target");
         var root = temp.Combine("root");
-        await Links.CreateAsAdministrator(root, target);
+        await Links.CreateAsAdministrator(root, target, Token);
 
         // Act
         var result = DataRootProtections.Create().Protect(root);
@@ -168,7 +187,7 @@ public class DataRootProtectionTests
         using var temp = new TempFolder();
         var target = temp.CreateFolderWithFile("target");
         var root = ForeignRootWith(temp, "other.txt");
-        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target);
+        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target, Token);
 
         // Act
         DataRootProtections.Create().Protect(root);
@@ -222,6 +241,25 @@ public class DataRootProtectionTests
         temp.Asides().ShouldBeEmpty();
     }
 
+    [Test]
+    public void Protect_DeletesLeftoverAsideFolder_WhenItContainsFileWithPathOverMaxPath()
+    {
+        // Arrange
+        using var temp = new TempFolder();
+        var root = temp.Combine("root");
+        var leftover = temp.Combine("GameOver.removed-0123456789abcdef");
+        Directory.CreateDirectory(leftover);
+        var longPath = Path.Combine(leftover, new string('a', 240) + ".txt");
+        File.WriteAllText(longPath, "x");
+
+        // Act
+        var result = DataRootProtections.Create().Protect(root);
+
+        // Assert
+        result.AsideCleanupFailed.ShouldBeFalse();
+        temp.Asides().ShouldBeEmpty();
+    }
+
     // NTFS does not rename a folder while a file inside it is open, so the root cannot be moved aside here. The foreign
     // file cannot be removed either, and keeping it would let its holder change the service's settings: the start fails.
     [Test]
@@ -247,7 +285,7 @@ public class DataRootProtectionTests
         var target = temp.CreateFolderWithFile("target");
         var root = temp.Combine("root");
         Directory.CreateDirectory(root);
-        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target);
+        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target, Token);
 
         // Act
         DataRootProtections.Create().Remove(root);
@@ -256,6 +294,8 @@ public class DataRootProtectionTests
         Directory.Exists(root).ShouldBeFalse();
         File.Exists(Path.Combine(target, "target.txt")).ShouldBeTrue();
     }
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     private static string ForeignRootWith(TempFolder temp, string fileName)
     {

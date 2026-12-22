@@ -26,6 +26,11 @@ internal static partial class FileHandles
     private const uint OpenExisting = 3;
     private const uint BackupSemanticsAndOpenReparsePoint = 0x02000000 | 0x00200000;
 
+    // https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation: this prefix lifts the
+    // MAX_PATH (260) limit on its own, unlike the per-PC LongPathsEnabled setting, which also needs an application
+    // manifest declaring longPathAware.
+    private const string ExtendedLengthPrefix = @"\\?\";
+
     private const int FileStandardInfo = 1;
     private const int FileRenameInfo = 3;
     private const int FileAttributeTagInfo = 9;
@@ -53,7 +58,15 @@ internal static partial class FileHandles
     // Never follows a link: every entry is opened as the entry itself and without sharing delete, so it stays pinned.
     public static SafeFileHandle? TryOpen(string path, uint access)
     {
-        var handle = CreateFile(path, access, ShareReadWrite, 0, OpenExisting, BackupSemanticsAndOpenReparsePoint, 0);
+        var handle = CreateFile(
+            WithExtendedLengthPrefix(path),
+            access,
+            ShareReadWrite,
+            0,
+            OpenExisting,
+            BackupSemanticsAndOpenReparsePoint,
+            0
+        );
         if (!handle.IsInvalid)
             return handle;
 
@@ -123,13 +136,16 @@ internal static partial class FileHandles
 
     public static void Rename(SafeFileHandle handle, string newPath)
     {
-        var name = Encoding.Unicode.GetBytes(newPath);
+        var name = Encoding.Unicode.GetBytes(WithExtendedLengthPrefix(newPath));
         var buffer = new byte[RenameInfoNameOffset + name.Length + 2];
         BitConverter.TryWriteBytes(buffer.AsSpan(RenameInfoNameLengthOffset), name.Length);
         name.CopyTo(buffer, RenameInfoNameOffset);
         if (!SetFileInformationByHandle(handle, FileRenameInfo, buffer, (uint)buffer.Length))
             throw new Win32Exception(Marshal.GetLastPInvokeError());
     }
+
+    private static string WithExtendedLengthPrefix(string path) =>
+        path.StartsWith(ExtendedLengthPrefix, StringComparison.Ordinal) ? path : ExtendedLengthPrefix + path;
 
     private static void Query(SafeFileHandle handle, int infoClass, Span<byte> buffer)
     {
