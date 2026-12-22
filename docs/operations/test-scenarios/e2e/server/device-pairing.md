@@ -1,8 +1,8 @@
 # Device pairing (server)
 
-Source: [E04-F01-S01](../../../../backlog/epics/E04-devices.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md); requests: [API requests](../../../api-requests.md).
+Source: [E04-F01-S01 and E04-F01-S02](../../../../backlog/epics/E04-devices.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md); requests: [API requests](../../../api-requests.md).
 
-Start, pending, expired, and start-limit scenarios are runnable with the API and its database. Paired polling and device endpoints need confirmation in E04-F01-S02. Use a test RSA 2048 to 4096-bit key pair, never a production key. Do not copy active codes into logs or reports.
+Start, pending, expired, and start-limit scenarios are runnable with the API and its database. Preview, confirmation, paired polling, and device endpoints need a verified Owner or Admin token (`parentAccessToken`) and the family ID. Use a test RSA 2048 to 4096-bit key pair, never a production key. Do not copy active codes into logs or reports.
 
 ### SRV-PAIR-01 Start and poll a pending pairing
 
@@ -59,7 +59,6 @@ Status: Manual
 Source: E04-F01-S01
 
 Preconditions:
-- E04-F01-S02 confirmation is available.
 - A verified Owner or Admin has confirmed a pairing started with the test client's public key.
 
 Steps:
@@ -75,7 +74,7 @@ Status: Manual
 Source: E04-F01-S01
 
 Preconditions:
-- E04-F01-S02 confirmation is available and SRV-PAIR-04 paired a device.
+- SRV-PAIR-04 paired a device.
 - The client has a device token obtained with its private key.
 
 Steps:
@@ -85,3 +84,87 @@ Steps:
 - Then the response is `204`, and a subsequent `GET /api/v1/devices/me` returns those versions
 
 Observation: HTTP responses.
+### SRV-PAIR-06 Preview a pairing
+
+Status: Manual
+Source: E04-F01-S02
+
+Preconditions:
+- A test client started a pairing (SRV-PAIR-01) and a verified Owner or Admin of a family holds a parent token.
+
+Steps:
+- When the parent posts the family ID and the displayed code (lowercase, with a space instead of the dash) to `POST /api/v1/devices/pairings/preview`
+- Then the response is `200` with the OS version, client version, and start time the client reported
+- And a poll of the pairing still returns `pending`
+- When the parent posts a code that no PC started
+- Then the response is `400` with the error text on the field `userCode`
+
+Observation: HTTP responses; keep codes out of logs and reports.
+
+### SRV-PAIR-07 Confirm a pairing
+
+Status: Manual
+Source: E04-F01-S02
+
+Preconditions:
+- As SRV-PAIR-06.
+
+Steps:
+- When the parent posts the family ID, the code, and a device name to `POST /api/v1/devices/pairings`
+- Then the response is `201` with the new device (ID, name, platform `Windows`, versions, creation time)
+- And the next poll of the pairing returns `paired` (SRV-PAIR-04)
+- When the same parent repeats the request
+- Then the response is `201` with the same device and no second device exists
+- When a parent of another family, or a second parent of the same family, posts the same code
+- Then the response is `404` for the other family and `400` with the identical code error for the second parent
+
+Observation: HTTP responses; the device list of the family holds one device.
+
+### SRV-PAIR-08 Unusable codes give one error
+
+Status: Manual
+Source: E04-F01-S02
+
+Preconditions:
+- A verified parent holds a token. One code is unknown, one expired, and one already confirmed by another parent.
+
+Steps:
+- When the parent confirms each of the three codes and a malformed code
+- Then each response is `400` with the same body on the field `userCode`, apart from the trace ID
+
+Observation: HTTP response bodies.
+
+### SRV-PAIR-09 Retry after a provider failure
+
+Status: Manual
+Source: E04-F01-S02
+
+Preconditions:
+- The identity provider is stopped or unreachable for the API, and a pairing is started.
+
+Steps:
+- When the parent confirms the code
+- Then the response is `503` with `remainingAttempts` `2`, and a poll still returns `pending`
+- When the provider is reachable again and the same parent confirms the code
+- Then the response is `201`
+- When the provider fails three times in a row instead
+- Then the third response has `remainingAttempts` `0`, and the next confirmation gives the identical code error and the poll returns `expired`
+
+Observation: HTTP responses. Do not retry by script: each failure uses one of 3 attempts. After the third failure the cleanup job deactivates the identity (hourly).
+
+### SRV-PAIR-10 Failed attempt limit
+
+Status: Manual
+Source: E04-F01-S02
+
+Preconditions:
+- A verified parent with a fresh limit partition.
+
+Steps:
+- When the parent sends 10 requests with unknown codes to preview or confirm within 10 minutes
+- Then each response is `400`
+- When the parent sends an eleventh request, also with a valid code
+- Then the response is `429` with `Retry-After`, and the code is not read
+- And another parent is still served
+
+Observation: HTTP statuses and header. The attempt limits are per API instance.

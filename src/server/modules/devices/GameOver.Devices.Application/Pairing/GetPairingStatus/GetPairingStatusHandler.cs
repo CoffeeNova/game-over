@@ -38,8 +38,12 @@ public sealed class GetPairingStatusHandler : IQueryHandler<GetPairingStatusQuer
         return pairing.StateAt(_clock.GetUtcNow()) switch
         {
             PairingState.Pending => new PendingPairingStatus(pairing.ExpiresAt, PairingRequest.PollInterval),
-            PairingState.Expired => new ExpiredPairingStatus(),
-            PairingState.Confirmed => await FindIdentity(
+            PairingState.Claimed => new PendingPairingStatus(
+                (pairing.ConfirmedAt ?? throw new UnreachableException()) + PairingRequest.CompletionWindow,
+                PairingRequest.PollInterval
+            ),
+            PairingState.Expired or PairingState.ClaimLapsed or PairingState.Abandoned => new ExpiredPairingStatus(),
+            PairingState.Completed => await FindIdentity(
                 pairing.DeviceId ?? throw new UnreachableException(),
                 cancellationToken
             ),

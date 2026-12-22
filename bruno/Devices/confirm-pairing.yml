@@ -1,0 +1,34 @@
+info:
+  name: Confirm pairing
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/devices/pairings"
+  # The Devices folder sends a device token; this request needs a parent token.
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "familyId": "{{familyId}}",
+        "userCode": "{{pairingUserCode}}",
+        "name": "Laptop of Anna"
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Confirms the code shown on a PC: names the device, creates its identity at the identity provider and its device record, and adds it to the family. The PC's next poll returns `paired`. Needs a verified parent in the family. Never retry a failed confirmation automatically: each failure uses one of 3 attempts.
+
+  - 201: the new device (`id`, `name`, `platform`, `osVersion`, `clientVersion`, `createdAt`). Repeating the request as the same parent returns the same device.
+  - 400: the code is invalid, expired, or already used (the same answer for every cause), on the field `userCode`; or an invalid device name, on the field `name`.
+  - 401, 403: no token, or an unverified parent.
+  - 404: the family is unknown or belongs to other parents.
+  - 413: request exceeds 8 KB.
+  - 429: too many failed attempts, or another request of this parent is in flight; see Retry-After.
+  - 503: the identity provider or storage failed; `remainingAttempts` tells how many tries are left. At 0 the PC must show a new code.

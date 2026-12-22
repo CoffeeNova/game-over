@@ -35,8 +35,10 @@ Milestone: M1 | Status: Todo | Depends on: E07-F01-S01
 Acceptance criteria:
 - In an administrator session on an unpaired PC, the agent opens a window with the user code, the panel URL, and a QR code of the URL; it updates when the code is renewed and shows success when paired.
 - Agents in standard user sessions show "This PC is not set up yet" in the tray only.
+- After pairing, the success state shows which family the PC joined, so a parent can notice that someone else confirmed the code ([RFC 8628, section 5.5](https://www.rfc-editor.org/rfc/rfc8628#section-5.5)).
+- A local administrator can reset the pairing and start again; a standard user cannot.
 
-Notes: consider showing the family after pairing so a parent can notice a foreign confirmation.
+Notes: the API does not yet tell the PC anything that identifies the family to a person. This story adds it.
 
 ### E07-F04-S01 Time-is-up overlay
 Milestone: M1 | Status: Todo | Depends on: E07-F01-S01

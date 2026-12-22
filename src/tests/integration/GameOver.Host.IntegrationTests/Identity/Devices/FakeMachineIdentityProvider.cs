@@ -20,6 +20,15 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
 
     public bool FailNextReplaceKey { get; set; }
 
+    // While above zero, each CreateMachineUser fails and decrements it.
+    public int FailNextCreates { get; set; }
+
+    // While above zero, each Deactivate fails and decrements it.
+    public int FailNextDeactivates { get; set; }
+
+    // Awaited at the start of CreateMachineUser with the device ID, so a test can change state during the provider call.
+    public Func<Guid, Task>? BeforeCreate { get; set; }
+
     public int CreateCalls => _createCalls;
 
     public static string Subject(Guid deviceId) => $"machine-{deviceId:N}";
@@ -31,6 +40,15 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
 
     public async Task<string> CreateMachineUser(Guid deviceId, Guid familyId, CancellationToken cancellationToken)
     {
+        if (BeforeCreate is { } before)
+            await before(deviceId);
+
+        if (FailNextCreates > 0)
+        {
+            FailNextCreates--;
+            throw new MachineIdentityProviderException("Provider failed.");
+        }
+
         Interlocked.Increment(ref _createCalls);
         await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
         var user = new FakeMachineUser(Subject(deviceId)) { FamilyId = familyId };
@@ -49,7 +67,7 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
         if (FailNextReplaceKey)
         {
             FailNextReplaceKey = false;
-            throw new HttpRequestException("Provider failed.");
+            throw new MachineIdentityProviderException("Provider failed.");
         }
 
         var user = BySubject(subject);
@@ -60,6 +78,12 @@ internal sealed class FakeMachineIdentityProvider : IMachineIdentities
 
     public Task Deactivate(string subject, CancellationToken cancellationToken)
     {
+        if (FailNextDeactivates > 0)
+        {
+            FailNextDeactivates--;
+            throw new MachineIdentityProviderException("Provider failed.");
+        }
+
         BySubject(subject).IsActive = false;
         return Task.CompletedTask;
     }

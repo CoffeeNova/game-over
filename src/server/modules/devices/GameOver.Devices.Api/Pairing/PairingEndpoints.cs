@@ -1,9 +1,16 @@
 using System.Diagnostics;
 using GameOver.BuildingBlocks.Api;
+using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Contracts.Errors;
+using GameOver.Devices.Api.Devices;
 using GameOver.Devices.Api.RateLimiting;
+using GameOver.Devices.Application;
+using GameOver.Devices.Application.Devices.Models;
+using GameOver.Devices.Application.Pairing;
+using GameOver.Devices.Application.Pairing.ConfirmPairing;
 using GameOver.Devices.Application.Pairing.GetPairingStatus;
 using GameOver.Devices.Application.Pairing.Models;
+using GameOver.Devices.Application.Pairing.PreviewPairing;
 using GameOver.Devices.Application.Pairing.StartPairing;
 using GameOver.Shared.Contracts.Devices;
 using Mediator;
@@ -18,7 +25,10 @@ namespace GameOver.Devices.Api.Pairing;
 internal static class PairingEndpoints
 {
     private const string Requests = "/devices/pairing-requests";
+    private const string Pairings = "/devices/pairings";
+    private const string CodeErrorText = "The code is invalid, expired, or already used.";
     private const int StartBodyLimit = 8192;
+    private const int ParentPairingBodyLimit = 8192;
     private const string CapacityRetryAfterSeconds = "60";
 
     extension(RouteGroupBuilder group)
@@ -40,9 +50,24 @@ internal static class PairingEndpoints
                 .WithTags(DevicesApiTags.Devices)
                 .RequirePairingPollLimits()
                 .Produces(StatusCodes.Status429TooManyRequests);
+            MapParentPairingCall(group, $"{Pairings}/preview", Preview);
+            MapParentPairingCall(group, Pairings, Confirm).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
             return group;
         }
     }
+
+    private static RouteHandlerBuilder MapParentPairingCall(RouteGroupBuilder group, string route, Delegate handler) =>
+        group
+            .MapPost(route, handler)
+            .RequireAuthorization(DeviceAccessPolicies.VerifiedParent)
+            .WithTags(DevicesApiTags.Devices)
+            .WithMetadata(new RequestSizeLimitAttribute(ParentPairingBodyLimit))
+            .RequirePairingAttemptLimits()
+            .Produces(StatusCodes.Status413PayloadTooLarge)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status429TooManyRequests);
 
     private static async Task<Results<Created<PairingRequestResponse>, ValidationProblem, ProblemHttpResult>> Start(
         StartPairingRequest request,
@@ -79,6 +104,64 @@ internal static class PairingEndpoints
             null => throw new UnreachableException(),
         };
     }
+
+    private static async Task<Results<Ok<PairingPreviewResponse>, ValidationProblem, NotFound>> Preview(
+        PairingPreviewRequest request,
+        IMediator mediator,
+        IPairingAttemptLimits limits,
+        ICallerContext caller,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(
+            new PreviewPairingQuery(request.FamilyId, request.UserCode),
+            cancellationToken
+        );
+        return result switch
+        {
+            PairingPreviewModel preview => TypedResults.Ok(PairingResponseMapper.ToResponse(preview)),
+            PairingCodeError => CodeInvalid(limits, caller),
+            NotFoundError => TypedResults.NotFound(),
+            null => throw new UnreachableException(),
+        };
+    }
+
+    private static async Task<Results<Created<DeviceResponse>, ValidationProblem, ProblemHttpResult, NotFound>> Confirm(
+        ConfirmPairingRequest request,
+        IMediator mediator,
+        IPairingAttemptLimits limits,
+        ICallerContext caller,
+        CancellationToken cancellationToken
+    )
+    {
+        var command = new ConfirmPairingCommand(request.FamilyId, request.UserCode, request.Name);
+        var result = await mediator.Send(command, cancellationToken);
+        return result switch
+        {
+            DeviceModel device => TypedResults.Created((string?)null, DeviceResponseMapper.ToResponse(device)),
+            PairingCodeError => CodeInvalid(limits, caller),
+            PairingCompletionFailedError failed => CompletionFailed(failed),
+            ValidationError invalid => NameInvalid(invalid),
+            NotFoundError => TypedResults.NotFound(),
+            null => throw new UnreachableException(),
+        };
+    }
+
+    // Counts against the failure limits: this is the one error for every code the caller may not use.
+    private static ValidationProblem CodeInvalid(IPairingAttemptLimits limits, ICallerContext caller)
+    {
+        limits.RecordFailure(caller.RequiredParentId);
+        return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["userCode"] = [CodeErrorText] });
+    }
+
+    private static ValidationProblem NameInvalid(ValidationError error) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [.. error.Errors] });
+
+    private static ProblemHttpResult CompletionFailed(PairingCompletionFailedError failed) =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            extensions: new Dictionary<string, object?> { ["remainingAttempts"] = failed.RemainingAttempts }
+        );
 
     private static ProblemHttpResult CapacityReached(HttpResponse response)
     {

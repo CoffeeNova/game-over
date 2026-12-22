@@ -78,7 +78,8 @@ public sealed class CreateDeviceIdentityHandlerTests
     {
         // Arrange
         _provider.FailBefore = step;
-        await Should.ThrowAsync<HttpRequestException>(() => Send(Command()));
+        var failed = await Send(Command());
+        failed.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
 
         // Act
         var result = await Send(Command());
@@ -96,9 +97,11 @@ public sealed class CreateDeviceIdentityHandlerTests
     {
         // Arrange
         _provider.FailBefore = FakeStep.ReplaceKey;
-        await Should.ThrowAsync<HttpRequestException>(() => Send(Command()));
+        var failedAtReplaceKey = await Send(Command());
+        failedAtReplaceKey.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
         _provider.FailBefore = FakeStep.SetFamily;
-        await Should.ThrowAsync<HttpRequestException>(() => Send(Command()));
+        var failedAtSetFamily = await Send(Command());
+        failedAtSetFamily.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
 
         // Act
         var result = await Send(Command());
@@ -185,6 +188,31 @@ public sealed class CreateDeviceIdentityHandlerTests
     }
 
     [Test]
+    public async Task Handle_ReturnsIdentityProviderUnavailable_WhenProviderFails()
+    {
+        // Arrange
+        _provider.FailBefore = FakeStep.ReplaceKey;
+
+        // Act
+        var result = await Send(Command());
+
+        // Assert
+        result.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
+        _identities.Stored.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Handle_ReturnsConflict_WhenDeadlinePassed()
+    {
+        // Act
+        var result = await Send(Command(notAfter: _now));
+
+        // Assert
+        result.Value.ShouldBeOfType<ConflictError>();
+        _provider.Calls.ShouldBe(0);
+    }
+
+    [Test]
     public async Task Handle_ReturnsValidationErrorWithoutLockOrProviderCalls_WhenKeyIsInvalid()
     {
         // Act
@@ -226,7 +254,7 @@ public sealed class CreateDeviceIdentityHandlerTests
     {
         // Arrange
         var command = Command();
-        var request = new CreateDeviceIdentityRequest(_deviceId, _familyId, TestKeys.Rsa2048);
+        var request = new CreateDeviceIdentityRequest(_deviceId, _familyId, TestKeys.Rsa2048, _now.AddMinutes(10));
 
         // Act
         var texts = new[] { command.ToString(), request.ToString() };
@@ -242,6 +270,8 @@ public sealed class CreateDeviceIdentityHandlerTests
             var result = await _handler.Handle(command, CancellationToken.None);
             if (result.Value is DeviceIdentityModel)
                 _identities.Commit();
+            else
+                _identities.Rollback();
             return result;
         }
         catch
@@ -251,8 +281,11 @@ public sealed class CreateDeviceIdentityHandlerTests
         }
     }
 
-    private CreateDeviceIdentityCommand Command(Guid? familyId = null, string? publicKey = null) =>
-        new(_deviceId, familyId ?? _familyId, publicKey ?? TestKeys.Rsa2048);
+    private CreateDeviceIdentityCommand Command(
+        Guid? familyId = null,
+        string? publicKey = null,
+        DateTimeOffset? notAfter = null
+    ) => new(_deviceId, familyId ?? _familyId, publicKey ?? TestKeys.Rsa2048, notAfter ?? _now.AddMinutes(10));
 
     private DeviceIdentityModel Expected(string subject, string keyId) =>
         new(

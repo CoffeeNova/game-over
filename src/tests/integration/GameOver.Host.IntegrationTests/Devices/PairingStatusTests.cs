@@ -34,6 +34,23 @@ public sealed class PairingStatusTests
     }
 
     [Test]
+    public async Task GetPairingRequest_ReturnsPending_WhenPairingIsClaimed()
+    {
+        // Arrange
+        var pairingId = await Start();
+        var windowEnd = _host.Clock.GetUtcNow() + TimeSpan.FromMinutes(10);
+        await ConfirmedPairings.Claim(_host, pairingId);
+        _host.Clock.Advance(TimeSpan.FromMinutes(9));
+
+        // Act
+        var body = await PollForStatus(pairingId, "pending");
+
+        // Assert
+        body["expiresAt"]!.GetValue<DateTimeOffset>().ShouldBe(windowEnd);
+        body.ContainsKey("identity").ShouldBeFalse();
+    }
+
+    [Test]
     public async Task GetPairingRequest_ReturnsExpired_WhenClockPassesExpiry()
     {
         // Arrange

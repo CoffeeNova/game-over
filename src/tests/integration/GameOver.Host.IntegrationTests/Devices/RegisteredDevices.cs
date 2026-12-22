@@ -22,7 +22,9 @@ internal static class RegisteredDevices
     }
 
     public static Device Create(Guid familyId) =>
-        Device.Create(familyId, Name, DevicePlatform.Windows, OsVersion, ClientVersion).Value.ShouldBeOfType<Device>();
+        Device
+            .Create(Guid.CreateVersion7(), familyId, Name, DevicePlatform.Windows, OsVersion, ClientVersion)
+            .Value.ShouldBeOfType<Device>();
 
     public static async Task Save(IServiceProvider services, Device device)
     {

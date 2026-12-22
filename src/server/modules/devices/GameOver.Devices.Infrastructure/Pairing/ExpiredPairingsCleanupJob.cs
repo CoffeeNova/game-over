@@ -1,23 +1,27 @@
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.Devices.Application.Pairing.CompensatePairings;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.Devices.Infrastructure.Pairing;
 
-// Pairings are not family-owned, so no family scope applies. No advisory lock is needed: only unconfirmed rows past
-// expiry and confirmed rows are deleted, and confirmation accepts only unexpired pairings.
+// Pairings are not family-owned, so no family scope applies. No advisory lock: the pairing row's xmin serializes the
+// job and requests (the loser of a conflict rolls back), and Identity's per-device lock serializes Create and Deactivate.
 internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 {
-    private static readonly TimeSpan _unconfirmedRetention = TimeSpan.FromHours(1);
-    private static readonly TimeSpan _confirmedRetention = TimeSpan.FromHours(24);
+    private static readonly TimeSpan _unclaimedRetention = TimeSpan.FromHours(1);
+    private static readonly TimeSpan _completedRetention = TimeSpan.FromHours(24);
+    private static readonly TimeSpan _releasedRetention = TimeSpan.FromHours(1);
     private readonly DevicesDbContext _database;
+    private readonly IPairingCompensation _compensation;
     private readonly TimeProvider _clock;
     private const int BatchSize = 1000;
 
-    public ExpiredPairingsCleanupJob(DevicesDbContext database, TimeProvider clock)
+    public ExpiredPairingsCleanupJob(DevicesDbContext database, IPairingCompensation compensation, TimeProvider clock)
     {
         _database = database;
+        _compensation = compensation;
         _clock = clock;
     }
 
@@ -25,15 +29,32 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 
     public async Task Run(CancellationToken cancellationToken)
     {
+        try
+        {
+            await _compensation.Run(cancellationToken);
+        }
+        finally
+        {
+            await DeleteExpired(cancellationToken);
+        }
+    }
+
+    private async Task DeleteExpired(CancellationToken cancellationToken)
+    {
         var now = _clock.GetUtcNow();
-        var unconfirmedCutoff = now - _unconfirmedRetention;
-        var confirmedCutoff = now - _confirmedRetention;
+        var unclaimedCutoff = now - _unclaimedRetention;
+        var completedCutoff = now - _completedRetention;
+        var releasedCutoff = now - _releasedRetention;
         var pairings = _database.Set<PairingRequest>();
         await DeleteInBatches(
-            pairings.Where(pairing => pairing.ConfirmedAt == null && pairing.ExpiresAt <= unconfirmedCutoff),
+            pairings.Where(pairing => pairing.ConfirmedAt == null && pairing.ExpiresAt <= unclaimedCutoff),
             cancellationToken
         );
-        await DeleteInBatches(pairings.Where(pairing => pairing.ConfirmedAt <= confirmedCutoff), cancellationToken);
+        await DeleteInBatches(pairings.Where(pairing => pairing.CompletedAt <= completedCutoff), cancellationToken);
+        await DeleteInBatches(
+            pairings.Where(pairing => pairing.IdentityReleasedAt <= releasedCutoff),
+            cancellationToken
+        );
     }
 
     private async Task DeleteInBatches(IQueryable<PairingRequest> expired, CancellationToken cancellationToken)

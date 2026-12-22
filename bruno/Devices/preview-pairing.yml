@@ -1,0 +1,32 @@
+info:
+  name: Preview pairing
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/devices/pairings/preview"
+  # The Devices folder sends a device token; this request needs a parent token.
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "familyId": "{{familyId}}",
+        "userCode": "{{pairingUserCode}}"
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Shows what the PC reported when it started pairing, before a parent confirms it. Needs a verified parent in the family. Set `familyId` (Create family sets it) and `pairingUserCode` (the code the PC displays). Only the start time is reliable; the OS and client versions come from the PC. Failed previews and failed confirmations count against the same attempt limits.
+
+  - 200: `osVersion`, `clientVersion`, `startedAt`.
+  - 400: the code is invalid, expired, or already used (the same answer for every cause), on the field `userCode`.
+  - 401, 403: no token, or an unverified parent.
+  - 404: the family is unknown or belongs to other parents.
+  - 413: request exceeds 8 KB.
+  - 429: too many failed attempts, or another request of this parent is in flight; see Retry-After.
