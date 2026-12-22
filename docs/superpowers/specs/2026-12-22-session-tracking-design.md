@@ -20,6 +20,7 @@ Anti-goals: a state that stays wrong until the next notification; personal data 
 - `WTSGetActiveConsoleSessionId` returns `0xFFFFFFFF` while the console is being attached or detached ([docs](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-wtsgetactiveconsolesessionid)).
 - `WTSINFOEX_LEVEL1.SessionFlags`: `0` locked, `1` unlocked, `0xFFFFFFFF` unknown ([docs](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w)).
 - Measured on the owner's PC (Windows 11 build 26300, x64, not elevated): `WTSQuerySessionInformationW` with class 32 (`WTSUserSid`) returns the raw SID bytes of the session's user, equal to the current user's SID; class 25 (`WTSSessionInfoEx`) has `SessionId` at offset 8, `SessionState` at 12, `SessionFlags` at 16, and reported `1` for the unlocked session. For class 32 the errors were: session 0 `1008`, the listener session `1337`, a session that does not exist `2`. One full read took about 0.8 ms.
+- Measured by the developer on the test VM (Windows 11 Enterprise evaluation, build 26300): class 32 fails with error `87` for every session under LocalSystem, a SYSTEM task, and an elevated administrator; the cause of the difference is not known. `WTSQueryUserToken` works under LocalSystem and fails with `1314` for an elevated administrator. `WTSUserName` and `WTSDomainName` translated to a SID work in all three contexts, and a session without a user has an empty name. So far the lock flag was current at the lock and sign-in notifications.
 - Not verified, checked on the VM: both queries under LocalSystem for other users' sessions, the flag of a locked session, and whether the flag is already current when the lock notification arrives. `WTSUserSid` is listed in the [documentation](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ne-wtsapi32-wts_info_class) without a description.
 
 ### Probe before implementation
@@ -31,7 +32,7 @@ Outcomes:
 - The lock flag is current at the notification: build the design as written.
 - The flag lags: after a notification the service reads at once and once more 1 second later (or the smallest measured delay that is enough). The notification reason is still not used, because the order is not guaranteed.
 - An ordinary session returns an error code not listed under Infrastructure: add it to the mapping with its meaning.
-- `WTSUserSid` fails under LocalSystem: ask the designer.
+- `WTSUserSid` fails under LocalSystem: this happened, see decision 10.
 
 ### Test VM
 
@@ -62,6 +63,7 @@ Outcomes:
 7. When a read fails, the last known state stays, a warning is logged, and the next notification or timer tick tries again.
 8. The state lives in memory only and is never sent to the server. Logs carry the session number and what changed, never a SID or a name.
 9. Agents install the test VM before the implementation starts. The specification was approved with this addition.
+10. The SID comes from the session's user token (`WTSQueryUserToken`). Only when Windows refuses the token because the process lacks the privilege (error `1314`, that is `--console`), the adapter translates the session's account name to a SID. Reason: on a child's PC the service always runs as LocalSystem, so the SID is exact and never depends on a name, which project rules forbid as identity; debugging in console mode keeps working. Rejected: `WTSUserSid` (fails on the test VM), the account name in every mode (one name that cannot be translated would freeze the state of all sessions), the token alone (no console mode).
 
 ## Design
 
@@ -113,11 +115,12 @@ Logging in `SessionTracker`, only on transitions:
 `WindowsSessions : IWindowsSessions`, `internal sealed partial`, private `LibraryImport` functions: `WTSEnumerateSessionsW`, `WTSQuerySessionInformationW`, `WTSFreeMemory`, `WTSGetActiveConsoleSessionId`. It only translates; every buffer is freed.
 
 - Enumeration fails: `SessionsUnavailableError`.
-- Per session, query `WTSUserSid` first. Error `1008` or `1337`: no user, reading with a null SID and lock state `Unknown`, no second query. Error `2` or `7022` (session not found): the session ended during the read, leave it out. Any other error: `SessionsUnavailableError`, because dropping one session silently would stop control of that user.
+- Per session, call `WTSQueryUserToken` first, read the user SID from the token, and close the token at once; it never leaves the adapter and is never logged. Error `1008` (no token): no user, reading with a null SID and lock state `Unknown`, no further query. Error `2` or `7022` (session not found): the session ended during the read, leave it out. Error `1314` (privilege not held): use the account name, next item. Any other error: `SessionsUnavailableError`, because dropping one session silently would stop control of that user. The developer adds codes measured under LocalSystem for sessions without a user or already closed sessions.
+- Account name, only after `1314`: query `WTSUserName` and `WTSDomainName` and translate `domain\name` to a SID. An empty name means no user. A session not found is left out as above. A name that cannot be translated gives `SessionsUnavailableError(1332)` (`ERROR_NONE_MAPPED`).
 - Then `WTSSessionInfoEx`. Any failure, or a level other than 1, gives `SessionLockState.Unknown`.
 - The SID is a string in the `S-1-...` form.
 
-The SID comes from `WTSUserSid`, not `WTSQueryUserToken`: the token needs LocalSystem, so it would not work in console mode, and it hands out a user token the tracker does not need. If the VM check shows that `WTSUserSid` fails under LocalSystem, the developer asks the designer.
+The service path never uses the account name: under LocalSystem error `1314` is not expected. The checklist runs the installed service, so it covers the token path; the automated tests run without LocalSystem and cover the name path.
 
 ### Service host
 

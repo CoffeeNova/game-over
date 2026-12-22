@@ -219,12 +219,13 @@ On a PC where another user is signed in and the test is not elevated, the read m
 | Native item | Value |
 |---|---|
 | `WTSEnumerateSessionsW(server 0, reserved 0, version 1, out nint sessions, out int count)` | `WTS_SESSION_INFOW`: `uint SessionId`, `nint WinStationName`, `int State` |
-| `WTSQuerySessionInformationW(server 0, sessionId, infoClass, out nint buffer, out uint bytes)` | `WTSUserSid` = 32, `WTSSessionInfoEx` = 25 |
+| `WTSQuerySessionInformationW(server 0, sessionId, infoClass, out nint buffer, out uint bytes)` | `WTSUserName` = 5, `WTSDomainName` = 7, `WTSSessionInfoEx` = 25 |
+| `WTSQueryUserToken(uint sessionId, out nint token)` | first source of the SID; the token handle is closed before `Read` returns; `1314` switches to the account name |
 | `WTSINFOEX` | `Level` at 0 must be 1, `SessionFlags` at 16; 0 locked, 1 unlocked, anything else unknown |
 | `WTSFreeMemory(nint)` | in `finally` for every buffer |
 | `WTSGetActiveConsoleSessionId()` | `0xFFFFFFFF`: no active session |
 
-Read the console session ID once per `Read`. Build the SID with `new SecurityIdentifier(buffer).Value`.
+Read the console session ID once per `Read`. SID source: spec, decision 10 and Design, Infrastructure. The tests of Step 1 run without LocalSystem, so they cover the account name path; Task 7 covers the token path on the VM.
 
 - [ ] **Step 4: Run the Windows integration tests.** Expected: PASS. Then run the architecture tests (`dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj`). Expected: PASS.
 
