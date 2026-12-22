@@ -21,6 +21,8 @@ Status: Draft. Scope: MVP (backend, parent web panel, Windows client).
 
 Out of scope for the MVP: a child with Windows administrator rights, booting another OS or a live USB, firmware or hardware attacks, nation-state attackers. The product states this openly in onboarding and recommends a firmware password and BitLocker.
 
+Accepted limitation: time spent in a remote desktop session on the PC is not counted, because only the active console session is. A parent must have allowed remote sign-in, and the device the child connects from is the one to control.
+
 ## 3. Windows client: anti-tamper
 
 Principle: the **service** is the authority. Everything the child can touch (the agent, the UI) is untrusted.
@@ -130,6 +132,7 @@ Closed beta minimum (before the first external family):
 Principles:
 
 - **Data minimization.** A child profile stores a display name and an optional avatar key in `families.child_profiles`. The key is restricted to ASCII lowercase letters, digits, and hyphens; it is not a free-text field. Child profiles are hard deleted. Removing an individual profile publishes `ChildProfileRemoved` to signal other modules to remove the data they hold about the child. Family deletion must clean up data across modules independently of this event. Usage stores time intervals per Windows account. No app names, window titles, URLs, screenshots, keystrokes, or location in the MVP.
+- **Windows session state.** The client keeps the SIDs of signed-in users in memory only: it does not store them or send them for session tracking. Logs carry only the session number and its state, never a SID or an account name.
 - **Parents are the account holders.** Children have no accounts and no credentials.
 - **Retention.** Usage intervals 90 days, then daily aggregates only; aggregates 1 year; audit log 1 year; tamper events 1 year. Values are defaults, configurable.
 - **Identity provider data ([ADR-0024](decisions/0024-external-identity-provider.md)).** For devices, Zitadel stores a machine user with our device ID, the family ID, and the public key: no personal data. For parents, Zitadel stores the parent's email, first and last name (Login V2 requires both at registration, more than the product needs; E02-F05-S02 found no setting that turns this off in Login V2 v4.22.0, whose [registration form](https://github.com/zitadel/zitadel/blob/v4.22.0/apps/login/src/components/register-form.tsx#L122-L140) marks both fields required; parents may enter any value). Owner decision of 2026-12-14: registration stays on this page. Sign-in with Google or Microsoft (E02-F04) also gives Zitadel the names the provider sends, and that is not yet decided. Zitadel also stores the password hash, sessions, and an event history of account changes. Deleting a user changes its state and keeps the event history for audit ([user deletion](https://zitadel.com/docs/guides/manage/user/self-deletion)); whether personal data in old events can be erased is open and must be settled before the first external family (E13-F03). A hosted provider would be a sub-processor listed in the privacy notice (E13-F01).

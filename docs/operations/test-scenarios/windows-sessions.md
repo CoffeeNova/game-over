@@ -1,0 +1,62 @@
+# Windows sessions manual checklist
+
+Manual checks of the installed Windows service on the [Windows test VM](../local-development.md#windows-test-vm). Every story that touches sessions or enforcement adds its cases here and records a run in the results table.
+
+## Preconditions
+
+- The test VM restored to its `clean` checkpoint, enhanced session mode off (basic session) unless a case says otherwise.
+- The service installed in `%ProgramFiles%\GameOver\service\` as the LocalSystem service `GameOver` with automatic start. An unreachable server only logs a warning.
+- Client Windows allows one active session. For case 8 without a second PC: in the guest, run `tsdiscon` and then connect from the disconnected session with `mstsc /v:127.0.0.2` as the other child.
+- Case 8 only: enable remote desktop in the guest (`Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0`, `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`) and add the connecting child to `Remote Desktop Users`.
+- Read the log as the administrator. The file holds one JSON object per line, so render the session lines:
+
+```
+Get-Content "$env:ProgramFiles\GameOver\data\logs\service-*.log" | ConvertFrom-Json | Where-Object '@mt' -match 'ession' | ForEach-Object { "$($_.'@t') $($_.'@mt') $($_.SessionId) $($_.Change) $($_.IsActiveConsole) $($_.IsLocked)" }
+```
+
+A session line, with its values filled in, says `Session <number> started|changed: active console <True|False>, locked <True|False>.` or `Session <number> ended.`
+
+## Cases
+
+| # | Action | Expected |
+|---|---|---|
+| 1 | Sign in `child-a`, then restart the service | The restarted service logs `started`, console True, locked False |
+| 2 | Sign in `child-a` with nobody signed in, then sign out | `started` (console True, locked False), then `ended` |
+| 3 | Lock, then unlock | `changed` to locked True within 2 seconds, then to locked False within 2 seconds |
+| 4 | With `child-a` signed in, switch user and sign in `child-b` | `child-a` changes to console False; `child-b` is `started` with console True |
+| 5 | Switch back to `child-a` | Console moves back: `child-b` False, `child-a` True |
+| 6 | Lock, then switch to the other child from the lock screen | As cases 4 and 5; the session left behind stays in the model |
+| 7 | Sign out every user and wait at the sign-in screen | Only `ended` lines; no session is reported for the sign-in screen |
+| 8 | Connect with remote desktop, then disconnect | The remote session has console False, then stays signed in after disconnect |
+| 9 | Restart the PC and sign in | The service starts automatically and logs `started` |
+| 10 | Put the PC to sleep and wake it | The state after wake matches the PC within one refresh interval |
+| 11 | Search all log files and the `GameOver` entries of the Application event log for `S-1-` and for the account names | No match |
+
+## Results
+
+The enhanced session mode was not measured: it uses Remote Desktop Services, and the console cases run in a basic session.
+
+| Date | Windows build | Commit | Case | Result |
+|---|---|---|---|---|
+| 2026-12-22 | 26300.9457 | 12726f5 | 1 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 2 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 3 | Pass. The log line followed the Windows lock event (4800) by 13 ms and the unlock event (4801) by 38 ms |
+| 2026-12-22 | 26300.9457 | 12726f5 | 4 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 5 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 6 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 7 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 8 | Pass, connected from inside the VM |
+| 2026-12-22 | 26300.9457 | 12726f5 | 9 | Pass |
+| 2026-12-22 | 26300.9457 | 12726f5 | 10 | Not run: the VM has no sleep states |
+| 2026-12-22 | 26300.9457 | 12726f5 | 11 | Pass, log files and Application event log |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 1 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 2 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 3 | Pass. The log line followed the Windows lock event (4800) by 13 ms and the unlock event (4801) by 37 ms |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 4 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 5 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 6 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 7 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 8 | Pass, connected from inside the VM |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 9 | Pass |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 10 | Not run: the VM has no sleep states |
+| 2026-12-23 | 26300.9457 | 6c34f79 | 11 | Pass, log files and Application event log |

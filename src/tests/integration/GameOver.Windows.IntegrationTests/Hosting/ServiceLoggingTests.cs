@@ -145,6 +145,7 @@ public class ServiceLoggingTests
     private async Task<string[]> ReadLogLines(CancellationToken cancellationToken)
     {
         var file = Directory.GetFiles(_folders.LogsFolder, "service-*.log").ShouldHaveSingleItem();
-        return [.. (await File.ReadAllLinesAsync(file, cancellationToken)).Where(line => line.Length > 0)];
+        var lines = await File.ReadAllLinesAsync(file, cancellationToken);
+        return [.. lines.Where(line => line.Length > 0)];
     }
 }

@@ -63,7 +63,7 @@ Acceptance criteria:
 - The service connects to the service control manager before the data root rule, the single-instance lock, and the host build run.
 - A failure in any of these steps ends the service with a non-zero exit code, is written to the Event Log with its reason, and is restarted by the recovery actions (manual check on an installed service).
 
-Notes: today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
+Notes: the lifetime that connects to the service control manager is `SessionAwareServiceLifetime`. Today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
 
 ### E06-F01-S05 Restrict access to the service program folder
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
@@ -96,13 +96,17 @@ Acceptance criteria:
 Notes: no installed runtime is the goal; startup time is secondary. EF Core under Native AOT is documented as experimental (precompiled queries); confirm the state for the EF Core version in use.
 
 ### E06-F02-S01 Session tracking
-Milestone: M1 | Status: Todo | Depends on: E06-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
 - The service handles `SERVICE_CONTROL_SESSIONCHANGE` (logon, logoff, lock, unlock, console connect and disconnect, remote connect and disconnect) and enumerates existing sessions at startup.
 - A session model exposes for each session: SID, active console or not, locked or not.
 - Logic is behind an interface with a fake implementation; unit tests cover fast user switching between two children and lock and unlock sequences.
 - Manual checklist created and run on a Windows 11 VM with two standard accounts.
+
+Notes:
+- The service keeps sessions in memory behind `ISessionTracker`; every notification and a timer read the full state from Windows ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)).
+- The [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM except case 10 (sleep and wake): the VM has no sleep states. The owner accepted running it later on a real PC.
 
 ### E06-F08-S01 Agent launch and supervision
 Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
@@ -119,8 +123,9 @@ Acceptance criteria:
 - For each mapped SID, time accrues only while its session is the active console session and unlocked.
 - Accounting uses `QueryUnbiasedInterruptTime` deltas, so sleep, hibernate, and wall clock changes do not add or remove time (tests with a fake clock).
 - Usage is persisted at least every 30 seconds and as closed intervals with client-generated IDs; a crash loses at most 30 seconds.
+- A lasting failure to read the Windows sessions does not silently give free time: accounting tells a stale or never read session state from "nobody is signed in" (test).
 
-Notes: idle detection is M2.
+Notes: idle detection is M2. Today `ISessionTracker` keeps the last state, or an empty list before the first successful read, and only logs a warning ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)); how consumers learn about it is decided in this story.
 
 ### E06-F03-S02 Day boundary from server time
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01

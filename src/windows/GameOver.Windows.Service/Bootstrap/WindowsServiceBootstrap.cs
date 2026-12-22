@@ -1,7 +1,9 @@
 using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging.EventLog;
 using Serilog;
 using Serilog.Core;
@@ -43,15 +45,20 @@ internal static class WindowsServiceBootstrap
         {
             builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(10));
             if (runMode == ServiceRunMode.Service)
-                builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
+                builder.AddServiceLifetime();
 
             builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
             var policy = builder.Environment.IsDevelopment()
                 ? ServerAddressPolicy.AllowHttp
                 : ServerAddressPolicy.HttpsOnly;
+            // Before the configuration is bound, so a configured interval wins. There are no notifications in console mode.
+            if (runMode == ServiceRunMode.Console)
+                builder.AddConsoleRefreshInterval();
+
             builder
                 .Services.AddWindowsApplication(builder.Configuration, policy)
                 .AddWindowsInfrastructure(paths.DataRoot);
+            builder.Services.AddHostedService<SessionMonitor>();
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
@@ -60,6 +67,17 @@ internal static class WindowsServiceBootstrap
             ));
             return builder;
         }
+
+        // The last registration of IHostLifetime wins. It applies on the same condition as the framework's own.
+        private void AddServiceLifetime()
+        {
+            builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
+            if (WindowsServiceHelpers.IsWindowsService())
+                builder.Services.AddSingleton<IHostLifetime, SessionAwareServiceLifetime>();
+        }
+
+        private void AddConsoleRefreshInterval() =>
+            builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
 
         // ClearProviders is never called: the Event Log provider that AddWindowsService adds must stay.
         // The Warning filter is what the default builder sets and DisableDefaults skips.
