@@ -4,6 +4,7 @@ using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Accounts.GetDeviceAccounts;
+using GameOver.Devices.Application.Accounts.MapAccount;
 using GameOver.Devices.Application.Accounts.ReportAccounts;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Shared.Contracts.Devices;
@@ -36,6 +37,7 @@ internal static class AccountEndpoints
                 .Produces(StatusCodes.Status413PayloadTooLarge)
                 .Produces(StatusCodes.Status429TooManyRequests);
             MapParentCall(group.MapGet(DeviceAccountsRoute, List));
+            MapParentCall(group.MapPut($"{DeviceAccountsRoute}/{{accountId:guid}}", Map));
             return group;
         }
     }
@@ -60,6 +62,26 @@ internal static class AccountEndpoints
             DeviceAccountsModel model => TypedResults.Ok<DeviceAccountResponse[]>([
                 .. model.Accounts.Select(AccountResponseMapper.ToResponse),
             ]),
+            NotFoundError => TypedResults.NotFound(),
+            null => throw new UnreachableException(),
+        };
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, NotFound>> Map(
+        Guid deviceId,
+        Guid accountId,
+        MapAccountRequest request,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(
+            new MapAccountCommand(deviceId, accountId, request.ChildId),
+            cancellationToken
+        );
+        return result switch
+        {
+            AccountMapped => TypedResults.NoContent(),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

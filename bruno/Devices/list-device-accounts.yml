@@ -11,6 +11,13 @@ http:
     type: bearer
     token: "{{parentAccessToken}}"
 
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200 && res.getBody().length > 0)
+          bru.setVar("accountId", res.getBody()[0].id);
+
 settings:
   encodeUrl: true
 
@@ -20,3 +27,5 @@ docs: |-
   - 200: array of accounts (`id`, `displayName` or null, `isAdmin`, `childId` or null).
   - 401, 403: no token, or no parent account.
   - 404: the device is unknown or belongs to another family.
+
+  Sets `accountId` to the first account of the list.

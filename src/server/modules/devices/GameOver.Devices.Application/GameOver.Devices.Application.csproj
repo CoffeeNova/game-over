@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Devices.Domain\GameOver.Devices.Domain.csproj" />
     <ProjectReference Include="..\GameOver.Devices.Contracts\GameOver.Devices.Contracts.csproj" />
+    <ProjectReference Include="..\..\families\GameOver.Families.Contracts\GameOver.Families.Contracts.csproj" />
     <ProjectReference Include="..\..\identity\GameOver.Identity.Contracts\GameOver.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
