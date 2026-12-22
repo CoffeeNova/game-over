@@ -1,11 +1,13 @@
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Server;
+using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Domain.Credentials;
 using GameOver.Windows.Infrastructure.Credentials;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.Infrastructure.Http;
 using GameOver.Windows.Infrastructure.Server;
+using GameOver.Windows.Infrastructure.Sessions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -27,6 +29,7 @@ public static class WindowsInfrastructureBootstrap
                 LocalDbContext.Configure(options, Path.Combine(dataRoot, LocalDbContext.FileName))
             );
             services.AddHostedService<LocalDatabaseMigration>();
+            services.AddSingleton<IWindowsSessions, WindowsSessions>();
             services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
             services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
             services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();

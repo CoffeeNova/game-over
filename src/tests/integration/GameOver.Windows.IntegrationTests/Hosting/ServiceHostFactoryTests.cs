@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Credentials;
+using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Service.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 using Mediator;
@@ -47,6 +48,33 @@ public class ServiceHostFactoryTests
 
         // Assert
         scope.ServiceProvider.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void CreateBuilder_BuildsHostThatResolvesSessionTracker_WhenPathsAreTemporary()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act
+        var tracker = host.Services.GetRequiredService<ISessionTracker>();
+
+        // Assert
+        tracker.ShouldBeSameAs(host.Services.GetRequiredService<ISessionTracker>());
+    }
+
+    [Test]
+    public void CreateBuilder_StartsSessionMonitorBeforeServerCheck_WhenHostIsBuilt()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act
+        var services = host.Services.GetServices<IHostedService>().Select(service => service.GetType().Name).ToList();
+
+        // Assert
+        string[] expected = ["LocalDatabaseMigration", "SessionMonitor", "ServerReachabilityCheck"];
+        services.Where(expected.Contains).ShouldBe(expected);
     }
 
     [Test]
