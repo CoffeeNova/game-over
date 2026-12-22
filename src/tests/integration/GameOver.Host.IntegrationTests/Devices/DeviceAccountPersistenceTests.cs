@@ -19,9 +19,8 @@ public sealed class DeviceAccountPersistenceTests
     public async Task SetUp()
     {
         var database = await MigratedDatabase.Create();
-        _factory = new GameOverFactory(
-            database.ConnectionString,
-            services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging())
+        _factory = new GameOverFactory(database.ConnectionString, services =>
+            services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging())
         );
     }
 

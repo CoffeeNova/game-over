@@ -23,7 +23,7 @@ public partial class _20261222145558_AddDeviceAccounts : Migration
                 display_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                 is_admin = table.Column<bool>(type: "boolean", nullable: false),
                 child_id = table.Column<Guid>(type: "uuid", nullable: true),
-                removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
             },
             constraints: table =>
             {
@@ -34,34 +34,37 @@ public partial class _20261222145558_AddDeviceAccounts : Migration
                     principalSchema: "devices",
                     principalTable: "devices",
                     principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
+                    onDelete: ReferentialAction.Cascade
+                );
+            }
+        );
 
         migrationBuilder.CreateIndex(
             name: "ix_device_accounts_child_id",
             schema: "devices",
             table: "device_accounts",
-            column: "child_id");
+            column: "child_id"
+        );
 
         migrationBuilder.CreateIndex(
             name: "ix_device_accounts_device_id_sid",
             schema: "devices",
             table: "device_accounts",
             columns: new[] { "device_id", "sid" },
-            unique: true);
+            unique: true
+        );
 
         migrationBuilder.CreateIndex(
             name: "ix_device_accounts_removed_at",
             schema: "devices",
             table: "device_accounts",
-            column: "removed_at");
+            column: "removed_at"
+        );
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropTable(
-            name: "device_accounts",
-            schema: "devices");
+        migrationBuilder.DropTable(name: "device_accounts", schema: "devices");
     }
 }

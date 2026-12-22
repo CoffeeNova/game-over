@@ -1,0 +1,31 @@
+info:
+  name: Report Windows accounts
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/devices/me/accounts"
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "accounts": [
+          { "sid": "S-1-5-21-1004336348-1177238915-682003330-1001", "displayName": "Masha", "isAdmin": false }
+        ]
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Replaces the Windows account list of the device of the caller's device token. Send the full list: a stored account
+  that is missing is marked removed.
+
+  - 204: list stored.
+  - 400: empty or too long list, invalid or duplicate SID, or missing field.
+  - 401: missing or invalid device access token.
+  - 404: the device record is missing.
+  - 413: body too large.
+  - 429: rate limit exceeded; see Retry-After.

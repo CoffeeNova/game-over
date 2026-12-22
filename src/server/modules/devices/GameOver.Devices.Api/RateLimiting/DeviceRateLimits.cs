@@ -10,6 +10,7 @@ namespace GameOver.Devices.Api.RateLimiting;
 internal static class DeviceRateLimits
 {
     public const string DeviceReport = "DeviceReport";
+    public const string AccountsReport = "AccountsReport";
     public const string PairingStart = "PairingStart";
     public const string PairingPoll = "PairingPoll";
     public const string PairingIdRouteValue = "pairingId";
@@ -27,6 +28,7 @@ internal static class DeviceRateLimits
                 .AddRateLimiter(options =>
                 {
                     options.AddPolicy(DeviceReport, DeviceReportPartition);
+                    options.AddPolicy(AccountsReport, DeviceReportPartition);
                     options.AddPolicy(PairingStart, context =>
                         NetworkPartition(context, PairingStartPermitLimit, TimeSpan.FromMinutes(10))
                     );

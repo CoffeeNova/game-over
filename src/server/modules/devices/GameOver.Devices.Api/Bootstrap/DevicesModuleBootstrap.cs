@@ -1,4 +1,5 @@
 using GameOver.BuildingBlocks.Api;
+using GameOver.Devices.Api.Accounts;
 using GameOver.Devices.Api.Devices;
 using GameOver.Devices.Api.Pairing;
 using GameOver.Devices.Api.RateLimiting;
@@ -33,7 +34,7 @@ public static class DevicesModuleBootstrap
     {
         public IEndpointRouteBuilder MapDevicesEndpoints()
         {
-            endpoints.MapGroup(ApiRoutes.V1).MapDeviceEndpoints().MapPairingEndpoints();
+            endpoints.MapGroup(ApiRoutes.V1).MapDeviceEndpoints().MapPairingEndpoints().MapAccountEndpoints();
             return endpoints;
         }
     }
