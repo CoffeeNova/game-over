@@ -2,22 +2,18 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using GameOver.Devices.Domain.Accounts;
-using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
-using GameOver.Shared.Contracts.Families;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class MapAccountTests
 {
+    private DeviceTokenTestHost _host = null!;
     private const string Sid = "S-1-5-21-1-2-3-1001";
     private const string OtherSid = "S-1-5-21-1-2-3-1002";
     private const string Name = "PrivateName 815";
-    private DeviceTokenTestHost _host = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -34,8 +30,8 @@ public sealed class MapAccountTests
     {
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var childId = await AddChild(owner, familyId);
-        var device = await SaveDevice(familyId);
+        var childId = await CreateChild(owner, familyId);
+        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
         var first = StoredAccounts.Create(device, Sid);
         var second = StoredAccounts.Create(device, OtherSid);
         await StoredAccounts.Save(_host.Factory.Services, first, second);
@@ -68,7 +64,7 @@ public sealed class MapAccountTests
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var (stranger, strangerFamilyId) = await FamilyApi.CreateFamily(_host);
-        var strangerChild = await AddChild(stranger, strangerFamilyId);
+        var strangerChild = await CreateChild(stranger, strangerFamilyId);
         var account = await SaveAccount(familyId);
         var both = await _host.CreateMemberParent(familyId);
         await FamilyMemberDatabase.Add(_host.Database.ConnectionString, strangerFamilyId, both.ParentId, Cancellation);
@@ -90,7 +86,7 @@ public sealed class MapAccountTests
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var (stranger, strangerFamilyId) = await FamilyApi.CreateFamily(_host);
-        var strangerChild = await AddChild(stranger, strangerFamilyId);
+        var strangerChild = await CreateChild(stranger, strangerFamilyId);
         var account = await SaveAccount(familyId);
         var foreign = await SaveAccount(strangerFamilyId);
 
@@ -132,8 +128,11 @@ public sealed class MapAccountTests
         // Arrange
         var account = await SaveAccount(Guid.NewGuid());
 
-        // Act / Assert
-        await _host.AssertNotFoundForOtherFamilyParent(() => Request(account, childId: null));
+        // Act
+        var map = () => _host.AssertNotFoundForOtherFamilyParent(() => Request(account, childId: null));
+
+        // Assert
+        await map();
     }
 
     [Test]
@@ -183,7 +182,7 @@ public sealed class MapAccountTests
     {
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var childId = await AddChild(owner, familyId);
+        var childId = await CreateChild(owner, familyId);
         var account = await SaveAccount(familyId);
         _host.ClearLogs();
 
@@ -195,6 +194,8 @@ public sealed class MapAccountTests
         _host.ShouldNotLogAny([Sid, Name]);
         _host.LogTexts().ShouldContain(text => text.Contains(account.Id.ToString(), StringComparison.Ordinal));
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static string Path(DeviceAccount account) => $"{AccountApi.AccountsPath(account.DeviceId)}/{account.Id}";
 
@@ -217,28 +218,15 @@ public sealed class MapAccountTests
         return problem.ToJsonString();
     }
 
-    private async Task<Guid> AddChild(TestParent parent, Guid familyId)
+    private async Task<Guid> CreateChild(TestParent parent, Guid familyId)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, $"{FamilyApi.FamiliesPath}/{familyId}/children")
-        {
-            Content = JsonContent.Create(new ChildProfileRequest("Anna", "fox")),
-        };
-        using var response = await _host.Send(request, parent.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var child = await FamilyApi.Read<ChildProfileResponse>(response);
+        var child = await FamilyApi.CreateChild(_host, parent, familyId);
         return child.Id;
-    }
-
-    private async Task<Device> SaveDevice(Guid familyId)
-    {
-        var device = RegisteredDevices.Create(familyId);
-        await RegisteredDevices.Save(_host.Factory.Services, device);
-        return device;
     }
 
     private async Task<DeviceAccount> SaveAccount(Guid familyId, Guid? childId = null)
     {
-        var device = await SaveDevice(familyId);
+        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
         var account = StoredAccounts.Create(device, Sid, Name);
         if (childId is { } mapped)
             account.MapTo(mapped);

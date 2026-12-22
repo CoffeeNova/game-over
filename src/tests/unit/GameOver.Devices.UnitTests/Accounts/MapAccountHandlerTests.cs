@@ -15,8 +15,6 @@ public sealed class MapAccountHandlerTests
     private IChildProfiles _children = null!;
     private MapAccountHandler _handler = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public void SetUp()
     {
@@ -39,7 +37,7 @@ public sealed class MapAccountHandlerTests
         var result = await Map(_childId);
 
         // Assert
-        result.Value.ShouldBeOfType<AccountMapped>();
+        result.Value.ShouldBeOfType<AccountMappingSaved>();
         _account.ChildId.ShouldBe(_childId);
         await _children.Received(1).Exists(_account.FamilyId, _childId, Cancellation);
     }
@@ -67,7 +65,7 @@ public sealed class MapAccountHandlerTests
         var result = await Map(childId: null);
 
         // Assert
-        result.Value.ShouldBeOfType<AccountMapped>();
+        result.Value.ShouldBeOfType<AccountMappingSaved>();
         _account.ChildId.ShouldBeNull();
         _children.ReceivedCalls().ShouldBeEmpty();
     }
@@ -82,7 +80,7 @@ public sealed class MapAccountHandlerTests
         var result = await Map(_childId);
 
         // Assert
-        result.Value.ShouldBeOfType<AccountMapped>();
+        result.Value.ShouldBeOfType<AccountMappingSaved>();
         _account.ChildId.ShouldBe(_childId);
     }
 
@@ -108,6 +106,8 @@ public sealed class MapAccountHandlerTests
         result.Value.ShouldBeOfType<NotFoundError>();
         _account.ChildId.ShouldBeNull();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private ValueTask<MapAccountResult> Map(Guid? childId) =>
         _handler.Handle(new MapAccountCommand(_account.DeviceId, _account.Id, childId), Cancellation);

@@ -12,14 +12,12 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class ReportAccountsTests
 {
+    private DeviceTokenTestHost _host = null!;
     private const string Sid = "S-1-5-21-1-2-3-1001";
     private const string OtherSid = "S-1-5-21-1-2-3-1002";
     private const string ThirdSid = "S-1-5-21-1-2-3-1003";
     private const string Name = "PrivateName 815";
     private const int BodyLimit = 131072;
-    private DeviceTokenTestHost _host = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [OneTimeSetUp]
     public async Task SetUp() => _host = await DeviceTokenTestHost.Create();
@@ -77,8 +75,15 @@ public sealed class ReportAccountsTests
     }
 
     [Test]
-    public async Task PutAccounts_ReturnsNotFound_WhenDeviceRowIsMissing() =>
-        await _host.AssertNotFoundForOtherFamilyDevice(() => AccountApi.ReportRequest(AccountApi.Account(Sid)));
+    public async Task PutAccounts_ReturnsNotFound_WhenDeviceRowIsMissing()
+    {
+        // Act
+        var report = () =>
+            _host.AssertNotFoundForOtherFamilyDevice(() => AccountApi.ReportRequest(AccountApi.Account(Sid)));
+
+        // Assert
+        await report();
+    }
 
     [Test]
     public async Task PutAccounts_ReturnsUnauthorized_WhenCallerIsParent()
@@ -187,6 +192,24 @@ public sealed class ReportAccountsTests
     }
 
     [Test]
+    public async Task PutAccounts_WaitsForOverlappingReport_WhenDeviceIsLocked()
+    {
+        // Arrange
+        var device = await Register();
+        var other = await StoredAccounts.Lock(_host.Factory.Services, device.DeviceId);
+
+        // Act
+        var report = Report(device.Token, AccountApi.Account(Sid));
+        var first = await Task.WhenAny(report, Task.Delay(TimeSpan.FromSeconds(2), Cancellation));
+        await other.DisposeAsync();
+        using var response = await report;
+
+        // Assert
+        first.ShouldNotBe(report);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Test]
     public async Task PutAccounts_LogsNoPersonalData_WhenListIsAcceptedOrRefused()
     {
         // Arrange
@@ -204,8 +227,8 @@ public sealed class ReportAccountsTests
         _host.LogTexts().ShouldContain(text => text.Contains(device.DeviceId.ToString(), StringComparison.Ordinal));
     }
 
-    // A repository that hides the stored accounts makes the report insert a SID that is already there, as a parallel
-    // report would.
+    // A repository that hides the stored accounts forces a unique violation: a database error that carries a row must
+    // not reach the logs.
     [Test]
     public async Task PutAccounts_LogsNoPersonalData_WhenUniqueIndexRefusesRow()
     {
@@ -228,6 +251,8 @@ public sealed class ReportAccountsTests
         var rows = await StoredAccounts.List(host.Factory.Services, familyId, device.DeviceId);
         rows.Count.ShouldBe(1);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static void HideStoredAccounts(IServiceCollection services)
     {
@@ -253,7 +278,6 @@ public sealed class ReportAccountsTests
     private Task<IReadOnlyList<DeviceAccount>> Rows(Guid familyId, Guid deviceId) =>
         StoredAccounts.List(_host.Factory.Services, familyId, deviceId);
 
-    // Passes Add through to the real repository and lists nothing.
     private sealed class BlindRepository : IRepository<DeviceAccount>
     {
         private readonly IRepository<DeviceAccount> _inner;

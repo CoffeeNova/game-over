@@ -6,12 +6,12 @@ namespace GameOver.Devices.UnitTests.Accounts;
 
 public sealed class AccountInventoryTests
 {
-    private const string Sid = "S-1-5-21-1-2-3-1001";
-    private const string OtherSid = "S-1-5-21-1-2-3-1002";
     private static readonly DateTimeOffset _now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
     private readonly Device _device = Device
         .Create(Guid.NewGuid(), Guid.NewGuid(), "PC", DevicePlatform.Windows, "Windows 11", "1.0")
         .Value.ShouldBeOfType<Device>();
+    private const string Sid = "S-1-5-21-1-2-3-1001";
+    private const string OtherSid = "S-1-5-21-1-2-3-1002";
 
     [Test]
     public void Apply_AddsUnmappedAccount_WhenSidIsUnknown()

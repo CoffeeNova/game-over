@@ -18,7 +18,7 @@ public static class DeviceName
             if (Rune.DecodeFromUtf16(remaining, out var rune, out var consumed) is not OperationStatus.Done)
                 return false;
 
-            if (InvisibleCharacters.Contains(rune))
+            if (InvisibleNameCharacters.Contains(rune))
                 return false;
 
             remaining = remaining[consumed..];

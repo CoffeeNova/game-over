@@ -13,6 +13,7 @@ public sealed class ReportAccountsHandler : ICommandHandler<ReportAccountsComman
 {
     private readonly IReadRepository<Device> _devices;
     private readonly IRepository<DeviceAccount> _accounts;
+    private readonly IDeviceAccountsLock _lock;
     private readonly ICallerContext _caller;
     private readonly TimeProvider _clock;
     private readonly ILogger<ReportAccountsHandler> _logger;
@@ -20,6 +21,7 @@ public sealed class ReportAccountsHandler : ICommandHandler<ReportAccountsComman
     public ReportAccountsHandler(
         IReadRepository<Device> devices,
         IRepository<DeviceAccount> accounts,
+        IDeviceAccountsLock accountsLock,
         ICallerContext caller,
         TimeProvider clock,
         ILogger<ReportAccountsHandler> logger
@@ -27,6 +29,7 @@ public sealed class ReportAccountsHandler : ICommandHandler<ReportAccountsComman
     {
         _devices = devices;
         _accounts = accounts;
+        _lock = accountsLock;
         _caller = caller;
         _clock = clock;
         _logger = logger;
@@ -42,6 +45,8 @@ public sealed class ReportAccountsHandler : ICommandHandler<ReportAccountsComman
         if (device is null)
             return new NotFoundError();
 
+        // Before the read: overlapping reports of one PC would each write what the other did not see.
+        await _lock.Acquire(device.Id, cancellationToken);
         var stored = await _accounts.List(new AccountsOfDevice(device.Id), cancellationToken);
         var result = AccountInventory.Apply(device, stored, command.Accounts, _clock.GetUtcNow());
         return result switch

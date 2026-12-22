@@ -17,6 +17,19 @@ internal static class FamilyApi
         return (owner, family.Id);
     }
 
+    public static async Task<ChildProfileResponse> CreateChild(
+        TokenTestHost host,
+        TestParent owner,
+        Guid familyId,
+        string name = "Anna",
+        string? avatar = "fox"
+    )
+    {
+        using var response = await host.Send(PostChild(familyId, name, avatar), owner.Token);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        return await Read<ChildProfileResponse>(response);
+    }
+
     public static Task<HttpResponseMessage> PostFamily(
         TokenTestHost host,
         TestParent parent,
@@ -28,6 +41,12 @@ internal static class FamilyApi
         new(HttpMethod.Post, FamiliesPath) { Content = JsonContent.Create(new CreateFamilyRequest(name, timeZone)) };
 
     public static HttpRequestMessage GetRequest(Guid familyId) => new(HttpMethod.Get, $"{FamiliesPath}/{familyId}");
+
+    public static HttpRequestMessage PostChild(Guid familyId, string name = "Anna", string? avatar = "fox") =>
+        new(HttpMethod.Post, $"{FamiliesPath}/{familyId}/children")
+        {
+            Content = JsonContent.Create(new ChildProfileRequest(name, avatar)),
+        };
 
     public static async Task<T> Read<T>(HttpResponseMessage response)
         where T : class

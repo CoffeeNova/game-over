@@ -4,14 +4,13 @@ using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
-using GameOver.Shared.Contracts.Families;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class ChildRemovalTests
 {
-    private const string Name = "PrivateName 815";
     private DeviceTokenTestHost _host = null!;
+    private const string Name = "PrivateName 815";
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -28,10 +27,10 @@ public sealed class ChildRemovalTests
     {
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var childId = await AddChild(owner, familyId);
-        var siblingId = await AddChild(owner, familyId);
-        var laptop = await SaveDevice(familyId);
-        var desktop = await SaveDevice(familyId);
+        var childId = await CreateChild(owner, familyId);
+        var siblingId = await CreateChild(owner, familyId);
+        var laptop = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
+        var desktop = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
         var present = Mapped(laptop, "S-1-5-21-1-2-3-1001", childId);
         var removed = Mapped(desktop, "S-1-5-21-1-2-3-1002", childId);
         removed.MarkRemoved(DateTimeOffset.UtcNow);
@@ -63,22 +62,9 @@ public sealed class ChildRemovalTests
         return account;
     }
 
-    private async Task<Guid> AddChild(TestParent parent, Guid familyId)
+    private async Task<Guid> CreateChild(TestParent parent, Guid familyId)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, $"{FamilyApi.FamiliesPath}/{familyId}/children")
-        {
-            Content = JsonContent.Create(new ChildProfileRequest("Anna", "fox")),
-        };
-        using var response = await _host.Send(request, parent.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var child = await FamilyApi.Read<ChildProfileResponse>(response);
+        var child = await FamilyApi.CreateChild(_host, parent, familyId);
         return child.Id;
-    }
-
-    private async Task<Device> SaveDevice(Guid familyId)
-    {
-        var device = RegisteredDevices.Create(familyId);
-        await RegisteredDevices.Save(_host.Factory.Services, device);
-        return device;
     }
 }

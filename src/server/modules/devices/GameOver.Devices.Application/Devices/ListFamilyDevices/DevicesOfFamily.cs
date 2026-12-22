@@ -3,7 +3,7 @@ using GameOver.Devices.Domain.Devices;
 
 namespace GameOver.Devices.Application.Devices.ListFamilyDevices;
 
-// One family, not every family of the caller, oldest first.
+// One family, not every family of the caller.
 internal sealed class DevicesOfFamily : Specification<Device>
 {
     public DevicesOfFamily(Guid familyId)

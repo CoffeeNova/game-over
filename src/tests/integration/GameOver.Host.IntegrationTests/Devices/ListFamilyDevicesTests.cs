@@ -9,8 +9,6 @@ public sealed class ListFamilyDevicesTests
 {
     private DeviceTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp() => _host = await DeviceTokenTestHost.Create();
 
@@ -25,6 +23,7 @@ public sealed class ListFamilyDevicesTests
         var parent = await _host.CreateMemberParent(familyId);
         var first = await RegisteredDevices.Register(_host, familyId);
         var second = await RegisteredDevices.Register(_host, familyId);
+        _host.ClearLogs();
 
         // Act
         var devices = await Read(familyId, parent.Token);
@@ -32,6 +31,7 @@ public sealed class ListFamilyDevicesTests
         // Assert
         Ids(devices).ShouldBe([first.DeviceId, second.DeviceId]);
         devices[0]!["name"]!.GetValue<string>().ShouldBe(RegisteredDevices.Name);
+        _host.ShouldNotLogAny([RegisteredDevices.Name]);
     }
 
     [Test]
@@ -73,8 +73,11 @@ public sealed class ListFamilyDevicesTests
         var familyId = Guid.NewGuid();
         await RegisteredDevices.Register(_host, familyId);
 
-        // Act / Assert
-        await _host.AssertNotFoundForOtherFamilyParent(() => Request(familyId));
+        // Act
+        var read = () => _host.AssertNotFoundForOtherFamilyParent(() => Request(familyId));
+
+        // Assert
+        await read();
     }
 
     [Test]
@@ -115,6 +118,8 @@ public sealed class ListFamilyDevicesTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static HttpRequestMessage Request(Guid familyId) => new(HttpMethod.Get, AccountApi.DevicesPath(familyId));
 

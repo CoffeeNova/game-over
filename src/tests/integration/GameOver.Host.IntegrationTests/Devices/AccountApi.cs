@@ -3,7 +3,6 @@ using GameOver.Host.IntegrationTests.Identity;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
-// Requests of the device account endpoints.
 internal static class AccountApi
 {
     public const string ReportPath = "/api/v1/devices/me/accounts";

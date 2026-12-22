@@ -28,6 +28,6 @@ public sealed class GetDeviceAccountsHandler : IQueryHandler<GetDeviceAccountsQu
             return new NotFoundError();
 
         var accounts = await _accounts.List(new PresentAccountsOfDevice(device.Id), cancellationToken);
-        return new DeviceAccountsModel([.. accounts.Select(DeviceAccountMapper.ToModel)]);
+        return new DeviceAccountsModel(accounts);
     }
 }

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace GameOver.Devices.Domain.Text;
 
-internal static class InvisibleCharacters
+internal static class InvisibleNameCharacters
 {
     public static bool Contains(Rune rune) =>
         Rune.GetUnicodeCategory(rune)

@@ -36,19 +36,11 @@ internal static class AccountEndpoints
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status413PayloadTooLarge)
                 .Produces(StatusCodes.Status429TooManyRequests);
-            MapParentCall(group.MapGet(DeviceAccountsRoute, List));
-            MapParentCall(group.MapPut($"{DeviceAccountsRoute}/{{accountId:guid}}", Map));
+            group.MapGet(DeviceAccountsRoute, List).RequireParentAccount();
+            group.MapPut($"{DeviceAccountsRoute}/{{accountId:guid}}", Map).RequireParentAccount();
             return group;
         }
     }
-
-    private static void MapParentCall(RouteHandlerBuilder route) =>
-        route
-            .RequireAuthorization(DeviceAccessPolicies.ParentAccount)
-            .WithTags(DevicesApiTags.Devices)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden)
-            .Produces(StatusCodes.Status404NotFound);
 
     private static async Task<Results<Ok<DeviceAccountResponse[]>, NotFound>> List(
         Guid deviceId,
@@ -81,7 +73,7 @@ internal static class AccountEndpoints
         );
         return result switch
         {
-            AccountMapped => TypedResults.NoContent(),
+            AccountMappingSaved => TypedResults.NoContent(),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

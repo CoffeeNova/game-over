@@ -13,13 +13,6 @@ public sealed class RemovedAccountsCleanupJobTests
     private GameOverFactory? _factory;
     private int _nextSid;
 
-    // One more than the job's batch size of 1000, so the delete loop must repeat.
-    private const int BacklogSize = 1001;
-
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
-    private IServiceProvider Services => _factory.ShouldNotBeNull().Services;
-
     [OneTimeSetUp]
     public async Task SetUp()
     {
@@ -40,8 +33,8 @@ public sealed class RemovedAccountsCleanupJobTests
     public async Task Run_DeletesAccount_WhenRemovedExactly90DaysAgo()
     {
         // Arrange
-        var first = await SaveDevice();
-        var second = await SaveDevice();
+        var first = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
+        var second = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, Removed(first, _now.AddDays(-90)), Removed(second, _now.AddDays(-90)));
 
         // Act
@@ -58,7 +51,7 @@ public sealed class RemovedAccountsCleanupJobTests
     public async Task Run_KeepsAccount_WhenRemovedLessThan90DaysAgo()
     {
         // Arrange
-        var device = await SaveDevice();
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, Removed(device, _now.AddDays(-90).AddSeconds(1)));
 
         // Act
@@ -73,7 +66,7 @@ public sealed class RemovedAccountsCleanupJobTests
     public async Task Run_KeepsAccount_WhenPresent()
     {
         // Arrange
-        var device = await SaveDevice();
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, Present(device));
 
         // Act
@@ -85,26 +78,29 @@ public sealed class RemovedAccountsCleanupJobTests
     }
 
     [Test]
-    public async Task Run_DeletesEveryAccount_WhenBacklogExceedsOneBatch()
+    public async Task Run_KeepsAccount_WhenReportOfDeviceIsRunning()
     {
         // Arrange
-        var device = await SaveDevice();
-        var backlog = Enumerable.Range(0, BacklogSize).Select(_ => Removed(device, _now.AddDays(-91))).ToArray();
-        await StoredAccounts.Save(Services, backlog);
+        var locked = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
+        var free = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
+        await StoredAccounts.Save(Services, Removed(locked, _now.AddDays(-91)), Removed(free, _now.AddDays(-91)));
+        await using var report = await StoredAccounts.Lock(Services, locked.Id);
 
         // Act
         await RunCleanup();
 
         // Assert
-        var rows = await Rows(device);
-        rows.ShouldBeEmpty();
+        var lockedRows = await Rows(locked);
+        var freeRows = await Rows(free);
+        lockedRows.ShouldHaveSingleItem();
+        freeRows.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Run_IsIdempotent_WhenRunTwice()
     {
         // Arrange
-        var device = await SaveDevice();
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         var kept = Present(device);
         await StoredAccounts.Save(Services, Removed(device, _now.AddDays(-91)), kept);
         await RunCleanup();
@@ -117,6 +113,10 @@ public sealed class RemovedAccountsCleanupJobTests
         rows.ShouldHaveSingleItem().Id.ShouldBe(kept.Id);
     }
 
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
+
+    private IServiceProvider Services => _factory.ShouldNotBeNull().Services;
+
     private DeviceAccount Present(Device device) => StoredAccounts.Create(device, $"S-1-5-21-1-2-3-{++_nextSid}");
 
     private DeviceAccount Removed(Device device, DateTimeOffset removedAt)
@@ -128,13 +128,6 @@ public sealed class RemovedAccountsCleanupJobTests
 
     private Task<IReadOnlyList<DeviceAccount>> Rows(Device device) =>
         StoredAccounts.List(Services, device.FamilyId, device.Id);
-
-    private async Task<Device> SaveDevice()
-    {
-        var device = RegisteredDevices.Create(Guid.NewGuid());
-        await RegisteredDevices.Save(Services, device);
-        return device;
-    }
 
     private async Task RunCleanup()
     {

@@ -5,6 +5,6 @@ namespace GameOver.Devices.Application.Accounts.MapAccount;
 
 public sealed record MapAccountCommand(Guid DeviceId, Guid AccountId, Guid? ChildId) : ICommand<MapAccountResult>;
 
-public sealed record AccountMapped;
+public sealed record AccountMappingSaved;
 
-public union MapAccountResult(AccountMapped, NotFoundError);
+public union MapAccountResult(AccountMappingSaved, NotFoundError);

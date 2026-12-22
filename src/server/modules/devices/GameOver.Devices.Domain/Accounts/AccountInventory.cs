@@ -5,7 +5,7 @@ namespace GameOver.Devices.Domain.Accounts;
 
 public static class AccountInventory
 {
-    public const int MaxAccounts = 50;
+    public const int MaxReported = 50;
     public const int MaxStored = 200;
 
     /// <summary>
@@ -22,7 +22,7 @@ public static class AccountInventory
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(reported);
-        if (Validate(reported) is { } invalid)
+        if (Validate(reported) is ValidationError invalid)
             return invalid;
 
         var added = AddOrUpdate(device, stored, reported);
@@ -30,16 +30,16 @@ public static class AccountInventory
         return new AccountInventoryApplied(added, removedCount, Evicted(stored, added.Count));
     }
 
-    private static ValidationError? Validate(IReadOnlyList<AccountReport> reported)
+    private static ReportCheck Validate(IReadOnlyList<AccountReport> reported)
     {
-        if (reported.Count is 0 or > MaxAccounts)
-            return new([$"The list must have 1 to {MaxAccounts} accounts."]);
+        if (reported.Count is 0 or > MaxReported)
+            return new ValidationError([$"The list must have 1 to {MaxReported} accounts."]);
         if (!reported.All(report => AccountSid.IsValid(report.Sid)))
-            return new(["The list has a SID that is not the SID of a user account."]);
+            return new ValidationError(["The list has a SID that is not the SID of a user account."]);
         if (reported.DistinctBy(report => report.Sid, StringComparer.Ordinal).Count() != reported.Count)
-            return new(["The list has the same account twice."]);
+            return new ValidationError(["The list has the same account twice."]);
 
-        return null;
+        return new ValidReport();
     }
 
     private static List<DeviceAccount> AddOrUpdate(
@@ -93,6 +93,10 @@ public static class AccountInventory
                 .Take(excess),
         ];
     }
+
+    private sealed record ValidReport;
+
+    private union ReportCheck(ValidReport, ValidationError);
 }
 
 // RemovedCount counts only the accounts this list marked; Evicted are stored accounts to delete now.

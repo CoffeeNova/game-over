@@ -19,7 +19,7 @@ public sealed class ReportAccountsRequestParityTests
         var maximum = accounts.GetCustomAttribute<MaxLengthAttribute>().ShouldNotBeNull().Length;
 
         // Assert
-        maximum.ShouldBe(AccountInventory.MaxAccounts);
+        maximum.ShouldBe(AccountInventory.MaxReported);
     }
 
     [Test]

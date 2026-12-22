@@ -1,4 +1,3 @@
-using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,11 +8,9 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class DeviceAccountPersistenceTests
 {
+    private GameOverFactory? _factory;
     private const string Sid = "S-1-5-21-1-2-3-1001";
     private const string Name = "PrivateName 815";
-    private GameOverFactory? _factory;
-
-    private IServiceProvider Services => _factory.ShouldNotBeNull().Services;
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -35,7 +32,7 @@ public sealed class DeviceAccountPersistenceTests
     public async Task SaveChanges_StoresAccount_WhenWrittenThroughOwnFamilyScope()
     {
         // Arrange
-        var device = await SaveDevice(Guid.NewGuid());
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         var account = StoredAccounts.Create(device, Sid, Name, isAdmin: true);
 
         // Act
@@ -57,7 +54,7 @@ public sealed class DeviceAccountPersistenceTests
     public async Task List_ReturnsNothing_WhenReadThroughOtherFamilyScope()
     {
         // Arrange
-        var device = await SaveDevice(Guid.NewGuid());
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, StoredAccounts.Create(device, Sid));
 
         // Act
@@ -71,7 +68,7 @@ public sealed class DeviceAccountPersistenceTests
     public async Task SaveChanges_Throws_WhenSidExistsOnDevice()
     {
         // Arrange
-        var device = await SaveDevice(Guid.NewGuid());
+        var device = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, StoredAccounts.Create(device, Sid, Name));
         Services.GetRequiredService<FakeLogCollector>().Clear();
 
@@ -93,8 +90,8 @@ public sealed class DeviceAccountPersistenceTests
     {
         // Arrange
         var familyId = Guid.NewGuid();
-        var first = await SaveDevice(familyId);
-        var second = await SaveDevice(familyId);
+        var first = await RegisteredDevices.CreateAndSave(Services, familyId);
+        var second = await RegisteredDevices.CreateAndSave(Services, familyId);
 
         // Act
         await StoredAccounts.Save(Services, StoredAccounts.Create(first, Sid), StoredAccounts.Create(second, Sid));
@@ -106,10 +103,5 @@ public sealed class DeviceAccountPersistenceTests
         secondRows.ShouldHaveSingleItem();
     }
 
-    private async Task<Device> SaveDevice(Guid familyId)
-    {
-        var device = RegisteredDevices.Create(familyId);
-        await RegisteredDevices.Save(Services, device);
-        return device;
-    }
+    private IServiceProvider Services => _factory.ShouldNotBeNull().Services;
 }

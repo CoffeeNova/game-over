@@ -1,10 +1,11 @@
 using Ardalis.Specification;
+using GameOver.Devices.Application.Accounts.Models;
 using GameOver.Devices.Domain.Accounts;
 
 namespace GameOver.Devices.Application.Accounts.GetDeviceAccounts;
 
-// Without the removed ones, by name (accounts without a name last).
-internal sealed class PresentAccountsOfDevice : Specification<DeviceAccount>
+// PostgreSQL sorts null names last.
+internal sealed class PresentAccountsOfDevice : Specification<DeviceAccount, DeviceAccountModel>
 {
     public PresentAccountsOfDevice(Guid deviceId)
     {
@@ -12,5 +13,11 @@ internal sealed class PresentAccountsOfDevice : Specification<DeviceAccount>
             .Where(account => account.DeviceId == deviceId && account.RemovedAt == null)
             .OrderBy(account => account.DisplayName)
             .ThenBy(account => account.Id);
+        Query.Select(account => new DeviceAccountModel(
+            account.Id,
+            account.DisplayName,
+            account.IsAdmin,
+            account.ChildId
+        ));
     }
 }

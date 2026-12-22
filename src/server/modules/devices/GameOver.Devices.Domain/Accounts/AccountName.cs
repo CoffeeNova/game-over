@@ -26,7 +26,7 @@ public static class AccountName
         while (!remaining.IsEmpty)
         {
             var status = Rune.DecodeFromUtf16(remaining, out var rune, out var consumed);
-            if (status is OperationStatus.Done && !InvisibleCharacters.Contains(rune))
+            if (status is OperationStatus.Done && !InvisibleNameCharacters.Contains(rune))
                 kept.Append(remaining[..consumed]);
 
             remaining = remaining[consumed..];

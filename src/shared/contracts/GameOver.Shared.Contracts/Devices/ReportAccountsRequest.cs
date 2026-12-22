@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace GameOver.Shared.Contracts.Devices;
 
 public sealed record ReportAccountsRequest(
-    [property: Required, MinLength(1), MaxLength(AccountFields.MaxAccounts)] IReadOnlyList<ReportedAccount> Accounts
+    [property: Required, MinLength(1), MaxLength(AccountFields.MaxReported)] IReadOnlyList<ReportedAccount> Accounts
 )
 {
     // The accounts identify people: they must never reach a log.

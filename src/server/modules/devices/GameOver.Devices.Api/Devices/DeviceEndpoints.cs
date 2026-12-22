@@ -32,13 +32,7 @@ internal static class DeviceEndpoints
                 .RequireRateLimiting(DeviceRateLimits.DeviceReport)
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status429TooManyRequests);
-            group
-                .MapGet("/families/{familyId:guid}/devices", List)
-                .RequireAuthorization(DeviceAccessPolicies.ParentAccount)
-                .WithTags(DevicesApiTags.Devices)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
-                .Produces(StatusCodes.Status404NotFound);
+            group.MapGet("/families/{familyId:guid}/devices", List).RequireParentAccount();
             return group;
         }
     }

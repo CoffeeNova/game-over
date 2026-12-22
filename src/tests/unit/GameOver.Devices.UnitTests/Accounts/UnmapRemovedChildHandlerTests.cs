@@ -14,8 +14,6 @@ public sealed class UnmapRemovedChildHandlerTests
     private IUnitOfWork _unitOfWork = null!;
     private UnmapRemovedChildHandler _handler = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public void SetUp()
     {
@@ -56,6 +54,8 @@ public sealed class UnmapRemovedChildHandlerTests
         // Assert
         await _unitOfWork.DidNotReceive().SaveChanges(Cancellation);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private void Mapped(IReadOnlyList<DeviceAccount> accounts) =>
         _accounts.List(Arg.Any<ISpecification<DeviceAccount>>(), Cancellation).Returns(accounts);

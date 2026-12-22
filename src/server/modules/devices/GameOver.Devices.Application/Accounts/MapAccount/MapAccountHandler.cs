@@ -45,13 +45,13 @@ public sealed class MapAccountHandler : ICommandHandler<MapAccountCommand, MapAc
             account.DeviceId,
             childId
         );
-        return new AccountMapped();
+        return new AccountMappingSaved();
     }
 
-    private AccountMapped Unmap(DeviceAccount account)
+    private AccountMappingSaved Unmap(DeviceAccount account)
     {
         account.Unmap();
         _logger.LogInformation("Unmapped account {AccountId} of device {DeviceId}.", account.Id, account.DeviceId);
-        return new AccountMapped();
+        return new AccountMappingSaved();
     }
 }
