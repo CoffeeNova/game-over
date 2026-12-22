@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
@@ -7,7 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 
 // Every row runs in a scope of its own, so a failed commit or an Identity transaction left open by an error result is
-// disposed with that row and cannot affect the next one. A row that fails stays and the next hourly run repeats it.
+// disposed with that row and cannot affect the next one. A row that fails stays, the run moves past it by ID, and the
+// next run repeats it.
 internal sealed class PairingCompensation : IPairingCompensation
 {
     private const int BatchSize = 200;
@@ -32,44 +35,107 @@ internal sealed class PairingCompensation : IPairingCompensation
 
     private DateTimeOffset Now => _clock.GetUtcNow();
 
-    public async Task Run(CancellationToken cancellationToken)
+    public async Task<PairingCompensationResult> Run(CancellationToken cancellationToken)
     {
-        var lapsed = await _reader.List(new LapsedClaimsAt(Now, BatchSize), cancellationToken);
-        foreach (var pairingId in lapsed)
-            await AbandonLapsed(pairingId, cancellationToken);
+        var startedAt = Now;
+        var failedRows = await HandleQueue(
+            afterId => new LapsedClaimsAt(startedAt, afterId, BatchSize),
+            AbandonLapsed,
+            cancellationToken
+        );
+        failedRows += await HandleQueue(
+            afterId => new AbandonedPairingsToRelease(startedAt, afterId, BatchSize),
+            ReleaseIdentity,
+            cancellationToken
+        );
+        if (failedRows > 0)
+            return new PairingCompensationError(failedRows);
 
-        var abandoned = await _reader.List(new AbandonedPairingsToRelease(Now, BatchSize), cancellationToken);
-        foreach (var pairingId in abandoned)
-            await ReleaseIdentity(pairingId, cancellationToken);
+        return new PairingsCompensated();
     }
 
-    private async Task AbandonLapsed(Guid pairingId, CancellationToken cancellationToken)
+    private async Task<int> HandleQueue(
+        Func<Guid, ISpecification<PairingRequest, Guid>> pageAfter,
+        Func<Guid, CancellationToken, Task<RowOutcome>> handle,
+        CancellationToken cancellationToken
+    )
+    {
+        var failedRows = 0;
+        await foreach (var pairingId in Rows(pageAfter, cancellationToken))
+        {
+            if (await HandleIsolated(pairingId, handle, cancellationToken) is RowOutcome.Failed)
+                failedRows++;
+        }
+
+        return failedRows;
+    }
+
+    private async IAsyncEnumerable<Guid> Rows(
+        Func<Guid, ISpecification<PairingRequest, Guid>> pageAfter,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
+    {
+        var page = await _reader.List(pageAfter(Guid.Empty), cancellationToken);
+        while (page.Count > 0)
+        {
+            foreach (var pairingId in page)
+                yield return pairingId;
+
+            page = await _reader.List(pageAfter(page[^1]), cancellationToken);
+        }
+    }
+
+    private async Task<RowOutcome> HandleIsolated(
+        Guid pairingId,
+        Func<Guid, CancellationToken, Task<RowOutcome>> handle,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await handle(pairingId, cancellationToken);
+        }
+#pragma warning disable CA1031 // One row must not block the others; it is logged and the run ends as failed (ADR-0022).
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            _logger.LogError(exception, "Compensating pairing {PairingId} failed.", pairingId);
+            return RowOutcome.Failed;
+        }
+    }
+
+    private async Task<RowOutcome> AbandonLapsed(Guid pairingId, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var pairing = await Load(scope, pairingId, cancellationToken);
         if (pairing is null || !TryAbandon(pairing))
-            return;
+            return RowOutcome.Done;
 
         var result = await Commits(scope).Commit(cancellationToken);
         LogAbandoned(pairingId, result);
+        return RowOutcome.Done;
     }
 
     private bool TryAbandon(PairingRequest pairing) =>
         pairing.StateAt(Now) is PairingState.ClaimLapsed && pairing.Abandon(Now).Value is PairingRequest;
 
-    private async Task ReleaseIdentity(Guid pairingId, CancellationToken cancellationToken)
+    private async Task<RowOutcome> ReleaseIdentity(Guid pairingId, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var pairing = await Load(scope, pairingId, cancellationToken);
         if (pairing?.DeviceId is not { } deviceId)
-            return;
+            return RowOutcome.Done;
 
         var identities = scope.ServiceProvider.GetRequiredService<IDeviceIdentities>();
         var deactivated = await identities.Deactivate(deviceId, cancellationToken);
         if (deactivated.Value is IdentityProviderUnavailableError)
+        {
             LogReleaseFailed(pairingId, deviceId);
-        else
-            await Release(scope, pairing, cancellationToken);
+            return RowOutcome.Failed;
+        }
+
+        await Release(scope, pairing, cancellationToken);
+        return RowOutcome.Done;
     }
 
     private async Task Release(AsyncServiceScope scope, PairingRequest pairing, CancellationToken cancellationToken)
@@ -113,4 +179,10 @@ internal sealed class PairingCompensation : IPairingCompensation
             pairingId,
             deviceId
         );
+
+    private enum RowOutcome
+    {
+        Done,
+        Failed,
+    }
 }

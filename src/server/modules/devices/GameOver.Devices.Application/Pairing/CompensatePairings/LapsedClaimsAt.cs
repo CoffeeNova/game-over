@@ -5,16 +5,11 @@ namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 
 internal sealed class LapsedClaimsAt : Specification<PairingRequest, Guid>
 {
-    public LapsedClaimsAt(DateTimeOffset now, int batchSize)
+    public LapsedClaimsAt(DateTimeOffset now, Guid afterId, int batchSize)
     {
-        var cutoff = now - PairingRequest.CompletionWindow;
         Query
-            .Where(pairing =>
-                pairing.ConfirmedAt != null
-                && pairing.CompletedAt == null
-                && pairing.AbandonedAt == null
-                && pairing.ConfirmedAt <= cutoff
-            )
+            .Where(CompensationQueues.LapsedClaims(now))
+            .Where(pairing => pairing.Id > afterId)
             .OrderBy(pairing => pairing.Id)
             .Take(batchSize);
         Query.Select(pairing => pairing.Id);

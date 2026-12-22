@@ -3,5 +3,5 @@ namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 public interface IPairingCompensation
 {
     // Abandons lapsed claims, then releases the identities of abandoned pairings. Idempotent.
-    Task Run(CancellationToken cancellationToken);
+    Task<PairingCompensationResult> Run(CancellationToken cancellationToken);
 }
