@@ -28,7 +28,7 @@ internal static class PairingEndpoints
     private const string Pairings = "/devices/pairings";
     private const string CodeErrorText = "The code is invalid, expired, or already used.";
     private const int StartBodyLimit = 8192;
-    private const int PairingBodyLimit = 8192;
+    private const int ParentPairingBodyLimit = 8192;
     private const string CapacityRetryAfterSeconds = "60";
 
     extension(RouteGroupBuilder group)
@@ -61,7 +61,7 @@ internal static class PairingEndpoints
             .MapPost(route, handler)
             .RequireAuthorization(DeviceAccessPolicies.VerifiedParent)
             .WithTags(DevicesApiTags.Devices)
-            .WithMetadata(new RequestSizeLimitAttribute(PairingBodyLimit))
+            .WithMetadata(new RequestSizeLimitAttribute(ParentPairingBodyLimit))
             .RequirePairingAttemptLimits()
             .Produces(StatusCodes.Status413PayloadTooLarge)
             .Produces(StatusCodes.Status401Unauthorized)
