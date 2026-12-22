@@ -1,5 +1,5 @@
+using GameOver.Windows.Application.Security;
 using GameOver.Windows.Application.Storage;
-using GameOver.Windows.Infrastructure.Security;
 
 namespace GameOver.Windows.Service.Hosting;
 

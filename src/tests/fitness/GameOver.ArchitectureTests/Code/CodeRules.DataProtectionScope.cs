@@ -25,16 +25,7 @@ public static partial class CodeRules
     public static IReadOnlyList<Violation> LocalMachineScopeViolations(string sourceRoot)
     {
         var windowsRoot = Path.Combine(sourceRoot, WindowsFolder);
-        var files = Directory
-            .EnumerateFiles(windowsRoot, "*.cs", SearchOption.AllDirectories)
-            .Select(file => (File: file, RelativePath: Path.GetRelativePath(sourceRoot, file).Replace('\\', '/')))
-            .Where(entry => !ProjectGraph.IsBuildOutput(entry.RelativePath))
-            .Select(entry => (entry.RelativePath, File.ReadAllText(entry.File)))
-            .ToList();
-        if (files.Count == 0)
-            throw new InvalidOperationException($"No .cs file was found under {windowsRoot}.");
-
-        return LocalMachineScopeViolations(files);
+        return LocalMachineScopeViolations(ReadSources(sourceRoot, windowsRoot));
     }
 
     public static IReadOnlyList<Violation> LocalMachineScopeViolations(IEnumerable<(string Path, string Text)> files) =>
@@ -48,8 +39,22 @@ public static partial class CodeRules
                 )),
         ];
 
-    private static bool UsesMachineScope(string text) =>
-        text.Split('\n')
-            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
-            .Any(line => MachineScope().IsMatch(line));
+    private static bool UsesMachineScope(string text) => CodeLines(text).Any(line => MachineScope().IsMatch(line));
+
+    private static List<(string Path, string Text)> ReadSources(string sourceRoot, string folder)
+    {
+        var files = Directory
+            .EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .Select(file => (File: file, RelativePath: Path.GetRelativePath(sourceRoot, file).Replace('\\', '/')))
+            .Where(entry => !ProjectGraph.IsBuildOutput(entry.RelativePath))
+            .Select(entry => (entry.RelativePath, File.ReadAllText(entry.File)))
+            .ToList();
+        if (files.Count == 0)
+            throw new InvalidOperationException($"No .cs file was found under {folder}.");
+
+        return files;
+    }
+
+    private static IEnumerable<string> CodeLines(string text) =>
+        text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
 }

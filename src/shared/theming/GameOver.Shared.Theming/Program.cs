@@ -4,5 +4,5 @@ namespace GameOver.Shared.Theming;
 
 internal static class Program
 {
-    public static int Main(string[] args) => GeneratorCommand.Run(args, Console.Error);
+    public static int Main(string[] args) => new GeneratorCommand(new ThemeFiles(), Console.Error).Run(args);
 }

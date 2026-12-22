@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using GameOver.Windows.Application.Security;
 using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.IntegrationTests.Support;
 
@@ -18,7 +19,7 @@ public partial class RedirectionGuardTests
     public void Enable_ReturnsEnabledAndSetsEnforceFlag_WhenPolicyIsSupported()
     {
         // Act
-        var result = RedirectionGuard.Enable();
+        var result = new RedirectionGuard().Enable();
 
         // Assert
         result.Value.ShouldBeOfType<RedirectionGuardEnabled>();
@@ -39,7 +40,7 @@ public partial class RedirectionGuardTests
         var target = temp.CreateFolderWithFile("target");
         var link = temp.Combine("link");
         await Links.CreateAsBasicUser(link, target, Token);
-        RedirectionGuard.Enable();
+        new RedirectionGuard().Enable();
 
         // Act
         var exception = Should.Throw<IOException>(() => Directory.GetFiles(link));

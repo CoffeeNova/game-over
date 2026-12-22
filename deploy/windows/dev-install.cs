@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using Microsoft.Win32.SafeHandles;
@@ -414,7 +415,9 @@ internal static class Installer
 
     private static void EnsureDataRoot()
     {
-        var outcome = DataRootProtections.Create().Ensure(Installation.DataRoot) switch
+        var outcome = DataRootProtections
+            .Create(StartupAdapters.CreateFileSystem())
+            .Ensure(Installation.DataRoot) switch
         {
             DataRootCreated => "created",
             DataRootVerified => "verified",

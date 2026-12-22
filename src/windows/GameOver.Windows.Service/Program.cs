@@ -1,13 +1,12 @@
 using GameOver.Windows.Infrastructure.Bootstrap;
-using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
 
 // First statement of Main: ADR-0030, decision 2.
-var redirectionGuard = RedirectionGuard.Enable();
+var redirectionGuard = StartupAdapters.CreateRedirectionGuard().Enable();
 using var singleInstanceHost = ServiceStartup.CreateHost(
     args,
-    ServiceHostPaths.ForMachine(),
+    ServiceHostPaths.ForMachine(StartupAdapters.CreateKnownFolders()),
     redirectionGuard,
-    DataRootProtections.Create()
+    StartupAdapters.CreateFileSystem()
 );
 await singleInstanceHost.Host.RunAsync();

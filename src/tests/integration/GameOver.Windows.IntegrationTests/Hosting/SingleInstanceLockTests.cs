@@ -1,3 +1,4 @@
+using GameOver.Windows.Infrastructure.Storage;
 using GameOver.Windows.Service.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
@@ -18,7 +19,7 @@ public class SingleInstanceLockTests
         );
 
         // Act
-        var acquire = () => SingleInstanceLock.Acquire(dataRoot);
+        var acquire = () => SingleInstanceLock.Acquire(new WindowsFileSystem(), dataRoot);
 
         // Assert
         acquire
@@ -31,10 +32,10 @@ public class SingleInstanceLockTests
     {
         // Arrange
         using var folders = new ServiceHostFolders();
-        SingleInstanceLock.Acquire(folders.Paths.DataRoot).Dispose();
+        SingleInstanceLock.Acquire(new WindowsFileSystem(), folders.Paths.DataRoot).Dispose();
 
         // Act
-        using var again = SingleInstanceLock.Acquire(folders.Paths.DataRoot);
+        using var again = SingleInstanceLock.Acquire(new WindowsFileSystem(), folders.Paths.DataRoot);
 
         // Assert
         again.ShouldNotBeNull();

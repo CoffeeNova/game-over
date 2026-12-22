@@ -1,11 +1,13 @@
-using System.Text;
 using GameOver.Shared.Theming.Emitters;
 using GameOver.Shared.Theming.Themes;
 
 namespace GameOver.Shared.Theming.Cli;
 
-internal static class GeneratorCommand
+internal sealed class GeneratorCommand
 {
+    private readonly IThemeFiles _files;
+    private readonly TextWriter _error;
+
     private const int Success = 0;
     private const int InvalidTheme = 1;
     private const int UsageError = 2;
@@ -17,20 +19,24 @@ internal static class GeneratorCommand
     private const string Usage =
         $"Usage: {ThemesOption} <directory> {FormatOption} {CssFormat}|{AxamlFormat} {OutputOption} <directory>";
 
-    private static readonly UTF8Encoding _utf8 = new(encoderShouldEmitUTF8Identifier: false);
+    public GeneratorCommand(IThemeFiles files, TextWriter error)
+    {
+        _files = files;
+        _error = error;
+    }
 
-    public static int Run(IReadOnlyList<string> args, TextWriter error)
+    public int Run(IReadOnlyList<string> args)
     {
         if (ParseOptions(args) is not { } options)
-            return Fail(error, Usage);
+            return Fail(Usage);
 
         if (EmitterFor(options.Format) is not { } emit)
-            return Fail(error, $"Unknown format '{options.Format}'. {Usage}");
+            return Fail($"Unknown format '{options.Format}'. {Usage}");
 
-        if (!Directory.Exists(options.Themes))
-            return Fail(error, $"Themes directory '{options.Themes}' does not exist.");
+        if (!_files.FolderExists(options.Themes))
+            return Fail($"Themes directory '{options.Themes}' does not exist.");
 
-        if (LoadThemes(options.Themes, error) is not { } themes)
+        if (LoadThemes(options.Themes) is not { } themes)
             return InvalidTheme;
 
         WriteThemes(themes, emit, options);
@@ -45,64 +51,64 @@ internal static class GeneratorCommand
             _ => null,
         };
 
-    private static List<Theme>? LoadThemes(string directory, TextWriter error)
+    private List<Theme>? LoadThemes(string directory)
     {
-        var files = ThemeFiles(directory);
+        var files = ListThemes(directory);
         List<Theme> themes = [];
         foreach (var file in files)
         {
-            var result = ThemeLoader.Load(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
+            var result = ThemeLoader.Load(Path.GetFileNameWithoutExtension(file), _files.Read(file));
             if (result is Theme theme)
                 themes.Add(theme);
 
             if (result is ThemeValidationError invalid)
-                Report(file, invalid, error);
+                Report(file, invalid);
         }
 
         return themes.Count == files.Count ? themes : null;
     }
 
-    private static List<string> ThemeFiles(string directory) =>
+    private List<string> ListThemes(string directory) =>
         [
-            .. Directory
-                .GetFiles(directory, "*.json")
+            .. _files
+                .List(directory, "*.json")
                 .Where(file =>
                     !string.Equals(Path.GetFileName(file), ThemeFile.SchemaFileName, StringComparison.OrdinalIgnoreCase)
                 )
                 .Order(StringComparer.Ordinal),
         ];
 
-    private static void Report(string file, ThemeValidationError invalid, TextWriter error)
+    private void Report(string file, ThemeValidationError invalid)
     {
         foreach (var issue in invalid.Issues)
         {
             var token = issue.Token is null ? string.Empty : $"{issue.Token}: ";
             // MSBuild canonical format ("origin: error CODE: text"): any other shape is not shown as a build error.
-            error.WriteLine($"{file}: error {issue.Code}: {token}{issue.Message}");
+            _error.WriteLine($"{file}: error {issue.Code}: {token}{issue.Message}");
         }
     }
 
-    private static void WriteThemes(List<Theme> themes, Func<Theme, string> emit, Options options)
+    private void WriteThemes(List<Theme> themes, Func<Theme, string> emit, Options options)
     {
-        Directory.CreateDirectory(options.Output);
+        _files.CreateFolder(options.Output);
         HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (var theme in themes)
         {
             var path = Path.GetFullPath(Path.Combine(options.Output, $"{theme.Id}.{options.Format}"));
-            File.WriteAllText(path, emit(theme), _utf8);
+            _files.Write(path, emit(theme));
             written.Add(path);
         }
 
         DeleteStaleFiles(options, written);
     }
 
-    private static void DeleteStaleFiles(Options options, HashSet<string> written)
+    private void DeleteStaleFiles(Options options, HashSet<string> written)
     {
-        var stale = Directory
-            .GetFiles(options.Output, $"*.{options.Format}")
+        var stale = _files
+            .List(options.Output, $"*.{options.Format}")
             .Where(file => !written.Contains(Path.GetFullPath(file)));
         foreach (var file in stale)
-            File.Delete(file);
+            _files.Delete(file);
     }
 
     private static Options? ParseOptions(IReadOnlyList<string> args)
@@ -123,9 +129,9 @@ internal static class GeneratorCommand
             : null;
     }
 
-    private static int Fail(TextWriter error, string message)
+    private int Fail(string message)
     {
-        error.WriteLine($"{GeneratedNotice.GeneratorName}: error {ThemeErrorCodes.UsageError}: {message}");
+        _error.WriteLine($"{GeneratedNotice.GeneratorName}: error {ThemeErrorCodes.UsageError}: {message}");
         return UsageError;
     }
 

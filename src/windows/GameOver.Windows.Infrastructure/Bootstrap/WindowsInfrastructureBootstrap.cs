@@ -27,7 +27,8 @@ public static class WindowsInfrastructureBootstrap
                 LocalDbContext.Configure(options, Path.Combine(dataRoot, LocalDbContext.FileName))
             );
             services.AddHostedService<LocalDatabaseMigration>();
-            services.AddSingleton<ICredentialProtection, DpapiCredentialProtection>();
+            services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
+            services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
             services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();
             services.AddScoped<
                 IRepository<StoredDeviceCredential>,

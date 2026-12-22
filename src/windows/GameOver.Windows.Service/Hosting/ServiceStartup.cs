@@ -1,5 +1,6 @@
+using GameOver.Windows.Application.Bootstrap;
+using GameOver.Windows.Application.Security;
 using GameOver.Windows.Application.Storage;
-using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Bootstrap;
 
 namespace GameOver.Windows.Service.Hosting;
@@ -11,10 +12,10 @@ internal static class ServiceStartup
         string[] args,
         ServiceHostPaths paths,
         RedirectionGuardResult redirectionGuard,
-        IDataRootProtection protection
+        IFileSystem files
     )
     {
-        var dataRoot = protection.Ensure(paths.DataRoot);
+        var dataRoot = DataRootProtections.Create(files).Ensure(paths.DataRoot);
         if (dataRoot is DataRootRejectedError rejected)
         {
             throw new InvalidOperationException(
@@ -22,7 +23,7 @@ internal static class ServiceStartup
             );
         }
 
-        var instanceLock = SingleInstanceLock.Acquire(paths.DataRoot);
+        var instanceLock = SingleInstanceLock.Acquire(files, paths.DataRoot);
         var builder = ServiceHostFactory.CreateBuilder(args, paths);
         var host = builder.Build();
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ServiceStartup));

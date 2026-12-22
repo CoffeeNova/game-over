@@ -1,5 +1,5 @@
+using GameOver.Windows.Application.Security;
 using GameOver.Windows.Application.Storage;
-using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;

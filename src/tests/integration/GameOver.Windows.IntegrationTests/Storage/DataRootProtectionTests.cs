@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
+using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.IntegrationTests.Support;
@@ -22,7 +23,7 @@ public class DataRootProtectionTests
         var root = temp.Combine("root");
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         result.Value.ShouldBeOfType<DataRootCreated>();
@@ -41,7 +42,7 @@ public class DataRootProtectionTests
         var root = Path.Combine(parent, "data");
 
         // Act
-        DataRootProtections.Create().Ensure(root);
+        Ensure(root);
 
         // Assert
         new DirectoryInfo(parent).GetAccessControl().AreAccessRulesProtected.ShouldBeFalse();
@@ -59,7 +60,7 @@ public class DataRootProtectionTests
         var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         result.Value.ShouldBeOfType<DataRootVerified>();
@@ -82,7 +83,7 @@ public class DataRootProtectionTests
         var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.PermissionsChanged);
@@ -101,7 +102,7 @@ public class DataRootProtectionTests
         var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.PermissionsChanged);
@@ -118,7 +119,7 @@ public class DataRootProtectionTests
         var sddl = Owners.Sddl(root);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.ForeignOwner);
@@ -134,7 +135,7 @@ public class DataRootProtectionTests
         Owners.DenyReadPermissions(root);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.AccessDenied);
@@ -149,7 +150,7 @@ public class DataRootProtectionTests
         File.WriteAllText(root, "x");
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.NotDirectory);
@@ -166,7 +167,7 @@ public class DataRootProtectionTests
         await Links.CreateAsAdministrator(root, target, Token);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.ReparsePoint);
@@ -184,7 +185,7 @@ public class DataRootProtectionTests
         Directory.Delete(target, true);
 
         // Act
-        var result = DataRootProtections.Create().Ensure(root);
+        var result = Ensure(root);
 
         // Assert
         AssertRejected(result, DataRootDefect.ReparsePoint);
@@ -193,10 +194,13 @@ public class DataRootProtectionTests
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
+    private static EnsureDataRootResult Ensure(string root) =>
+        DataRootProtections.Create(StartupAdapters.CreateFileSystem()).Ensure(root);
+
     private static string ProtectedRootWithFile(TempFolder temp)
     {
         var root = temp.Combine("root");
-        DataRootProtections.Create().Ensure(root);
+        Ensure(root);
         File.WriteAllText(Path.Combine(root, "root.txt"), "x");
         return root;
     }
