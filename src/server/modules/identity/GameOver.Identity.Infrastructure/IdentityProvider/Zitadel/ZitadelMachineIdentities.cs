@@ -97,8 +97,8 @@ internal sealed class ZitadelMachineIdentities : IMachineIdentities
         );
     }
 
-    private static Task<bool> Call(Func<Task> action) =>
-        Call(async () =>
+    private static async Task Call(Func<Task> action) =>
+        await Call(async () =>
         {
             await action();
             return true;
