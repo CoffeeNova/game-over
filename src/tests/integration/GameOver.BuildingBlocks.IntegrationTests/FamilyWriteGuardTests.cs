@@ -453,6 +453,21 @@ public sealed class FamilyWriteGuardTests : DataTestBase
     }
 
     [Test]
+    public async Task SaveChanges_Throws_WhenNewRootIsAddedBySystemCaller()
+    {
+        // Arrange
+        var group = TestGroup.Create();
+        await using var scope = CreateSystemScope(FamilyId);
+        Context(scope).AddRange(group, TestItem.Create("x", group.Id));
+
+        // Act
+        var save = Save(scope);
+
+        // Assert
+        await Should.ThrowAsync<InvalidOperationException>(save);
+    }
+
+    [Test]
     public async Task SaveChanges_Throws_WhenNewRootFamilyIdDiffersFromItsIdAndCallerIsDeviceOfThatFamily()
     {
         // Arrange

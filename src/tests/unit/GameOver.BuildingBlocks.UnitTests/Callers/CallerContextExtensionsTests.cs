@@ -58,6 +58,39 @@ public sealed class CallerContextExtensionsTests
         result.ShouldBeFalse();
     }
 
+    [Test]
+    public void IsMemberOf_ReturnsFalse_WhenCallerIsSystem()
+    {
+        // Arrange
+        var context = Context(new SystemCaller(), _familyId);
+
+        // Act
+        var result = context.IsMemberOf(_familyId);
+
+        // Assert
+        result.ShouldBeFalse();
+    }
+
+    [Test]
+    public void RequiredParentId_Throws_WhenCallerIsSystem()
+    {
+        // Arrange
+        var context = Context(new SystemCaller(), _familyId);
+
+        // Act and Assert
+        Should.Throw<InvalidOperationException>(() => context.RequiredParentId);
+    }
+
+    [Test]
+    public void RequiredDeviceId_Throws_WhenCallerIsSystem()
+    {
+        // Arrange
+        var context = Context(new SystemCaller(), _familyId);
+
+        // Act and Assert
+        Should.Throw<InvalidOperationException>(() => context.RequiredDeviceId);
+    }
+
     private static ICallerContext Context(Caller caller, params Guid[] familyIds)
     {
         var context = Substitute.For<ICallerContext>();

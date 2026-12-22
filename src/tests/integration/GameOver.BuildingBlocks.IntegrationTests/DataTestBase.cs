@@ -75,6 +75,9 @@ public abstract class DataTestBase
     protected AsyncServiceScope CreateDeviceScope(params Guid[] familyIds) =>
         CreateCallerScope(new DeviceCaller(Guid.NewGuid()), familyIds);
 
+    protected AsyncServiceScope CreateSystemScope(params Guid[] familyIds) =>
+        CreateCallerScope(new SystemCaller(), familyIds);
+
     protected Task Seed(params IEnumerable<TestItem> items) => Seed(CancellationToken.None, items);
 
     protected async Task Seed(CancellationToken cancellationToken, params IEnumerable<TestItem> items)
