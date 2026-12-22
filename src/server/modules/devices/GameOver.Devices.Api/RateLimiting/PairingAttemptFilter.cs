@@ -16,7 +16,6 @@ internal static class PairingAttemptFilter
         public RouteHandlerBuilder RequirePairingAttemptLimits() => endpoint.AddEndpointFilter(Limit);
     }
 
-    // The concurrency lease is held until the endpoint has finished or thrown, then released by the using declaration.
     internal static async ValueTask<object?> Limit(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var services = context.HttpContext.RequestServices;

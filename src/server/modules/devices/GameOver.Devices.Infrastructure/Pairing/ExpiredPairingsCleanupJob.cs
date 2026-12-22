@@ -8,8 +8,6 @@ namespace GameOver.Devices.Infrastructure.Pairing;
 
 // Pairings are not family-owned, so no family scope applies. No advisory lock: the pairing row's xmin serializes the
 // job and requests (the loser of a conflict rolls back), and Identity's per-device lock serializes Create and Deactivate.
-// The deletes run even when the compensation throws, and never touch a claimed pairing that is not completed, or an
-// abandoned pairing whose identity is not released.
 internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 {
     private static readonly TimeSpan _unclaimedRetention = TimeSpan.FromHours(1);

@@ -7,7 +7,7 @@ internal interface IPairingAttemptLimits
     // One preview or confirm request in flight per parent.
     RateLimitLease Enter(Guid parentId);
 
-    // Refuses a parent or the instance that has used up its failure budget; spends nothing.
+    // Checks the failure budgets without spending them.
     RateLimitLease Admit(Guid parentId);
 
     void RecordFailure(Guid parentId);
