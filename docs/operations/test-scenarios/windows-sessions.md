@@ -1,0 +1,33 @@
+# Windows sessions manual checklist
+
+Manual checks of the installed Windows service on the [Windows test VM](../local-development.md#windows-test-vm). Every story that touches sessions or enforcement adds its cases here and records a run in the results table.
+
+## Preconditions
+
+- The test VM restored to its `clean` checkpoint, enhanced session mode off (basic session) unless a case says otherwise.
+- The service installed in `%ProgramFiles%\GameOver\service\` as the LocalSystem service `GameOver` with automatic start. An unreachable server only logs a warning.
+- Client Windows allows one active session. For case 8 without a second PC: in the guest, run `tsdiscon` and then connect from the disconnected session with `mstsc /v:127.0.0.2` as the other child.
+- Read the log as the administrator: `Get-Content "$env:ProgramFiles\GameOver\data\logs\service-*.log"`.
+
+A session line says `Session <number> started|changed: active console <True|False>, locked <True|False>.` or `Session <number> ended.`
+
+## Cases
+
+| # | Action | Expected |
+|---|---|---|
+| 1 | Sign in `child-a`, then restart the service | The restarted service logs `started`, console True, locked False |
+| 2 | Sign in `child-a` with nobody signed in, then sign out | `started` (console True, locked False), then `ended` |
+| 3 | Lock, then unlock | `changed` to locked True within 2 seconds, then to locked False within 2 seconds |
+| 4 | With `child-a` signed in, switch user and sign in `child-b` | `child-a` changes to console False; `child-b` is `started` with console True |
+| 5 | Switch back to `child-a` | Console moves back: `child-b` False, `child-a` True |
+| 6 | Lock, then switch to the other child from the lock screen | As cases 4 and 5; the session left behind stays in the model |
+| 7 | Sign out every user and wait at the sign-in screen | Only `ended` lines; no session is reported for the sign-in screen |
+| 8 | Connect with remote desktop, then disconnect | The remote session has console False, then stays signed in after disconnect |
+| 9 | Restart the PC and sign in | The service starts automatically and logs `started` |
+| 10 | Put the PC to sleep and wake it | The state after wake matches the PC within one refresh interval |
+| 11 | Search all log files for `S-1-` and for the account names | No match |
+
+## Results
+
+| Date | Windows build | Commit | Case | Result |
+|---|---|---|---|---|

@@ -63,7 +63,7 @@ Acceptance criteria:
 - The service connects to the service control manager before the data root rule, the single-instance lock, and the host build run.
 - A failure in any of these steps ends the service with a non-zero exit code, is written to the Event Log with its reason, and is restarted by the recovery actions (manual check on an installed service).
 
-Notes: today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
+Notes: the lifetime that connects to the service control manager is `SessionAwareServiceLifetime`. Today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
 
 ### E06-F01-S05 Restrict access to the service program folder
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01

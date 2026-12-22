@@ -23,3 +23,24 @@ Several children may share one PC with separate Windows accounts, possibly logge
 - Enforcement survives agent termination.
 - Requires careful testing of session edge cases: fast user switching, lock and unlock, sleep and hibernate, remote desktop, updates and reboots.
 - Children must be standard users for the protection to hold.
+
+## Update 2026-12-22: session tracking
+
+- A session change notification is only a signal. Each one, and a periodic timer, makes the service read the full state from WTS. .NET queues notifications to the thread pool, so their order is not guaranteed ([source](https://github.com/dotnet/runtime/blob/main/src/libraries/System.ServiceProcess.ServiceController/src/System/ServiceProcess/ServiceBase.cs)), and a lost one is repaired by the timer.
+- Rejected: building the state from the events (a reordered or lost event leaves a wrong state, and `--console` gets no events), and a timer alone (late reaction).
+- The SID comes from the session's user token (`WTSQueryUserToken`). Only when Windows refuses it for lack of the privilege (error 1314, `--console`), the session's account name is translated instead. `WTSUserSid` failed on the test VM with error 87 for an unknown reason.
+- A remote desktop session is never the active console session, so its time is not counted. Accepted: a parent must have allowed remote sign-in, and the device the child connects from is the one to control.
+- An unknown lock state counts as unlocked and logs a warning, so a failure never gives the child free time.
+
+Measured under LocalSystem on Windows 11 Enterprise 26300.9457:
+
+| Session | `WTSQueryUserToken` | Lock flag |
+|---|---|---|
+| Signed in, active | succeeds | current at the sign-in, lock, unlock, and switch-back notifications |
+| Signed in, disconnected (user switch, remote disconnect) | succeeds | unlocked at the disconnect notification, locked at the lock notification about 100 ms later |
+| Remote desktop | succeeds; not the console session | unlocked |
+| Sign-in screen, or ending after sign-out | error 1008 | not read |
+| Services (session 0) | error 1008 | not read |
+| Listener, or not existing | error 2 | not read |
+
+The flag does not lag, so one read per notification is enough.
