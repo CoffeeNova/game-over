@@ -14,7 +14,7 @@ internal sealed class SessionTracker : ISessionTracker
     private readonly List<Channel<IReadOnlyList<UserSession>>> _subscribers = [];
     private volatile IReadOnlyList<UserSession> _current = [];
     private bool _readFailing;
-    private SessionReading? _unknownLockReading;
+    private (int SessionId, string UserSid)? _unknownLockSignIn;
     private IReadOnlyList<UnreadSession> _unread = [];
 
     public SessionTracker(IWindowsSessions sessions, ILogger<SessionTracker> logger)
@@ -92,13 +92,15 @@ internal sealed class SessionTracker : ISessionTracker
     {
         ReportRecovery();
         ReportUnread(readings.Unread);
-        var signedIn = readings
-            .Sessions.Where(reading => reading.SessionId != 0 && reading.UserSid is not null)
-            .ToList();
-        ReportUnknownLockState(signedIn);
-        var sessions = signedIn.Select(ToSession).Concat(KeptSessions(readings.Unread));
-        Publish([.. sessions.OrderBy(session => session.SessionId)]);
+        var tracked = SignedInSessions(readings.Sessions).Concat(KeptSessions(readings.Unread)).ToList();
+        ReportUnknownLockState(tracked);
+        Publish([.. tracked.Select(item => item.Session).OrderBy(session => session.SessionId)]);
     }
+
+    private static IEnumerable<TrackedSession> SignedInSessions(IReadOnlyList<SessionReading> readings) =>
+        from reading in readings
+        where reading.SessionId != 0 && reading.UserSid is not null
+        select new TrackedSession(ToSession(reading), reading.LockState);
 
     private void ReportUnread(IReadOnlyList<UnreadSession> unread)
     {
@@ -118,14 +120,15 @@ internal sealed class SessionTracker : ISessionTracker
         _unread.Any(old => old.SessionId == session.SessionId && old.Win32Error == session.Win32Error);
 
     // Only the user is carried over: the console and lock state of the session are current.
-    private IEnumerable<UserSession> KeptSessions(IReadOnlyList<UnreadSession> unread) =>
+    private IEnumerable<TrackedSession> KeptSessions(IReadOnlyList<UnreadSession> unread) =>
         from session in unread
         join old in _current on session.SessionId equals old.SessionId
-        select old with
+        let kept = old with
         {
             IsActiveConsole = session.IsActiveConsole,
             IsLocked = session.LockState == SessionLockState.Locked,
-        };
+        }
+        select new TrackedSession(kept, session.LockState);
 
     private void ReportRecovery()
     {
@@ -137,20 +140,23 @@ internal sealed class SessionTracker : ISessionTracker
     }
 
     // Only the console session: the lock state of the others does not affect accounting.
-    private void ReportUnknownLockState(IReadOnlyList<SessionReading> readings)
+    private void ReportUnknownLockState(IReadOnlyList<TrackedSession> tracked)
     {
-        var unknown = readings.FirstOrDefault(reading =>
-            reading is { IsActiveConsole: true, LockState: SessionLockState.Unknown }
+        var unknown = tracked.FirstOrDefault(item =>
+            item is { Session.IsActiveConsole: true, LockState: SessionLockState.Unknown }
         );
-        if (unknown is not null && unknown != _unknownLockReading)
+        (int SessionId, string UserSid)? signIn = unknown is null
+            ? null
+            : (unknown.Session.SessionId, unknown.Session.UserSid);
+        if (signIn is { } current && signIn != _unknownLockSignIn)
         {
             _logger.LogWarning(
                 "Lock state of session {SessionId} is unknown, it counts as unlocked.",
-                unknown.SessionId
+                current.SessionId
             );
         }
 
-        _unknownLockReading = unknown;
+        _unknownLockSignIn = signIn;
     }
 
     private void Publish(IReadOnlyList<UserSession> sessions)
@@ -197,4 +203,7 @@ internal sealed class SessionTracker : ISessionTracker
 
     private static UserSession ToSession(SessionReading reading) =>
         new(reading.SessionId, reading.UserSid!, reading.IsActiveConsole, reading.LockState == SessionLockState.Locked);
+
+    // The lock state as read: UserSession cannot tell an unknown one from unlocked.
+    private sealed record TrackedSession(UserSession Session, SessionLockState LockState);
 }

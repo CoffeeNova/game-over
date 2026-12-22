@@ -129,6 +129,23 @@ public class SessionTrackerLogTests
     }
 
     [Test]
+    public void Refresh_WarnsOfUnknownLockState_WhenConsoleUserCannotBeRead()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Logger.Collector.Clear();
+        _fixture.Windows.SetWithUnread(Unread(1, console: true, SessionLockState.Unknown));
+
+        // Act
+        _fixture.Tracker.Refresh();
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        Warnings.Count.ShouldBe(2);
+        Warnings.ShouldContain(record => record.Message.Contains("Lock state", StringComparison.Ordinal));
+    }
+
+    [Test]
     public void Refresh_DoesNotWarn_WhenOtherSessionLockStateIsUnknown()
     {
         // Act
