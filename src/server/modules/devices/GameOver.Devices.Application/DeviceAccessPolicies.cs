@@ -8,4 +8,6 @@ public static class DeviceAccessPolicies
     public const string DeviceToken = DevicePolicies.DeviceToken;
 
     public const string VerifiedParent = ParentPolicies.VerifiedParent;
+
+    public const string ParentAccount = ParentPolicies.ParentAccount;
 }

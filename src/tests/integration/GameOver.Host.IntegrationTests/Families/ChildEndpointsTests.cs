@@ -44,7 +44,7 @@ public sealed class ChildEndpointsTests
         var (owner, familyId) = await CreateFamily();
 
         // Act
-        using var response = await _host.Send(PostChild(familyId), owner.Token);
+        using var response = await _host.Send(FamilyApi.PostChild(familyId), owner.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -113,7 +113,7 @@ public sealed class ChildEndpointsTests
         var (owner, familyId) = await CreateFamily();
 
         // Act
-        using var response = await _host.Send(PostChild(familyId, name), owner.Token);
+        using var response = await _host.Send(FamilyApi.PostChild(familyId, name), owner.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -130,7 +130,7 @@ public sealed class ChildEndpointsTests
         var (owner, familyId) = await CreateFamily();
 
         // Act
-        using var response = await _host.Send(PostChild(familyId, avatar: avatar), owner.Token);
+        using var response = await _host.Send(FamilyApi.PostChild(familyId, avatar: avatar), owner.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -143,7 +143,7 @@ public sealed class ChildEndpointsTests
         var (owner, _) = await CreateFamily();
 
         // Act
-        using var response = await _host.Send(PostChild(Guid.NewGuid()), owner.Token);
+        using var response = await _host.Send(FamilyApi.PostChild(Guid.NewGuid()), owner.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -156,7 +156,7 @@ public sealed class ChildEndpointsTests
         var (owner, familyId) = await CreateFamily();
 
         // Act / Assert
-        await _host.AssertNotFoundForOtherFamilyParent(() => PostChild(familyId));
+        await _host.AssertNotFoundForOtherFamilyParent(() => FamilyApi.PostChild(familyId));
         var family = await GetFamily(owner, familyId);
         family.Children.ShouldBeEmpty();
     }
@@ -166,7 +166,7 @@ public sealed class ChildEndpointsTests
     {
         // Arrange
         var (_, familyId) = await CreateFamily();
-        using var request = PostChild(familyId);
+        using var request = FamilyApi.PostChild(familyId);
 
         // Act
         using var response = await _host.Client.SendAsync(request, Cancellation);
@@ -183,7 +183,7 @@ public sealed class ChildEndpointsTests
         var device = await _host.CreateDevice(familyId);
 
         // Act
-        using var response = await _host.Send(PostChild(familyId), device.Token);
+        using var response = await _host.Send(FamilyApi.PostChild(familyId), device.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -479,17 +479,12 @@ public sealed class ChildEndpointsTests
         return await Read<FamilyResponse>(response);
     }
 
-    private async Task<ChildProfileResponse> CreateChild(
+    private Task<ChildProfileResponse> CreateChild(
         TestParent owner,
         Guid familyId,
         string name = "Anna",
         string? avatar = "fox"
-    )
-    {
-        using var response = await _host.Send(PostChild(familyId, name, avatar), owner.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await Read<ChildProfileResponse>(response);
-    }
+    ) => FamilyApi.CreateChild(_host, owner, familyId, name, avatar);
 
     private async Task<ChildProfileResponse> GetChild(TestParent owner, Guid familyId, Guid childId)
     {
@@ -497,12 +492,6 @@ public sealed class ChildEndpointsTests
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await Read<ChildProfileResponse>(response);
     }
-
-    private static HttpRequestMessage PostChild(Guid familyId, string name = "Anna", string? avatar = "fox") =>
-        new(HttpMethod.Post, $"{FamiliesPath}/{familyId}/children")
-        {
-            Content = JsonContent.Create(new ChildProfileRequest(name, avatar)),
-        };
 
     private static HttpRequestMessage PutChild(Guid familyId, Guid childId, string name, string? avatar) =>
         new(HttpMethod.Put, $"{FamiliesPath}/{familyId}/children/{childId}")

@@ -70,7 +70,7 @@ The `migrate` and `cleanup` commands build the same host as the API and validate
 
 ## Run the cleanup job
 
-`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). The Devices job `devices-pairings` deletes unconfirmed pairing requests at least one hour past expiry and confirmed ones at least 24 hours past confirmation. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
+`cleanup` runs every registered cleanup job and exits ([ADR-0022](../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). The Devices job `devices-pairings` deletes unconfirmed pairing requests at least one hour past expiry and confirmed ones at least 24 hours past confirmation. The Devices job `devices-accounts` deletes device accounts 90 days after they were removed from the PC. In Azure it is to run as a container job; locally you run it by hand with the `cleanup` launch profile (Rider and Visual Studio list it too):
 
 ```
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup

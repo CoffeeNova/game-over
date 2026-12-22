@@ -1,0 +1,30 @@
+info:
+  name: Map device account
+  type: http
+  seq: 10
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/devices/{{deviceId}}/accounts/{{accountId}}"
+  # The Devices folder sends a device token; this request needs a parent token.
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "childId": "{{childId}}"
+      }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Maps a Windows account to a child of the same family. Send `"childId": null` to unmap; the property is required.
+  `List device accounts` sets `accountId`, and `Add child` sets `childId`.
+
+  - 204: mapped or unmapped.
+  - 400: `childId` is missing.
+  - 401, 403: no token, or no parent account.
+  - 404: the account, device, or child is unknown, removed, or belongs to another family.

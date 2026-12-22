@@ -16,5 +16,6 @@ internal sealed class DevicesDbContext : ModuleDbContext
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new DeviceConfiguration());
         modelBuilder.ApplyConfiguration(new PairingRequestConfiguration());
+        modelBuilder.ApplyConfiguration(new DeviceAccountConfiguration());
     }
 }

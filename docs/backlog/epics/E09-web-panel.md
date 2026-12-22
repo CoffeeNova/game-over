@@ -86,6 +86,8 @@ Acceptance criteria:
 - Device list with name and last sync time; device page lists Windows accounts with a child selector or "Not managed".
 - Accounts with admin rights show an "admin" badge (full warning flow is M2).
 
+Notes: use `GET /api/v1/families/{familyId}/devices`, `GET /api/v1/devices/{deviceId}/accounts`, and `PUT /api/v1/devices/{deviceId}/accounts/{accountId}` (E04-F02-S01). `childId: null` unmaps, and the property is required. Show a placeholder when `displayName` is `null`.
+
 ### E09-F03-S01 Daily limit editor
 Milestone: M1 | Status: Todo | Depends on: E09-F07-S01, E05-F02-S01, E05-F02-S02
 

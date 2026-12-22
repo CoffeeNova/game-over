@@ -4,6 +4,7 @@ using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Devices.GetCurrentDevice;
+using GameOver.Devices.Application.Devices.ListFamilyDevices;
 using GameOver.Devices.Application.Devices.Models;
 using GameOver.Devices.Application.Devices.ReportClient;
 using GameOver.Shared.Contracts.Devices;
@@ -31,8 +32,26 @@ internal static class DeviceEndpoints
                 .RequireRateLimiting(DeviceRateLimits.DeviceReport)
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status429TooManyRequests);
+            group.MapGet("/families/{familyId:guid}/devices", List).RequireParentAccount();
             return group;
         }
+    }
+
+    private static async Task<Results<Ok<DeviceResponse[]>, NotFound>> List(
+        Guid familyId,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new ListFamilyDevicesQuery(familyId), cancellationToken);
+        return result switch
+        {
+            FamilyDevicesModel model => TypedResults.Ok<DeviceResponse[]>([
+                .. model.Devices.Select(DeviceResponseMapper.ToResponse),
+            ]),
+            NotFoundError => TypedResults.NotFound(),
+            null => throw new UnreachableException(),
+        };
     }
 
     private static async Task<Results<Ok<DeviceResponse>, NotFound>> Get(

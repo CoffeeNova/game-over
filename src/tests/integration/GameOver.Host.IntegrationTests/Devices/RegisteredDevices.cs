@@ -15,10 +15,16 @@ internal static class RegisteredDevices
 
     public static async Task<(Guid DeviceId, Guid FamilyId, string Token)> Register(TokenTestHost host, Guid familyId)
     {
-        var device = Create(familyId);
-        await Save(host.Factory.Services, device);
+        var device = await CreateAndSave(host.Factory.Services, familyId);
         var identity = await host.CreateDevice(familyId, device.Id);
         return (device.Id, familyId, identity.Token);
+    }
+
+    public static async Task<Device> CreateAndSave(IServiceProvider services, Guid familyId)
+    {
+        var device = Create(familyId);
+        await Save(services, device);
+        return device;
     }
 
     public static Device Create(Guid familyId) =>

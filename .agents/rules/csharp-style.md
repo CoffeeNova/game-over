@@ -25,7 +25,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
       ...
   }
   ```
-- An operation with no success value still returns a union: add a small `sealed record` that names the outcome (`ClientVersionsReplaced`) and list it with the errors (`union ReportClientOutcome(ClientVersionsReplaced, ValidationError)`). Never return `TError?` with `null` meaning success.
+- An operation with no success value still returns a union: add a small `sealed record` that names the outcome (`ClientVersionsReplaced`) and list it with the errors (`union ReportClientOutcome(ClientVersionsReplaced, ValidationError)`). Never return `TError?` with `null` meaning success. Exception: a `private` validation helper may return `TError?` with `null` meaning valid, when its only caller returns the error at once. Every other operation that can fail returns a union.
 - Propagate with an early return, not with nested `switch`: `if (familyResult is NotFoundError notFound) return notFound;`.
 - Translate errors to HTTP only in the endpoint, with an exhaustive `switch` expression. Add a `null` arm for the default (empty) union value, never `_`:
   ```csharp
@@ -55,7 +55,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Data (DTOs, models, errors, events): `record`, positional when short.
 - A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
-- Member order: fields, constants, constructor, public members, private members.
+- Member order: every field (`static readonly` included), then constants, constructor, public members, private members (private properties included), nested types. This also applies to test classes.
 
 ## Methods
 
@@ -81,6 +81,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Write a comment only to say what the code cannot: why this solution was chosen when changing it would cause a bug (`// \z, not $: in .NET, $ also matches before a final newline.`), a contract or invariant set outside the code (public error codes, output order that snapshots depend on), or what a block does when that is hard to see from the code on one screen.
 - No XML documentation on `private` or `internal` members and types. Document a `public` member only when its name and signature leave its behavior unclear (units, null meaning, side effects, thrown exceptions). Most do not need it.
 - A "why" comment on a type or member is a plain `//` comment, not `/// <summary>`.
+- A comment on a specification never lists its filter or sort order. It says only why a condition is needed or what the database does that the query does not show.
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
@@ -122,6 +123,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
 - For a test that checks a side effect of a call (logs, events, identical responses), `Method` is still the call (`PostParents_LogsNoLogin_...`), never the side effect (`Logs_...`, `Events_...`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
+- When one call both acts and asserts (`Should.Throw`, the `CrossFamily` helpers), mark it `// Act and Assert`. Every other test keeps separate markers.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.

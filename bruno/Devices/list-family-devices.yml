@@ -1,0 +1,31 @@
+info:
+  name: List family devices
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/families/{{familyId}}/devices"
+  # The Devices folder sends a device token; this request needs a parent token.
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200 && res.getBody().length > 0)
+          bru.setVar("deviceId", res.getBody()[0].id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Lists the PCs of one family, oldest first. Needs a parent in the family.
+
+  - 200: array of devices (`id`, `name`, `platform`, `osVersion`, `clientVersion`, `createdAt`), empty when there are none.
+  - 401, 403: no token, or no parent account.
+  - 404: the family is unknown or belongs to other parents.
+
+  Sets `deviceId` to the first device of the list.
