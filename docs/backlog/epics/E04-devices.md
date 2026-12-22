@@ -67,7 +67,7 @@ Acceptance criteria:
 - On success it gets access tokens from the identity provider with the JWT profile grant ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)), retries briefly while the new key becomes usable, renews tokens before they expire, and switches to paired mode without restart.
 - Expired codes are renewed automatically while unpaired.
 
-Notes: a `pending` poll may outlive the shown code's `expiresAt` while a parent completes the confirmation, so renew the code only on `expired`, never on time alone. Stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`.
+Notes: a `pending` poll may outlive the shown code's `expiresAt` while a parent completes the confirmation, so renew the code only on `expired`, never on time alone. Stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`. Choose the retry policy for polling and for the wait for the new key in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)).
 
 ### E04-F01-S04 Pairing compensation under backlog and failures
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S02

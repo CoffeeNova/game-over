@@ -39,6 +39,8 @@ Email sending (E02-F01-S02, verified 2026-12-08 with the CI `nuget-license` comm
 
 E2E tests (E02-F02-S01, verified 2026-12-16 with the CI `nuget-license` command): Microsoft.Playwright 1.66.0, Microsoft.Extensions.Configuration.EnvironmentVariables 11.0.0, and Microsoft.Extensions.Configuration.UserSecrets 11.0.0 (MIT).
 
+HTTP resilience (E01-F01-S08, verified 2026-12-23 from NuGet license metadata): Microsoft.Extensions.Http.Resilience and Microsoft.Extensions.Resilience 11.1.0 (MIT); Polly.Core, Polly.Extensions, and Polly.RateLimiting 8.7.0 (BSD-3-Clause), transitive only ([ADR-0025](0025-outbound-http-api-client.md), Package and licenses).
+
 Parent identity provider ([ADR-0024](0024-external-identity-provider.md), verified 2026-12-09 from the `LICENSE` files on GitHub): Zitadel server images (AGPL-3.0), Zitadel Login V2 (`apps/login`, MIT), Traefik as its reverse proxy (MIT). They run as separate containers from upstream images and are not part of our artifacts.
 
 Container images (E01-F04-S05, verified 2026-12-03 from GitHub license metadata): Grype (Apache-2.0), `anchore/scan-action` (MIT), `docker/setup-buildx-action`, `docker/build-push-action`, `docker/login-action` (Apache-2.0); base images `mcr.microsoft.com/dotnet/sdk` and `mcr.microsoft.com/dotnet/aspnet` (.NET under MIT, on Ubuntu packages under their own open-source licenses).

@@ -48,12 +48,16 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 ### Enforcement
 
 - Architecture rule `CodeRules.OutboundHttpViolations` in `GameOver.ArchitectureTests`: types in module namespaces (not building blocks) may not depend on `HttpRequestMessage` or `HttpResponseMessage`, and may not call members of `HttpClient` or `HttpMessageInvoker`; passing a raw `HttpClient` to a framework consumer stays allowed. Types deriving from `DelegatingHandler` are exempt through a custom predicate, because ArchUnitNET cannot express assignability to an external type. The rule only adds a check; no existing rule is weakened.
+- Architecture rules `PollyPackageRules.DirectReferenceViolations` and `CodeRules.PollyUsageViolations` enforce the Polly rule below. They read the build and source files under `src/`, Windows and test projects included.
 - [Backend rules](../../../.agents/rules/backend.md) carry the outbound HTTP rule.
 
 ### Package and licenses
 
-- `Microsoft.Extensions.Http.Resilience` 11.1.0 ([NuGet](https://www.nuget.org/packages/Microsoft.Extensions.Http.Resilience), MIT) depends on Polly ([license](https://github.com/App-vNext/Polly/blob/main/LICENSE), BSD-3-Clause). Both are on the [ADR-0011](0011-license-agpl.md) allowlist. The package runs inside the API and adds no hosting cost, so [cost-model.md](../cost-model.md) does not change.
-- Polly only as a transitive dependency (owner decision of 2026-12-20): the owner reports that Polly's author moved it toward commercial licensing; this is not yet verified against a primary source. Until E01-F01-S08 settles it, no project references the `Polly` package directly, and new code does not use Polly types. Existing direct use of Polly types (`Polly.Retry` in `ApiRetryPolicy`, `Polly.CircuitBreaker` and `Polly.Timeout` exceptions in `ApiClient` and its resilience tests) is a known gap that E01-F01-S08 resolves: confirm the license state of each Polly version, then keep a permitted version (pinned), move to what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the package.
+- `Microsoft.Extensions.Http.Resilience` 11.1.0 ([NuGet](https://www.nuget.org/packages/Microsoft.Extensions.Http.Resilience/11.1.0), MIT) depends through `Microsoft.Extensions.Resilience` 11.1.0 (MIT) on `Polly.Core`, `Polly.Extensions`, and `Polly.RateLimiting` 8.7.0 (BSD-3-Clause). Both licenses are on the [ADR-0011](0011-license-agpl.md) allowlist. The package runs inside the API and adds no hosting cost, so [cost-model.md](../cost-model.md) does not change.
+- Polly license (checked 2026-12-23, E01-F01-S08): every release from 8.7.0 to the latest, 8.9.1, is available under BSD-3-Clause ([package](https://www.nuget.org/packages/Polly.Core/8.9.1), [repository](https://github.com/App-vNext/Polly/blob/main/LICENSE)), and the project states that the license is not changing. Since 2026-11-16 Polly takes part in the Open Source Maintenance Fee: US $20 per month for companies that earn at least US $20,000 from a product that uses it. The fee applies only to the next major version released after that date and only to direct references; a dependency through `Microsoft.Extensions.Http.Resilience` is named as not covered ([announcement](https://thepollyproject.org/2026/07/14/polly-osmf-announcement.html)). A direct dependency is a `PackageReference`; `using` statements do not make one ([OSMF](https://opensourcemaintenancefee.org/consumers/which/)).
+- Polly rule (owner decision of 2026-12-23, replaces the one of 2026-12-20): the resilience package stays, and Polly comes only through it. No project under `src/`, test projects included, has a `PackageReference` or `GlobalPackageReference` to `Polly` or `Polly.*`, or a global `Using` item for its namespaces. A `PackageVersion` entry is allowed, because it can replace a vulnerable transitive version without a direct reference.
+- Code names Polly types only in the `Http` folders of `GameOver.BuildingBlocks.Infrastructure` and `GameOver.Windows.Infrastructure` ([ADR-0029](0029-windows-client-server-connection.md)) and in the `Http` folders of their tests (`GameOver.BuildingBlocks.UnitTests`, `GameOver.Windows.IntegrationTests`).
+- Review trigger: when an update of `Microsoft.Extensions.Http.Resilience` brings a new major version of Polly, check its license and fee terms again before merging. The CI license check sees a changed license, not a fee. Microsoft has not said which Polly version its packages will use ([dotnet/extensions#7719](https://github.com/dotnet/extensions/issues/7719), open on 2026-12-23).
 
 ## Alternatives
 
@@ -67,6 +71,8 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 - One named client for the whole identity provider: rejected by the owner, because the management API could open the circuit or spend the timeout budget of sign-in.
 - Retry every method: rejected, a repeated non-idempotent request could change state twice.
 - Wait for a second module before creating the building block ([backend rules](../../../.agents/rules/backend.md)): rejected for this block, see the exception above.
+- Keep the resilience package but remove every Polly type: rejected by the owner. `GetRequestMessage()`, which the retry rule needs, is itself in the `Polly` namespace, and a timeout and an open circuit could no longer be told apart by exception type. It brings no licensing benefit.
+- Replace the resilience package with [Fences](https://github.com/BrighterCommand/Fences) (BSD-3-Clause fork of Polly) or an own handler: rejected by the owner. We would maintain a replacement for the standard handler without a licensing need.
 
 ## Consequences
 
@@ -75,5 +81,5 @@ Owner decisions of 2026-12-12: all outbound HTTP of the server goes through one 
 - Provider failures surface as `ExternalApiException` (500), not `HttpRequestException` or `JsonException`.
 - Tests that replace the primary handler of `identity-provider` also replace it for `identity-provider-management` and set zero retry delay through the `"<client name>-standard"` options.
 - A new package to keep patched. No change to hosting cost.
-- Polly is allowed only transitively; the outcome of E01-F01-S08 may change the resilience package or pin a Polly version.
+- Polly stays a transitive dependency, and its types stay inside the HTTP client folders, so the code that depends on it is easy to find.
 - Out of scope: Windows service and agent HTTP (its own offline-first rules, see [ADR-0029](0029-windows-client-server-connection.md)), and web panel BFF proxying.
