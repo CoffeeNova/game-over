@@ -19,6 +19,8 @@ Never skip the integration minimum. Every endpoint or feature has integration te
 - the security checks `backend.md` requires: authorization policy, `CrossFamily` for family-scoped endpoints, rate limits, no personal data in logs;
 - behavior that exists only with real PostgreSQL or the running host: specifications and queries, constraints and unique violations, concurrency tokens, query filters, transactions and advisory locks, migrations, service registration and startup options validation.
 
+Every endpoint that receives or returns personal data (names, emails, SIDs), `GET` included, has a test that the data does not reach the logs.
+
 Add more integration tests when your judgment says the risk is in the wiring, for example several success shapes that serialize differently.
 
 Exception: tests of `GameOver.Windows.Infrastructure` and `GameOver.Windows.Service` classes stay in `GameOver.Windows.IntegrationTests` even when a unit test could observe the behavior, because those projects target `net11.0-windows` and `GameOver.Windows.UnitTests` stays cross-platform ([ADR-0014](../../docs/architecture/decisions/0014-clean-architecture-modules.md), Windows client).
