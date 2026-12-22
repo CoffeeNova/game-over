@@ -7,7 +7,7 @@ namespace GameOver.Windows.Application.Sessions;
 
 internal sealed class SessionTracker : ISessionTracker
 {
-    private readonly IWindowsSessions _sessions;
+    private readonly ISessionReader _reader;
     private readonly ILogger<SessionTracker> _logger;
     private readonly Lock _refreshGate = new();
     private readonly Lock _subscribersGate = new();
@@ -17,9 +17,9 @@ internal sealed class SessionTracker : ISessionTracker
     private (int SessionId, string UserSid)? _unknownLockSignIn;
     private IReadOnlyList<UnreadSession> _unread = [];
 
-    public SessionTracker(IWindowsSessions sessions, ILogger<SessionTracker> logger)
+    public SessionTracker(ISessionReader reader, ILogger<SessionTracker> logger)
     {
-        _sessions = sessions;
+        _reader = reader;
         _logger = logger;
     }
 
@@ -32,7 +32,7 @@ internal sealed class SessionTracker : ISessionTracker
     {
         lock (_refreshGate)
         {
-            var result = _sessions.Read();
+            var result = _reader.Read();
             Action apply = result switch
             {
                 SessionReadings readings => () => Apply(readings),

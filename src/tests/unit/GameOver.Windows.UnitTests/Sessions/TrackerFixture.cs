@@ -7,10 +7,10 @@ internal sealed class TrackerFixture
 {
     public TrackerFixture()
     {
-        Tracker = new SessionTracker(Windows, Logger);
+        Tracker = new SessionTracker(Reader, Logger);
     }
 
-    public FakeWindowsSessions Windows { get; } = new();
+    public FakeSessionReader Reader { get; } = new();
 
     public FakeLogger<SessionTracker> Logger { get; } = new();
 
@@ -18,7 +18,7 @@ internal sealed class TrackerFixture
 
     public IReadOnlyList<UserSession> Read(params SessionReading[] sessions)
     {
-        Windows.Set(sessions);
+        Reader.Set(sessions);
         Tracker.Refresh();
         return Tracker.Current;
     }

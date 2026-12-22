@@ -8,20 +8,47 @@ namespace GameOver.Windows.IntegrationTests.Sessions;
 // Without LocalSystem there is no session token, so these tests cover the account name path.
 public class WindowsSessionsTests
 {
+    private const int MissingSession = int.MaxValue;
+
+    private readonly WindowsSessions _sessions = new();
+
     [Test]
-    public void Read_ReturnsSessionZeroWithoutUser_WhenCalled()
+    public void ReadSessionIds_ReturnsServicesAndOwnSession_WhenCalled()
     {
+        // Arrange
+        using var process = Process.GetCurrentProcess();
+
         // Act
-        var readings = Read();
+        var ids = ReadIds();
 
         // Assert
-        var services = readings.Single(reading => reading.SessionId == 0);
-        services.UserSid.ShouldBeNull();
-        services.LockState.ShouldBe(SessionLockState.Unknown);
+        ids.ShouldContain(0);
+        ids.ShouldContain(process.SessionId);
     }
 
     [Test]
-    public void Read_ReturnsCurrentUserSid_WhenTestRunsInUserSession()
+    public void ReadActiveConsoleId_ReturnsListedSession_WhenConsoleIsAttached()
+    {
+        // Act
+        var console = _sessions.ReadActiveConsoleId();
+
+        // Assert
+        Assume.That(console, Is.Not.Null);
+        ReadIds().ShouldContain(console!.Value);
+    }
+
+    [Test]
+    public void ReadUser_ReturnsNoUser_WhenSessionRunsServices()
+    {
+        // Act
+        var user = _sessions.ReadUser(0);
+
+        // Assert
+        user.Value.ShouldBeOfType<NoUser>();
+    }
+
+    [Test]
+    public void ReadUser_ReturnsCurrentUserSid_WhenTestRunsInUserSession()
     {
         // Arrange
         using var process = Process.GetCurrentProcess();
@@ -29,23 +56,31 @@ public class WindowsSessionsTests
         using var identity = WindowsIdentity.GetCurrent();
 
         // Act
-        var readings = Read();
+        var user = _sessions.ReadUser(process.SessionId);
 
         // Assert
-        var own = readings.Single(reading => reading.SessionId == process.SessionId);
-        own.UserSid.ShouldBe(identity.User!.Value);
+        user.Value.ShouldBe(new SignedInUser(identity.User!.Value));
     }
 
     [Test]
-    public void Read_MarksAtMostOneSessionActive_WhenCalled()
+    public void ReadUser_ReturnsSessionGone_WhenSessionDoesNotExist()
     {
         // Act
-        var readings = Read();
+        var user = _sessions.ReadUser(MissingSession);
 
         // Assert
-        readings.Count(reading => reading.IsActiveConsole).ShouldBeLessThanOrEqualTo(1);
+        user.Value.ShouldBeOfType<SessionGone>();
     }
 
-    private static IReadOnlyList<SessionReading> Read() =>
-        new WindowsSessions().Read().Value.ShouldBeOfType<SessionReadings>().Sessions;
+    [Test]
+    public void ReadLockState_ReturnsUnknown_WhenSessionDoesNotExist()
+    {
+        // Act
+        var lockState = _sessions.ReadLockState(MissingSession);
+
+        // Assert
+        lockState.ShouldBe(SessionLockState.Unknown);
+    }
+
+    private IReadOnlyList<int> ReadIds() => _sessions.ReadSessionIds().Value.ShouldBeOfType<SessionIds>().Values;
 }

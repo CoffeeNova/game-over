@@ -7,18 +7,30 @@ public enum SessionLockState
     Unlocked,
 }
 
-// UserSid is null when no user is signed in to the session.
-public sealed record SessionReading(int SessionId, string? UserSid, bool IsActiveConsole, SessionLockState LockState);
-
-public sealed record UnreadSession(int SessionId, bool IsActiveConsole, SessionLockState LockState, int Win32Error);
-
-public sealed record SessionReadings(IReadOnlyList<SessionReading> Sessions, IReadOnlyList<UnreadSession> Unread);
+public sealed record SessionIds(IReadOnlyList<int> Values);
 
 public sealed record SessionsUnavailableError(int Win32Error);
 
-public union ReadSessionsResult(SessionReadings, SessionsUnavailableError);
+public union ReadSessionIdsResult(SessionIds, SessionsUnavailableError);
+
+public sealed record SignedInUser(string Sid);
+
+public sealed record NoUser;
+
+public sealed record SessionGone;
+
+public sealed record UserUnreadableError(int Win32Error);
+
+public union ReadUserResult(SignedInUser, NoUser, SessionGone, UserUnreadableError);
 
 public interface IWindowsSessions
 {
-    ReadSessionsResult Read();
+    ReadSessionIdsResult ReadSessionIds();
+
+    // Null when no session is attached to the console.
+    int? ReadActiveConsoleId();
+
+    ReadUserResult ReadUser(int sessionId);
+
+    SessionLockState ReadLockState(int sessionId);
 }

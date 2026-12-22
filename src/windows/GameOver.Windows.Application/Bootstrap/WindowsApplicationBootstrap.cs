@@ -23,6 +23,7 @@ public static class WindowsApplicationBootstrap
                 .AddOptions<SessionOptions>()
                 .Bind(configuration.GetSection(SessionOptions.SectionName))
                 .ValidateOnStart();
+            services.AddSingleton<ISessionReader, SessionReader>();
             services.AddSingleton<ISessionTracker, SessionTracker>();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();

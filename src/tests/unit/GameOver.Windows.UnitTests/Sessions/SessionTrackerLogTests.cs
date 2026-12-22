@@ -61,14 +61,14 @@ public class SessionTrackerLogTests
     public void Refresh_WarnsOnce_WhenReadKeepsFailing()
     {
         // Arrange
-        _fixture.Windows.Fail(5);
+        _fixture.Reader.Fail(5);
 
         // Act
         _fixture.Tracker.Refresh();
         _fixture.Tracker.Refresh();
         _fixture.Tracker.Refresh();
         _fixture.Read();
-        _fixture.Windows.Fail(5);
+        _fixture.Reader.Fail(5);
         _fixture.Tracker.Refresh();
 
         // Assert
@@ -80,7 +80,7 @@ public class SessionTrackerLogTests
     public void Refresh_WarnsOnce_WhenSessionStaysUnreadable()
     {
         // Arrange
-        _fixture.Windows.SetWithUnread(Unread(1, console: true));
+        _fixture.Reader.SetWithUnread(Unread(1, console: true));
 
         // Act
         _fixture.Tracker.Refresh();
@@ -134,7 +134,7 @@ public class SessionTrackerLogTests
         // Arrange
         _fixture.Read(ChildA());
         _fixture.Logger.Collector.Clear();
-        _fixture.Windows.SetWithUnread(Unread(1, console: true, SessionLockState.Unknown));
+        _fixture.Reader.SetWithUnread(Unread(1, console: true, SessionLockState.Unknown));
 
         // Act
         _fixture.Tracker.Refresh();

@@ -2,7 +2,7 @@ using GameOver.Windows.Application.Sessions;
 
 namespace GameOver.Windows.UnitTests.Sessions;
 
-internal sealed class FakeWindowsSessions : IWindowsSessions
+internal sealed class FakeSessionReader : ISessionReader
 {
     private ReadSessionsResult _result = new SessionReadings([], []);
 
