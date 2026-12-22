@@ -127,7 +127,7 @@ public class SessionTrackerTests
     {
         // Arrange
         _fixture.Read(ChildA());
-        _fixture.Reader.Fail(5);
+        _fixture.Fail(5);
 
         // Act
         _fixture.Tracker.Refresh();
@@ -141,7 +141,7 @@ public class SessionTrackerTests
     {
         // Arrange
         _fixture.Read(ChildA());
-        _fixture.Reader.Fail(5);
+        _fixture.Fail(5);
         _fixture.Tracker.Refresh();
 
         // Act
@@ -158,7 +158,7 @@ public class SessionTrackerTests
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var first = StartHeldRefresh(entered, release);
-        _fixture.Reader.Set(ChildB());
+        _fixture.Set(ChildB());
 
         // Act
         using var secondStarted = new ManualResetEventSlim();
@@ -219,7 +219,7 @@ public class SessionTrackerTests
     {
         // Arrange
         _fixture.Read(ChildA(), ChildB());
-        _fixture.Reader.SetWithUnread(Unread(1, console: false), ChildB(console: true));
+        _fixture.SetWithUnread(Unread(1, console: false), ChildB(console: true));
 
         // Act
         _fixture.Tracker.Refresh();
@@ -236,7 +236,7 @@ public class SessionTrackerTests
     {
         // Arrange
         _fixture.Read(ChildA());
-        _fixture.Reader.SetWithUnread(Unread(1, console: true, SessionLockState.Locked));
+        _fixture.SetWithUnread(Unread(1, console: true, SessionLockState.Locked));
 
         // Act
         _fixture.Tracker.Refresh();
@@ -249,7 +249,7 @@ public class SessionTrackerTests
     public void Refresh_SkipsSession_WhenItWasNeverRead()
     {
         // Arrange
-        _fixture.Reader.SetWithUnread(Unread(1, console: true));
+        _fixture.SetWithUnread(Unread(1, console: true));
 
         // Act
         _fixture.Tracker.Refresh();
@@ -292,13 +292,14 @@ public class SessionTrackerTests
     // A refresh that has read child A and is stopped before it can publish.
     private Task StartHeldRefresh(ManualResetEventSlim entered, ManualResetEventSlim release)
     {
-        _fixture.Reader.Set(ChildA());
-        _fixture.Reader.DuringRead = () =>
-        {
-            _fixture.Reader.DuringRead = null;
-            entered.Set();
-            release.Wait(Timeout);
-        };
+        _fixture.SetHeld(
+            () =>
+            {
+                entered.Set();
+                release.Wait(Timeout);
+            },
+            ChildA()
+        );
         var refresh = Task.Run(_fixture.Tracker.Refresh, Token);
         entered.Wait(Timeout).ShouldBeTrue();
         return refresh;
