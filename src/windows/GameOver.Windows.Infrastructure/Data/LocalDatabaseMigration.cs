@@ -3,17 +3,15 @@ using Microsoft.Extensions.Hosting;
 
 namespace GameOver.Windows.Infrastructure.Data;
 
-// Runs as the first hosted service. A failed migration throws: the host does not start and the service manager
-// restarts the service.
 internal sealed class LocalDatabaseMigration : IHostedService
 {
+    private readonly IDbContextFactory<LocalDbContext> _factory;
+
     private const string LockTable = "__EFMigrationsLock";
     private const string CountRows = $"SELECT COUNT(*) AS Value FROM \"{LockTable}\"";
     private const string DeleteRows = $"DELETE FROM \"{LockTable}\"";
 
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
-
-    private readonly IDbContextFactory<LocalDbContext> _factory;
 
     public LocalDatabaseMigration(IDbContextFactory<LocalDbContext> factory) => _factory = factory;
 

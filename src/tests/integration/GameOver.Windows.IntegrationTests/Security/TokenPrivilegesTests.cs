@@ -11,7 +11,7 @@ public class TokenPrivilegesTests
     public void RequireElevation() => Elevation.Require();
 
     [Test]
-    public void Enable_RestoresPreviousState_WhenScopesAreNested()
+    public async Task Enable_RestoresPreviousState_WhenScopesAreNested()
     {
         // Arrange
         var outer = TokenPrivileges.Enable(TokenPrivileges.Restore);
@@ -19,9 +19,9 @@ public class TokenPrivilegesTests
 
         // Act
         inner.Dispose();
-        var afterInner = RestoreState();
+        var afterInner = await RestoreState();
         outer.Dispose();
-        var afterOuter = RestoreState();
+        var afterOuter = await RestoreState();
 
         // Assert
         afterInner.ShouldBe("Enabled");
@@ -29,13 +29,13 @@ public class TokenPrivilegesTests
     }
 
     // A child process starts with the current privilege state of this process.
-    private static string RestoreState()
+    private static async Task<string> RestoreState()
     {
         using var process = Process.Start(
             new ProcessStartInfo("whoami", "/priv") { RedirectStandardOutput = true, UseShellExecute = false }
         )!;
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
         var line = output.Split('\n').Single(text => text.StartsWith("SeRestorePrivilege", StringComparison.Ordinal));
         return line.TrimEnd().Split(' ', StringSplitOptions.RemoveEmptyEntries).Last();
     }

@@ -16,7 +16,7 @@ public partial class RedirectionGuardTests
     private const int ErrorUntrustedMountPoint = 448;
 
     [Test]
-    public void Enable_ReturnsEnabledAndSetsEnforceFlag_WhenCalled()
+    public void Enable_ReturnsEnabledAndSetsEnforceFlag_WhenPolicyIsSupported()
     {
         // Act
         var result = RedirectionGuard.Enable();
@@ -32,14 +32,14 @@ public partial class RedirectionGuardTests
 
     [Test]
     [Category("Elevated")]
-    public void Enable_BlocksBasicUserJunction_WhenEnabled()
+    public async Task Enable_BlocksBasicUserJunction_WhenEnabled()
     {
         // Arrange
         Elevation.Require();
         using var temp = new TempFolder();
-        var target = TargetWithFile(temp);
+        var target = temp.CreateFolderWithFile("target");
         var link = temp.Combine("link");
-        Junctions.CreateAsBasicUser(link, target);
+        await Links.CreateAsBasicUser(link, target);
         RedirectionGuard.Enable();
 
         // Act
@@ -52,17 +52,17 @@ public partial class RedirectionGuardTests
     [TestCase("basic user")]
     [TestCase("administrator")]
     [Category("Elevated")]
-    public void Protect_RemovesJunctionWithoutTouchingTarget_WhenTrustedRootContainsJunction(string madeBy)
+    public async Task Protect_RemovesJunctionWithoutTouchingTarget_WhenTrustedRootContainsJunction(string madeBy)
     {
         // Arrange
         Elevation.Require();
         using var temp = new TempFolder();
-        var target = TargetWithFile(temp);
+        var target = temp.CreateFolderWithFile("target");
         var targetSddl = Owners.Sddl(target);
         var root = temp.Combine("root");
         Directory.CreateDirectory(root);
         var link = Path.Combine(root, "link");
-        CreateJunction(madeBy, link, target);
+        await CreateJunction(madeBy, link, target);
         RedirectionGuard.Enable();
 
         // Act
@@ -74,21 +74,8 @@ public partial class RedirectionGuardTests
         Owners.Sddl(target).ShouldBe(targetSddl);
     }
 
-    private static void CreateJunction(string madeBy, string link, string target)
-    {
-        if (madeBy == "basic user")
-            Junctions.CreateAsBasicUser(link, target);
-        else
-            Junctions.CreateAsAdministrator(link, target);
-    }
-
-    private static string TargetWithFile(TempFolder temp)
-    {
-        var target = temp.Combine("target");
-        Directory.CreateDirectory(target);
-        File.WriteAllText(Path.Combine(target, "target.txt"), "x");
-        return target;
-    }
+    private static Task CreateJunction(string madeBy, string link, string target) =>
+        madeBy == "basic user" ? Links.CreateAsBasicUser(link, target) : Links.CreateAsAdministrator(link, target);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

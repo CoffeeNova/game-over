@@ -2,12 +2,12 @@ using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
 
-// First: the process must not follow junctions made by non-administrators from here on.
+// First statement of Main: ADR-0030, decision 2.
 var redirectionGuard = RedirectionGuard.Enable();
-using var host = ServiceStartup.CreateHost(
+using var startedHost = ServiceStartup.CreateHost(
     args,
     ServiceHostPaths.ForMachine(),
     redirectionGuard,
     DataRootProtections.Create()
 );
-await host.RunAsync();
+await startedHost.Host.RunAsync();

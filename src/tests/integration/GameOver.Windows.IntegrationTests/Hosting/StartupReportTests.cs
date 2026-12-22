@@ -20,19 +20,19 @@ internal sealed class StartupReportTests
         yield return Case(Facts(new DataRootUnchanged()), (LogLevel.Information, "Data root unchanged."));
         yield return Case(
             Facts(new DataRootRecreated(RecreateReason.ReparsePoint)),
-            (LogLevel.Warning, "Data root recreated: reparse point.")
+            (LogLevel.Warning, "Data root recreated (reparse point).")
         );
         yield return Case(
             Facts(new DataRootRecreated(RecreateReason.NotDirectory)),
-            (LogLevel.Warning, "Data root recreated: not a directory.")
+            (LogLevel.Warning, "Data root recreated (not a directory).")
         );
         yield return Case(
             Facts(new DataRootRecreated(RecreateReason.ForeignOwner)),
-            (LogLevel.Warning, "Data root recreated: foreign owner.")
+            (LogLevel.Warning, "Data root recreated (foreign owner).")
         );
         yield return Case(
             Facts(new DataRootForeignEntriesRemoved()),
-            (LogLevel.Warning, "Data root repaired: foreign entries removed.")
+            (LogLevel.Warning, "Data root repaired (foreign entries removed).")
         );
         yield return Case(
             Facts(new DataRootUnchanged(), asideCleanupFailed: true),

@@ -1,36 +1,26 @@
 using GameOver.Windows.Application.Credentials;
-using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.IntegrationTests.Hosting;
-using Microsoft.Data.Sqlite;
+using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Credentials;
 
 public class DeviceCredentialRecordsTests
 {
     private ServiceHostFolders _folders = null!;
-    private ServiceProvider _provider = null!;
+    private LocalDatabase _database = null!;
 
     [SetUp]
     public async Task SetUp()
     {
         _folders = new ServiceHostFolders();
-        _provider = new ServiceCollection()
-            .AddLogging()
-            .AddWindowsInfrastructure(_folders.Paths.DataRoot)
-            .BuildServiceProvider();
-        var migration = _provider
-            .GetServices<IHostedService>()
-            .Single(service => service.GetType().Name == "LocalDatabaseMigration");
-        await migration.StartAsync(CancellationToken.None);
+        _database = await LocalDatabase.Migrate(_folders.Paths.DataRoot, CancellationToken.None);
     }
 
     [TearDown]
     public async Task TearDown()
     {
-        await _provider.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        await _database.DisposeAsync();
         _folders.Dispose();
     }
 
@@ -57,7 +47,8 @@ public class DeviceCredentialRecordsTests
         // Assert
         var blob = await records.Read(CancellationToken.None);
         blob.ShouldBe([4, 5]);
-        RowCount().ShouldBe(1);
+        var rows = await _database.Scalar("SELECT COUNT(*) FROM device_credentials");
+        rows.ShouldBe(1);
     }
 
     [Test]
@@ -65,28 +56,14 @@ public class DeviceCredentialRecordsTests
     {
         // Arrange
         await Records().Write([7, 7, 7], CancellationToken.None);
-        await using var other = new ServiceCollection()
-            .AddLogging()
-            .AddWindowsInfrastructure(_folders.Paths.DataRoot)
-            .BuildServiceProvider();
+        await using var other = await LocalDatabase.Migrate(_folders.Paths.DataRoot, CancellationToken.None);
 
         // Act
-        var blob = await other.GetRequiredService<IDeviceCredentialRecords>().Read(CancellationToken.None);
+        var blob = await other.Services.GetRequiredService<IDeviceCredentialRecords>().Read(CancellationToken.None);
 
         // Assert
         blob.ShouldBe([7, 7, 7]);
     }
 
-    private IDeviceCredentialRecords Records() => _provider.GetRequiredService<IDeviceCredentialRecords>();
-
-    private long RowCount()
-    {
-        using var connection = new SqliteConnection(
-            $"Data Source={Path.Combine(_folders.Paths.DataRoot, "gameover.db")};Pooling=False"
-        );
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM device_credentials";
-        return (long)command.ExecuteScalar()!;
-    }
+    private IDeviceCredentialRecords Records() => _database.Services.GetRequiredService<IDeviceCredentialRecords>();
 }

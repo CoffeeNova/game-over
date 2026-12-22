@@ -58,7 +58,6 @@ internal static class Script
         if (!Elevation.IsElevated())
             return NotElevated();
 
-        // The data root code must not follow junctions made by non-administrators. The setting lasts for the process.
         if (RedirectionGuard.Enable().Value is RedirectionGuardUnavailable unavailable)
         {
             Console.Error.WriteLine(
@@ -410,15 +409,7 @@ internal static class Installer
     private static void ProtectDataRoot()
     {
         var result = DataRootProtections.Create().Protect(Installation.DataRoot);
-        var description = result.Outcome switch
-        {
-            DataRootCreated => "created",
-            DataRootRecreated recreated => $"recreated ({recreated.Reason})",
-            DataRootRepaired => "repaired",
-            DataRootForeignEntriesRemoved => "repaired (foreign entries removed)",
-            DataRootUnchanged => "unchanged",
-        };
-        Console.WriteLine($"Data root {description}: {Installation.DataRoot}");
+        Console.WriteLine($"Data root {result.Outcome.Describe()}: {Installation.DataRoot}");
         if (result.AsideCleanupFailed)
             Console.WriteLine(
                 "A leftover folder of an earlier data root could not be deleted; it is retried at the next install."

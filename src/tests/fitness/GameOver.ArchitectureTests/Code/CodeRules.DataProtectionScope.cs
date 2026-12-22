@@ -3,22 +3,37 @@ using GameOver.ArchitectureTests.Graph;
 
 namespace GameOver.ArchitectureTests.Code;
 
-// ADR-0030: the device credential is bound to the LocalSystem account (DPAPI user scope). Machine scope lets any
-// user of the PC decrypt it. The Windows projects target net11.0-windows, which this cross-platform test project
-// cannot load, so the rule reads the source files.
+// ADR-0030, decision 6. The Windows projects target net11.0-windows, which this cross-platform test project cannot
+// load, so the rule reads the source files.
 public static partial class CodeRules
 {
     private const string WindowsFolder = "windows";
+    private const string DataProtectionScopeType = @"System\.Security\.Cryptography\.DataProtectionScope";
 
-    [GeneratedRegex(@"DataProtectionScope\s*\.\s*LocalMachine|\(\s*DataProtectionScope\s*\)")]
+    [GeneratedRegex(
+        @"DataProtectionScope\s*\.\s*LocalMachine"
+            + @"|\(\s*DataProtectionScope\s*\)"
+            + @"|using\s+static\s+"
+            + DataProtectionScopeType
+            + @"\s*;"
+            + @"|using\s+\w+\s*=\s*"
+            + DataProtectionScopeType
+            + @"\s*;"
+    )]
     private static partial Regex MachineScope();
 
     public static IReadOnlyList<Violation> LocalMachineScopeViolations(string sourceRoot)
     {
+        var windowsRoot = Path.Combine(sourceRoot, WindowsFolder);
         var files = Directory
-            .EnumerateFiles(Path.Combine(sourceRoot, WindowsFolder), "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
-            .Select(file => (Path.GetRelativePath(sourceRoot, file).Replace('\\', '/'), File.ReadAllText(file)));
+            .EnumerateFiles(windowsRoot, "*.cs", SearchOption.AllDirectories)
+            .Select(file => (File: file, RelativePath: Path.GetRelativePath(sourceRoot, file).Replace('\\', '/')))
+            .Where(entry => !ProjectGraph.IsBuildOutput(entry.RelativePath))
+            .Select(entry => (entry.RelativePath, File.ReadAllText(entry.File)))
+            .ToList();
+        if (files.Count == 0)
+            throw new InvalidOperationException($"No .cs file was found under {windowsRoot}.");
+
         return LocalMachineScopeViolations(files);
     }
 
@@ -36,8 +51,4 @@ public static partial class CodeRules
         text.Split('\n')
             .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
             .Any(line => MachineScope().IsMatch(line));
-
-    private static bool IsBuildOutput(string file) =>
-        file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 }

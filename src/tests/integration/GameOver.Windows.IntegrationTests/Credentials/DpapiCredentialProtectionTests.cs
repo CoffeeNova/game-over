@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Principal;
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Infrastructure.Credentials;
 
@@ -11,7 +12,7 @@ public class DpapiCredentialProtectionTests
     private readonly DpapiCredentialProtection _protection = new();
 
     [Test]
-    public void Protect_ReturnsBlobThatUnprotectsToSecret_WhenCalled()
+    public void Protect_ReturnsBlobThatUnprotectsToSecret_WhenSecretIsGiven()
     {
         // Act
         var blob = _protection.Protect(_secret);
@@ -46,5 +47,36 @@ public class DpapiCredentialProtectionTests
 
         // Assert
         result.Value.ShouldBeOfType<CredentialUnreadableError>();
+    }
+
+    [Test]
+    public void Protect_Throws_WhenThreadImpersonates()
+    {
+        // Act
+        var protect = () =>
+            WindowsIdentity.RunImpersonated(WindowsIdentity.GetCurrent().AccessToken, () =>
+                _protection.Protect(_secret)
+            );
+
+        // Assert
+        protect.ShouldThrow<InvalidOperationException>();
+    }
+
+    [Test]
+    public void Unprotect_Throws_WhenThreadImpersonates()
+    {
+        // Arrange
+        var blob = _protection.Protect(_secret);
+
+        // Act
+        var unprotect = () =>
+        {
+            WindowsIdentity.RunImpersonated(WindowsIdentity.GetCurrent().AccessToken, () =>
+                _protection.Unprotect(blob)
+            );
+        };
+
+        // Assert
+        unprotect.ShouldThrow<InvalidOperationException>();
     }
 }

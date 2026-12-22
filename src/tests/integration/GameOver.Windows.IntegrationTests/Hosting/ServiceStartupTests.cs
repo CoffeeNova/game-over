@@ -1,7 +1,6 @@
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Security;
 using GameOver.Windows.Service.Hosting;
-using Microsoft.Extensions.Hosting;
 using NSubstitute.ExceptionExtensions;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
@@ -33,13 +32,21 @@ public class ServiceStartupTests
     }
 
     [Test]
-    public void CreateHost_ProtectsDataRootBeforeBuilding_WhenCalled()
+    public void CreateHost_ProtectsDataRootBeforeBuilding_WhenProtectionSucceeds()
     {
         // Arrange
-        var protection = ProtectionReturning(new DataRootUnchanged());
+        var result = new DataRootProtectionResult(new DataRootUnchanged(), false);
+        var protection = Substitute.For<IDataRootProtection>();
+        protection
+            .Protect(Arg.Any<string>())
+            .Returns(_ =>
+            {
+                Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
+                return result;
+            });
 
         // Act
-        using var host = CreateHost(protection);
+        using var started = CreateHost(protection);
 
         // Assert
         protection.Received(1).Protect(_folders.Paths.DataRoot);
@@ -59,7 +66,7 @@ public class ServiceStartupTests
         second.ShouldThrow<InvalidOperationException>();
     }
 
-    private IHost CreateHost(IDataRootProtection protection) =>
+    private StartedHost CreateHost(IDataRootProtection protection) =>
         ServiceStartup.CreateHost([], _folders.Paths, new RedirectionGuardEnabled(), protection);
 
     private static IDataRootProtection ProtectionReturning(DataRootOutcome outcome)

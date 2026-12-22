@@ -36,6 +36,10 @@ public sealed class ProjectGraph
         throw new InvalidOperationException($"{SolutionFile} was not found above {AppContext.BaseDirectory}.");
     }
 
+    // A path relative to the source root, with '/' segments.
+    public static bool IsBuildOutput(string relativePath) =>
+        relativePath.Split('/').Any(segment => segment is "bin" or "obj");
+
     public static ProjectGraph Load(string sourceRoot)
     {
         var defaultFrameworks = ReadDefaultTargetFrameworks(sourceRoot);
@@ -43,8 +47,7 @@ public sealed class ProjectGraph
         foreach (var file in Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories))
         {
             var directory = Path.GetRelativePath(sourceRoot, Path.GetDirectoryName(file)!).Replace('\\', '/');
-            string[] segments = directory.Split('/');
-            if (segments[0] == TestsFolder || segments.Any(segment => segment is "bin" or "obj"))
+            if (directory.Split('/')[0] == TestsFolder || IsBuildOutput(directory))
                 continue;
 
             var project = ReadProject(file, directory, defaultFrameworks);

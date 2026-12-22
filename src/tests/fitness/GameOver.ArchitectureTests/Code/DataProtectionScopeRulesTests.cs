@@ -25,6 +25,8 @@ public sealed class DataProtectionScopeRulesTests
             ("windows/A/Cast.cs", "var scope = (DataProtectionScope)1;"),
             ("windows/A/User.cs", "ProtectedData.Protect(secret, null, DataProtectionScope.CurrentUser);"),
             ("windows/A/Comment.cs", "// DataProtectionScope.LocalMachine would let every user decrypt the blob."),
+            ("windows/A/UsingStatic.cs", "using static System.Security.Cryptography.DataProtectionScope;"),
+            ("windows/A/Alias.cs", "using Scope = System.Security.Cryptography.DataProtectionScope;"),
         ];
 
         // Act
@@ -34,6 +36,12 @@ public sealed class DataProtectionScopeRulesTests
         violations
             .Select(violation => violation.Project)
             .Order(StringComparer.Ordinal)
-            .ShouldBe(["windows/A/Cast.cs", "windows/A/Machine.cs", "windows/A/Spaced.cs"]);
+            .ShouldBe([
+                "windows/A/Alias.cs",
+                "windows/A/Cast.cs",
+                "windows/A/Machine.cs",
+                "windows/A/Spaced.cs",
+                "windows/A/UsingStatic.cs",
+            ]);
     }
 }

@@ -18,8 +18,17 @@ internal static partial class TokenPrivileges
     public static IDisposable Enable(params ReadOnlySpan<string> privilegeNames)
     {
         List<IDisposable> scopes = [];
-        foreach (var name in privilegeNames)
-            scopes.Add(EnableOne(name));
+        try
+        {
+            foreach (var name in privilegeNames)
+                scopes.Add(EnableOne(name));
+        }
+        catch
+        {
+            foreach (var scope in scopes)
+                scope.Dispose();
+            throw;
+        }
 
         scopes.Reverse();
         return new CompositeScope(scopes);
@@ -120,8 +129,21 @@ internal static partial class TokenPrivileges
 
         public void Dispose()
         {
+            List<Exception>? exceptions = null;
             foreach (var scope in _scopes)
-                scope.Dispose();
+            {
+                try
+                {
+                    scope.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    (exceptions ??= []).Add(exception);
+                }
+            }
+
+            if (exceptions is not null)
+                throw new AggregateException(exceptions);
         }
     }
 
@@ -141,8 +163,14 @@ internal static partial class TokenPrivileges
             if (_token is null)
                 return;
 
-            Adjust(_token, _luid, 0);
-            _token.Dispose();
+            try
+            {
+                Adjust(_token, _luid, 0);
+            }
+            finally
+            {
+                _token.Dispose();
+            }
         }
     }
 }

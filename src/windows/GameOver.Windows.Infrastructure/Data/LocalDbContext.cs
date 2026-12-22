@@ -3,8 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.Windows.Infrastructure.Data;
 
-// The Windows client does not reference server building blocks, so this is a plain DbContext. One context per
-// operation, never one for the life of the process.
+// ADR-0030, decision 4.
 internal sealed class LocalDbContext : DbContext
 {
     public const string FileName = "gameover.db";
@@ -14,7 +13,6 @@ internal sealed class LocalDbContext : DbContext
 
     public DbSet<DeviceCredentialRecord> DeviceCredentials => Set<DeviceCredentialRecord>();
 
-    // The path is built from the data root in code, never from configuration.
     public static void Configure(DbContextOptionsBuilder options, string databasePath) =>
         options
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString())

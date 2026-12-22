@@ -34,23 +34,46 @@ internal static class LinkSafeDeletion
     private static IDisposable Privileged() =>
         TokenPrivileges.Enable(TokenPrivileges.TakeOwnership, TokenPrivileges.Restore);
 
+    // Walked with an explicit stack, not recursion: a deeply nested tree (any standard user can create one under
+    // %ProgramData%) would otherwise overflow the stack, which a process cannot recover from.
     private static void DeleteEntry(string path)
     {
-        using var entry = OpenForDeletion(path);
-        if (entry is null)
+        var root = OpenForDeletion(path);
+        if (root is null)
             return;
 
-        var (isDirectory, isReparsePoint) = entry.Kind();
-        if (isDirectory && !isReparsePoint)
-            DeleteChildren(entry);
+        Stack<(EntryHandle Entry, Queue<string> Children)> pending = [];
+        pending.Push((root, PendingChildren(root)));
+        try
+        {
+            while (pending.Count > 0)
+            {
+                var (entry, children) = pending.Peek();
+                if (children.TryDequeue(out var child))
+                {
+                    var childEntry = OpenForDeletion(child);
+                    if (childEntry is not null)
+                        pending.Push((childEntry, PendingChildren(childEntry)));
 
-        entry.Delete();
+                    continue;
+                }
+
+                entry.Delete();
+                entry.Dispose();
+                pending.Pop();
+            }
+        }
+        finally
+        {
+            foreach (var (entry, _) in pending)
+                entry.Dispose();
+        }
     }
 
-    private static void DeleteChildren(EntryHandle directory)
+    private static Queue<string> PendingChildren(EntryHandle entry)
     {
-        foreach (var child in directory.ChildPaths())
-            DeleteEntry(child);
+        var (isDirectory, isReparsePoint) = entry.Kind();
+        return isDirectory && !isReparsePoint ? new Queue<string>(entry.ChildPaths()) : [];
     }
 
     private static EntryHandle? OpenForDeletion(string path)

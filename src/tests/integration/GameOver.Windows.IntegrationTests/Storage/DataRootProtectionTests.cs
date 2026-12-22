@@ -89,7 +89,7 @@ public class DataRootProtectionTests
     }
 
     [Test]
-    public void Protect_DeletesHardLinkedFile_WhenTrustedRootContainsHardLink()
+    public async Task Protect_DeletesHardLinkedFile_WhenTrustedRootContainsHardLink()
     {
         // Arrange
         using var temp = new TempFolder();
@@ -98,7 +98,7 @@ public class DataRootProtectionTests
         var outside = temp.Combine("outside.txt");
         File.WriteAllText(outside, "x");
         var outsideSddl = Owners.Sddl(outside);
-        Junctions.CreateHardLink(Path.Combine(root, "linked.txt"), outside);
+        await Links.CreateHardLink(Path.Combine(root, "linked.txt"), outside);
 
         // Act
         DataRootProtections.Create().Protect(root);
@@ -143,13 +143,13 @@ public class DataRootProtectionTests
     }
 
     [Test]
-    public void Protect_ReplacesJunctionAndKeepsTarget_WhenRootIsJunction()
+    public async Task Protect_ReplacesJunctionAndKeepsTarget_WhenRootIsJunction()
     {
         // Arrange
         using var temp = new TempFolder();
-        var target = TargetWithFile(temp);
+        var target = temp.CreateFolderWithFile("target");
         var root = temp.Combine("root");
-        Junctions.CreateAsAdministrator(root, target);
+        await Links.CreateAsAdministrator(root, target);
 
         // Act
         var result = DataRootProtections.Create().Protect(root);
@@ -162,13 +162,13 @@ public class DataRootProtectionTests
     }
 
     [Test]
-    public void Protect_DoesNotFollowJunction_WhenForeignRootContainsJunction()
+    public async Task Protect_DoesNotFollowJunction_WhenForeignRootContainsJunction()
     {
         // Arrange
         using var temp = new TempFolder();
-        var target = TargetWithFile(temp);
+        var target = temp.CreateFolderWithFile("target");
         var root = ForeignRootWith(temp, "other.txt");
-        Junctions.CreateAsAdministrator(Path.Combine(root, "link"), target);
+        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target);
 
         // Act
         DataRootProtections.Create().Protect(root);
@@ -240,14 +240,14 @@ public class DataRootProtectionTests
     }
 
     [Test]
-    public void Remove_DeletesRootWithoutFollowingJunction_WhenRootContainsJunction()
+    public async Task Remove_DeletesRootWithoutFollowingJunction_WhenRootContainsJunction()
     {
         // Arrange
         using var temp = new TempFolder();
-        var target = TargetWithFile(temp);
+        var target = temp.CreateFolderWithFile("target");
         var root = temp.Combine("root");
         Directory.CreateDirectory(root);
-        Junctions.CreateAsAdministrator(Path.Combine(root, "link"), target);
+        await Links.CreateAsAdministrator(Path.Combine(root, "link"), target);
 
         // Act
         DataRootProtections.Create().Remove(root);
@@ -264,14 +264,6 @@ public class DataRootProtectionTests
         File.WriteAllText(Path.Combine(root, fileName), "x");
         Owners.SetForeign(root);
         return root;
-    }
-
-    private static string TargetWithFile(TempFolder temp)
-    {
-        var target = temp.Combine("target");
-        Directory.CreateDirectory(target);
-        File.WriteAllText(Path.Combine(target, "target.txt"), "x");
-        return target;
     }
 
     private static string LoosenWithExplicitUsersEntry(string root)

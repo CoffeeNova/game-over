@@ -76,7 +76,7 @@ internal static class ProtectedAcl
         return matching.Contains(_system) && matching.Contains(_administrators);
     }
 
-    private static RawAcl BuildAcl(AceFlags flags, params SecurityIdentifier[] sids)
+    private static RawAcl BuildAcl(AceFlags flags, params ReadOnlySpan<SecurityIdentifier> sids)
     {
         var acl = new RawAcl(GenericAcl.AclRevision, sids.Length);
         foreach (var sid in sids)

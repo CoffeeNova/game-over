@@ -10,7 +10,7 @@ internal sealed record StartupFacts(
     bool DeveloperModeEnabled
 );
 
-// The facts exist before the logger does, so they are written once after the host is built. No SIDs, names, or counts.
+// The facts exist before the logger does, so they are written once after the host is built.
 internal static class StartupReport
 {
     public static void Write(ILogger logger, StartupFacts facts)
@@ -42,20 +42,10 @@ internal static class StartupReport
     private static Action ReportOutcome(ILogger logger, DataRootOutcome outcome) =>
         outcome switch
         {
-            DataRootCreated => () => logger.LogInformation("Data root {Outcome}.", "created"),
-            DataRootRepaired => () => logger.LogInformation("Data root {Outcome}.", "repaired"),
-            DataRootUnchanged => () => logger.LogInformation("Data root {Outcome}.", "unchanged"),
-            DataRootRecreated recreated => () =>
-                logger.LogWarning("Data root recreated: {Reason}.", ReasonText(recreated.Reason)),
-            DataRootForeignEntriesRemoved => () => logger.LogWarning("Data root repaired: foreign entries removed."),
-        };
-
-    private static string ReasonText(RecreateReason reason) =>
-        reason switch
-        {
-            RecreateReason.ReparsePoint => "reparse point",
-            RecreateReason.NotDirectory => "not a directory",
-            RecreateReason.ForeignOwner => "foreign owner",
-            _ => throw new ArgumentOutOfRangeException(nameof(reason)),
+            DataRootCreated or DataRootRepaired or DataRootUnchanged => () =>
+                logger.LogInformation("Data root {Outcome}.", outcome.Describe()),
+            DataRootRecreated or DataRootForeignEntriesRemoved => () =>
+                logger.LogWarning("Data root {Outcome}.", outcome.Describe()),
+            null => throw new UnreachableException(),
         };
 }

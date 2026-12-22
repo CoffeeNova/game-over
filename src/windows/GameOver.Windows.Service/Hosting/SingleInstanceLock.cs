@@ -1,14 +1,13 @@
 namespace GameOver.Windows.Service.Hosting;
 
-internal interface ISingleInstanceLock : IDisposable;
-
 // A file opened without sharing, held for the life of the process. A global named mutex is not used: any user can
 // create one while the service is stopped and block every later start.
-internal sealed class SingleInstanceLock : ISingleInstanceLock
+internal sealed class SingleInstanceLock : IDisposable
 {
-    private const string FileName = "service.lock";
-
     private readonly FileStream _stream;
+
+    private const string FileName = "service.lock";
+    private const int ErrorSharingViolation = unchecked((int)0x80070020);
 
     private SingleInstanceLock(FileStream stream) => _stream = stream;
 
@@ -21,7 +20,7 @@ internal sealed class SingleInstanceLock : ISingleInstanceLock
                 new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)
             );
         }
-        catch (IOException exception)
+        catch (IOException exception) when (exception.HResult == ErrorSharingViolation)
         {
             throw new InvalidOperationException("Another GameOver service instance is running.", exception);
         }

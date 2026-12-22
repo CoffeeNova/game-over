@@ -4,7 +4,7 @@ using GameOver.Windows.Application.Credentials;
 
 namespace GameOver.Windows.Infrastructure.Credentials;
 
-// User scope under the LocalSystem account: a process of another account cannot decrypt the blob even with a copy.
+// ADR-0030, decision 5.
 internal sealed class DpapiCredentialProtection : ICredentialProtection
 {
     public byte[] Protect(byte[] secret)
@@ -22,7 +22,7 @@ internal sealed class DpapiCredentialProtection : ICredentialProtection
         }
         catch (CryptographicException)
         {
-            // An unreadable blob means the device is not paired; the caller decides what to do.
+            // Tampered, truncated, or bound to another account.
             return new CredentialUnreadableError();
         }
     }

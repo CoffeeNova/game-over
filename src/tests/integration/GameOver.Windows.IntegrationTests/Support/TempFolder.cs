@@ -17,5 +17,13 @@ internal sealed class TempFolder : IDisposable
 
     public string[] Asides() => Directory.GetFileSystemEntries(Path, "GameOver.removed-*");
 
+    public string CreateFolderWithFile(string name)
+    {
+        var folder = Combine(name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(System.IO.Path.Combine(folder, $"{name}.txt"), "x");
+        return folder;
+    }
+
     public void Dispose() => LinkSafeDeletion.DeleteTree(Path);
 }
