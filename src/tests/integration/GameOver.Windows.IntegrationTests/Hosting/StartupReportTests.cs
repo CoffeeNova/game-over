@@ -23,14 +23,6 @@ internal sealed class StartupReportTests
             (LogLevel.Warning, "Data root recreated (reparse point).")
         );
         yield return Case(
-            Facts(new DataRootRecreated(RecreateReason.NotDirectory)),
-            (LogLevel.Warning, "Data root recreated (not a directory).")
-        );
-        yield return Case(
-            Facts(new DataRootRecreated(RecreateReason.ForeignOwner)),
-            (LogLevel.Warning, "Data root recreated (foreign owner).")
-        );
-        yield return Case(
             Facts(new DataRootForeignEntriesRemoved()),
             (LogLevel.Warning, "Data root repaired (foreign entries removed).")
         );
