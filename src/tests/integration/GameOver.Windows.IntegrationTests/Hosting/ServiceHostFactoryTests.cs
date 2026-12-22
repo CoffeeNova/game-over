@@ -36,15 +36,10 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenScopesAreValidated()
+    public void CreateBuilder_BuildsHostThatResolvesDeviceCredentials_WhenScopeIsCreated()
     {
         // Arrange
         var builder = ServiceHostFactory.CreateBuilder([], _folders.Paths);
-        builder.ConfigureContainer(
-            new DefaultServiceProviderFactory(
-                new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
-            )
-        );
 
         // Act
         using var host = builder.Build();
@@ -52,6 +47,16 @@ public class ServiceHostFactoryTests
 
         // Assert
         scope.ServiceProvider.GetRequiredService<IDeviceCredentials>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void CreateBuilder_BuildsHostThatRejectsScopedService_WhenResolvedFromRoot()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act and assert
+        Should.Throw<InvalidOperationException>(() => host.Services.GetRequiredService<IDeviceCredentials>());
     }
 
     [Test]

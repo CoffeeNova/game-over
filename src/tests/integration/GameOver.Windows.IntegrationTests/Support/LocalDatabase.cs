@@ -19,8 +19,6 @@ internal sealed class LocalDatabase : IAsyncDisposable
         _path = path;
     }
 
-    public IServiceProvider Services => _provider;
-
     public string DatabasePath => _path;
 
     public static async Task<LocalDatabase> Migrate(string dataRoot, CancellationToken cancellationToken)
