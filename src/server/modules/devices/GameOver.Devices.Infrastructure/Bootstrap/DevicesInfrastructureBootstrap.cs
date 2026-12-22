@@ -26,6 +26,7 @@ public static class DevicesInfrastructureBootstrap
             services.AddScoped<IRepository<PairingRequest>, EfRepository<PairingRequest, DevicesDbContext>>();
             services.AddScoped<IReadRepository<PairingRequest>, EfReadRepository<PairingRequest, DevicesDbContext>>();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
+            services.AddScoped<IPairingCommits, PairingCommits>();
             services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
         }

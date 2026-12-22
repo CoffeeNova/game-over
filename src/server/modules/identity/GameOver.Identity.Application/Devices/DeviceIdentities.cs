@@ -21,7 +21,12 @@ internal sealed class DeviceIdentities : IDeviceIdentities
     )
     {
         ArgumentNullException.ThrowIfNull(request);
-        var command = new CreateDeviceIdentityCommand(request.DeviceId, request.FamilyId, request.PublicKey);
+        var command = new CreateDeviceIdentityCommand(
+            request.DeviceId,
+            request.FamilyId,
+            request.PublicKey,
+            request.NotAfter
+        );
         return await _sender.Send(command, cancellationToken);
     }
 

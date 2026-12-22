@@ -13,7 +13,14 @@ public sealed class DeviceTests
         var familyId = Guid.NewGuid();
 
         // Act
-        var result = Device.Create(familyId, "  Misha's PC  ", DevicePlatform.Windows, "Windows 11", "1.0");
+        var result = Device.Create(
+            Guid.NewGuid(),
+            familyId,
+            "  Misha's PC  ",
+            DevicePlatform.Windows,
+            "Windows 11",
+            "1.0"
+        );
 
         // Assert
         var device = result.Value.ShouldBeOfType<Device>();
@@ -100,7 +107,14 @@ public sealed class DeviceTests
     public void Create_ReturnsValidationError_WhenClientVersionsAreInvalid(string osVersion, string clientVersion)
     {
         // Act
-        var result = Device.Create(Guid.NewGuid(), "PC", DevicePlatform.Windows, osVersion, clientVersion);
+        var result = Device.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "PC",
+            DevicePlatform.Windows,
+            osVersion,
+            clientVersion
+        );
 
         // Assert
         result.Value.ShouldBeOfType<ValidationError>();
@@ -137,6 +151,57 @@ public sealed class DeviceTests
         device.ClientVersion.ShouldBe("1.0");
     }
 
+    [Test]
+    public void Create_UsesGivenId_WhenRequestIsValid()
+    {
+        // Arrange
+        var deviceId = Guid.CreateVersion7();
+
+        // Act
+        var result = Device.Create(deviceId, Guid.NewGuid(), "PC", DevicePlatform.Windows, "Windows", "1.0");
+
+        // Assert
+        result.Value.ShouldBeOfType<Device>().Id.ShouldBe(deviceId);
+    }
+
+    [TestCase("PC\u200B")]
+    [TestCase("PC\u2060")]
+    [TestCase("PC\uFEFF")]
+    [TestCase("PC\u2028")]
+    [TestCase("PC\u2029")]
+    [TestCase("PC\U000E0041")]
+    public void Create_ReturnsValidationError_WhenNameHasInvisibleCharacter(string name)
+    {
+        // Act
+        var result = Create(name);
+
+        // Assert
+        result.Value.ShouldBeOfType<ValidationError>();
+    }
+
+    [Test]
+    public void Create_ReturnsValidationError_WhenNameHasLoneSurrogate()
+    {
+        // Arrange
+        var name = "PC" + (char)0xD800;
+
+        // Act
+        var result = Create(name);
+
+        // Assert
+        result.Value.ShouldBeOfType<ValidationError>();
+    }
+
+    [Test]
+    public void Create_Succeeds_WhenNameHasEmojiOrCyrillic()
+    {
+        // Act
+        var result = Create("Комп Пети \U0001F3AE");
+
+        // Assert
+        result.Value.ShouldBeOfType<Device>();
+    }
+
     private static DeviceCreateResult Create(string name) =>
-        Device.Create(Guid.NewGuid(), name, DevicePlatform.Windows, "Windows", "1.0");
+        Device.Create(Guid.NewGuid(), Guid.NewGuid(), name, DevicePlatform.Windows, "Windows", "1.0");
 }

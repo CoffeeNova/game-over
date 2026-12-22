@@ -2,7 +2,7 @@
 
 Endpoints: `GET /api/v1/devices/me` and `PUT /api/v1/devices/me/client`. Source: [E04-F01-S01](../../../../backlog/epics/E04-devices.md). Format: [catalog README](../README.md).
 
-These scenarios need pairing confirmation (E04-F01-S02) to create devices and obtain their tokens through the public API. Until then, `CurrentDeviceTests` in `GameOver.Host.IntegrationTests` covers the endpoints with a local test issuer.
+These scenarios use pairing confirmation (E04-F01-S02) to create devices and obtain their tokens through the public API. `CurrentDeviceTests` in `GameOver.Host.IntegrationTests` covers the endpoints with a local test issuer.
 
 ### SRV-DEV-01 A device reads and reports its own versions
 

@@ -75,7 +75,7 @@ internal sealed class FakeMachineIdentities : IMachineIdentities
             return;
 
         FailBefore = null;
-        throw new HttpRequestException($"Provider failed before {step}.");
+        throw new MachineIdentityProviderException($"Provider failed before {step}.");
     }
 }
 

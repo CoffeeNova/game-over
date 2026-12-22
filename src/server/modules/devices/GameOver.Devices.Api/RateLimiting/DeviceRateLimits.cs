@@ -22,6 +22,7 @@ internal static class DeviceRateLimits
     {
         public IServiceCollection AddDeviceRateLimits() =>
             services
+                .AddSingleton<IPairingAttemptLimits, PairingAttemptLimits>()
                 .AddKeyedSingleton(PairingPollIdLimiter, (_, _) => CreatePairingPollIdLimiter())
                 .AddRateLimiter(options =>
                 {

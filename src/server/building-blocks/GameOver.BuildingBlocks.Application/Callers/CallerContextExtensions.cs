@@ -14,5 +14,7 @@ public static class CallerContextExtensions
             caller.Caller is DeviceCaller device
                 ? device.DeviceId
                 : throw new InvalidOperationException("The caller must be a device.");
+
+        public bool IsMemberOf(Guid familyId) => caller.Caller is ParentCaller && caller.FamilyIds.Contains(familyId);
     }
 }

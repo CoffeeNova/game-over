@@ -117,7 +117,7 @@ Images and environment-variable configuration are portable. Azure-specific parts
 |---|---|---|---|
 | 0 | MVP | Container Apps, one prod `api` replica, PostgreSQL on the owner's VM | None |
 | 1 | CPU or memory pressure on `api` | Larger `api` size (owner approval for budget) | None |
-| 2 | Need for more than one API instance or higher availability | Two or more `api` replicas with a Redis backplane or Azure SignalR; managed or dedicated PostgreSQL (owner approval) | Configuration only |
+| 2 | Need for more than one API instance or higher availability | Two or more `api` replicas with a Redis backplane or Azure SignalR; managed or dedicated PostgreSQL (owner approval) | Shared rate limit counters before the second replica: all limits are in memory per instance, so N replicas allow up to N times each limit, including the pairing code guessing bounds ([security and privacy](security-and-privacy.md#4-authentication-and-authorization)). Otherwise configuration only |
 | 3 | Realtime traffic dominates | Realtime module as a separate container; message broker (for example RabbitMQ or Redis Streams) replaces in-memory integration events | New adapter for events; module code unchanged |
 
 Invariants that keep these stages cheap: stateless API, environment-based configuration, idempotent background jobs with database-based locking, modules that never read each other's tables, migrations decoupled from API startup.

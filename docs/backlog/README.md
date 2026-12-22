@@ -60,7 +60,7 @@ Acceptance criteria:
 Notes: constraints, hints, out of scope.
 ```
 
-Statuses: `Todo`, `In progress`, `Blocked`, `Done`. A story is sized to 1-3 days of work for one developer with AI agents; split it if larger.
+Statuses: `Todo`, `In progress`, `Blocked`, `Done`, `Superseded by <ID>` (closed without merging, the named story replaces it). A story is sized to 1-3 days of work for one developer with AI agents; split it if larger.
 
 ### M0 story order (14 stories)
 

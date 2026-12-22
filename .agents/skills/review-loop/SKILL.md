@@ -6,7 +6,9 @@ disable-model-invocation: true
 
 # Review loop
 
-You run at most three review rounds on a pull request, then a final check. Each round a fresh reviewer subagent reviews the PR with the `pr-review` skill and argues the earlier threads, and a fresh fixer subagent addresses the review with the `pr-feedback` skill. You never review or fix code yourself: you dispatch, show the owner the results, and post to GitHub after the owner's explicit yes in every round.
+You run at most three review rounds on a pull request, then a final check. Each round a fresh reviewer subagent reviews the PR with the `pr-review` skill and argues the earlier threads, and a fresh fixer subagent addresses the review with the `pr-feedback` skill. You never review or fix code yourself: you dispatch, push, and post.
+
+The loop runs from the first review to the final report without the owner. Their call of this skill is their yes to every commit, push, post, and resolved thread in it. After each step tell the owner one or two lines (round, findings by severity, link) and go straight on to the next step. Questions that only the owner can decide are collected for the final report and do not hold up the loop. Stop early only where this file says "stop", and then report as in Finish.
 
 Input: a PR URL or number. Without one, use `gh pr view --json number` for the current branch. Extra text from the owner is a focus for the reviewer; pass it on. Talk to the owner in the language they write in.
 
@@ -59,13 +61,9 @@ Round 3 reviews only the changes since round 2:
 
 > Review only the changes since the round 2 review: `git diff <round 2 commit_id>..<headRefOid>`. Run every lens over that diff only and load the rules for the files it touches. Read surrounding code only where you need it to judge a change. Inline `line` values must still fall inside the hunks of `gh pr diff <n>`; others go to "Findings outside the diff".
 
-### 2. Confirm and post the review
+### 2. Post the review
 
-Show the owner the reviewer's draft as it is, with the number of findings by severity, then the debate replies (conceded, rebutted) and the owner decisions. Stop and wait.
-
-- The owner edits or removes findings or debate replies: apply that to the payload or debate file.
-- The owner rejects the whole draft: post nothing and ask whether to run another review round or stop.
-- After an explicit yes: post the review as `pr-review` step 8.4 says (`gh api 'repos/{owner}/{repo}/pulls/<n>/reviews' --method POST --input <payload file>`), including its handling of a 422. Then post the debate file as described in [Post replies](#post-replies). Report the review URL.
+Post the review as `pr-review` step 8.4 says (`gh api 'repos/{owner}/{repo}/pulls/<n>/reviews' --method POST --input <payload file>`), including its handling of a 422. Then post the debate file as described in [Post replies](#post-replies). Record the id of the posted review: the fixer gets it. Keep the owner decisions for the final report.
 
 If the posted review has no inline findings and no findings outside the diff, and no rebuttal was posted, the loop is done: go to Finish.
 
@@ -73,18 +71,13 @@ If the posted review has no inline findings and no findings outside the diff, an
 
 Dispatch a new fixer. Prompt:
 
-> Use the `pr-feedback` skill from `.agents/skills/pr-feedback/SKILL.md` on PR <n> of this repository. Handle the comments of the newest review and every older thread whose last comment ends with `<!-- ai-review rebuttal -->`. Leave other unresolved threads alone: they wait for the owner. Follow steps 1 to 4: fix, run the checks, commit, do not push. Do not post replies and do not resolve threads. Instead, write `<scratch>/feedback-round-<k>.json` in the format `{"kind":"inline"|"review-body"|"issue","commentId":<id or null>,"threadId":"<GraphQL thread id or null>","resolve":true|false,"body":"<reply text>"}`, one entry per comment you handled, following step 5 for the reply texts and for when a thread may be resolved. Return the step 6 report as your answer.
+> Use the `pr-feedback` skill from `.agents/skills/pr-feedback/SKILL.md` on PR <n> of this repository. Handle the comments of review <review id> (its inline comments: `gh api 'repos/{owner}/{repo}/pulls/<n>/reviews/<review id>/comments' --paginate`; its body: findings outside the diff) and every older thread whose last comment ends with `<!-- ai-review rebuttal -->`. Leave other unresolved threads alone: they wait for the owner. Follow steps 1 to 4: fix, run the checks, commit, do not push. Do not post replies and do not resolve threads. Instead, write `<scratch>/feedback-round-<k>.json` in the format `{"kind":"inline"|"review-body"|"issue","commentId":<id or null>,"threadId":"<GraphQL thread id or null>","resolve":true|false,"body":"<reply text>"}`, one entry per comment you handled, following step 5 for the reply texts and for when a thread may be resolved. Return the step 6 report as your answer.
 
-### 4. Confirm, push, and post the replies
+### 4. Push and post the replies
 
-Show the owner the fixer's report: the table of comments with their outcome, the checks and results, and the commits (`git log --oneline origin/<headRefName>..HEAD`). Stop and wait.
-
-After an explicit yes:
-
-1. Push, or let the owner push if they say so: `git push`. Replies name commit SHAs, so the commits must be on GitHub before the replies.
-2. Post the feedback file as described in [Post replies](#post-replies).
-
-If the owner says no, ask what to change: they may give the fixer instructions (dispatch a new fixer with them) or stop the loop.
+1. Read the checks in the fixer's report. If one failed or was not run, dispatch one new fixer with the failure output: it gets that check green without weakening it, reruns the checks for the code it touched, commits on top without rewriting commits (the reply file names their SHAs), and does not push. If a check still fails, stop without pushing.
+2. Push the new commits, if any (`git log --oneline origin/<headRefName>..HEAD`): `git push`. Replies name commit SHAs, so the commits must be on GitHub before the replies. If the push is rejected, stop; never force-push.
+3. Post the feedback file as described in [Post replies](#post-replies).
 
 ### 5. Next round
 
@@ -96,7 +89,7 @@ Round 3 fixes are not reviewed again in full. Dispatch a new reviewer (same mode
 
 > On PR <n> of this repository, check only the commits `<round 3 commit_id>..<headRefOid>` for defects they introduce: broken behavior, lost or weakened tests, corrupted files (encoding, line endings), and violations of the rules in `.agents/rules/` in the changed lines. Review nothing else, do not edit files, and do not post. Then handle every unresolved thread of a round 3 `ai-review` finding whose last comment is a reply by the fixer (no `ai-review` marker). Treat the finding as your own and check the reply against the code and the sources it cites. Concede when it holds up: write a short reply and set `resolve: true`. Otherwise do not reply: list the thread under "Owner decisions" with both positions in one line each. Write the replies to `<scratch>/debate-final.json` in the format `{"kind":"inline","commentId":<id>,"threadId":"<id>","resolve":true,"body":"<text>"}`. Return the defects (`path:line`, severity `blocking` or `suggestion`, one or two sentences each), the debate replies, and the owner decisions.
 
-Show the owner the result and wait. After an explicit yes, post the debate replies as described in [Post replies](#post-replies). Defects do not start another round: list them for the owner, who may ask you to dispatch one fixer for exactly those defects.
+Post the debate replies as described in [Post replies](#post-replies). Defects do not start another round. If there are any, dispatch one new fixer for exactly those defects: it follows steps 3 and 4 of `pr-feedback`, commits, does not push, and returns the outcome per defect, the checks, and the commits. Then do items 1 and 2 of Round step 4; there is no feedback file. Nobody reviews these last commits, so name them in the final report.
 
 ## Post replies
 
@@ -108,4 +101,4 @@ For a feedback or debate file:
 
 ## Finish
 
-Report a table of rounds: round, findings by severity, outcome (fixed, argued, answered, asked), debate (conceded, rebutted), commits, review URL. Add the final check's defects. Then the threads waiting for the owner, each with a link and both positions in one line each, and the rule gaps the reviewers proposed, as pending for the owner. Do not edit `.agents/` or ADRs for those gaps unless the owner asks.
+Report a table of rounds: round, findings by severity, outcome (fixed, argued, answered, asked), debate (conceded, rebutted), commits, review URL. Add the final check's defects with their outcome and unreviewed commits. If the loop stopped early, say first where and why, and what is committed but not pushed. Then the threads waiting for the owner, and the findings outside the diff that a fixer argued (they have no thread, so no reviewer answered), each with a link and both positions in one line each, and the rule gaps the reviewers proposed, as pending for the owner. Do not edit `.agents/` or ADRs for those gaps unless the owner asks.
