@@ -27,7 +27,7 @@ public static partial class PollyPackageRules
                 PollyItems(XDocument.Parse(file.Text))
                     .Select(item => new Violation(
                         file.Path,
-                        $"has {item.Element} {item.Name}, but Polly is allowed only as a transitive dependency of Microsoft.Extensions.Http.Resilience"
+                        $"has {item.Element} {item.Name}, but Polly is allowed only as a transitive dependency of {PackageRules.ResiliencePackage}"
                     ))
             ),
         ];

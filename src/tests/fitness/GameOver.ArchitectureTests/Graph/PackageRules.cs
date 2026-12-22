@@ -4,7 +4,8 @@ public static class PackageRules
 {
     private static readonly string[] _aspNetCorePackages = ["Microsoft.AspNetCore"];
     private static readonly string[] _dataAccessPackages = ["Microsoft.EntityFrameworkCore", "Npgsql"];
-    private static readonly string[] _resiliencePackages = ["Microsoft.Extensions.Http.Resilience"];
+    private static readonly string[] _resiliencePackages = [ResiliencePackage];
+    internal const string ResiliencePackage = "Microsoft.Extensions.Http.Resilience";
     private const string AspNetCoreFramework = "Microsoft.AspNetCore.App";
 
     public static IReadOnlyList<Violation> ForbiddenPackages(ProjectGraph graph)
