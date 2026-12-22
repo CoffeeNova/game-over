@@ -27,7 +27,7 @@ public static partial class PollyPackageRules
                 PollyItems(XDocument.Parse(file.Text))
                     .Select(item => new Violation(
                         file.Path,
-                        $"has {item.Element} {item.Name}, but Polly is allowed only as a transitive dependency"
+                        $"has {item.Element} {item.Name}, but Polly is allowed only as a transitive dependency of Microsoft.Extensions.Http.Resilience"
                     ))
             ),
         ];
@@ -39,6 +39,6 @@ public static partial class PollyPackageRules
             .SelectMany(element => ProjectGraph.IncludedNames(element).Select(name => (element.Name.LocalName, name)))
             .Where(item => PollyName().IsMatch(item.name));
 
-    [GeneratedRegex(@"^Polly(\.|$)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(Microsoft\.Extensions\.Http\.)?Polly(\.|$)", RegexOptions.IgnoreCase)]
     private static partial Regex PollyName();
 }

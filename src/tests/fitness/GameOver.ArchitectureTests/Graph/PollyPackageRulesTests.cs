@@ -22,6 +22,7 @@ public sealed class PollyPackageRulesTests
     [TestCase("<PackageReference Include=\"polly.extensions\" />", "polly.extensions")]
     [TestCase("<PackageReference Include=\"NUnit; Polly.Core\" />", "Polly.Core")]
     [TestCase("<GlobalPackageReference Include=\"Polly.Core\" Version=\"8.7.0\" />", "Polly.Core")]
+    [TestCase("<PackageReference Include=\"Microsoft.Extensions.Http.Polly\" />", "Microsoft.Extensions.Http.Polly")]
     [TestCase("<Using Include=\"Polly\" />", "Polly")]
     [TestCase("<Using Include=\"Polly.Retry\" />", "Polly.Retry")]
     public void DirectReferenceViolations_ReportsFile_WhenPollyIsPlanted(string item, string name)
