@@ -265,7 +265,7 @@ Exit code 0 means no breaking change. An intended breaking change needs `/api/v2
 
 ## Run the Windows service
 
-Console mode against the local API, Windows only, from an elevated terminal: the service resets the ACL of `%ProgramData%\GameOver\` at start and that needs administrator rights ([ADR-0030](../architecture/decisions/0030-windows-client-local-storage.md)). In console mode the device credential is bound to the developer account, so the installed service cannot read a credential written in console mode and treats the device as not paired. Start the dev compose stack and the API first (profile `GameOver.Host`, `http://localhost:5080`), then run from `src/`:
+Console mode against the local API, Windows only, from an elevated terminal: the data root `%ProgramFiles%\GameOver\data\` is accessible only to SYSTEM and administrators, and the service creates it when it is missing ([ADR-0030](../architecture/decisions/0030-windows-client-local-storage.md)). In console mode the device credential is bound to the developer account, so the installed service cannot read a credential written in console mode and treats the device as not paired. Start the dev compose stack and the API first (profile `GameOver.Host`, `http://localhost:5080`), then run from `src/`:
 
 ```
 dotnet run --project windows/GameOver.Windows.Service --launch-profile GameOver.Windows.Service
@@ -280,11 +280,11 @@ GameOver server unreachable: ConnectionFailed, status (null).
 
 An unreachable server never stops the service. The check runs once, so restart the service after starting the API.
 
-`Server:BaseUrl` is required and has no default: without a value the service does not start in `Production`, and the error names the key. Outside `Development` it must be `https`. Override it in `%ProgramData%\GameOver\appsettings.machine.json` (`{ "Server": { "BaseUrl": "https://..." } }`) or with `--Server:BaseUrl=...`.
+`Server:BaseUrl` is required and has no default: without a value the service does not start in `Production`, and the error names the key. Outside `Development` it must be `https`. Override it in `%ProgramFiles%\GameOver\data\appsettings.machine.json` (`{ "Server": { "BaseUrl": "https://..." } }`) or with `--Server:BaseUrl=...`.
 
 Arguments after `--` replace the `commandLineArgs` of the profile, so `dotnet run ... --launch-profile GameOver.Windows.Service -- --console` runs in `Production` and fails with the `Server:BaseUrl` message. Repeat all arguments you need (`--console --environment Development`).
 
-Logs go to the console and to `%ProgramData%\GameOver\logs\`. Environment variables are not read.
+Logs go to the console and to `%ProgramFiles%\GameOver\data\logs\`. Environment variables are not read.
 
 ### Install as a service
 
@@ -295,9 +295,9 @@ dotnet run ../deploy/windows/dev-install.cs -- install
 dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 ```
 
-`install` enables RedirectionGuard first and refuses to run when the Windows build cannot (message: RedirectionGuard is unavailable on this Windows build). After stopping the service it applies the data root rule to `%ProgramData%\GameOver\` and prints one of: created, recreated (reason), repaired, repaired (foreign entries removed), unchanged. Developer Mode (standard users may create symbolic links) is outside the threat model; the service only logs a warning. `install` builds both projects first (a compile error leaves the installed service running), stops the service if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
+`install` builds both projects first (a compile error leaves the installed service running), stops the service if it runs, creates or checks the data root `%ProgramFiles%\GameOver\data\`, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
 
-`uninstall` stops and deletes the service, deletes `%ProgramFiles%\GameOver\`, and removes the Event Log source. It keeps `%ProgramData%\GameOver\` (logs, `appsettings.machine.json`, the local database `gameover.db`, `service.lock`, and the device credential) and prints that; `--purge` deletes that folder too, without following links. Without an installation, `uninstall` succeeds and says so.
+`uninstall` stops and deletes the service, deletes the `service\` and `agent\` folders, and removes the Event Log source. It keeps `%ProgramFiles%\GameOver\data\` (logs, `appsettings.machine.json`, the local database `gameover.db`, `service.lock`, and the device credential) and prints that; `--purge` deletes the whole `%ProgramFiles%\GameOver\`. Without an installation, `uninstall` succeeds and says so.
 
 The script is temporary: the MSI replaces it.
 

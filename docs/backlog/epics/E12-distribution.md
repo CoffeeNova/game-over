@@ -13,4 +13,4 @@ Architecture: [overview](../../architecture/overview.md) section 8.6, [cost mode
 | E12-F05 | Download page and onboarding guide | Download page, install guide including the SmartScreen warning, setting children up as standard Windows users, firmware password and BitLocker advice | MVP | Must | E12-F01 |
 | E12-F06 | Public code signing | Trusted certificate before public launch. Candidate: SignPath Foundation, requires an open-source decision by the owner (see cost model section 5) | Public | Must | E12-F02 |
 
-Notes: the MSI (E12-F01) must prepare `%ProgramData%\GameOver\` with the same data root code the service uses (`GameOver.Windows.Infrastructure`, [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md)), with RedirectionGuard enabled, and refuses to run when RedirectionGuard cannot be enabled.
+Notes: the MSI (E12-F01) creates or checks the data root `%ProgramFiles%\GameOver\data\` with the same code the service uses (`GameOver.Windows.Infrastructure`, [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md)), keeps it on upgrade and uninstall, and checks on a test PC that a Windows feature update keeps it.
