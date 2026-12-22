@@ -39,7 +39,7 @@ public partial class RedirectionGuardTests
         using var temp = new TempFolder();
         var target = temp.CreateFolderWithFile("target");
         var link = temp.Combine("link");
-        await Links.CreateAsBasicUser(link, target);
+        await Links.CreateAsBasicUser(link, target, Token);
         RedirectionGuard.Enable();
 
         // Act
@@ -75,7 +75,11 @@ public partial class RedirectionGuardTests
     }
 
     private static Task CreateJunction(string madeBy, string link, string target) =>
-        madeBy == "basic user" ? Links.CreateAsBasicUser(link, target) : Links.CreateAsAdministrator(link, target);
+        madeBy == "basic user"
+            ? Links.CreateAsBasicUser(link, target, Token)
+            : Links.CreateAsAdministrator(link, target, Token);
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

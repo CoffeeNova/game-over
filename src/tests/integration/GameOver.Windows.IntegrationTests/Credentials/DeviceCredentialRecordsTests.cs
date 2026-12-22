@@ -47,7 +47,7 @@ public class DeviceCredentialRecordsTests
         // Assert
         var blob = await records.Read(CancellationToken.None);
         blob.ShouldBe([4, 5]);
-        var rows = await _database.Scalar("SELECT COUNT(*) FROM device_credentials");
+        var rows = await _database.Scalar("SELECT COUNT(*) FROM device_credentials", Token);
         rows.ShouldBe(1);
     }
 
@@ -66,4 +66,6 @@ public class DeviceCredentialRecordsTests
     }
 
     private IDeviceCredentialRecords Records() => _database.Services.GetRequiredService<IDeviceCredentialRecords>();
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 }

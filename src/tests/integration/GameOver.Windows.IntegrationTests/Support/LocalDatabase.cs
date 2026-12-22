@@ -10,8 +10,6 @@ namespace GameOver.Windows.IntegrationTests.Support;
 // Migrates a local database the way the service does at start, then runs single statements against it.
 internal sealed class LocalDatabase : IAsyncDisposable
 {
-    private static readonly TimeSpan _migrationTimeout = TimeSpan.FromMinutes(5);
-
     private readonly ServiceProvider _provider;
     private readonly string _path;
 
@@ -29,28 +27,26 @@ internal sealed class LocalDatabase : IAsyncDisposable
     {
         var provider = new ServiceCollection().AddLogging().AddWindowsInfrastructure(dataRoot).BuildServiceProvider();
         var migration = provider.GetServices<IHostedService>().OfType<LocalDatabaseMigration>().Single();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(_migrationTimeout);
-        await migration.StartAsync(limit.Token);
+        await migration.StartAsync(cancellationToken);
         return new LocalDatabase(provider, Path.Combine(dataRoot, LocalDbContext.FileName));
     }
 
-    public async Task<long> Scalar(string sql)
+    public async Task<long> Scalar(string sql, CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
-        await connection.OpenAsync();
+        await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
-        return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
     }
 
-    public async Task Execute(string sql)
+    public async Task Execute(string sql, CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
-        await connection.OpenAsync();
+        await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
-        await command.ExecuteNonQueryAsync();
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

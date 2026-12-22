@@ -24,10 +24,11 @@ public class LocalDatabaseMigrationTests
         await using var database = await Migrate();
 
         // Assert
-        var historyRows = await database.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"");
+        var historyRows = await database.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
         historyRows.ShouldBe(1);
         var columns = await database.Scalar(
-            "SELECT COUNT(*) FROM pragma_table_info('device_credentials') WHERE name IN ('id', 'protected_key', 'written_at')"
+            "SELECT COUNT(*) FROM pragma_table_info('device_credentials') WHERE name IN ('id', 'protected_key', 'written_at')",
+            Token
         );
         columns.ShouldBe(3);
     }
@@ -46,7 +47,7 @@ public class LocalDatabaseMigrationTests
 
         // Assert
         File.GetLastWriteTimeUtc(databasePath).ShouldBe(written);
-        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"");
+        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
         historyRows.ShouldBe(1);
     }
 
@@ -57,10 +58,12 @@ public class LocalDatabaseMigrationTests
         await using (var first = await Migrate())
         {
             await first.Execute(
-                "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_FromNewerRelease', '99.0.0')"
+                "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_FromNewerRelease', '99.0.0')",
+                Token
             );
             await first.Execute(
-                "INSERT INTO device_credentials (id, protected_key, written_at) VALUES (1, x'0102', '2030-01-01 00:00:00+00:00')"
+                "INSERT INTO device_credentials (id, protected_key, written_at) VALUES (1, x'0102', '2030-01-01 00:00:00+00:00')",
+                Token
             );
         }
 
@@ -68,9 +71,9 @@ public class LocalDatabaseMigrationTests
         await using var second = await Migrate();
 
         // Assert
-        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"");
+        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
         historyRows.ShouldBe(2);
-        var credentialRows = await second.Scalar("SELECT COUNT(*) FROM device_credentials");
+        var credentialRows = await second.Scalar("SELECT COUNT(*) FROM device_credentials", Token);
         credentialRows.ShouldBe(1);
     }
 
@@ -80,10 +83,11 @@ public class LocalDatabaseMigrationTests
         // Arrange
         await using (var first = await Migrate())
         {
-            await first.Execute("DROP TABLE device_credentials");
-            await first.Execute("DELETE FROM \"__EFMigrationsHistory\"");
+            await first.Execute("DROP TABLE device_credentials", Token);
+            await first.Execute("DELETE FROM \"__EFMigrationsHistory\"", Token);
             await first.Execute(
-                "INSERT INTO \"__EFMigrationsLock\" (\"Id\", \"Timestamp\") VALUES (1, '2030-01-01 00:00:00')"
+                "INSERT INTO \"__EFMigrationsLock\" (\"Id\", \"Timestamp\") VALUES (1, '2030-01-01 00:00:00')",
+                Token
             );
         }
 
@@ -91,9 +95,9 @@ public class LocalDatabaseMigrationTests
         await using var second = await Migrate();
 
         // Assert
-        var lockRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsLock\"");
+        var lockRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsLock\"", Token);
         lockRows.ShouldBe(0);
-        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"");
+        var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
         historyRows.ShouldBe(1);
     }
 
@@ -110,5 +114,7 @@ public class LocalDatabaseMigrationTests
         host.Services.GetServices<IHostedService>().First().ShouldBeOfType<LocalDatabaseMigration>();
     }
 
-    private Task<LocalDatabase> Migrate() => LocalDatabase.Migrate(_folders.Paths.DataRoot, CancellationToken.None);
+    private Task<LocalDatabase> Migrate() => LocalDatabase.Migrate(_folders.Paths.DataRoot, Token);
+
+    private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 }
