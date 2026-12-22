@@ -165,9 +165,13 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_pairings");
 
+                b.HasIndex("AbandonedAt")
+                    .HasDatabaseName("ix_pairings_abandoned_at")
+                    .HasFilter("identity_released_at IS NULL");
+
                 b.HasIndex("ConfirmedAt")
                     .HasDatabaseName("ix_pairings_confirmed_at")
-                    .HasFilter("completed_at IS NULL AND identity_released_at IS NULL");
+                    .HasFilter("completed_at IS NULL AND abandoned_at IS NULL");
 
                 b.HasIndex("DeviceId")
                     .IsUnique()

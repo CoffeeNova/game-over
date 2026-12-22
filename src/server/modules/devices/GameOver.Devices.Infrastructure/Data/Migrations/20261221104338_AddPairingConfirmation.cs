@@ -70,17 +70,27 @@ public partial class _20261221104338_AddPairingConfirmation : Migration
         );
 
         migrationBuilder.CreateIndex(
+            name: "ix_pairings_abandoned_at",
+            schema: "devices",
+            table: "pairings",
+            column: "abandoned_at",
+            filter: "identity_released_at IS NULL"
+        );
+
+        migrationBuilder.CreateIndex(
             name: "ix_pairings_confirmed_at",
             schema: "devices",
             table: "pairings",
             column: "confirmed_at",
-            filter: "completed_at IS NULL AND identity_released_at IS NULL"
+            filter: "completed_at IS NULL AND abandoned_at IS NULL"
         );
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropIndex(name: "ix_pairings_abandoned_at", schema: "devices", table: "pairings");
+
         migrationBuilder.DropIndex(name: "ix_pairings_confirmed_at", schema: "devices", table: "pairings");
 
         migrationBuilder.DropColumn(name: "abandoned_at", schema: "devices", table: "pairings");
