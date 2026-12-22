@@ -43,7 +43,8 @@ public static partial class CodeRules
                 .Where(file => UsesMachineScope(file.Text))
                 .Select(file => new Violation(
                     file.Path,
-                    "uses DataProtectionScope.LocalMachine or casts to DataProtectionScope"
+                    "uses DataProtectionScope.LocalMachine, casts to DataProtectionScope, "
+                        + "or imports it with using static or an alias"
                 )),
         ];
 
