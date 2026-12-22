@@ -4,7 +4,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Riok.Mapperly" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Devices.Application\GameOver.Devices.Application.csproj" />
