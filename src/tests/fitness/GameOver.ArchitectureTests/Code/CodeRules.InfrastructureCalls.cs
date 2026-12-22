@@ -14,13 +14,18 @@ public static partial class CodeRules
 
     [GeneratedRegex(
         """
-        (?<![\w.])(System\.IO\.)?(File|Directory)\.[A-Z]
-        |\bnew\s+(System\.IO\.)?(FileStream|FileInfo|DirectoryInfo|DriveInfo|FileSystemWatcher)\s*\(
-        |\bnew\s+(HttpClient|TcpClient|TcpListener|UdpClient|Socket|Process)\s*\(
-        |(?<![\w.])Process\.(Start|Get)
-        |(?<![\w.])Environment\.(Get(FolderPath|EnvironmentVariable)|SetEnvironmentVariable|Expand|Exit|MachineName|User)
-        |(?<![\w.])(Registry|ProtectedData|WindowsIdentity)\.[A-Z]
-        |(?<![\w.])DateTime(Offset)?\.(Utc)?Now\b
+        (?<![\w.])(System\.IO\.)?(File|Directory)\s*\.\s*[A-Z]
+        |(?<![\w.])(System\.IO\.)?Path\s*\.\s*GetTemp
+        |(?<![\w.])(System\.Diagnostics\.)?(Process\s*\.\s*(Start|Get)|Stopwatch\s*\.\s*[A-Z])
+        |(?<![\w.])(System\.)?Environment\s*\.\s*(Get(FolderPath|EnvironmentVariable)|SetEnvironmentVariable|Expand|Exit)
+        |(?<![\w.])(System\.)?Environment\s*\.\s*(CurrentDirectory|MachineName|User)
+        |(?<![\w.])(System\.)?DateTime(Offset)?\s*\.\s*(UtcNow|Now|Today)\b
+        |(?<![\w.])(Registry|RegistryKey|Dns|ProtectedData|WindowsIdentity)\s*\.\s*[A-Z]
+        |\bnew\s+([\w.]+\.)?(FileStream|FileInfo|DirectoryInfo|DriveInfo|FileSystemWatcher)\s*\(
+        |\bnew\s+([\w.]+\.)?(HttpClient|TcpClient|TcpListener|UdpClient|Socket|Process|Stopwatch)\s*\(
+        |\b(FileStream|FileInfo|DirectoryInfo|DriveInfo|FileSystemWatcher)\??\s+\w+\s*=\s*new\s*\(
+        |\b(HttpClient|TcpClient|TcpListener|UdpClient|Socket|Process|Stopwatch)\??\s+\w+\s*=\s*new\s*\(
+        |\busing\s+(static\s+|\w+\s*=\s*)System\.(IO\.(File|Directory)|Environment|Diagnostics\.(Process|Stopwatch))\s*;
         |\[(LibraryImport|DllImport)\b
         """,
         RegexOptions.IgnorePatternWhitespace
@@ -36,9 +41,12 @@ public static partial class CodeRules
         [
             .. files
                 .Where(file => !MayCallInfrastructure(file.Path))
-                .Where(file => CodeLines(file.Text).Any(line => InfrastructureCall().IsMatch(line)))
+                .Where(file => InfrastructureCall().IsMatch(CodeText(file.Text)))
                 .Select(file => new Violation(file.Path, "calls infrastructure directly instead of through a port")),
         ];
+
+    // One text, not single lines: the formatter may wrap a call after the type name.
+    private static string CodeText(string text) => string.Join('\n', CodeLines(text));
 
     private static bool MayCallInfrastructure(string path) =>
         path.StartsWith(TestsPrefix, StringComparison.Ordinal)

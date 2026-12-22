@@ -78,6 +78,22 @@ public class ServiceStartupTests
         Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
     }
 
+    [Test]
+    public void CreateHost_HoldsTheLockUntilHostIsDisposed_WhenDataRootIsVerified()
+    {
+        // Arrange
+        var heldFile = Substitute.For<IDisposable>();
+        _files.OpenExclusively(LockFile).Returns(heldFile);
+
+        // Act
+        var started = CreateHost();
+
+        // Assert
+        heldFile.DidNotReceive().Dispose();
+        started.Dispose();
+        heldFile.Received(1).Dispose();
+    }
+
     private string LockFile => Path.Combine(_folders.Paths.DataRoot, "service.lock");
 
     private void UseSecurity(FolderSecurity security) =>

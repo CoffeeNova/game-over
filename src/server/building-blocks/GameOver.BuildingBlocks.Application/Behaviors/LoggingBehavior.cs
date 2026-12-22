@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
@@ -8,10 +7,12 @@ public sealed class LoggingBehavior<TMessage, TResponse> : IPipelineBehavior<TMe
     where TMessage : IMessage
 {
     private readonly ILogger<LoggingBehavior<TMessage, TResponse>> _logger;
+    private readonly TimeProvider _time;
 
-    public LoggingBehavior(ILogger<LoggingBehavior<TMessage, TResponse>> logger)
+    public LoggingBehavior(ILogger<LoggingBehavior<TMessage, TResponse>> logger, TimeProvider time)
     {
         _logger = logger;
+        _time = time;
     }
 
     public async ValueTask<TResponse> Handle(
@@ -23,9 +24,9 @@ public sealed class LoggingBehavior<TMessage, TResponse> : IPipelineBehavior<TMe
         ArgumentNullException.ThrowIfNull(next);
         var messageType = typeof(TMessage).Name;
         _logger.LogInformation("Handling {MessageType}", messageType);
-        var start = Stopwatch.GetTimestamp();
+        var start = _time.GetTimestamp();
         var response = await next(message, cancellationToken);
-        var elapsed = Stopwatch.GetElapsedTime(start);
+        var elapsed = _time.GetElapsedTime(start);
         _logger.LogInformation(
             "Handled {MessageType} in {ElapsedMilliseconds} ms",
             messageType,

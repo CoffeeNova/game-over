@@ -44,13 +44,14 @@ public static partial class CodeRules
     private static List<(string Path, string Text)> ReadSources(string sourceRoot, string folder)
     {
         var files = Directory
-            .EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".cs" or ".razor")
             .Select(file => (File: file, RelativePath: Path.GetRelativePath(sourceRoot, file).Replace('\\', '/')))
             .Where(entry => !ProjectGraph.IsBuildOutput(entry.RelativePath))
             .Select(entry => (entry.RelativePath, File.ReadAllText(entry.File)))
             .ToList();
         if (files.Count == 0)
-            throw new InvalidOperationException($"No .cs file was found under {folder}.");
+            throw new InvalidOperationException($"No source file was found under {folder}.");
 
         return files;
     }
