@@ -69,6 +69,59 @@ Acceptance criteria:
 
 Notes: a `pending` poll may outlive the shown code's `expiresAt` while a parent completes the confirmation, so renew the code only on `expired`, never on time alone. Stop automatic renewal 24 hours after the first start until an administrator restarts pairing on the PC, and test the stop. Show codes only in administrator sessions, never in a child's session. Back off when start returns `503`.
 
+### E04-F01-S04 Pairing compensation under backlog and failures
+Milestone: M1 | Status: Todo | Depends on: E04-F01-S02
+
+The design step decides first whether this story is worth doing. "No change" or a smaller change is a valid outcome: record the decision and the reason here.
+
+Problem: the `devices-pairings` cleanup job (`ExpiredPairingsCleanupJob` calls `PairingCompensation.Run`) handles at most 200 pairings per step per run and runs hourly ([ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)). The limit is global, not per family or device.
+
+Current behavior:
+- Step 1 (`LapsedClaimsAt`): claims confirmed more than `CompletionWindow` (10 minutes) ago, not completed and not abandoned, are marked abandoned.
+- Step 2 (`AbandonedPairingsToRelease`): pairings abandoned more than `CompletionWindow` ago and not released get `IDeviceIdentities.Deactivate`, then `IdentityReleasedAt`.
+- Both queries order by `Id`, take one batch of 200, and are not repeated within the run. Each row has its own DI scope.
+- Step 3 (the job) deletes expired rows in a loop of 1000 until none are left, in a `finally` block.
+
+Gaps:
+- Throughput: 4000 lapsed claims need 20 runs (about 20 hours) to abandon, and release trails behind. If claims arrive faster than 200 per hour, the backlog grows.
+- Starvation: a row whose release keeps failing stays at the head of the order. 200 such rows block every later row forever.
+- Exceptions: an error result from the provider is handled, but a thrown exception (database, timeout, bug) on one row ends the run. In step 1 it also skips step 2. A permanent one repeats every hour. `CleanupCommand` runs jobs in sequence without catching, so it also skips the cleanup jobs registered after this one.
+- Provider outage: every row of the batch is still tried, one call each.
+- Visibility: a failed release logs a warning per row, but nothing reports the size or age of the backlog.
+
+Why it matters:
+- A backlog keeps identities without a `Device` row active for longer than the bound of about one to two hours stated in the E04-F01-S02 notes. Such an identity can authenticate as a device of its family until E04-F04 requires the row.
+- A claim that is not yet abandoned keeps the device name the parent typed, and a claimed row is never deleted before its identity is released, so data stays longer than intended.
+- One family's failing rows can delay the cleanup of all other families.
+
+How likely it is (estimate to verify in design): claims lapse only when a completion fails and the parent does not finish the retry, so a large backlog needs a long provider or database outage during many pairings. The MVP has few families. Check what bounds the number of claims (pending ceiling `Devices__Pairing__MaxPending`, start and attempt limits).
+
+Options to weigh, which can be combined:
+- Do nothing, and record the accepted risk.
+- Process all eligible rows in one run, batch by batch. Page past the last handled `Id`: repeating "while the batch is full" loops forever on failing rows. This needs a changed specification.
+- Only raise the batch size: cheap, but it moves the limit and does not fix starvation or exceptions.
+- Run the job more often: raises throughput only by the same factor, costs more, and changes [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md) and the [cost model](../../architecture/cost-model.md) (hourly is estimated there at about $0.33 a month, not verified).
+- Isolate failures per row, so one row cannot stop a step or the run.
+- Stop a step after several provider failures in a row, so an outage does not cost thousands of calls.
+- Order by attempt time or count so failing rows move to the back. This needs new columns and a migration.
+- Report the backlog (count and oldest age) in the job log.
+
+Points the design must cover:
+- `csharp-style.md` forbids `catch (Exception)`. Decide which exceptions are caught per row, or agree an exception to the rule with the owner and record it.
+- A run that isolates failures must still end with a non-zero exit code when rows failed, or failures become invisible. The delete step must still run.
+- A run may get long. Decide the run time limit (check the Container Apps job replica timeout and what E01-F05 sets), honour cancellation, and allow an interrupted run to continue in the next one.
+- Runs can overlap when one takes over an hour. Check that `xmin` on the pairing and the identity module's per-device lock still make this harmless, and that a parent's retry racing with step 1 stays safe.
+- Check the identity provider's rate limits and call timeouts before raising throughput, since pairing and token requests use the same provider.
+- Keep the order of effects: abandon is committed before `Deactivate`, and a row is deleted only after its identity is released ([security and privacy](../../architecture/security-and-privacy.md#4-authentication-and-authorization)).
+- Keep provider calls in the Devices `Application` layer ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md)).
+
+Acceptance criteria, if the story is done:
+- With more eligible pairings than one batch, one run handles all of them or stops at the decided limit (test).
+- Rows that keep failing do not block later rows (test).
+- A failure on one row does not stop the other rows, the second step, or the delete step, and the job still reports failure (test).
+- A provider outage stops the release step as designed (test).
+- Security and privacy, architecture overview, and cost model are updated where behavior changed.
+
 ### E04-F02-S01 Account inventory endpoint
 Milestone: M1 | Status: Todo | Depends on: E04-F01-S01
 
