@@ -3,6 +3,7 @@ using GameOver.BuildingBlocks.Api;
 using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Api.RateLimiting;
 using GameOver.Devices.Application;
+using GameOver.Devices.Application.Accounts.GetDeviceAccounts;
 using GameOver.Devices.Application.Accounts.ReportAccounts;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Shared.Contracts.Devices;
@@ -19,6 +20,7 @@ internal static class AccountEndpoints
 {
     // Fits the longest list with every character of every name escaped.
     private const int ReportBodyLimit = 131072;
+    private const string DeviceAccountsRoute = "/devices/{deviceId:guid}/accounts";
 
     extension(RouteGroupBuilder group)
     {
@@ -33,8 +35,34 @@ internal static class AccountEndpoints
                 .Produces(StatusCodes.Status401Unauthorized)
                 .Produces(StatusCodes.Status413PayloadTooLarge)
                 .Produces(StatusCodes.Status429TooManyRequests);
+            MapParentCall(group.MapGet(DeviceAccountsRoute, List));
             return group;
         }
+    }
+
+    private static void MapParentCall(RouteHandlerBuilder route) =>
+        route
+            .RequireAuthorization(DeviceAccessPolicies.ParentAccount)
+            .WithTags(DevicesApiTags.Devices)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+
+    private static async Task<Results<Ok<DeviceAccountResponse[]>, NotFound>> List(
+        Guid deviceId,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new GetDeviceAccountsQuery(deviceId), cancellationToken);
+        return result switch
+        {
+            DeviceAccountsModel model => TypedResults.Ok<DeviceAccountResponse[]>([
+                .. model.Accounts.Select(AccountResponseMapper.ToResponse),
+            ]),
+            NotFoundError => TypedResults.NotFound(),
+            null => throw new UnreachableException(),
+        };
     }
 
     private static async Task<Results<NoContent, ValidationProblem, NotFound>> Report(

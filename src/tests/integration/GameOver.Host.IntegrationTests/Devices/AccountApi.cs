@@ -8,6 +8,10 @@ internal static class AccountApi
 {
     public const string ReportPath = "/api/v1/devices/me/accounts";
 
+    public static string DevicesPath(Guid familyId) => $"/api/v1/families/{familyId}/devices";
+
+    public static string AccountsPath(Guid deviceId) => $"/api/v1/devices/{deviceId}/accounts";
+
     public static JsonObject Account(string sid, string? name = "Masha", bool isAdmin = false) =>
         new()
         {

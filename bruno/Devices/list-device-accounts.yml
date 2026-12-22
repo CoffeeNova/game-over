@@ -1,0 +1,22 @@
+info:
+  name: List device accounts
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/devices/{{deviceId}}/accounts"
+  # The Devices folder sends a device token; this request needs a parent token.
+  auth:
+    type: bearer
+    token: "{{parentAccessToken}}"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Lists the Windows accounts of one PC, by name. Removed accounts are not shown, and no SID is returned.
+
+  - 200: array of accounts (`id`, `displayName` or null, `isAdmin`, `childId` or null).
+  - 401, 403: no token, or no parent account.
+  - 404: the device is unknown or belongs to another family.
