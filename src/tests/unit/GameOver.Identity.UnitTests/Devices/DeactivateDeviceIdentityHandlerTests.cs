@@ -56,16 +56,17 @@ public sealed class DeactivateDeviceIdentityHandlerTests
     }
 
     [Test]
-    public async Task Handle_KeepsIdentityActive_WhenProviderFails()
+    public async Task Handle_ReturnsIdentityProviderUnavailable_WhenProviderFails()
     {
         // Arrange
         var identity = Stored();
         _provider.FailBefore = FakeStep.Deactivate;
 
         // Act
-        await Should.ThrowAsync<HttpRequestException>(Handle);
+        var result = await Handle();
 
         // Assert
+        result.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
         identity.IsActive.ShouldBeTrue();
         _provider.Users["subject-1"].IsActive.ShouldBeTrue();
     }

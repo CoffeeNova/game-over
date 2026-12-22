@@ -3,7 +3,13 @@ using GameOver.BuildingBlocks.Contracts.Errors;
 namespace GameOver.Identity.Contracts.Devices;
 
 // PublicKey: the PC's RSA public key as PEM-encoded SubjectPublicKeyInfo ("-----BEGIN PUBLIC KEY-----").
-public sealed record CreateDeviceIdentityRequest(Guid DeviceId, Guid FamilyId, string PublicKey)
+// NotAfter: a create that starts at or after this time is refused with a conflict, before any provider call.
+public sealed record CreateDeviceIdentityRequest(
+    Guid DeviceId,
+    Guid FamilyId,
+    string PublicKey,
+    DateTimeOffset NotAfter
+)
 {
     public override string ToString() => $"{nameof(CreateDeviceIdentityRequest)} {DeviceId}";
 }
@@ -24,8 +30,13 @@ public sealed record DeviceIdentityModel(
 
 public sealed record DeviceIdentityDeactivated(Guid DeviceId);
 
-public union CreateDeviceIdentityResult(DeviceIdentityModel, ValidationError, ConflictError);
+public union CreateDeviceIdentityResult(
+    DeviceIdentityModel,
+    ValidationError,
+    ConflictError,
+    IdentityProviderUnavailableError
+);
 
 public union FindDeviceIdentityResult(DeviceIdentityModel, NotFoundError);
 
-public union DeactivateDeviceIdentityResult(DeviceIdentityDeactivated, NotFoundError);
+public union DeactivateDeviceIdentityResult(DeviceIdentityDeactivated, NotFoundError, IdentityProviderUnavailableError);

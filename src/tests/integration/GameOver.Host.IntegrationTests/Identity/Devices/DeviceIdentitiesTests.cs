@@ -95,7 +95,8 @@ public sealed class DeviceIdentitiesTests
     {
         // Arrange
         _provider.FailNextReplaceKey = true;
-        await Should.ThrowAsync<HttpRequestException>(Create);
+        var failed = await Create();
+        failed.Value.ShouldBeOfType<IdentityProviderUnavailableError>();
         var rowAfterFailure = await Row();
 
         // Act
@@ -171,7 +172,10 @@ public sealed class DeviceIdentitiesTests
 
     private Task<CreateDeviceIdentityResult> Create() =>
         Call(identities =>
-            identities.Create(new CreateDeviceIdentityRequest(_deviceId, _familyId, _publicKey), Cancellation)
+            identities.Create(
+                new CreateDeviceIdentityRequest(_deviceId, _familyId, _publicKey, DateTimeOffset.MaxValue),
+                Cancellation
+            )
         );
 
     private async Task<T> Call<T>(Func<IDeviceIdentities, Task<T>> call)

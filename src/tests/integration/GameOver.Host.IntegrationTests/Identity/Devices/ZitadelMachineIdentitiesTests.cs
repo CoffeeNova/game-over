@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using GameOver.BuildingBlocks.Infrastructure.Http;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using GameOver.Identity.Application.IdentityProvider;
 using GameOver.Identity.Domain.Devices;
@@ -48,6 +49,21 @@ public sealed class ZitadelMachineIdentitiesTests
         await _factory.DisposeAsync();
         _zitadel.Dispose();
         _serviceKey.Dispose();
+    }
+
+    [Test]
+    public async Task FindMachineUser_ThrowsMachineIdentityProviderException_WhenProviderFails()
+    {
+        // Arrange
+        _zitadel.FailUserRequests = true;
+
+        // Act
+        var error = await Should.ThrowAsync<MachineIdentityProviderException>(() =>
+            _identities.FindMachineUser(_deviceId, Cancellation)
+        );
+
+        // Assert
+        error.InnerException.ShouldBeOfType<ExternalApiException>();
     }
 
     [Test]
@@ -174,7 +190,7 @@ public sealed class ZitadelMachineIdentitiesTests
         _zitadel.RefuseDeactivation = true;
 
         // Act
-        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+        var error = await Should.ThrowAsync<MachineIdentityProviderException>(() =>
             _identities.Deactivate(Subject, Cancellation)
         );
 

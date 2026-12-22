@@ -10,6 +10,9 @@ public sealed class PairingRequestTests
     private const string NormalizedPublicKey = "normalized public key from Identity";
     private const string OsVersion = "Windows 11 (24H2)";
     private const string ClientVersion = "1.2.3-beta_1+build";
+    private readonly Guid _deviceId = Guid.CreateVersion7();
+    private readonly Guid _familyId = Guid.NewGuid();
+    private readonly Guid _parentId = Guid.NewGuid();
 
     [Test]
     public void Start_SetsExpiry_WhenInputIsValid()
@@ -153,68 +156,266 @@ public sealed class PairingRequestTests
     }
 
     [Test]
-    public void Confirm_ReturnsPairing_WhenPending()
+    public void Claim_StoresClaimData_WhenPending()
     {
         // Arrange
         var pairing = StartPairing();
-        var deviceId = Guid.CreateVersion7();
-        var confirmedAt = _now.AddMinutes(10).AddTicks(-1);
+        var claimedAt = _now.AddMinutes(10).AddTicks(-1);
 
         // Act
-        var result = pairing.Confirm(deviceId, confirmedAt.ToOffset(TimeSpan.FromHours(2)));
+        var result = pairing.Claim(
+            _deviceId,
+            _familyId,
+            "  Misha's PC ",
+            _parentId,
+            claimedAt.ToOffset(TimeSpan.FromHours(2))
+        );
 
         // Assert
         result.Value.ShouldBeSameAs(pairing);
-        pairing.DeviceId.ShouldBe(deviceId);
-        (pairing.ConfirmedAt?.EqualsExact(confirmedAt)).ShouldBe(true);
-        pairing.StateAt(confirmedAt).ShouldBe(PairingState.Confirmed);
+        pairing.DeviceId.ShouldBe(_deviceId);
+        pairing.FamilyId.ShouldBe(_familyId);
+        pairing.ClaimedBy.ShouldBe(_parentId);
+        pairing.DeviceName.ShouldBe("Misha's PC");
+        (pairing.ConfirmedAt?.EqualsExact(claimedAt)).ShouldBe(true);
+        pairing.StateAt(claimedAt).ShouldBe(PairingState.Claimed);
     }
 
     [Test]
-    public void StateAt_ReturnsConfirmed_WhenConfirmedAndPastExpiry()
+    public void Claim_ReturnsUnavailable_WhenAlreadyClaimed()
     {
         // Arrange
-        var pairing = StartPairing();
-        pairing.Confirm(Guid.CreateVersion7(), _now).Value.ShouldBeOfType<PairingRequest>();
+        var pairing = Claimed();
 
         // Act
-        var state = pairing.StateAt(_now.AddMinutes(11));
-
-        // Assert
-        state.ShouldBe(PairingState.Confirmed);
-    }
-
-    [Test]
-    public void Confirm_ReturnsPairingUnavailable_WhenAlreadyConfirmed()
-    {
-        // Arrange
-        var pairing = StartPairing();
-        var deviceId = Guid.CreateVersion7();
-        pairing.Confirm(deviceId, _now).Value.ShouldBeOfType<PairingRequest>();
-
-        // Act
-        var result = pairing.Confirm(Guid.CreateVersion7(), _now.AddMinutes(1));
+        var result = pairing.Claim(Guid.CreateVersion7(), _familyId, "Other", _parentId, _now.AddMinutes(1));
 
         // Assert
         result.Value.ShouldBeOfType<PairingUnavailableError>();
-        pairing.DeviceId.ShouldBe(deviceId);
+        pairing.DeviceId.ShouldBe(_deviceId);
         pairing.ConfirmedAt.ShouldBe(_now);
     }
 
     [TestCase(10)]
     [TestCase(11)]
-    public void Confirm_ReturnsPairingUnavailable_WhenExpired(int elapsedMinutes)
+    public void Claim_ReturnsUnavailable_WhenExpired(int elapsedMinutes)
     {
         // Arrange
         var pairing = StartPairing();
 
         // Act
-        var result = pairing.Confirm(Guid.CreateVersion7(), _now.AddMinutes(elapsedMinutes));
+        var result = pairing.Claim(_deviceId, _familyId, "PC", _parentId, _now.AddMinutes(elapsedMinutes));
 
         // Assert
         result.Value.ShouldBeOfType<PairingUnavailableError>();
         pairing.DeviceId.ShouldBeNull();
         pairing.ConfirmedAt.ShouldBeNull();
+    }
+
+    [Test]
+    public void StateAt_ReturnsClaimed_WhenClaimedWithinWindow()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        var state = pairing.StateAt(_now.AddMinutes(10).AddTicks(-1));
+
+        // Assert
+        state.ShouldBe(PairingState.Claimed);
+    }
+
+    [Test]
+    public void StateAt_ReturnsClaimLapsed_WhenWindowPassed()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        var state = pairing.StateAt(_now.AddMinutes(10));
+
+        // Assert
+        state.ShouldBe(PairingState.ClaimLapsed);
+    }
+
+    [Test]
+    public void StateAt_ReturnsClaimed_WhenCodeExpiredButWindowOpen()
+    {
+        // Arrange
+        var pairing = StartPairing();
+        pairing.Claim(_deviceId, _familyId, "PC", _parentId, _now.AddMinutes(9));
+
+        // Act
+        var state = pairing.StateAt(_now.AddMinutes(15));
+
+        // Assert
+        state.ShouldBe(PairingState.Claimed);
+    }
+
+    [Test]
+    public void StateAt_ReturnsClaimed_WhenThirdAttemptRecorded()
+    {
+        // Arrange
+        var pairing = Claimed();
+        for (var attempt = 0; attempt < PairingRequest.MaxCompletionAttempts; attempt++)
+            pairing.RecordAttempt(_now).Value.ShouldBeOfType<PairingRequest>();
+
+        // Act
+        var state = pairing.StateAt(_now.AddMinutes(1));
+
+        // Assert
+        state.ShouldBe(PairingState.Claimed);
+        pairing.RemainingAttempts.ShouldBe(0);
+    }
+
+    [Test]
+    public void RecordAttempt_ReturnsUnavailable_WhenAttemptsUsedUp()
+    {
+        // Arrange
+        var pairing = Claimed();
+        for (var attempt = 0; attempt < PairingRequest.MaxCompletionAttempts; attempt++)
+            pairing.RecordAttempt(_now);
+
+        // Act
+        var result = pairing.RecordAttempt(_now);
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.CompletionAttempts.ShouldBe(3);
+    }
+
+    [Test]
+    public void RecordAttempt_ReturnsUnavailable_WhenClaimLapsed()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        var result = pairing.RecordAttempt(_now.AddMinutes(10));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+    }
+
+    [Test]
+    public void Complete_Succeeds_WhenThirdAttemptRecorded()
+    {
+        // Arrange
+        var pairing = Claimed();
+        for (var attempt = 0; attempt < PairingRequest.MaxCompletionAttempts; attempt++)
+            pairing.RecordAttempt(_now);
+
+        // Act
+        var result = pairing.Complete(_now.AddMinutes(1));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+        pairing.StateAt(_now.AddMinutes(1)).ShouldBe(PairingState.Completed);
+    }
+
+    [Test]
+    public void Complete_ClearsDeviceName_WhenClaimed()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        pairing.Complete(_now);
+
+        // Assert
+        pairing.DeviceName.ShouldBeNull();
+        pairing.CompletedAt.ShouldBe(_now);
+    }
+
+    [Test]
+    public void Abandon_ClearsDeviceName_WhenClaimed()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        pairing.Abandon(_now);
+
+        // Assert
+        pairing.DeviceName.ShouldBeNull();
+        pairing.StateAt(_now).ShouldBe(PairingState.Abandoned);
+    }
+
+    [Test]
+    public void Abandon_Succeeds_WhenClaimLapsed()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        var result = pairing.Abandon(_now.AddMinutes(10));
+
+        // Assert
+        result.Value.ShouldBeSameAs(pairing);
+    }
+
+    [Test]
+    public void Complete_ReturnsUnavailable_WhenAbandoned()
+    {
+        // Arrange
+        var pairing = Claimed();
+        pairing.Abandon(_now);
+
+        // Act
+        var result = pairing.Complete(_now);
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+    }
+
+    [Test]
+    public void Abandon_ReturnsUnavailable_WhenCompleted()
+    {
+        // Arrange
+        var pairing = Claimed();
+        pairing.Complete(_now);
+
+        // Act
+        var result = pairing.Abandon(_now);
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+    }
+
+    [Test]
+    public void ReleaseIdentity_ReturnsUnavailable_WhenNotAbandoned()
+    {
+        // Arrange
+        var pairing = Claimed();
+
+        // Act
+        var result = pairing.ReleaseIdentity(_now);
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+    }
+
+    [Test]
+    public void ReleaseIdentity_ReturnsUnavailable_WhenAlreadyReleased()
+    {
+        // Arrange
+        var pairing = Claimed();
+        pairing.Abandon(_now);
+        pairing.ReleaseIdentity(_now).Value.ShouldBeOfType<PairingRequest>();
+
+        // Act
+        var result = pairing.ReleaseIdentity(_now.AddMinutes(1));
+
+        // Assert
+        result.Value.ShouldBeOfType<PairingUnavailableError>();
+        pairing.IdentityReleasedAt.ShouldBe(_now);
+    }
+
+    private PairingRequest Claimed()
+    {
+        var pairing = StartPairing();
+        pairing.Claim(_deviceId, _familyId, "PC", _parentId, _now).Value.ShouldBeOfType<PairingRequest>();
+        return pairing;
     }
 
     private static PairingRequest StartPairing() =>

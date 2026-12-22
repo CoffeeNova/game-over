@@ -16,7 +16,7 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217204057_AddPairings";
+    public override string LastMigrationId => "20261221104338_AddPairingConfirmation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -85,11 +85,28 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("AbandonedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("abandoned_at");
+
+                b.Property<Guid?>("ClaimedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("claimed_by");
+
                 b.Property<string>("ClientVersion")
                     .IsRequired()
                     .HasMaxLength(50)
                     .HasColumnType("character varying(50)")
                     .HasColumnName("client_version");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<int>("CompletionAttempts")
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("completion_attempts");
 
                 b.Property<DateTimeOffset?>("ConfirmedAt")
                     .HasColumnType("timestamp with time zone")
@@ -99,9 +116,22 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("device_id");
 
+                b.Property<string>("DeviceName")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("device_name");
+
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<Guid?>("FamilyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<DateTimeOffset?>("IdentityReleasedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("identity_released_at");
 
                 b.Property<string>("OsVersion")
                     .IsRequired()
@@ -134,6 +164,14 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_pairings");
+
+                b.HasIndex("AbandonedAt")
+                    .HasDatabaseName("ix_pairings_abandoned_at")
+                    .HasFilter("identity_released_at IS NULL");
+
+                b.HasIndex("ConfirmedAt")
+                    .HasDatabaseName("ix_pairings_confirmed_at")
+                    .HasFilter("completed_at IS NULL AND abandoned_at IS NULL");
 
                 b.HasIndex("DeviceId")
                     .IsUnique()

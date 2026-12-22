@@ -26,6 +26,7 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static DeviceCreateResult Create(
+        Guid deviceId,
         Guid familyId,
         string name,
         DevicePlatform platform,
@@ -34,12 +35,13 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
     )
     {
         if (!DeviceName.IsValid(name))
-            return InvalidName();
+            return DeviceName.Invalid();
         if (ClientVersions.Validate(osVersion, clientVersion) is ValidationError invalid)
             return invalid;
 
         return new Device
         {
+            Id = deviceId,
             FamilyId = familyId,
             Name = name.Trim(),
             Platform = platform,
@@ -58,11 +60,6 @@ public sealed class Device : AggregateRoot, IFamilyOwned, IAuditable
         ClientVersion = clientVersion;
         return new ClientVersionsReplaced();
     }
-
-    private static ValidationError InvalidName() =>
-        new([
-            $"The device name must have 1 to {NameMaxLength} characters and no control or bidirectional formatting characters.",
-        ]);
 }
 
 public union DeviceCreateResult(Device, ValidationError);

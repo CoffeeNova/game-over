@@ -40,14 +40,30 @@ public sealed class DeactivateDeviceIdentityHandler
     {
         ArgumentNullException.ThrowIfNull(command);
         await _lock.Acquire(command.DeviceId, cancellationToken);
-        var identity = await _identities.GetById(command.DeviceId, cancellationToken);
+        try
+        {
+            return await DeactivateLocked(command.DeviceId, cancellationToken);
+        }
+        catch (MachineIdentityProviderException exception)
+        {
+            _logger.LogWarning(exception, "Identity provider call failed for device {DeviceId}.", command.DeviceId);
+            return new IdentityProviderUnavailableError();
+        }
+    }
+
+    private async Task<DeactivateDeviceIdentityResult> DeactivateLocked(
+        Guid deviceId,
+        CancellationToken cancellationToken
+    )
+    {
+        var identity = await _identities.GetById(deviceId, cancellationToken);
         if (identity is null)
-            return await DeactivateUnstored(command.DeviceId, cancellationToken);
+            return await DeactivateUnstored(deviceId, cancellationToken);
 
         if (identity.IsActive)
             await Deactivate(identity, cancellationToken);
 
-        return new DeviceIdentityDeactivated(command.DeviceId);
+        return new DeviceIdentityDeactivated(deviceId);
     }
 
     private async Task Deactivate(DeviceIdentity identity, CancellationToken cancellationToken)

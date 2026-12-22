@@ -8,6 +8,8 @@ public sealed class PairingRequest : AggregateRoot
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan CompletionWindow = TimeSpan.FromMinutes(10);
+    public const int MaxCompletionAttempts = 3;
 
     private PairingRequest(
         string userCode,
@@ -41,6 +43,20 @@ public sealed class PairingRequest : AggregateRoot
 
     public DateTimeOffset? ConfirmedAt { get; private set; }
 
+    public Guid? FamilyId { get; private set; }
+
+    public string? DeviceName { get; private set; }
+
+    public Guid? ClaimedBy { get; private set; }
+
+    public int CompletionAttempts { get; private set; }
+
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    public DateTimeOffset? AbandonedAt { get; private set; }
+
+    public DateTimeOffset? IdentityReleasedAt { get; private set; }
+
     /// <summary>Starts a pairing using the public key already normalized by Identity.</summary>
     public static PairingStartResult Start(
         UserCode code,
@@ -57,27 +73,88 @@ public sealed class PairingRequest : AggregateRoot
         return new PairingRequest(code.Value, normalizedPublicKey, osVersion, clientVersion, now.ToUniversalTime());
     }
 
-    /// <summary>A confirmed pairing stays confirmed after its original expiry.</summary>
+    public int RemainingAttempts => Math.Max(0, MaxCompletionAttempts - CompletionAttempts);
+
+    // Attempts never change the state: the last attempt is recorded before its provider call and must still complete.
     public PairingState StateAt(DateTimeOffset now)
     {
-        if (ConfirmedAt.HasValue)
-            return PairingState.Confirmed;
+        if (CompletedAt.HasValue)
+            return PairingState.Completed;
+        if (AbandonedAt.HasValue)
+            return PairingState.Abandoned;
+        if (ConfirmedAt is { } claimedAt)
+            return now < claimedAt + CompletionWindow ? PairingState.Claimed : PairingState.ClaimLapsed;
 
         return now < ExpiresAt ? PairingState.Pending : PairingState.Expired;
     }
 
-    /// <summary>Claims a pending pairing once; expired or previously confirmed pairings are unavailable.</summary>
-    public PairingConfirmResult Confirm(Guid deviceId, DateTimeOffset now)
+    public PairingAccess AccessFor(Guid parentId, Guid familyId, DateTimeOffset now)
+    {
+        var isCaller = ClaimedBy == parentId && FamilyId == familyId;
+        return StateAt(now) switch
+        {
+            PairingState.Pending => new PairingAccess.Claimable(),
+            PairingState.Claimed when isCaller && RemainingAttempts > 0 => new PairingAccess.Resumable(),
+            PairingState.Claimed or PairingState.ClaimLapsed when isCaller => new PairingAccess.LapsedByCaller(),
+            PairingState.Completed when isCaller => new PairingAccess.CompletedByCaller(),
+            _ => new PairingAccess.Unavailable(),
+        };
+    }
+
+    public PairingClaimResult Claim(Guid deviceId, Guid familyId, string deviceName, Guid parentId, DateTimeOffset now)
     {
         if (StateAt(now) is not PairingState.Pending)
             return new PairingUnavailableError();
 
         DeviceId = deviceId;
+        FamilyId = familyId;
+        DeviceName = deviceName.Trim();
+        ClaimedBy = parentId;
         ConfirmedAt = now.ToUniversalTime();
+        return this;
+    }
+
+    public PairingStepResult RecordAttempt(DateTimeOffset now)
+    {
+        if (StateAt(now) is not PairingState.Claimed || RemainingAttempts == 0)
+            return new PairingUnavailableError();
+
+        CompletionAttempts++;
+        return this;
+    }
+
+    public PairingStepResult Complete(DateTimeOffset now)
+    {
+        if (StateAt(now) is not PairingState.Claimed)
+            return new PairingUnavailableError();
+
+        CompletedAt = now.ToUniversalTime();
+        DeviceName = null;
+        return this;
+    }
+
+    public PairingStepResult Abandon(DateTimeOffset now)
+    {
+        if (StateAt(now) is not (PairingState.Claimed or PairingState.ClaimLapsed))
+            return new PairingUnavailableError();
+
+        AbandonedAt = now.ToUniversalTime();
+        DeviceName = null;
+        return this;
+    }
+
+    public PairingStepResult ReleaseIdentity(DateTimeOffset now)
+    {
+        if (!AbandonedAt.HasValue || IdentityReleasedAt.HasValue)
+            return new PairingUnavailableError();
+
+        IdentityReleasedAt = now.ToUniversalTime();
         return this;
     }
 }
 
 public union PairingStartResult(PairingRequest, ValidationError);
 
-public union PairingConfirmResult(PairingRequest, PairingUnavailableError);
+public union PairingClaimResult(PairingRequest, PairingUnavailableError);
+
+public union PairingStepResult(PairingRequest, PairingUnavailableError);

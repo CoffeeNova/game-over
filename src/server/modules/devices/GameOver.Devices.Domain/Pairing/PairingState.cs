@@ -4,5 +4,8 @@ public enum PairingState
 {
     Pending,
     Expired,
-    Confirmed,
+    Claimed,
+    ClaimLapsed,
+    Completed,
+    Abandoned,
 }

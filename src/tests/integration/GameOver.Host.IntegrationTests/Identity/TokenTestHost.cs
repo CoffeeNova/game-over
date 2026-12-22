@@ -73,7 +73,7 @@ internal abstract class TokenTestHost : IAsyncDisposable
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         var identities = scope.ServiceProvider.GetRequiredService<IDeviceIdentities>();
-        var request = new CreateDeviceIdentityRequest(deviceId, familyId, PublicKey);
+        var request = new CreateDeviceIdentityRequest(deviceId, familyId, PublicKey, DateTimeOffset.MaxValue);
         var result = await identities.Create(request, Cancellation);
         return result.Value.ShouldBeOfType<DeviceIdentityModel>();
     }
