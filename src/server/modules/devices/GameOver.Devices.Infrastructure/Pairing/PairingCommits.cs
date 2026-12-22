@@ -10,7 +10,7 @@ namespace GameOver.Devices.Infrastructure.Pairing;
 
 internal sealed class PairingCommits : IPairingCommits
 {
-    private const string DeviceIdIndex = "device_id";
+    private const string DeviceIdIndex = "ix_pairings_device_id";
 
     private readonly DevicesDbContext _database;
     private readonly IUnitOfWork _unitOfWork;
@@ -28,7 +28,7 @@ internal sealed class PairingCommits : IPairingCommits
             await _unitOfWork.SaveChanges(cancellationToken);
             return new PairingCommitted();
         }
-        catch (Exception exception) when (IsConflict(exception))
+        catch (DbUpdateException exception) when (IsConflict(exception))
         {
             _database.ChangeTracker.Clear();
             return new PairingConflictError();
@@ -40,16 +40,8 @@ internal sealed class PairingCommits : IPairingCommits
         }
     }
 
-    private static bool IsConflict(Exception exception) =>
+    private static bool IsConflict(DbUpdateException exception) =>
         exception is DbUpdateConcurrencyException
-        || exception
-            is DbUpdateException
-            {
-                InnerException: PostgresException
-                {
-                    SqlState: PostgresErrorCodes.UniqueViolation,
-                    ConstraintName: { } name
-                }
-            }
-            && name.Contains(DeviceIdIndex, StringComparison.Ordinal);
+        || exception is { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } inner }
+            && inner.ConstraintName == DeviceIdIndex;
 }
