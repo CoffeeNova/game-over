@@ -6,6 +6,9 @@
   <ItemGroup>
     <PackageReference Include="Mediator.Abstractions" />
     <PackageReference Include="Ardalis.Specification" />
-    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
   </ItemGroup>
 </Project>

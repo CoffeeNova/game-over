@@ -8,7 +8,10 @@
     <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
-    <PackageReference Include="stbychkov.AutoLoggerMessage" PrivateAssets="all" />
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Identity.IntegrationTests" />
