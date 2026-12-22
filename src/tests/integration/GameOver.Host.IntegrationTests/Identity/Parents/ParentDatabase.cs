@@ -1,15 +1,11 @@
 using System.Net;
+using GameOver.Host.IntegrationTests.Migrations;
 using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 internal sealed class ParentDatabase
 {
-    private const string BlockedBackends = """
-        SELECT count(*) FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'
-        """;
-
     private readonly string _connectionString;
 
     public ParentDatabase(string connectionString) => _connectionString = connectionString;
@@ -45,7 +41,7 @@ internal sealed class ParentDatabase
         await using var block = new NpgsqlCommand("LOCK TABLE identity.parents IN SHARE MODE", blocker, transaction);
         await block.ExecuteNonQueryAsync(cancellationToken);
         var requests = Enumerable.Range(0, count).Select(_ => Post(host, token)).ToArray();
-        await WaitUntilBlocked(count, cancellationToken);
+        await DatabaseInspector.WaitUntilBlocked(_connectionString, count, cancellationToken);
         await transaction.RollbackAsync(cancellationToken);
         return await Task.WhenAll(requests);
     }
@@ -67,14 +63,6 @@ internal sealed class ParentDatabase
     {
         using var response = await host.Send(new HttpRequestMessage(HttpMethod.Post, "/api/v1/parents"), token);
         return response.StatusCode;
-    }
-
-    public async Task WaitUntilBlocked(int count, CancellationToken cancellationToken)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        while (await Count(BlockedBackends, timeout.Token) < count)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
     }
 
     private async Task<long> Count(string sql, CancellationToken cancellationToken)

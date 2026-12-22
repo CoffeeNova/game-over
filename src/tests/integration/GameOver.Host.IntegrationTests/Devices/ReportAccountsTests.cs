@@ -196,7 +196,7 @@ public sealed class ReportAccountsTests
     {
         // Arrange
         var device = await Register();
-        var other = await StoredAccounts.Lock(_host.Factory.Services, device.DeviceId);
+        var other = await StoredAccounts.Lock(_host.Factory.Services, device.FamilyId, device.DeviceId);
 
         // Act
         var report = Report(device.Token, AccountApi.Account(Sid));

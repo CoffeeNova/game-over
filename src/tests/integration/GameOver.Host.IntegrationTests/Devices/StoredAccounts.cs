@@ -36,19 +36,15 @@ internal static class StoredAccounts
     }
 
     // The returned scope holds the lock of the device's accounts until it is disposed, as a running report does.
-    public static async Task<AsyncServiceScope> Lock(IServiceProvider services, Guid deviceId)
+    public static async Task<AsyncServiceScope> Lock(IServiceProvider services, Guid familyId, Guid deviceId)
     {
-        var scope = services.CreateAsyncScope();
+        var scope = CreateScope(services, familyId);
         await scope.ServiceProvider.GetRequiredService<IDeviceAccountsLock>().Acquire(deviceId, Cancellation);
         return scope;
     }
 
-    // Deletes in the scope that holds the lock and commits, which releases it.
     public static async Task Delete(AsyncServiceScope locked, DeviceAccount account)
     {
-        locked
-            .ServiceProvider.GetRequiredService<ICallerContextWriter>()
-            .Initialize(new ParentCaller(Guid.NewGuid()), [account.FamilyId]);
         var repository = locked.ServiceProvider.GetRequiredService<IRepository<DeviceAccount>>();
         repository.Remove(account);
         await locked.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key).SaveChanges(Cancellation);

@@ -4,7 +4,7 @@ using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
-using GameOver.Host.IntegrationTests.Identity.Parents;
+using GameOver.Host.IntegrationTests.Migrations;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
@@ -65,7 +65,7 @@ public sealed class ChildRemovalTests
         await StoredAccounts.Save(_host.Factory.Services, present, removed);
 
         // Act
-        using var response = await DeleteWhileDeleting(owner, familyId, childId, removed);
+        using var response = await DeleteChildDuringReport(owner, familyId, childId, removed);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -74,16 +74,16 @@ public sealed class ChildRemovalTests
     }
 
     // Deletes the account under the lock of its device, as a report does, once the child removal waits for that lock.
-    private async Task<HttpResponseMessage> DeleteWhileDeleting(
+    private async Task<HttpResponseMessage> DeleteChildDuringReport(
         TestParent owner,
         Guid familyId,
         Guid childId,
         DeviceAccount account
     )
     {
-        await using var report = await StoredAccounts.Lock(_host.Factory.Services, account.DeviceId);
+        await using var report = await StoredAccounts.Lock(_host.Factory.Services, familyId, account.DeviceId);
         var deletion = DeleteChild(owner, familyId, childId);
-        await new ParentDatabase(_host.Database.ConnectionString).WaitUntilBlocked(1, Cancellation);
+        await DatabaseInspector.WaitUntilBlocked(_host.Database.ConnectionString, 1, Cancellation);
         await StoredAccounts.Delete(report, account);
         return await deletion;
     }

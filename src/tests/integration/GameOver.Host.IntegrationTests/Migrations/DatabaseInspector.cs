@@ -3,10 +3,15 @@ using Npgsql;
 namespace GameOver.Host.IntegrationTests.Migrations;
 
 /// <summary>
-/// Creates isolated databases in the shared PostgreSQL container and reads their migration state.
+/// Creates isolated databases in the shared PostgreSQL container, reads their migration state, and waits for locks.
 /// </summary>
 internal static class DatabaseInspector
 {
+    private const string BlockedBackends = """
+        SELECT count(*) FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+        """;
+
     public static IReadOnlyList<string> ModuleSchemas { get; } =
     ["identity", "families", "devices", "policies", "usage", "security", "notifications"];
 
@@ -61,5 +66,22 @@ internal static class DatabaseInspector
         );
         command.Parameters.AddWithValue("schema", schema);
         return await command.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
+    public static async Task WaitUntilBlocked(string connectionString, int count, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        while (await CountBlockedBackends(connectionString, timeout.Token) < count)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+    }
+
+    private static async Task<long> CountBlockedBackends(string connectionString, CancellationToken cancellationToken)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false };
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(BlockedBackends, connection);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 }

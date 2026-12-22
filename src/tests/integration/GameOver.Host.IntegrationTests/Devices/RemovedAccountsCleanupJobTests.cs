@@ -83,7 +83,7 @@ public sealed class RemovedAccountsCleanupJobTests
         var locked = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         var free = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await StoredAccounts.Save(Services, Removed(locked, _now.AddDays(-91)), Removed(free, _now.AddDays(-91)));
-        await using var report = await StoredAccounts.Lock(Services, locked.Id);
+        await using var report = await StoredAccounts.Lock(Services, locked.FamilyId, locked.Id);
 
         // Act
         await RunCleanup();
