@@ -7,7 +7,7 @@ namespace GameOver.Windows.Service.Hosting;
 // ADR-0030, decision 3.
 internal static class ServiceStartup
 {
-    public static StartedHost CreateHost(
+    public static SingleInstanceHost CreateHost(
         string[] args,
         ServiceHostPaths paths,
         RedirectionGuardResult redirectionGuard,
@@ -20,6 +20,6 @@ internal static class ServiceStartup
         var host = builder.Build();
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ServiceStartup));
         StartupReport.Write(logger, new StartupFacts(redirectionGuard, dataRoot, DeveloperMode.IsEnabled()));
-        return new StartedHost(host, instanceLock);
+        return new SingleInstanceHost(host, instanceLock);
     }
 }

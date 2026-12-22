@@ -66,7 +66,7 @@ public class ServiceStartupTests
         second.ShouldThrow<InvalidOperationException>();
     }
 
-    private StartedHost CreateHost(IDataRootProtection protection) =>
+    private SingleInstanceHost CreateHost(IDataRootProtection protection) =>
         ServiceStartup.CreateHost([], _folders.Paths, new RedirectionGuardEnabled(), protection);
 
     private static IDataRootProtection ProtectionReturning(DataRootOutcome outcome)

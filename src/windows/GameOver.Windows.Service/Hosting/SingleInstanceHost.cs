@@ -1,10 +1,10 @@
 namespace GameOver.Windows.Service.Hosting;
 
-internal sealed class StartedHost : IDisposable
+internal sealed class SingleInstanceHost : IDisposable
 {
     private readonly SingleInstanceLock _instanceLock;
 
-    public StartedHost(IHost host, SingleInstanceLock instanceLock)
+    public SingleInstanceHost(IHost host, SingleInstanceLock instanceLock)
     {
         Host = host;
         _instanceLock = instanceLock;
