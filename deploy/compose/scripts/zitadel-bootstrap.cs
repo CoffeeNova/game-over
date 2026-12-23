@@ -1,6 +1,9 @@
+#!/usr/bin/env -S dotnet --
 // Configures the dev compose Zitadel to the ADR-0024 baseline and stores the generated credentials. Development only.
 // Usage and steps: docs/operations/local-development.md#identity-provider
-using System.Diagnostics;
+#:include shared/Command.cs
+#:include shared/Report.cs
+#:include shared/UserSecrets.cs
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -62,11 +65,6 @@ internal static class Paths
     private static string ScriptDirectory =>
         AppContext.GetData("EntryPointFileDirectoryPath") as string
         ?? throw new InvalidOperationException("Run the script with dotnet run <file>.cs.");
-}
-
-internal static class Report
-{
-    public static void Line(string item, string outcome) => Console.WriteLine($"{item}: {outcome}");
 }
 
 internal static class EnvFile
@@ -729,67 +727,6 @@ internal sealed class ZitadelClient : IDisposable
             throw new InvalidOperationException($"{method} {path} failed with {(int)response.StatusCode}: {text}");
 
         return JsonNode.Parse(text)?.AsObject() ?? [];
-    }
-}
-
-internal sealed class UserSecrets
-{
-    private readonly string _id;
-    private readonly JsonObject _values;
-    private const string BeginMarker = "//BEGIN";
-    private const string EndMarker = "//END";
-
-    private UserSecrets(string id, JsonObject values)
-    {
-        _id = id;
-        _values = values;
-    }
-
-    public static async Task<UserSecrets> Load(string id, CancellationToken cancellationToken)
-    {
-        var output = await Command.Run("dotnet", ["user-secrets", "list", "--json", "--id", id], cancellationToken);
-        var start = output.IndexOf(BeginMarker, StringComparison.Ordinal);
-        var end = output.IndexOf(EndMarker, StringComparison.Ordinal);
-        var json = start < 0 || end < start ? "{}" : output[(start + BeginMarker.Length)..end];
-        return new UserSecrets(id, JsonNode.Parse(json)?.AsObject() ?? []);
-    }
-
-    public string? Get(string key) => _values[key]?.GetValue<string>();
-
-    public async Task Set(string key, string value, CancellationToken cancellationToken)
-    {
-        if (Get(key) == value)
-            return;
-
-        await Command.Run("dotnet", ["user-secrets", "set", key, value, "--id", _id], cancellationToken);
-        _values[key] = value;
-        Report.Line($"User Secrets {_id} {key}", "written");
-    }
-}
-
-internal static class Command
-{
-    // The arguments may carry secrets, so a failure reports the program and its error output only.
-    public static async Task<string> Run(
-        string fileName,
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken
-    )
-    {
-        var startInfo = new ProcessStartInfo(fileName, arguments)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"{fileName} did not start.");
-        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{fileName} exited with {process.ExitCode}: {await error}");
-
-        return await output;
     }
 }
 
