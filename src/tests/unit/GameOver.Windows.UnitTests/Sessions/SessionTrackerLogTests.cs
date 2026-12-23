@@ -143,6 +143,7 @@ public class SessionTrackerLogTests
         // Assert
         Warnings.Count.ShouldBe(2);
         Warnings.ShouldContain(record => record.Message.Contains("Lock state", StringComparison.Ordinal));
+        Warnings.ShouldNotContain(record => record.Message.Contains("counts as unlocked", StringComparison.Ordinal));
     }
 
     [Test]

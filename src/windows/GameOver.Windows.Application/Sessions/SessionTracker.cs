@@ -17,8 +17,11 @@ internal sealed class SessionTracker : ISessionTracker
     private volatile IReadOnlyList<UserSession> _current = [];
     private long _readAtTicks = NeverRead;
     private bool _readFailing;
-    private (int SessionId, string UserSid)? _unknownLockSignIn;
+    private SignIn? _unknownLockSignIn;
     private IReadOnlyList<UnreadSession> _unread = [];
+    private Dictionary<SignIn, KnownLockState> _knownLockStates = [];
+
+    private static readonly TimeSpan _maximumLockStateAge = TimeSpan.FromMinutes(2);
 
     private const long NeverRead = -1;
 
@@ -111,14 +114,19 @@ internal sealed class SessionTracker : ISessionTracker
         ReportUnread(readings.Unread);
         var tracked = SignedInSessions(readings.Sessions).Concat(KeptSessions(readings.Unread)).ToList();
         ReportUnknownLockState(tracked);
-        Publish([.. tracked.Select(item => item.Session).OrderBy(session => session.SessionId)]);
+        RememberLockStates(tracked, readAt);
+        Publish([.. tracked.Select(session => ToSession(session, readAt)).OrderBy(session => session.SessionId)]);
         Volatile.Write(ref _readAtTicks, readAt.Ticks);
     }
 
     private static IEnumerable<TrackedSession> SignedInSessions(IReadOnlyList<SessionReading> readings) =>
         from reading in readings
         where reading.SessionId != 0 && reading.UserSid is not null
-        select new TrackedSession(ToSession(reading), reading.LockState);
+        select new TrackedSession(
+            new SignIn(reading.SessionId, reading.UserSid!),
+            reading.IsActiveConsole,
+            reading.LockState
+        );
 
     private void ReportUnread(IReadOnlyList<UnreadSession> unread)
     {
@@ -141,12 +149,7 @@ internal sealed class SessionTracker : ISessionTracker
     private IEnumerable<TrackedSession> KeptSessions(IReadOnlyList<UnreadSession> unread) =>
         from session in unread
         join old in _current on session.SessionId equals old.SessionId
-        let kept = old with
-        {
-            IsActiveConsole = session.IsActiveConsole,
-            IsLocked = session.LockState == SessionLockState.Locked,
-        }
-        select new TrackedSession(kept, session.LockState);
+        select new TrackedSession(new SignIn(old.SessionId, old.UserSid), session.IsActiveConsole, session.LockState);
 
     private void ReportRecovery()
     {
@@ -160,22 +163,40 @@ internal sealed class SessionTracker : ISessionTracker
     // Only the console session: the lock state of the others does not affect accounting.
     private void ReportUnknownLockState(IReadOnlyList<TrackedSession> tracked)
     {
-        var unknown = tracked.FirstOrDefault(item =>
-            item is { Session.IsActiveConsole: true, LockState: SessionLockState.Unknown }
-        );
-        (int SessionId, string UserSid)? signIn = unknown is null
-            ? null
-            : (unknown.Session.SessionId, unknown.Session.UserSid);
-        if (signIn is { } current && signIn != _unknownLockSignIn)
+        var signIn = tracked
+            .FirstOrDefault(session => session is { IsActiveConsole: true, LockState: SessionLockState.Unknown })
+            ?.SignIn;
+        if (signIn is not null && signIn != _unknownLockSignIn)
         {
             _logger.LogWarning(
-                "Lock state of session {SessionId} is unknown, it counts as unlocked.",
-                current.SessionId
+                "Lock state of session {SessionId} is unknown. A recent known state is kept for a short time, then the session counts as locked.",
+                signIn.SessionId
             );
         }
 
         _unknownLockSignIn = signIn;
     }
+
+    // Rebuilt at each read, so a sign-in that ended leaves nothing for a later one.
+    private void RememberLockStates(IReadOnlyList<TrackedSession> tracked, TimeSpan readAt)
+    {
+        Dictionary<SignIn, KnownLockState> known = [];
+        foreach (var session in tracked)
+        {
+            if (session.LockState != SessionLockState.Unknown)
+                known[session.SignIn] = new KnownLockState(session.LockState == SessionLockState.Locked, readAt);
+            else if (_knownLockStates.TryGetValue(session.SignIn, out var last))
+                known[session.SignIn] = last;
+        }
+
+        _knownLockStates = known;
+    }
+
+    // Unknown counts as locked: a failure must not take time from a child.
+    private bool IsLocked(SignIn signIn, TimeSpan readAt) =>
+        !_knownLockStates.TryGetValue(signIn, out var known)
+        || readAt - known.ReadAt > _maximumLockStateAge
+        || known.IsLocked;
 
     private void Publish(IReadOnlyList<UserSession> sessions)
     {
@@ -219,9 +240,17 @@ internal sealed class SessionTracker : ISessionTracker
     private static bool IsSameSignIn(UserSession first, UserSession second) =>
         first.SessionId == second.SessionId && string.Equals(first.UserSid, second.UserSid, StringComparison.Ordinal);
 
-    private static UserSession ToSession(SessionReading reading) =>
-        new(reading.SessionId, reading.UserSid!, reading.IsActiveConsole, reading.LockState == SessionLockState.Locked);
+    private UserSession ToSession(TrackedSession session, TimeSpan readAt) =>
+        new(
+            session.SignIn.SessionId,
+            session.SignIn.UserSid,
+            session.IsActiveConsole,
+            IsLocked(session.SignIn, readAt)
+        );
 
-    // The lock state as read: UserSession cannot tell an unknown one from unlocked.
-    private sealed record TrackedSession(UserSession Session, SessionLockState LockState);
+    private sealed record SignIn(int SessionId, string UserSid);
+
+    private sealed record TrackedSession(SignIn SignIn, bool IsActiveConsole, SessionLockState LockState);
+
+    private sealed record KnownLockState(bool IsLocked, TimeSpan ReadAt);
 }
