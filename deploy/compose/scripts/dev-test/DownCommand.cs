@@ -63,11 +63,11 @@ internal sealed class DownCommand
     // The PCs come from the database, because a pairing confirmed by hand also creates a user.
     private static async Task RemoveUsers(TestState state, CancellationToken cancellationToken)
     {
-        var subjects = await TestDatabase.DeviceSubjects(cancellationToken);
-        string[] userIds = [.. state.Parents.Select(parent => parent.UserId).Union(subjects)];
+        var devices = await TestDatabase.DeviceUserIds(cancellationToken);
+        string[] userIds = [.. state.Parents.Select(parent => parent.UserId).Union(devices)];
         if (userIds.Length > 0)
             await ZitadelUsers.Delete(userIds, cancellationToken);
-        Report.Line("users", $"{state.Parents.Count} parents and {subjects.Count} PCs removed from Zitadel");
+        Report.Line("users", $"{state.Parents.Count} parents and {devices.Count} PCs removed from Zitadel");
     }
 
     private static async Task DropDatabase(CancellationToken cancellationToken)

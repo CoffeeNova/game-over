@@ -3,6 +3,10 @@ using System.Diagnostics;
 internal sealed class BruCommand
 {
     private const string CliPackage = "@usebruno/cli@4.4.0";
+    private const string ApiAddress = "baseUrl";
+
+    // The requests send tokens to the first and the client secret to the second.
+    private static readonly string[] FixedVariables = [ApiAddress, "identityProviderUrl"];
     private readonly Checkout _checkout;
     private readonly StateStore _store;
     private readonly TestTokens _tokens;
@@ -17,6 +21,7 @@ internal sealed class BruCommand
     // Does not hold the lock while the request runs, so that several requests can run at the same time.
     public async Task<int> Run(BruInvocation invocation, CancellationToken cancellationToken)
     {
+        RefuseOtherHosts(invocation.Variables);
         var collection = Path.GetFullPath(invocation.Collection ?? Path.Combine(_checkout.Root, "bruno"));
         var request = FindRequest(collection, invocation.Request);
         var state = await _store.Read(cancellationToken);
@@ -24,13 +29,19 @@ internal sealed class BruCommand
 
         BrunoVariable[] variables =
         [
-            new("baseUrl", ApiHost.ApiUrl),
+            new(ApiAddress, ApiHost.ApiUrl),
             .. await ParentVariables(state, invocation.Parent, cancellationToken),
             .. await DeviceVariables(state, invocation.Device, cancellationToken),
             .. invocation.Variables,
         ];
         using var environment = await BrunoEnvironment.Create(collection, _store.Folder, variables, cancellationToken);
         return await Command.Attach(CliStartInfo(collection, request, environment.FilePath), cancellationToken);
+    }
+
+    private static void RefuseOtherHosts(IReadOnlyList<BrunoVariable> variables)
+    {
+        if (variables.FirstOrDefault(variable => FixedVariables.Contains(variable.Name)) is { } variable)
+            throw new ScriptFailure($"{variable.Name} cannot be changed: the tokens stay on this machine.");
     }
 
     private static string FindRequest(string collection, string request)
@@ -54,7 +65,7 @@ internal sealed class BruCommand
             return [];
 
         var familyId = state.Parent(number).FamilyId ?? string.Empty;
-        var token = await _tokens.ForParent(number, cancellationToken);
+        var token = await Token(chosen, $"parent {number}", () => _tokens.ForParent(number, cancellationToken));
         return [new BrunoVariable("parentAccessToken", token), new BrunoVariable("familyId", familyId)];
     }
 
@@ -69,9 +80,23 @@ internal sealed class BruCommand
         if (number == 0)
             return [];
 
-        var token = await _tokens.ForDevice(number, cancellationToken);
+        var token = await Token(chosen, $"PC {number}", () => _tokens.ForDevice(number, cancellationToken));
         var deviceId = state.Device(number).DeviceId ?? string.Empty;
         return [new BrunoVariable("deviceAccessToken", token), new BrunoVariable("deviceId", deviceId)];
+    }
+
+    // A default that lost its access, such as an unpaired PC, must not block requests that do not need it.
+    private static async Task<string> Token(int? chosen, string owner, Func<Task<string>> request)
+    {
+        try
+        {
+            return await request();
+        }
+        catch (Exception failure) when (chosen is null && failure is (ScriptFailure or HttpRequestException))
+        {
+            Console.Error.WriteLine($"Continuing without a token of {owner}: {failure.Message}");
+            return string.Empty;
+        }
     }
 
     private static ProcessStartInfo CliStartInfo(string collection, string request, string environmentFile)

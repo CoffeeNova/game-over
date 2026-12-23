@@ -6,7 +6,6 @@ internal static class TestDatabase
     public const string ConnectionString = $"Host=localhost;Port=5432;Username=postgres;Database={Name}";
     private const string Container = "gameover-dev-postgres-1";
     private const string MaintenanceDatabase = "postgres";
-    private const string IdentitiesTable = "identity.device_identities";
 
     public static async Task<bool> IsServerRunning(CancellationToken cancellationToken)
     {
@@ -37,14 +36,29 @@ internal static class TestDatabase
     public static Task<IReadOnlyList<string>> Query(string sql, CancellationToken cancellationToken) =>
         Psql(Name, sql, cancellationToken);
 
-    // An interrupted up leaves no database or no tables.
-    public static async Task<IReadOnlyList<string>> DeviceSubjects(CancellationToken cancellationToken)
+    // The API stores the claim of a pairing, creates the user under the device ID, and stores the identity last,
+    // so after a failure or a killed API only the pairing knows the user.
+    public static async Task<IReadOnlyList<string>> DeviceUserIds(CancellationToken cancellationToken)
     {
         if (!await Exists(cancellationToken))
             return [];
 
-        var table = await Query($"select to_regclass('{IdentitiesTable}') is not null", cancellationToken);
-        return table is ["t"] ? await Query($"select subject from {IdentitiesTable}", cancellationToken) : [];
+        var identities = await Column("identity.device_identities", "subject", cancellationToken);
+        var pairings = await Column("devices.pairings", "device_id", cancellationToken);
+        return [.. identities.Union(pairings)];
+    }
+
+    // An interrupted up leaves a database without tables.
+    private static async Task<IReadOnlyList<string>> Column(
+        string table,
+        string column,
+        CancellationToken cancellationToken
+    )
+    {
+        var exists = await Query($"select to_regclass('{table}') is not null", cancellationToken);
+        return exists is ["t"]
+            ? await Query($"select {column} from {table} where {column} is not null", cancellationToken)
+            : [];
     }
 
     private static async Task<IReadOnlyList<string>> Psql(

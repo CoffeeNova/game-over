@@ -116,10 +116,14 @@ internal sealed class LockedState : IDisposable
         State = state;
     }
 
+    // The state goes last: when a file is in use, for example by a running cleanup, down has to find it again.
     public void DeleteFolder()
     {
-        if (Directory.Exists(_folder))
-            Directory.Delete(_folder, recursive: true);
+        foreach (var folder in Directory.GetDirectories(_folder))
+            Directory.Delete(folder, recursive: true);
+        foreach (var file in Directory.GetFiles(_folder).Where(file => file != StatePath))
+            File.Delete(file);
+        Directory.Delete(_folder, recursive: true);
         State = null;
     }
 
