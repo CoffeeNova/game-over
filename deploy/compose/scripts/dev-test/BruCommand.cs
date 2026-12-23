@@ -4,9 +4,10 @@ internal sealed class BruCommand
 {
     private const string CliPackage = "@usebruno/cli@4.4.0";
     private const string ApiAddress = "baseUrl";
+    private const string IdentityProviderAddress = "identityProviderUrl";
 
     // The requests send tokens to the first and the client secret to the second.
-    private static readonly string[] FixedVariables = [ApiAddress, "identityProviderUrl"];
+    private static readonly string[] FixedVariables = [ApiAddress, IdentityProviderAddress];
     private readonly Checkout _checkout;
     private readonly StateStore _store;
     private readonly TestTokens _tokens;
@@ -30,6 +31,7 @@ internal sealed class BruCommand
         BrunoVariable[] variables =
         [
             new(ApiAddress, ApiHost.ApiUrl),
+            new(IdentityProviderAddress, DevEnvironment.ZitadelUrl),
             .. await ParentVariables(state, invocation.Parent, cancellationToken),
             .. await DeviceVariables(state, invocation.Device, cancellationToken),
             .. invocation.Variables,

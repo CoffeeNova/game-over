@@ -64,7 +64,7 @@ dotnet run $t -- down                     # always at the end
 - Never print or copy tokens, User Secrets, `.env`, or the file `state.json` in `.scratch/dev-test/` of the main checkout.
 - Next to every refusal, run a valid request that differs only in the tested property. Without it a refusal proves nothing.
 - Never present a failure that your setup caused as a product defect. First find who can cause it in real use.
-- These limits look like defects but are intended: account and client reports 6 per minute per PC, pairing starts 20 per 10 minutes per network, parent sign-in one per 10 seconds (the script waits), three attempts per pairing code.
+- Rate limits and attempt limits are intended, not defects. Before you report a refusal, check `DeviceRateLimits`, `PairingAttemptLimits`, `PairingRequest.MaxCompletionAttempts`, and the proxy rate limit in `deploy/compose/docker-compose.dev.yml` (parent sign-in; the script waits).
 - Windows PowerShell 5.1 strips the quotes from JSON in `--var`. Use `pwsh` 7.3 or later, or Bash, for `--var 'accounts=[{"sid":"S-1-5-21-1-2-3-1001","displayName":"Anna","isAdmin":false}]'`.
 - Bruno replaces `{{name}}` inside a value too when a variable with that name exists.
 - Run `down` at the end, also after a failure. It removes what the script created and stops only the services that `up` started.

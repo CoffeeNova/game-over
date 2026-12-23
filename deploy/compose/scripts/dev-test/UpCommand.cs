@@ -116,9 +116,9 @@ internal sealed class UpCommand
 
     private async Task PrintResult(TestState state, CancellationToken cancellationToken)
     {
-        var changes = await _checkout.HasUncommittedChanges(cancellationToken);
+        var changes = await Checkout.HasUncommittedChanges(cancellationToken);
         Report.Line("API", $"{ApiHost.ApiUrl}, process {state.Api!.Id}");
-        Report.Line("log", _api.LogPath);
+        Report.Line("log", _store.LogPath);
         Report.Line("database", TestDatabase.Name);
         Report.Line("checkout", state.CheckoutRoot);
         Report.Line("commit", changes ? $"{state.Commit} with uncommitted changes" : state.Commit);

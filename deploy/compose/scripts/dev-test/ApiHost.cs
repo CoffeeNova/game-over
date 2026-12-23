@@ -23,8 +23,6 @@ internal sealed class ApiHost
         _store = store;
     }
 
-    public string LogPath => Path.Combine(_store.Folder, "api.log");
-
     private string HostFolder => Path.Combine(_store.Folder, "host");
 
     private string ProjectFolder => Path.Combine(_checkout.Workspace, "server", "host", "GameOver.Host");
@@ -58,14 +56,15 @@ internal sealed class ApiHost
             Directory.Delete(HostFolder, recursive: true);
 
         string[] arguments = ["publish", Path.Combine(ProjectFolder, "GameOver.Host.csproj"), "-c", "Debug"];
-        // Without the property the build rewrites the committed API contract. Without node reuse Ctrl+C ends only the
-        // processes of this build, not those that builds in other checkouts share.
+        // Without the first property the build rewrites the committed API contract. Without node reuse and the shared
+        // compiler server, Ctrl+C ends no process that builds in other checkouts use.
         string[] options =
         [
             "-o",
             HostFolder,
             "-p:OpenApiGenerateDocumentsOnBuild=false",
             "-nodeReuse:false",
+            "-p:UseSharedCompilation=false",
             "--nologo",
             "-v",
             "quiet",
@@ -98,7 +97,7 @@ internal sealed class ApiHost
     public async Task<ApiProcess> Start(CancellationToken cancellationToken)
     {
         var startInfo = await HostStartInfo(ApiProfile, [], cancellationToken);
-        using var log = File.OpenHandle(LogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+        using var log = File.OpenHandle(_store.LogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
         startInfo.StartDetached = true;
         // Otherwise the API keeps the output pipe of the script open, and a caller that reads it waits forever.
         startInfo.InheritedHandles = [];
@@ -121,7 +120,7 @@ internal sealed class ApiHost
         }
 
         var log = await ReadLog(cancellationToken);
-        throw new ScriptFailure($"The API is not ready. Last lines of {LogPath}:\n{Tail(log)}");
+        throw new ScriptFailure($"The API is not ready. Last lines of {_store.LogPath}:\n{Tail(log)}");
     }
 
     private static async Task<bool> IsReady(HttpClient http, CancellationToken cancellationToken)
@@ -180,8 +179,7 @@ internal sealed class ApiHost
             startInfo.Environment[name] = value!.GetValue<string>();
 
         startInfo.Environment["Database__ConnectionString"] = TestDatabase.ConnectionString;
-        if (profile["applicationUrl"]?.GetValue<string>() is { } url)
-            startInfo.Environment["ASPNETCORE_URLS"] = url;
+        startInfo.Environment["ASPNETCORE_URLS"] = ApiUrl;
         return startInfo;
     }
 
@@ -194,7 +192,7 @@ internal sealed class ApiHost
 
     private async Task<string> ReadLog(CancellationToken cancellationToken)
     {
-        await using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        await using var stream = new FileStream(_store.LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         return await reader.ReadToEndAsync(cancellationToken);
     }

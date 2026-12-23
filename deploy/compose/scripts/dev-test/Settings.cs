@@ -3,43 +3,43 @@ internal sealed record PanelClient(string ProjectId, string ClientId, string Cli
 // The values that zitadel-bootstrap.cs wrote. Messages name keys, never values.
 internal static class Settings
 {
-    private const string ApiSecretsId = "gameover-host";
-    private const string PanelSecretsId = "gameover-web-host";
-    private const string PanelAudience = "Oidc:Audience";
-    private const string PanelClientId = "Oidc:ClientId";
-    private const string PanelClientSecret = "Oidc:ClientSecret";
     private const string SetUp = "See docs/operations/local-development.md#set-up.";
 
     private static readonly string[] EnvKeys =
     [
-        "ZITADEL_MASTERKEY",
-        "ZITADEL_ADMIN_PASSWORD",
-        "ZITADEL_LOGIN_COOKIE_SECRET",
+        ZitadelSettingKeys.Masterkey,
+        ZitadelSettingKeys.AdminPassword,
+        ZitadelSettingKeys.LoginCookieSecret,
     ];
 
     private static readonly string[] ApiKeys =
     [
-        "IdentityProvider:Audience",
-        "IdentityProvider:ParentClientId",
-        "IdentityProvider:Management:ServiceAccountKey",
+        SecretKeys.ApiAudience,
+        SecretKeys.ApiParentClientId,
+        SecretKeys.ApiServiceAccountKey,
     ];
 
-    private static readonly string[] PanelKeys = [PanelAudience, PanelClientId, PanelClientSecret];
+    private static readonly string[] PanelKeys =
+    [
+        SecretKeys.PanelAudience,
+        SecretKeys.PanelClientId,
+        SecretKeys.PanelClientSecret,
+    ];
 
     public static async Task RequireAll(Checkout checkout, CancellationToken cancellationToken)
     {
         await RequireEnvFile(checkout.EnvFile, cancellationToken);
-        await Load(ApiSecretsId, ApiKeys, cancellationToken);
-        await Load(PanelSecretsId, PanelKeys, cancellationToken);
+        await Load(DevEnvironment.ApiSecretsId, ApiKeys, cancellationToken);
+        await Load(DevEnvironment.PanelSecretsId, PanelKeys, cancellationToken);
     }
 
     public static async Task<PanelClient> LoadPanelClient(CancellationToken cancellationToken)
     {
-        var secrets = await Load(PanelSecretsId, PanelKeys, cancellationToken);
+        var secrets = await Load(DevEnvironment.PanelSecretsId, PanelKeys, cancellationToken);
         return new PanelClient(
-            secrets.Get(PanelAudience)!,
-            secrets.Get(PanelClientId)!,
-            secrets.Get(PanelClientSecret)!
+            secrets.Get(SecretKeys.PanelAudience)!,
+            secrets.Get(SecretKeys.PanelClientId)!,
+            secrets.Get(SecretKeys.PanelClientSecret)!
         );
     }
 

@@ -2,7 +2,6 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
-// A PC is a key and a device record to the server, so this needs no Windows.
 internal sealed class FakeDeviceCommand
 {
     private const string PairingRequestsPath = "/api/v1/devices/pairing-requests";

@@ -34,7 +34,7 @@ internal sealed class StatusCommand
         Report.Line("checkout", state.CheckoutRoot);
         Report.Line("commit", state.Commit);
         Report.Line("API", api);
-        Report.Line("log", Path.Combine(_store.Folder, "api.log"));
+        Report.Line("log", _store.LogPath);
         Report.Line("database", TestDatabase.Name);
     }
 

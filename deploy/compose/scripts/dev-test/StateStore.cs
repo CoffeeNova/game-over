@@ -16,6 +16,8 @@ internal sealed class StateStore
 
     public string Folder { get; }
 
+    public string LogPath => Path.Combine(Folder, "api.log");
+
     public async Task<LockedState> Lock(CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_lockPath)!);
@@ -38,7 +40,6 @@ internal sealed class StateStore
         return locked.Existing;
     }
 
-    // Holds the lock while the change runs. The change is saved only when it succeeds.
     public async Task<T> Update<T>(Func<TestState, Task<T>> change, CancellationToken cancellationToken)
     {
         using var locked = await Lock(cancellationToken);

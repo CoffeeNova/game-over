@@ -28,7 +28,6 @@ internal static class Command
         return new CommandResult(process.ExitCode, await output, await error);
     }
 
-    // The program writes to the console of the script.
     public static async Task<int> Attach(ProcessStartInfo startInfo, CancellationToken cancellationToken)
     {
         using var process = Start(startInfo);

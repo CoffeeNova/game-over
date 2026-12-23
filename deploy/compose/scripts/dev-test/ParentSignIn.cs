@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Web;
 
 internal sealed record ParentTokens(string AccessToken, string RefreshToken, DateTimeOffset ExpiresAt);
 
@@ -13,7 +14,7 @@ internal static class ParentSignIn
     private const string TokenPath = "/oauth/v2/token";
 
     // Registered for web-panel. Nothing listens there and nothing calls it: the code is read from the answer.
-    private const string RedirectUri = "http://localhost:5090/signin-oidc";
+    private const string RedirectUri = DevEnvironment.PanelRedirectUri;
     private const int SessionRetries = 3;
     private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(10);
 
@@ -21,8 +22,11 @@ internal static class ParentSignIn
     {
         var client = await Settings.LoadPanelClient(cancellationToken);
         var verifier = RandomText();
-        using var anonymous = LocalHttp.Create(ZitadelUsers.Url);
-        using var login = LocalHttp.Create(ZitadelUsers.Url, await ZitadelTokens.LoginClient(cancellationToken));
+        using var anonymous = LocalHttp.Create(DevEnvironment.ZitadelUrl);
+        using var login = LocalHttp.Create(
+            DevEnvironment.ZitadelUrl,
+            await ZitadelTokens.LoginClient(cancellationToken)
+        );
 
         var authRequest = await Authorize(anonymous, client, verifier, cancellationToken);
         var session = await CreateSession(login, userId, cancellationToken);
@@ -123,7 +127,7 @@ internal static class ParentSignIn
         CancellationToken cancellationToken
     )
     {
-        using var http = LocalHttp.Create(ZitadelUsers.Url);
+        using var http = LocalHttp.Create(DevEnvironment.ZitadelUrl);
         var credentials = $"{Uri.EscapeDataString(client.ClientId)}:{Uri.EscapeDataString(client.ClientSecret)}";
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Basic",
@@ -152,11 +156,6 @@ internal static class ParentSignIn
     private static string? QueryValue(Uri? address, string name)
     {
         var text = address?.OriginalString ?? string.Empty;
-        var prefix = $"{name}=";
-        return text[(text.IndexOf('?', StringComparison.Ordinal) + 1)..]
-            .Split('&')
-            .Where(pair => pair.StartsWith(prefix, StringComparison.Ordinal))
-            .Select(pair => Uri.UnescapeDataString(pair[prefix.Length..]))
-            .FirstOrDefault();
+        return HttpUtility.ParseQueryString(text[(text.IndexOf('?', StringComparison.Ordinal) + 1)..])[name];
     }
 }

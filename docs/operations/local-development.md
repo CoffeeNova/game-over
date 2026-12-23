@@ -19,7 +19,7 @@ Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architectur
 | `zitadel-login` | through the proxy, [http://localhost:8080/ui/v2/login](http://localhost:8080/ui/v2/login) | Zitadel's Login V2: sign-in and registration pages |
 | `zitadel-bootstrap-volume` | none | One-shot: hands the token volumes to the Zitadel user, then exits |
 
-Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file):
+Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file). The file lives in the main checkout, also when you run the script from a worktree, so `docker compose` commands run in a worktree need `--env-file <main checkout>/deploy/compose/.env`:
 
 ```
 dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
@@ -152,7 +152,7 @@ dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
 | `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself. `baseUrl` and `identityProviderUrl` cannot be changed, so the tokens stay on this machine |
 | `cleanup` | Runs the [cleanup job](#run-the-cleanup-job) against `gameover_test` |
 | `status` | Shows the environment, its parents, and its PCs |
-| `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started |
+| `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started. It keeps the user of a PC that the database `gameover` knows too, in case a copy of it was loaded into `gameover_test` |
 
 `<n>` counts from 1 in the order of creation; the default is the last one created. Exit codes: 0 success, 1 failure, 2 wrong usage; `bru` and `cleanup` return the code of the program they run.
 

@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 internal sealed record DeviceToken(string AccessToken, DateTimeOffset ExpiresAt);
 
-// The JWT profile grant of a paired PC. There is no refresh token: a renewal is a new assertion.
+// ADR-0024, Devices are machine identities.
 internal static class DeviceTokens
 {
     private const string GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer";
@@ -20,7 +20,7 @@ internal static class DeviceTokens
             ["assertion"] = Assertion(device),
             ["scope"] = string.Join(' ', device.Scopes!),
         };
-        using var http = LocalHttp.Create(ZitadelUsers.Url);
+        using var http = LocalHttp.Create(DevEnvironment.ZitadelUrl);
         using var content = new FormUrlEncodedContent(form);
         var reply = await http.Send(HttpMethod.Post, endpoint, content, cancellationToken);
         var body = reply.Require("Requesting the PC token");
@@ -32,9 +32,9 @@ internal static class DeviceTokens
     private static string LocalEndpoint(string address)
     {
         var endpoint = new Uri(address);
-        return endpoint.GetLeftPart(UriPartial.Authority) == ZitadelUsers.Url
+        return endpoint.GetLeftPart(UriPartial.Authority) == DevEnvironment.ZitadelUrl
             ? endpoint.PathAndQuery
-            : throw new ScriptFailure($"The API returned a token endpoint outside {ZitadelUsers.Url}.");
+            : throw new ScriptFailure($"The API returned a token endpoint outside {DevEnvironment.ZitadelUrl}.");
     }
 
     private static string Assertion(TestDevice device)

@@ -2,7 +2,10 @@
 // Runs a separate test environment of the server: API, empty database, parents, and simulated PCs. Development only.
 // Usage and steps: docs/operations/local-development.md#test-environment
 #:include shared/Command.cs
+#:include shared/ContainerFile.cs
+#:include shared/DevEnvironment.cs
 #:include shared/Report.cs
+#:include shared/Repository.cs
 #:include shared/UserSecrets.cs
 #:include dev-test/ApiClient.cs
 #:include dev-test/ApiHost.cs
@@ -55,7 +58,6 @@ internal static class Script
             Console.Error.WriteLine("Stopped. The down command removes what was created so far.");
             return 1;
         }
-        // Every failure ends as one message without a stack trace.
         catch (Exception exception)
         {
             Console.Error.WriteLine(exception.Message);
