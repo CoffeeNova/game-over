@@ -2,7 +2,7 @@
 
 Endpoints: `POST /api/v1/families`, `GET /api/v1/families`, `GET /api/v1/families/{familyId}`, and the child profile routes below. Source: [E03-F01-S01 and E03-F02-S01](../../../../backlog/epics/E03-family.md). Format: [catalog README](../README.md).
 
-These scenarios are automated by `FamilyEndpointsTests` and `ChildEndpointsTests` (`GameOver.Host.IntegrationTests/Families/`). The tests fake the identity provider (`TestIssuer`) and use PostgreSQL in Docker. Run `dotnet test --project tests/integration/GameOver.Host.IntegrationTests/GameOver.Host.IntegrationTests.csproj --filter "FamilyEndpointsTests|ChildEndpointsTests"` from `src/`.
+The scenarios run in the [server e2e suite](../../../local-development.md#run-the-server-e2e-tests). `FamilyEndpointsTests` and `ChildEndpointsTests` (`GameOver.Host.IntegrationTests/Families/`) check the same endpoints with a fake identity provider.
 
 ### SRV-FAM-01 A verified parent creates and reads a family
 

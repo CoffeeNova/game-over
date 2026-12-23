@@ -14,9 +14,24 @@ internal static class ProcessRunner
         using var process = Start(fileName, arguments, workingDirectory);
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
+        await WaitForExit(process, cancellationToken);
         var errorText = await error;
         return process.ExitCode == 0 ? await output : throw Failed(fileName, process.ExitCode, errorText.Length);
+    }
+
+    // A cancelled command must not finish later: a late compose stop would undo the start that follows it.
+    private static async Task WaitForExit(Process process, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     private static Process Start(string fileName, IReadOnlyList<string> arguments, string workingDirectory)

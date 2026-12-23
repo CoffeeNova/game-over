@@ -179,16 +179,15 @@ public sealed class DeviceAccountTests : ApiTest
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var paired = await PairWithAccounts(Owner, [_masha], cancellationToken);
-        var account = await FindAccount(paired, "Masha", cancellationToken);
-        var childId = await FamilySetup.AddChild(Api, OtherOwner, "Anna", cancellationToken);
+        var account = await MapToNewChild(paired, "Masha", cancellationToken);
 
-        // Act
-        var reply = await Map(OtherOwner, paired, account.Id, childId, cancellationToken);
+        // Act: without a child, only the caller can be the reason for the refusal.
+        var reply = await Map(OtherOwner, paired, account.Id, null, cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NotFound);
         var unchanged = await FindAccount(paired, "Masha", cancellationToken);
-        unchanged.ChildId.ShouldBeNull();
+        unchanged.ChildId.ShouldBe(account.ChildId);
     }
 
     [Test]

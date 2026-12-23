@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
 using GameOver.Server.E2ETests.Devices;
@@ -88,6 +89,19 @@ public abstract class ApiTest
     {
         var reply = await pc.Poll(cancellationToken);
         return reply.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
+    }
+
+    private protected static void AssertCodeError(ApiReply reply)
+    {
+        reply.Status.ShouldBe(HttpStatusCode.BadRequest);
+        reply.Json.GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe(["userCode"]);
+    }
+
+    private protected static string WithoutTraceId(ApiReply reply)
+    {
+        var body = JsonNode.Parse(reply.Content)!.AsObject();
+        body.Remove("traceId");
+        return body.ToJsonString();
     }
 
     private protected async Task<PairedPc> Pair(FamilyOwner owner, string name, CancellationToken cancellationToken)

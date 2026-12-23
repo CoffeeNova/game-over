@@ -55,7 +55,7 @@ public sealed class DeviceIdentityTests : ApiTest
         var reply = await paired.Pc.RequestToken(paired.Identity, otherKey, cancellationToken);
 
         // Assert
-        reply.Status.ShouldNotBe(HttpStatusCode.OK);
+        reply.Status.ShouldBe(HttpStatusCode.BadRequest);
         reply.FieldNames.ShouldNotContain("access_token");
     }
 }

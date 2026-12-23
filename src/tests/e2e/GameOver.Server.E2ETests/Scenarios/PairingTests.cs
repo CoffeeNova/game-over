@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
@@ -97,6 +96,7 @@ public sealed partial class PairingTests : ApiTest
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.OK);
         reply.Read<PairingStatusResponse>().Status.ShouldBe("paired");
+        reply.FieldNames.ShouldBe(["status", "identity"], ignoreOrder: true);
         var fields = reply.Json.GetProperty("identity").EnumerateObject().ToArray();
         fields
             .Select(field => field.Name)
@@ -265,19 +265,6 @@ public sealed partial class PairingTests : ApiTest
 
     [GeneratedRegex($"^[{UserCodes.Alphabet}]{{4}}-[{UserCodes.Alphabet}]{{4}}$")]
     private static partial Regex UserCodePattern();
-
-    private static void AssertCodeError(ApiReply reply)
-    {
-        reply.Status.ShouldBe(HttpStatusCode.BadRequest);
-        reply.Json.GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe(["userCode"]);
-    }
-
-    private static string WithoutTraceId(ApiReply reply)
-    {
-        var body = JsonNode.Parse(reply.Content)!.AsObject();
-        body.Remove("traceId");
-        return body.ToJsonString();
-    }
 
     private static bool IsEmpty(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array ? value.GetArrayLength() == 0 : string.IsNullOrEmpty(value.GetString());

@@ -47,24 +47,10 @@ internal sealed class ZitadelAdmin
 
     public async Task<OtherClient> CreateClient(string projectId, CancellationToken cancellationToken)
     {
-        var body = new
-        {
-            name = $"e2e-{Guid.NewGuid():N}",
-            redirectUris = new[] { E2ESettings.RedirectUri },
-            responseTypes = new[] { "OIDC_RESPONSE_TYPE_CODE" },
-            grantTypes = new[] { "OIDC_GRANT_TYPE_AUTHORIZATION_CODE" },
-            appType = "OIDC_APP_TYPE_WEB",
-            authMethodType = "OIDC_AUTH_METHOD_TYPE_BASIC",
-            accessTokenType = "OIDC_TOKEN_TYPE_JWT",
-            devMode = true,
-        };
         var path = $"/management/v1/projects/{projectId}/apps/oidc";
-        var created = await Send(HttpMethod.Post, path, body, cancellationToken);
-        var credentials = new OidcClientCredentials(
-            created.GetProperty("clientId").GetString()!,
-            created.GetProperty("clientSecret").GetString()!
-        );
-        var client = new OtherClient(this, projectId, created.GetProperty("appId").GetString()!, credentials);
+        var created = await Send(HttpMethod.Post, path, NewClient(), cancellationToken);
+        var credentials = new OidcClientCredentials(Text(created, "clientId"), Text(created, "clientSecret"));
+        var client = new OtherClient(this, projectId, Text(created, "appId"), credentials);
         try
         {
             await WaitUntilUsable(credentials, cancellationToken);
@@ -86,14 +72,7 @@ internal sealed class ZitadelAdmin
         var projects = await Search("/management/v1/projects", NameQuery("GameOver"), cancellationToken);
         var appsPath = $"/management/v1/projects/{Id(projects[0])}/apps";
         var panels = await Search(appsPath, NameQuery("web-panel"), cancellationToken);
-        var userQuery = new
-        {
-            queries = new[]
-            {
-                new { userNameQuery = new { userName = "gameover-api", method = "TEXT_QUERY_METHOD_EQUALS" } },
-            },
-        };
-        var users = await Search("/management/v1/users", userQuery, cancellationToken);
+        var users = await Search("/management/v1/users", UserNameQuery("gameover-api"), cancellationToken);
         var keys = await Search($"/management/v1/users/{Id(users[0])}/keys", new { }, cancellationToken);
         var mailProviders = await Search("/admin/v1/email", new { }, cancellationToken);
         return new ProviderObjects(
@@ -101,14 +80,32 @@ internal sealed class ZitadelAdmin
             panels.Count,
             users.Count,
             keys.Count,
-            mailProviders.Count(provider => provider.GetProperty("description").GetString() == "Mailpit")
+            mailProviders.Count(provider => Text(provider, "description") == "Mailpit")
         );
     }
 
     private static object NameQuery(string name) =>
         new { queries = new[] { new { nameQuery = new { name, method = "TEXT_QUERY_METHOD_EQUALS" } } } };
 
-    private static string Id(JsonElement item) => item.GetProperty("id").GetString()!;
+    private static object UserNameQuery(string userName) =>
+        new { queries = new[] { new { userNameQuery = new { userName, method = "TEXT_QUERY_METHOD_EQUALS" } } } };
+
+    private static object NewClient() =>
+        new
+        {
+            name = $"e2e-{Guid.NewGuid():N}",
+            redirectUris = new[] { E2ESettings.RedirectUri },
+            responseTypes = new[] { "OIDC_RESPONSE_TYPE_CODE" },
+            grantTypes = new[] { "OIDC_GRANT_TYPE_AUTHORIZATION_CODE" },
+            appType = "OIDC_APP_TYPE_WEB",
+            authMethodType = "OIDC_AUTH_METHOD_TYPE_BASIC",
+            accessTokenType = "OIDC_TOKEN_TYPE_JWT",
+            devMode = true,
+        };
+
+    private static string Id(JsonElement item) => Text(item, "id");
+
+    private static string Text(JsonElement item, string name) => item.GetProperty(name).GetString()!;
 
     private async Task<IReadOnlyList<JsonElement>> Search(string path, object body, CancellationToken cancellationToken)
     {

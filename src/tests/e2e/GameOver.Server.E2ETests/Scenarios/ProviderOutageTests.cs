@@ -1,5 +1,6 @@
 using System.Net;
 using GameOver.Server.E2ETests.Api;
+using GameOver.Server.E2ETests.Devices;
 using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Scenarios;
@@ -87,13 +88,14 @@ public sealed class ProviderOutageTests : ApiTest
         var pairing = await NewPc().Start(cancellationToken);
         await using var outage = await StopProvider(cancellationToken);
         await FailConfirmations(pairing.UserCode, [2, 1, 0], cancellationToken);
+        var unknown = await FamilySetup.Confirm(Api, Owner, UserCodes.NewUnknown(), "Laptop", cancellationToken);
 
         // Act
         var reply = await FamilySetup.Confirm(Api, Owner, pairing.UserCode, "Laptop", cancellationToken);
 
         // Assert
-        reply.Status.ShouldBe(HttpStatusCode.BadRequest);
-        reply.Json.GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe(["userCode"]);
+        AssertCodeError(reply);
+        WithoutTraceId(reply).ShouldBe(WithoutTraceId(unknown));
     }
 
     private static void AssertUnavailable(ApiReply reply, int remainingAttempts)

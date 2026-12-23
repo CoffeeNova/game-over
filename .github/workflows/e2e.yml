@@ -72,6 +72,10 @@ jobs:
         working-directory: .
         run: docker compose --profile api up -d --wait --build
 
+      # The api service has no health check, so compose waits only for the container, not for the API.
+      - name: Wait for the API
+        run: curl --fail --silent --show-error --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors http://localhost:5081/health/ready
+
       # Tests ignore exit code 8 (no tests ran), so the minimum fails a run that finds no test.
       - name: Server e2e tests
         timeout-minutes: 45

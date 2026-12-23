@@ -213,15 +213,16 @@ The suite runs the [server scenarios](test-scenarios/e2e/README.md) against the 
 
 - It writes test users and families into the dev database.
 - The `SRV-PAIR-09` tests stop Zitadel and start it again, once per test. Nobody else can sign in meanwhile.
-- One pairing waits for its real expiry, up to 10 minutes.
+- One pairing waits for its real expiry, up to 10 minutes. The whole suite takes about 23 minutes.
+- Run only one e2e suite on the stack at a time, also from other worktrees. The proxy limits password steps per address, and each run paces only its own.
 
-Start the stack with the overlay [`docker-compose.e2e.yml`](../../deploy/compose/docker-compose.e2e.yml). It lets the API trust `X-Forwarded-For`, so each simulated PC has its own network address; without it the API limits the tests after 20 pairings. `dotnet` commands run from `src/`, `docker compose` commands from the repository root:
+Start the stack with the overlay [`docker-compose.e2e.yml`](../../deploy/compose/docker-compose.e2e.yml). It lets the API trust `X-Forwarded-For`, so each simulated PC has its own network address; without it the API limits the tests after 20 pairings. Run the block from `src/`:
 
 ```
 dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
-docker compose -f deploy/compose/docker-compose.dev.yml -f deploy/compose/docker-compose.e2e.yml up -d --wait --build
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml up -d --wait --build
 dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply
-docker compose -f deploy/compose/docker-compose.dev.yml -f deploy/compose/docker-compose.e2e.yml --profile api up -d --wait --build
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml --profile api up -d --wait --build
 dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj
 ```
 

@@ -10,7 +10,7 @@ Status: Automated: SRV_PAR_01_GetParentsMe_ReturnsNotFound_WhenParentHasNoAccoun
 Source: E02-F05-S06
 
 Preconditions:
-- The dev compose is running, the bootstrap is applied, and the API is running on the host.
+- The dev compose is running, the bootstrap is applied, and the API is running on the host or as the compose `api` container.
 - A verified provider user with no Game Over parent account has a `web-panel` access token.
 
 Steps:
@@ -44,7 +44,7 @@ Source: E02-F05-S06
 
 Preconditions:
 - The dev provider has another client in the same project that can obtain a JWT access token with the project audience.
-- The API is running on the host with `web-panel` as its configured parent client.
+- The API is running on the host or as the compose `api` container, with `web-panel` as its configured parent client.
 
 Steps:
 - Given a token issued to the other client with the project audience
