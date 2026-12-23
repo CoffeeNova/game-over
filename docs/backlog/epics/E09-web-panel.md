@@ -21,7 +21,7 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 ## Stories
 
 ### E09-F11-S01 Panel host with BFF sign-in
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
+Milestone: M1 | Status: Done | Depends on: E02-F05-S02, E02-F05-S06
 
 Acceptance criteria:
 - A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/auth/login`, `/auth/logout`, and `/auth/user` (the signed-in parent's first name, never tokens).
@@ -37,6 +37,9 @@ Acceptance criteria:
 Notes: YARP is MIT; check the license job.
 - Request the scopes `openid profile email offline_access` plus the project audience scope: without `offline_access` there is no refresh token, and without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
 - Sign-out through `/auth/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
+- Verified manually on 2026-12-24 with the published host, the API, and Zitadel v4.22.0 from the dev compose, in headless Microsoft Edge 159: `/` and `/family/children` load the panel (the second shows its "Not found" page until the screen exists), and [`WEB-SIG-01` to `WEB-SIG-04`](../../operations/test-scenarios/e2e/web/sign-in.md) behave as described. For `WEB-SIG-03`, two rounds of 20 parallel requests after the renewal time all answered `200` and the cookie was rewritten.
+- The session cookie takes 3439 bytes (name and value, one cookie, no extra chunks) after the sign-in and after a renewal.
+- Zitadel v4.22.0 answers `invalid_request` with status 400 for a refresh token that was already used; the host treats it like `invalid_grant`.
 
 ### E09-F11-S02 Panel host container
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E01-F04-S05
