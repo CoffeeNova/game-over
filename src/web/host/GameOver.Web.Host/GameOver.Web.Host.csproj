@@ -13,6 +13,7 @@
       Include="stbychkov.AutoLoggerMessage"
       PrivateAssets="analyzers;build;compile;contentfiles;native"
     />
+    <PackageReference Include="Yarp.ReverseProxy" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Web.Host.UnitTests" />

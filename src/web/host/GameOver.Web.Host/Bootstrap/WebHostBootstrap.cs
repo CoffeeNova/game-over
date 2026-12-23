@@ -1,6 +1,7 @@
 using GameOver.Web.Host.Configuration;
 using GameOver.Web.Host.Csrf;
 using GameOver.Web.Host.ErrorHandling;
+using GameOver.Web.Host.Forwarding;
 using GameOver.Web.Host.PanelFiles;
 using GameOver.Web.Host.SignIn;
 using Microsoft.Extensions.Options;
@@ -63,6 +64,8 @@ internal static class WebHostBootstrap
                 configuration.GetSection(ApiOptions.SectionName)
             );
             services.AddSignIn();
+            services.AddHttpForwarder();
+            services.AddSingleton<ApiForwarder>();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();
             return services;
@@ -94,6 +97,7 @@ internal static class WebHostBootstrap
         public WebApplication MapPanelHostEndpoints()
         {
             app.MapAuthEndpoints();
+            app.MapForwarding();
             app.MapPanelFiles();
             return app;
         }

@@ -20,7 +20,7 @@ public sealed class RenewalTests
     public async Task GetUser_RotatesTokens_WhenFourMinutesAreLeft()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         var before = SessionTickets.Read(_host, browser);
 
         // Act
@@ -41,7 +41,7 @@ public sealed class RenewalTests
     public async Task GetUser_KeepsCookie_WhenSixMinutesAreLeft()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(6));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(6));
 
         // Act
         using var response = await browser.Get(UserPath);
@@ -56,7 +56,7 @@ public sealed class RenewalTests
     public async Task GetUser_KeepsSession_WhenRequestsAreParallel()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         var tabs = Enumerable.Range(0, 20).Select(_ => _host.NewBrowser(browser.Cookies)).ToList();
 
         // Act
@@ -73,7 +73,7 @@ public sealed class RenewalTests
     public async Task GetUser_KeepsSession_WhenOldCookieIsUsedAfterRenewal()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         var late = _host.NewBrowser(browser.Cookies);
         using var renewing = await browser.Get(UserPath);
 
@@ -97,7 +97,7 @@ public sealed class RenewalTests
     )
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromSeconds(1));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromSeconds(1));
         _host.Provider.Failure = Enum.Parse<ProviderFailure>(failure);
         await Task.Delay(TimeSpan.FromSeconds(1.2));
 
@@ -116,7 +116,7 @@ public sealed class RenewalTests
     public async Task GetUser_ReturnsName_WhenRenewalFailsBeforeExpiry()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         _host.Provider.Failure = ProviderFailure.Unavailable;
 
         // Act
@@ -132,9 +132,9 @@ public sealed class RenewalTests
     {
         // Arrange
         _host.Provider.GivenName = "Anna";
-        var anna = await SignIn(TimeSpan.FromMinutes(4));
+        var anna = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         _host.Provider.GivenName = "Boris";
-        var boris = await SignIn(TimeSpan.FromMinutes(4));
+        var boris = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         string[] subjects = [SubjectOf(anna), SubjectOf(boris)];
 
         // Act
@@ -169,7 +169,7 @@ public sealed class RenewalTests
     public async Task GetFile_CallsNoProvider_WhenSessionIsExpiring(string path)
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         var calls = _host.Provider.BackchannelCalls;
 
         // Act
@@ -184,7 +184,7 @@ public sealed class RenewalTests
     public async Task GetUser_CallsNoProvider_WhenCsrfHeaderIsMissing()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         var calls = _host.Provider.BackchannelCalls;
 
         // Act
@@ -199,7 +199,7 @@ public sealed class RenewalTests
     public async Task GetUser_LogsNoPersonalDataOrTokens_WhenTokensAreRenewed()
     {
         // Arrange
-        var browser = await SignIn(TimeSpan.FromMinutes(4));
+        var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
 
         // Act
         using var response = await browser.Get(UserPath);
@@ -207,15 +207,6 @@ public sealed class RenewalTests
         // Assert
         _host.Provider.Renewals.Count.ShouldBe(1);
         _host.AssertLogsArePrivate(browser);
-    }
-
-    // The provider's later access tokens live 15 minutes.
-    private async Task<PanelBrowser> SignIn(TimeSpan accessTokenLifetime)
-    {
-        _host.Provider.AccessTokenLifetime = accessTokenLifetime;
-        var browser = await _host.SignedInBrowser();
-        _host.Provider.AccessTokenLifetime = TimeSpan.FromMinutes(15);
-        return browser;
     }
 
     private static async Task<string> ReadName(PanelBrowser browser)

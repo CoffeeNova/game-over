@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using Microsoft.Net.Http.Headers;
 
 namespace GameOver.Web.Host.IntegrationTests;
@@ -64,6 +65,22 @@ internal sealed class PanelBrowser : IDisposable
         using var page = await _client.GetAsync(redirect.Headers.Location);
         return page.Headers.Location.ShouldNotBeNull().OriginalString;
     }
+
+    public ClientWebSocket CreateSocket(string? origin)
+    {
+        var socket = new ClientWebSocket();
+        socket.Options.CollectHttpResponseDetails = true;
+        socket.Options.SetRequestHeader(
+            HeaderNames.Cookie,
+            string.Join("; ", _cookies.Select(cookie => $"{cookie.Key}={cookie.Value}"))
+        );
+        if (origin is not null)
+            socket.Options.SetRequestHeader(HeaderNames.Origin, origin);
+
+        return socket;
+    }
+
+    public Uri SocketAddress(string path) => new UriBuilder(ToHost(path)) { Scheme = Uri.UriSchemeWs }.Uri;
 
     public void Dispose() => _client.Dispose();
 
