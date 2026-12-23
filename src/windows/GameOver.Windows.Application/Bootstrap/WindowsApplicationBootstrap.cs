@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
@@ -25,6 +26,7 @@ public static class WindowsApplicationBootstrap
                 .ValidateOnStart();
             services.AddSingleton<ISessionReader, SessionReader>();
             services.AddSingleton<ISessionTracker, SessionTracker>();
+            services.AddSingleton<IAgentSupervisor, AgentSupervisor>();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();
             return services;

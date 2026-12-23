@@ -19,6 +19,9 @@ internal sealed class ServiceLifecycleLogger : IHostedLifecycleService
     public Task StartedAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("GameOver service started in {RunMode} mode.", _runMode);
+        if (_runMode == ServiceRunMode.Console)
+            _logger.LogInformation("Agents are not started in console mode.");
+
         return Task.CompletedTask;
     }
 

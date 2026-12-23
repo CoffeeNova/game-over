@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
 
@@ -16,5 +17,19 @@ public class ServiceHostPathsTests
 
         // Assert
         paths.DataRoot.ShouldBe(Path.Combine(programFiles, "GameOver", "data"));
+    }
+
+    [Test]
+    public void ForMachine_ReturnsInstalledAgent_WhenProgramFilesIsGiven()
+    {
+        // Arrange
+        var folders = Substitute.For<IKnownFolders>();
+        folders.ProgramFiles.Returns(@"X:\Programs");
+
+        // Act
+        var paths = ServiceHostPaths.ForMachine(folders);
+
+        // Assert
+        paths.AgentExecutable.ShouldBe(@"X:\Programs\GameOver\agent\GameOver.Windows.Agent.exe");
     }
 }
