@@ -134,6 +134,30 @@ Emails are queued in memory (capacity 1000; a full queue drops the message and l
 
 Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
 
+## Run the panel host
+
+The panel host (`GameOver.Web.Host`) serves the web panel, signs parents in, and forwards `/api` and `/hubs` to the API ([ADR-0016](../architecture/decisions/0016-web-panel-bff.md)). With the dev stack running, the [bootstrap](#identity-provider) applied, and the API running on `http://localhost:5080`:
+
+```
+dotnet run --project web/host/GameOver.Web.Host
+```
+
+Open [http://localhost:5090](http://localhost:5090). To sign in, open [http://localhost:5090/auth/login](http://localhost:5090/auth/login). Always use `localhost`, not `127.0.0.1`: the redirect addresses are registered for it.
+
+The host reads environment variables, and User Secrets (`gameover-web-host`) in `Development`. It checks all values at startup and names the wrong key:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `Oidc__Authority` | none | Provider issuer URL, `https` unless `Oidc__AllowInsecureHttp` is `true`. The bootstrap writes it to User Secrets |
+| `Oidc__ClientId`, `Oidc__ClientSecret` | none | The confidential client `web-panel`. The bootstrap writes them to User Secrets |
+| `Oidc__AudienceScope` | none | The scope that puts the API's audience into the access token. The bootstrap writes it to User Secrets |
+| `Oidc__AllowInsecureHttp` | `false` | Allows plain `http` for the provider. Local runs only; the launch profile sets `true` |
+| `Panel__Origin` | none | The address of the panel in the browser, without a path: `https`, or `http` for a loopback host. Redirect addresses and the `Origin` check use it. The launch profile sets `http://localhost:5090` |
+| `Api__BaseAddress` | none | The API's address without a path, `https` unless `Api__AllowInsecureHttp` is `true`. The launch profile sets `http://localhost:5080` |
+| `Api__AllowInsecureHttp` | `false` | Sends access tokens to the API unencrypted. Local runs only; the launch profile sets `true` |
+
+For work on the panel and its host alone, `web.slnf` builds only them, their tests, and the shared projects they use.
+
 ## Read emails in Mailpit
 
 With the dev stack running, every email lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered. Today only Zitadel sends emails (verification codes at registration, password reset), through the SMTP settings the bootstrap applies. The API's Notifications module has no caller since the built-in registration was removed.
@@ -171,11 +195,12 @@ For parent API calls, request `openid profile email urn:zitadel:iam:org:project:
 | `gameover-host` | `IdentityProvider:ParentClientId` | Client ID of `web-panel` |
 | `gameover-host` | `IdentityProvider:Management:ServiceAccountKey` | JSON key of the machine user `gameover-api` (secret) |
 | `gameover-web-host` (panel host) | `Oidc:Authority` | `http://localhost:8080` |
-| `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver` |
+| `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver`, for the e2e tests; the panel host does not read it |
+| `gameover-web-host` | `Oidc:AudienceScope` | `urn:zitadel:iam:org:project:id:<project ID>:aud`, the scope that puts the API's audience into the access token |
 | `gameover-web-host` | `Oidc:ClientId` | Client ID of `web-panel` |
 | `gameover-web-host` | `Oidc:ClientSecret` | Client secret of `web-panel` (secret) |
 
-The API reads its keys; the panel host binds its keys in E09-F11-S01.
+If your `gameover-web-host` secrets have no `Oidc:AudienceScope` yet, run `apply` again: the panel host does not start without it.
 
 ### Use
 

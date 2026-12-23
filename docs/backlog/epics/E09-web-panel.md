@@ -24,19 +24,19 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
 
 Acceptance criteria:
-- A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/bff/login`, `/bff/logout`, and `/bff/user` (the signed-in parent's display claims, never tokens).
+- A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/auth/login`, `/auth/logout`, and `/auth/user` (the signed-in parent's first name, never tokens).
 - Sign-in uses the `OpenIdConnect` handler against the identity provider (Zitadel in the dev compose, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)) as the confidential `web-panel` client with code + PKCE (`S256`); provider-specific values (authority, the scope that puts the API audience into the access token) come only from configuration. Tokens are saved in the encrypted authentication cookie (HttpOnly, Secure, SameSite=Strict, host-only). No server-side session store.
 - `/api/*` and `/hubs/*` (including WebSocket) are forwarded to the API with YARP and carry the access token as a bearer header; requests without a session get 401, never a redirect.
 - The access token is refreshed before expiry and the rotated refresh token is written back into the cookie; concurrent requests do not revoke the session (test with parallel requests).
-- Requests to `/bff/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test).
+- Requests to `/auth/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test). Exceptions: `GET /auth/login` has no check, and `POST /auth/logout` and WebSocket connections are checked by `Origin` ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), HTTP contract).
 - Integration tests cover sign-in, forwarding, refresh, sign-out (end session at the provider and cookie deleted), and the CSRF check; the cookie size after sign-in is recorded in the notes.
 
 - Architecture tests classify the host as a web project and fail when the panel or the host references a server project or `GameOver.Shared.Policy` ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement); the panel's existing `GameOver.Shared.Policy` reference is removed.
 - Solution filter `web.slnf` (panel, host, their tests, and the shared projects they reference) builds on Linux ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
 
 Notes: YARP is MIT; check the license job.
-- Request the scopes `openid profile email` plus the project audience scope: without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
-- Sign-out through `/bff/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
+- Request the scopes `openid profile email offline_access` plus the project audience scope: without `offline_access` there is no refresh token, and without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
+- Sign-out through `/auth/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
 
 ### E09-F11-S02 Panel host container
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E01-F04-S05
@@ -51,12 +51,19 @@ Acceptance criteria:
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E10-F01-S01
 
 Acceptance criteria:
-- Blazor WebAssembly app served by the panel host; sign-in and sign-out through its `/bff` endpoints; no token in browser storage or JavaScript-readable memory; API calls send the CSRF header.
+- Blazor WebAssembly app served by the panel host; sign-in and sign-out through its `/auth` endpoints; no token in browser storage or JavaScript-readable memory; API calls send the CSRF header.
 - Responsive layout usable at 360 px width; navigation: Family, Devices, Rules.
 - All strings from resource files (English, Russian); language follows the browser.
 - CSP without `unsafe-inline` for scripts.
 - Footer shows a "Source code" link to the repository at the deployed commit SHA (AGPL section 13); the API exposes the commit SHA at `/api/v1/version`.
 - `.razor` coverage of the inspection gate is checked (a planted violation in a component is reported) and the result is recorded in [ADR-0015](../../architecture/decisions/0015-code-inspection.md) (moved from E01-F04-S06).
+
+Notes (from E09-F11-S01, contract in [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)):
+- Show a message for `/?signIn=failed` and for `/?signOut=incomplete` (the parent may still be signed in at the provider). On `503` show an error and do not start a sign-in.
+- Sign-out is a plain HTML form post to `/auth/logout`, not a script call.
+- Call `POST /api/v1/parents` after a sign-in; the host does not.
+- The CSP needs the provider's origin in `form-action`, because the sign-out form is redirected there. Do not use `Referrer-Policy: no-referrer`: it would turn the `Origin` of the form post into `null`, and the host would refuse the sign-out. Verify both.
+- The .NET SignalR client in the browser cannot set headers on a WebSocket; the host checks `Origin` there. Its negotiate request needs the CSRF header.
 
 ### E09-F07-S01 Family setup screens
 Milestone: M1 | Status: Todo | Depends on: E09-F01-S01, E03-F02-S01
