@@ -99,6 +99,12 @@ internal static class WindowsServiceBootstrap
         }
     }
 
+    // For failures before the host and its logging exist. The hosting package names its source after the assembly too.
+    internal static ILoggerFactory CreateStartupLoggerFactory() =>
+        LoggerFactory.Create(logging =>
+            logging.AddEventLog(new EventLogSettings { SourceName = "GameOver.Windows.Service" })
+        );
+
     // Filtering stays with Microsoft.Extensions.Logging. No enrichers: they would add machine or user names.
     private static Logger CreateFileLogger(ServiceHostPaths paths) =>
         new LoggerConfiguration()
