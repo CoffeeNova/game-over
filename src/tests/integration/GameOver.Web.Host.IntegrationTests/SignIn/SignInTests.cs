@@ -116,6 +116,34 @@ public sealed class SignInTests
         _host.AssertLogsArePrivate(browser);
     }
 
+    // A rule for one log provider wins over a general one, so the limits must hold for it too.
+    [Test]
+    public async Task SignIn_LogsNoPersonalDataOrTokens_WhenOneLogProviderIsSetToTrace()
+    {
+        // Arrange
+        Dictionary<string, string?> settings = new() { ["Logging:Fake:LogLevel:Default"] = "Trace" };
+        await using var host = await PanelTestHost.Start(settings);
+
+        // Act
+        var browser = await host.SignedInBrowser();
+
+        // Assert
+        host.AssertLogsArePrivate(browser);
+    }
+
+    // Strict cookies would be missing when the provider sends the browser back.
+    [Test]
+    public async Task GetLogin_SetsLaxCookies_WhenSignInStarts()
+    {
+        // Act
+        using var response = await _host.NewBrowser().Navigate("/auth/login");
+
+        // Assert
+        var cookies = PanelBrowser.SetCookies(response);
+        cookies.Count.ShouldBe(2);
+        cookies.ShouldAllBe(cookie => cookie.SameSite == SameSiteMode.Lax && cookie.Secure && cookie.HttpOnly);
+    }
+
     // The handler's own address for a sign-out started by the provider; any site could open it.
     [Test]
     public async Task GetRemoteSignOut_KeepsSession_WhenAnotherSiteOpensIt()

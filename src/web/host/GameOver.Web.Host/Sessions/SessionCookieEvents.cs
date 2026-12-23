@@ -54,6 +54,7 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
 
         context.Properties.Store(tokens);
         context.ShouldRenew = true;
+        context.HttpContext.Features.Set(new RenewedSession(session.Id));
     }
 
     private static void RejectAsUnavailable(CookieValidatePrincipalContext context)

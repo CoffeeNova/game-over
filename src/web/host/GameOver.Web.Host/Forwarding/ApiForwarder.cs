@@ -6,7 +6,7 @@ using Yarp.ReverseProxy.Forwarder;
 
 namespace GameOver.Web.Host.Forwarding;
 
-internal sealed class ApiForwarder : IDisposable
+internal sealed class ApiForwarder : IApiForwarder, IDisposable
 {
     private static readonly TimeSpan _connectTimeout = TimeSpan.FromSeconds(10);
 

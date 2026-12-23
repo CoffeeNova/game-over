@@ -5,8 +5,8 @@ using System.Text;
 namespace GameOver.Web.Host.Sessions;
 
 // Shares one token renewal between all requests that carry the same cookie: the provider accepts a refresh token only
-// once. Holds tokens in memory only, for at most the life of an access token.
-internal sealed class SessionTokenStore : ISessionTokens
+// once. Holds tokens in memory only, for at most about the life of an access token.
+internal sealed class SessionTokenStore : ISessionTokens, IDisposable
 {
     private static readonly TimeSpan _renewBefore = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _refusalRetention = TimeSpan.FromMinutes(15);
@@ -16,18 +16,26 @@ internal sealed class SessionTokenStore : ISessionTokens
     // revokes that one.
     private static readonly TimeSpan _endedRetention = TimeSpan.FromMinutes(15);
 
+    private static readonly TimeSpan _cleanupInterval = TimeSpan.FromMinutes(1);
+
     private readonly IProviderTokens _provider;
     private readonly TimeProvider _time;
+    private readonly ILogger<SessionTokenStore> _logger;
+
+    // Without it the tokens of the last renewals would stay in the memory of a host that gets no requests.
+    private readonly ITimer _cleanup;
     private readonly Lock _gate = new();
 
     // By the hash of the refresh token that the renewal used.
     private readonly Dictionary<string, Renewal> _renewals = [];
     private readonly Dictionary<string, DateTimeOffset> _endedSessions = [];
 
-    public SessionTokenStore(IProviderTokens provider, TimeProvider time)
+    public SessionTokenStore(IProviderTokens provider, TimeProvider time, ILogger<SessionTokenStore> logger)
     {
         _provider = provider;
         _time = time;
+        _logger = logger;
+        _cleanup = time.CreateTimer(_ => RemoveExpired(), null, _cleanupInterval, _cleanupInterval);
     }
 
     public async Task<CurrentTokensResult> GetCurrent(PanelSession session, CancellationToken cancellationToken)
@@ -54,7 +62,6 @@ internal sealed class SessionTokenStore : ISessionTokens
     {
         lock (_gate)
         {
-            RemoveExpired();
             _endedSessions[session.Id] = _time.GetUtcNow() + _endedRetention;
         }
 
@@ -65,12 +72,20 @@ internal sealed class SessionTokenStore : ISessionTokens
         return tokens;
     }
 
+    public bool IsEnded(string sessionId)
+    {
+        lock (_gate)
+            return HasEndedMark(sessionId);
+    }
+
+    public void Dispose() => _cleanup.Dispose();
+
     // One atomic step, so parallel requests start exactly one renewal and an ended session starts none.
     private Step NextStep(PanelSession session, SessionTokens tokens, bool waited)
     {
         lock (_gate)
         {
-            if (IsEnded(session))
+            if (HasEndedMark(session.Id))
                 return new Finished(new SessionRefusedError());
 
             var remaining = tokens.ExpiresAt - _time.GetUtcNow();
@@ -90,7 +105,7 @@ internal sealed class SessionTokenStore : ISessionTokens
     {
         lock (_gate)
         {
-            if (IsEnded(session))
+            if (HasEndedMark(session.Id))
                 return new SessionRefusedError();
 
             if (tokens.ExpiresAt > _time.GetUtcNow())
@@ -117,7 +132,6 @@ internal sealed class SessionTokenStore : ISessionTokens
 
     private Renewal Start(SessionTokens tokens, string subject)
     {
-        RemoveExpired();
         var key = KeyOf(tokens);
 
         // Task.Run keeps the provider call out of the lock.
@@ -136,8 +150,10 @@ internal sealed class SessionTokenStore : ISessionTokens
 
             return result;
         }
-        catch
+        catch (Exception exception)
         {
+            // Every waiting request may be gone, and then nobody else sees the exception.
+            _logger.LogError("Token renewal failed unexpectedly with {ExceptionType}", exception.GetType().Name);
             lock (_gate)
                 _renewals.Remove(key);
 
@@ -154,7 +170,7 @@ internal sealed class SessionTokenStore : ISessionTokens
             null => throw new UnreachableException(),
         };
 
-    // Null when the renewal failed. The request that started a renewal reports its exception.
+    // Null when the renewal failed.
     private static async Task<SessionTokens?> TokensOf(Renewal renewal)
     {
         await ((Task)renewal.Task).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -165,23 +181,20 @@ internal sealed class SessionTokenStore : ISessionTokens
         return result is SessionTokens tokens ? tokens : null;
     }
 
-    private bool IsEnded(PanelSession session) =>
-        _endedSessions.TryGetValue(session.Id, out var forgetAt) && forgetAt > _time.GetUtcNow();
+    private bool HasEndedMark(string sessionId) =>
+        _endedSessions.TryGetValue(sessionId, out var forgetAt) && forgetAt > _time.GetUtcNow();
 
     // A running renewal has no time yet and never expires.
     private bool IsExpired(Renewal renewal) => renewal.ForgetAt <= _time.GetUtcNow();
 
     private void RemoveExpired()
     {
-        foreach (var (key, renewal) in _renewals)
+        lock (_gate)
         {
-            if (IsExpired(renewal))
+            foreach (var key in _renewals.Where(pair => IsExpired(pair.Value)).Select(pair => pair.Key).ToList())
                 _renewals.Remove(key);
-        }
 
-        foreach (var (id, forgetAt) in _endedSessions)
-        {
-            if (forgetAt <= _time.GetUtcNow())
+            foreach (var id in _endedSessions.Keys.Where(id => !HasEndedMark(id)).ToList())
                 _endedSessions.Remove(id);
         }
     }

@@ -12,6 +12,9 @@ public sealed class SessionEndTests
     [SetUp]
     public void CreateStore() => _fixture = new TokenStoreFixture();
 
+    [TearDown]
+    public void DisposeStore() => _fixture.Dispose();
+
     [TestCase(14)]
     [TestCase(4)]
     public async Task GetCurrent_ReturnsRefused_WhenSessionIsEnded(int minutesLeft)
@@ -133,6 +136,17 @@ public sealed class SessionEndTests
         // Assert
         newest.ShouldBe(session.Tokens);
         await Should.ThrowAsync<InvalidOperationException>(request);
+    }
+
+    [Test]
+    public async Task IsEnded_ReturnsTrue_WhenThatSessionWasEnded()
+    {
+        // Act
+        await _fixture.Store.End(_fixture.Session("A", _fresh));
+
+        // Assert
+        _fixture.Store.IsEnded("session-1").ShouldBeTrue();
+        _fixture.Store.IsEnded("session-2").ShouldBeFalse();
     }
 
     [Test]

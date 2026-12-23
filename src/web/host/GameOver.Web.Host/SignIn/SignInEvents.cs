@@ -8,10 +8,10 @@ namespace GameOver.Web.Host.SignIn;
 
 internal sealed class SignInEvents : OpenIdConnectEvents
 {
+    private readonly ILogger<SignInEvents> _logger;
+
     // The sign-out passes the ID token under this name.
     public const string IdTokenHintParameter = "id_token_hint";
-
-    private readonly ILogger<SignInEvents> _logger;
 
     // Where the OpenIdConnect handler puts the provider's error code.
     private const string ErrorCodeKey = "error";

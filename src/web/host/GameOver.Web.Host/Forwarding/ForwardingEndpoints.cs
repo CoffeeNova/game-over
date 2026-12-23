@@ -14,7 +14,7 @@ internal static class ForwardingEndpoints
             foreach (var pattern in _patterns)
             {
                 endpoints
-                    .Map(pattern, (HttpContext context, ApiForwarder forwarder) => forwarder.Forward(context))
+                    .Map(pattern, (HttpContext context, IApiForwarder forwarder) => forwarder.Forward(context))
                     .RequireCsrf(CsrfCheck.HeaderOrWebSocketOrigin)
                     .RequireAuthorization(SessionPolicy.Name);
             }

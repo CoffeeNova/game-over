@@ -12,10 +12,11 @@ namespace GameOver.Web.Host.IntegrationTests.SignIn;
 
 public sealed class SignOutTests
 {
+    private static readonly TimeSpan _expiring = TimeSpan.FromMinutes(4);
+
     private PanelTestHost _host;
 
     private const string UserPath = "/auth/user";
-    private static readonly TimeSpan _expiring = TimeSpan.FromMinutes(4);
 
     [SetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();
@@ -45,8 +46,43 @@ public sealed class SignOutTests
         query["id_token_hint"].ToString().ShouldBe(newestIdToken);
         query["post_logout_redirect_uri"].ToString().ShouldBe("https://panel.test/signout-callback-oidc");
         browser.Cookies.ShouldBeEmpty();
-        using var returned = await browser.Navigate(await browser.FollowToProvider(response));
-        returned.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/");
+    }
+
+    [Test]
+    public async Task GetSignOutCallback_RedirectsToRoot_WhenProviderReturns()
+    {
+        // Arrange
+        var browser = await _host.SignedInBrowser();
+        using var signOut = await browser.SignOut();
+        var callback = await browser.FollowToProvider(signOut);
+
+        // Act
+        using var response = await browser.Navigate(callback);
+
+        // Assert
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/");
+    }
+
+    // The host writes a renewed cookie when the answer starts, which can be long after the renewal.
+    [Test]
+    public async Task PostLogout_KeepsCookieDeleted_WhenForwardedRequestEndsLater()
+    {
+        // Arrange
+        var browser = await _host.SignedInBrowser(_expiring);
+        var signingOut = _host.NewBrowser(browser.Cookies);
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _host.Api.Respond = _ => hold.Task;
+        var heldRequest = browser.Get("/api/v1/x");
+        await WaitUntil(() => Task.FromResult(_host.Api.Requests.Count == 1));
+
+        // Act
+        using var signedOut = await signingOut.SignOut();
+        hold.SetResult();
+        using var held = await heldRequest;
+
+        // Assert
+        held.StatusCode.ShouldBe(HttpStatusCode.OK);
+        PanelBrowser.SetCookies(held).ShouldBeEmpty();
     }
 
     [Test]
@@ -193,15 +229,18 @@ public sealed class SignOutTests
         await AssertSignedIn(browser);
     }
 
-    [Test]
-    public async Task GetLogout_KeepsSession_WhenCalled()
+    [TestCase("1")]
+    [TestCase(null)]
+    public async Task GetLogout_KeepsSession_WhenCalled(string? csrfHeader)
     {
         // Arrange
         var browser = await _host.SignedInBrowser();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/auth/logout");
+        if (csrfHeader is not null)
+            request.Headers.Add("X-CSRF", csrfHeader);
 
         // Act
-        using var navigation = await browser.Navigate("/auth/logout");
-        using var request = await browser.Get("/auth/logout");
+        using var response = await browser.SendAsIs(request);
 
         // Assert
         await AssertSignedIn(browser);

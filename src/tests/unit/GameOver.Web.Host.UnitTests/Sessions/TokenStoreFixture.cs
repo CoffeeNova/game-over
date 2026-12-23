@@ -1,19 +1,22 @@
 using GameOver.Web.Host.Sessions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;
 
 // A SessionTokenStore over a substituted provider and a clock that the test moves.
-internal sealed class TokenStoreFixture
+internal sealed class TokenStoreFixture : IDisposable
 {
     public TokenStoreFixture()
     {
-        Store = new SessionTokenStore(Provider, Clock);
+        Store = new SessionTokenStore(Provider, Clock, new FakeLogger<SessionTokenStore>(Logs));
     }
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero));
 
     public IProviderTokens Provider { get; } = Substitute.For<IProviderTokens>();
+
+    public FakeLogCollector Logs { get; } = new();
 
     public SessionTokenStore Store { get; }
 
@@ -39,6 +42,8 @@ internal sealed class TokenStoreFixture
         Store.GetCurrent(session, CancellationToken.None);
 
     public int Renewals => Provider.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(Provider.Renew));
+
+    public void Dispose() => Store.Dispose();
 
     private static SessionTokens HasName(string name) =>
         Arg.Is<SessionTokens>(tokens => tokens.RefreshToken == $"refresh-{name}");

@@ -65,7 +65,7 @@ internal static class WebHostBootstrap
             );
             services.AddSignIn();
             services.AddHttpForwarder();
-            services.AddSingleton<ApiForwarder>();
+            services.AddSingleton<IApiForwarder, ApiForwarder>();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();
             return services;

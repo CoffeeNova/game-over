@@ -1,4 +1,5 @@
 using GameOver.Web.Host.Sessions;
+using Microsoft.Extensions.Logging;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;
 
@@ -12,6 +13,9 @@ public sealed class SessionTokenStoreTests
 
     [SetUp]
     public void CreateStore() => _fixture = new TokenStoreFixture();
+
+    [TearDown]
+    public void DisposeStore() => _fixture.Dispose();
 
     [Test]
     public async Task GetCurrent_ReturnsSameTokens_WhenMoreThanFiveMinutesAreLeft()
@@ -258,6 +262,23 @@ public sealed class SessionTokenStoreTests
 
         // Assert
         result.Value.ShouldBe(renewed);
+    }
+
+    // Every waiting request may be gone by then, so the store itself reports it.
+    [Test]
+    public async Task GetCurrent_LogsOnlyExceptionType_WhenRenewalThrew()
+    {
+        // Arrange
+        _fixture.HoldsRenewal("A").SetException(new InvalidOperationException("private-text"));
+
+        // Act
+        await Should.ThrowAsync<InvalidOperationException>(_fixture.GetCurrent(_fixture.Session("A", _expiring)));
+
+        // Assert
+        var record = _fixture.Logs.GetSnapshot().ShouldHaveSingleItem();
+        record.Level.ShouldBe(LogLevel.Error);
+        record.Message.ShouldContain(nameof(InvalidOperationException));
+        $"{record.Message} {record.Exception}".ShouldNotContain("private-text");
     }
 
     [Test]

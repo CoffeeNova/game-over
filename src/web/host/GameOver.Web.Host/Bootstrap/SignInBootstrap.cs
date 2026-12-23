@@ -37,6 +37,11 @@ internal static class SignInBootstrap
                 .AddCookie(AuthenticationSchemes.Cookie, ConfigureCookie)
                 .AddOpenIdConnect(AuthenticationSchemes.OpenIdConnect, ConfigureOpenIdConnect);
             services
+                .AddOptions<CookieAuthenticationOptions>(AuthenticationSchemes.Cookie)
+                .Configure<ISessionTokens>(
+                    (options, tokens) => options.CookieManager = new SessionCookieManager(tokens)
+                );
+            services
                 .AddOptions<OpenIdConnectOptions>(AuthenticationSchemes.OpenIdConnect)
                 .Configure<IOptions<OidcOptions>, IHttpClientFactory>(ConfigureProvider);
             services
