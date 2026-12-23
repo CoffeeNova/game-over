@@ -17,22 +17,10 @@ public abstract class IdentityProviderTest
     [TearDown]
     public async Task TearDown()
     {
-        List<Exception> failures = [];
-        foreach (var session in _sessions)
-        {
-            try
-            {
-                await session.DisposeAsync();
-            }
-            catch (Exception exception)
-            {
-                failures.Add(exception);
-            }
-        }
+        List<BrowserSession> sessions = [.. _sessions];
         _sessions.Clear();
         _session = null;
-        if (failures.Count > 0)
-            throw new AggregateException(failures);
+        await Cleanup.DisposeAll(sessions);
     }
 
     private protected RedirectCapture Redirects => Session.Redirects;

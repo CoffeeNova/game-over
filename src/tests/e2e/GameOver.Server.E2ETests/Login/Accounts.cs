@@ -14,12 +14,24 @@ internal static class Accounts
         CancellationToken cancellationToken
     )
     {
+        var parent = await SignUp(login, redirects, LoginV2.DefaultFirstName, cancellationToken);
+        return parent.Email;
+    }
+
+    public static async Task<SignedUpParent> SignUp(
+        LoginV2 login,
+        RedirectCapture redirects,
+        string firstName,
+        CancellationToken cancellationToken
+    )
+    {
         var email = $"e2e-{Guid.NewGuid():N}@example.com";
-        var request = await RegisterUnverified(login, email, Password, LoginV2.DefaultFirstName, cancellationToken);
+        var request = await RegisterUnverified(login, email, Password, firstName, cancellationToken);
         var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
         await login.EnterCode(Mailpit.ExtractCode(message.Text), cancellationToken);
-        await redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
-        return email;
+        var code = await redirects.WaitForCode(request.State, RedirectCapture.CodeTimeout, cancellationToken);
+        var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
+        return new SignedUpParent(email, tokens.AccessToken);
     }
 
     public static async Task<AuthorizationRequest> RegisterUnverified(

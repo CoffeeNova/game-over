@@ -1,3 +1,4 @@
+using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Login;
 using GameOver.Server.E2ETests.Mail;
 using GameOver.Server.E2ETests.Oidc;
@@ -17,6 +18,7 @@ internal sealed class E2EStack
     private static E2ESettings? _settings;
     private static OidcClient? _oidc;
     private static Mailpit? _mail;
+    private static ApiClient? _api;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
 
@@ -26,6 +28,7 @@ internal sealed class E2EStack
         _settings ?? throw new InvalidOperationException("E2E stack is unavailable.");
     internal static OidcClient Oidc => _oidc ?? throw new InvalidOperationException("E2E stack is unavailable.");
     internal static Mailpit Mail => _mail ?? throw new InvalidOperationException("E2E stack is unavailable.");
+    internal static ApiClient Api => _api ?? throw new InvalidOperationException("E2E stack is unavailable.");
     internal static IBrowser Browser => _browser ?? throw new InvalidOperationException("E2E stack is unavailable.");
 
     [OneTimeSetUp]
@@ -39,6 +42,7 @@ internal sealed class E2EStack
         _settings = E2ESettings.Read(configuration);
         _oidc = await OidcClient.Discover(_http, _settings, cancellationToken);
         _mail = new Mailpit(_http, _settings.MailpitBaseUrl);
+        _api = new ApiClient(_http, _settings.ApiBaseUrl);
         StartBrowserInstall();
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });

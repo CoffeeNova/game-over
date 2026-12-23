@@ -8,6 +8,8 @@ namespace GameOver.Server.E2ETests.Oidc;
 
 internal sealed class OidcClient
 {
+    public static readonly IReadOnlyList<string> DefaultScopes = ["openid", "profile", "email"];
+
     private readonly HttpClient _http;
     private readonly E2ESettings _settings;
     private readonly Uri _authorizationEndpoint;
@@ -53,16 +55,19 @@ internal sealed class OidcClient
         );
     }
 
-    public AuthorizationRequest CreateAuthorization()
+    public AuthorizationRequest CreateAuthorization() =>
+        CreateAuthorization(new OidcClientCredentials(_settings.ClientId, _settings.ClientSecret), DefaultScopes);
+
+    public AuthorizationRequest CreateAuthorization(OidcClientCredentials client, IReadOnlyList<string> scopes)
     {
         var state = RandomValue();
         var verifier = RandomValue();
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        var scope = $"openid profile email urn:zitadel:iam:org:project:id:{_settings.ProjectId}:aud";
+        var scope = $"{string.Join(' ', scopes)} urn:zitadel:iam:org:project:id:{_settings.ProjectId}:aud";
         var url = WithQuery(
             _authorizationEndpoint,
             ("response_type", "code"),
-            ("client_id", _settings.ClientId),
+            ("client_id", client.ClientId),
             ("redirect_uri", E2ESettings.RedirectUri),
             ("scope", scope),
             ("state", state),
@@ -70,7 +75,7 @@ internal sealed class OidcClient
             ("code_challenge", challenge),
             ("code_challenge_method", "S256")
         );
-        return new AuthorizationRequest(url, state, verifier);
+        return new AuthorizationRequest(url, state, verifier, client);
     }
 
     public async Task<TokenResponse> ExchangeCode(
@@ -80,7 +85,8 @@ internal sealed class OidcClient
     )
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, _tokenEndpoint);
-        var credentials = $"{Uri.EscapeDataString(_settings.ClientId)}:{Uri.EscapeDataString(_settings.ClientSecret)}";
+        var credentials =
+            $"{Uri.EscapeDataString(request.Client.ClientId)}:{Uri.EscapeDataString(request.Client.ClientSecret)}";
         message.Headers.Authorization = new AuthenticationHeaderValue(
             "Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials))

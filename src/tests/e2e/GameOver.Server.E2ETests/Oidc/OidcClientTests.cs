@@ -29,6 +29,25 @@ public sealed class OidcClientTests
     }
 
     [Test]
+    public void CreateAuthorization_UsesClientAndScopes_WhenGiven()
+    {
+        // Arrange
+        var client = Client(new HttpClient());
+
+        // Act
+        var request = client.CreateAuthorization(
+            new OidcClientCredentials("other", "other-secret"),
+            ["openid", "email"]
+        );
+
+        // Assert
+        var query = Parse(request.Url.Query);
+        query["client_id"].ShouldBe("other");
+        query["scope"].ShouldBe("openid email urn:zitadel:iam:org:project:id:project:aud");
+        request.Client.ClientSecret.ShouldBe("other-secret");
+    }
+
+    [Test]
     public void CreateAuthorization_ReturnsNewStateAndVerifier_WhenCalledTwice()
     {
         // Arrange
