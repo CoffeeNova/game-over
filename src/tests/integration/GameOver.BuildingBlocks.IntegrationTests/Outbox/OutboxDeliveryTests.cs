@@ -134,6 +134,26 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
     }
 
     [Test]
+    public async Task Deliver_ThrowsAndCountsNoAttempt_WhenCancelledDuringHandler()
+    {
+        // Arrange
+        var messageId = await StoreFailedEvent();
+        var errorsBefore = ErrorsOfDelivery(Services).Count;
+        using var cancellation = new CancellationTokenSource();
+        Outbox.CancelDuringHandler = cancellation;
+        var delivery = Services.GetRequiredService<IOutboxDelivery<TestDbContext>>();
+
+        // Act
+        var deliver = delivery.Deliver(messageId, cancellation.Token);
+
+        // Assert
+        await Should.ThrowAsync<OperationCanceledException>(deliver);
+        var messages = await Messages();
+        messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(1);
+        ErrorsOfDelivery(Services).Count.ShouldBe(errorsBefore);
+    }
+
+    [Test]
     public async Task Deliver_ReturnsFailed_WhenDatabaseIsUnavailable()
     {
         // Arrange

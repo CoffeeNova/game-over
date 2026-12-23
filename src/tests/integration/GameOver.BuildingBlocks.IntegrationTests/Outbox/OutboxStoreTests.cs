@@ -68,6 +68,32 @@ public sealed class OutboxStoreTests : OutboxTestBase
     }
 
     [Test]
+    public async Task SaveChanges_StoresNeitherChangeNorEvent_WhenSaveFailsInLockTransaction()
+    {
+        // Arrange
+        var item = await SeedItem();
+        await using (var scope = CreateScope())
+        {
+            await Context(scope).AcquireTransactionLock(LockKey, Cancellation);
+            var tracked = await Find(scope, item.Id);
+            tracked.Archive();
+            tracked.Rename(new string('x', 101));
+
+            // Act
+            var save = Save(scope);
+
+            // Assert
+            await Should.ThrowAsync<DbUpdateException>(save);
+        }
+
+        var isArchived = await IsArchived(item.Id);
+        isArchived.ShouldBeFalse();
+        var messages = await Messages();
+        messages.ShouldBeEmpty();
+        Outbox.Deliveries.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Dispose_StoresNoEvent_WhenLockTransactionIsNotCommitted()
     {
         // Arrange
@@ -109,6 +135,7 @@ public sealed class OutboxStoreTests : OutboxTestBase
         var exception = await Should.ThrowAsync<InvalidOperationException>(save);
         exception.Message.ShouldContain(nameof(NoOutboxDbContext));
         exception.Message.ShouldContain("test.item-archived");
+        context.Entry(item).State.ShouldBe(EntityState.Added);
     }
 
     [Test]

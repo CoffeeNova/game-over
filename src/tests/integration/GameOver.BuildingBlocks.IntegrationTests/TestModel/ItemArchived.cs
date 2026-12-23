@@ -23,6 +23,9 @@ public sealed class OutboxProbe
 
     public bool FailRestoredMapping { get; set; }
 
+    /// <summary>Cancelled by the handler while it runs, simulating a job that is stopped during a delivery.</summary>
+    public CancellationTokenSource? CancelDuringHandler { get; set; }
+
     public List<ItemArchivedDelivery> Deliveries { get; } = [];
 }
 
@@ -43,6 +46,10 @@ public sealed class RecordingItemArchivedHandler : IIntegrationEventHandler<Item
     {
         if (_probe.FailHandler)
             throw new InvalidOperationException("Handler failure requested by the test.");
+
+        if (_probe.CancelDuringHandler is { } cancellation)
+            await cancellation.CancelAsync();
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Archived items are hidden by their own filter; only the family scope is of interest here.
         var items = await _context
