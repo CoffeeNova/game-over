@@ -200,12 +200,11 @@ public class AgentSupervisorTests
         var kept = await _fixture.WaitForStart(2);
 
         // Act
-        _fixture.Sessions.Read(ChildB(), ChildC());
-        await _fixture.WaitForStart(3);
+        _fixture.Sessions.Read(ChildB());
+        await ended.WaitForDispose(Token);
 
         // Assert
         ended.IsTerminated.ShouldBeTrue();
-        ended.IsDisposed.ShouldBeTrue();
         kept.IsTerminated.ShouldBeFalse();
     }
 
@@ -242,6 +241,47 @@ public class AgentSupervisorTests
 
         // Assert
         _fixture.Processes.Calls.ShouldBe(["EndAll", "Start 1", "Terminate 1", "Start 1"]);
+    }
+
+    [Test]
+    public async Task Run_StartsOtherSession_WhenEndedAgentStillRuns()
+    {
+        // Arrange
+        _fixture.Sessions.Read(ChildA());
+        _fixture.Start();
+        var ended = await _fixture.WaitForStart(1);
+        ended.IgnoreTerminate();
+
+        // Act
+        _fixture.Sessions.Read(ChildB());
+        await _fixture.WaitForStart(2);
+        var endedWasRunning = !ended.IsDisposed;
+        ended.Exit();
+
+        // Assert
+        endedWasRunning.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Run_WaitsForOldAgent_WhenReusedSessionStillHasOne()
+    {
+        // Arrange
+        _fixture.Sessions.Read(ChildA());
+        _fixture.Start();
+        var old = await _fixture.WaitForStart(1);
+        old.IgnoreTerminate();
+
+        // Act
+        _fixture.Sessions.Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unlocked));
+        await _fixture.Time.WaitForDelay(Token);
+        await Task.Delay(50, Token); // A wrong start would run on the thread pool.
+        var startsBefore = _fixture.Processes.Starts;
+        old.Exit();
+        await _fixture.WaitForStart(1);
+
+        // Assert
+        startsBefore.ShouldBe([1]);
+        _fixture.Processes.Starts.ShouldBe([1, 1]);
     }
 
     [Test]
@@ -299,9 +339,6 @@ public class AgentSupervisorTests
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
-
-    private static SessionReading ChildC() =>
-        new(3, "S-1-5-21-1-1-1-1003", IsActiveConsole: true, SessionLockState.Unlocked);
 
     private async Task<IReadOnlyList<double>> ExitRepeatedly(int count)
     {

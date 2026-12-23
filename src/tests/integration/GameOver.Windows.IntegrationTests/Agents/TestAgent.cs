@@ -27,7 +27,11 @@ internal sealed class TestAgent : IDisposable
             RedirectStandardOutput = true,
             CreateNoWindow = true,
         };
-        return new TestAgent(path, Process.Start(startInfo)!);
+        var process = Process.Start(startInfo)!;
+
+        // The first output proves that the process is initialized, so its path can be read.
+        process.StandardOutput.Read();
+        return new TestAgent(path, process);
     }
 
     // Waits, because the file stays locked until the process has exited.

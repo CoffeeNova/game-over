@@ -49,15 +49,15 @@ internal sealed class AgentSupervisor : IAgentSupervisor
             _logger.LogWarning("{Count} agents of an earlier service run could not be ended.", leftovers.Failed);
     }
 
-    // The source also stops the loop when one supervision fails; End then rethrows that failure.
+    // The source also stops the loop when one supervision fails; awaiting the supervisions then rethrows that failure.
     private async Task FollowSessions(CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Dictionary<SignIn, Supervision> running = [];
+        List<Supervision> supervisions = [];
         try
         {
             await foreach (var sessions in _sessions.Watch(stop.Token))
-                await Apply(sessions, running, stop);
+                await Apply(sessions, supervisions, stop);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -65,35 +65,68 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         }
         finally
         {
-            await End(running, [.. running.Keys]);
+            await stop.CancelAsync();
+            await Task.WhenAll(supervisions.Select(supervision => supervision.Task));
+            RemoveEnded(supervisions);
         }
     }
 
-    // Ending comes first, so a reused session never has two agents.
+    // Does not wait for ended agents, so one that is slow to exit does not hold up the other sessions.
     private async Task Apply(
         IReadOnlyList<UserSession> sessions,
-        Dictionary<SignIn, Supervision> running,
+        List<Supervision> supervisions,
         CancellationTokenSource stop
     )
     {
+        RemoveEnded(supervisions);
         var signIns = sessions.Select(session => new SignIn(session.SessionId, session.UserSid)).ToHashSet();
-        await End(running, [.. running.Keys.Where(signIn => !signIns.Contains(signIn))]);
-        foreach (var signIn in signIns.Where(signIn => !running.ContainsKey(signIn)))
-            running.Add(signIn, StartSupervision(signIn.SessionId, stop));
+        foreach (var gone in supervisions.Where(supervision => !signIns.Contains(supervision.SignIn)))
+            await gone.Cancellation.CancelAsync();
+
+        signIns.ExceptWith(supervisions.Where(IsActive).Select(supervision => supervision.SignIn));
+        foreach (var signIn in signIns)
+            supervisions.Add(StartSupervision(signIn, supervisions, stop));
+    }
+
+    private static bool IsActive(Supervision supervision) => !supervision.Cancellation.IsCancellationRequested;
+
+    // A failed supervision stays, so that its exception is awaited at the end.
+    private static void RemoveEnded(List<Supervision> supervisions)
+    {
+        foreach (var ended in supervisions.Where(supervision => supervision.Task.IsCompletedSuccessfully).ToList())
+        {
+            supervisions.Remove(ended);
+            ended.Cancellation.Dispose();
+        }
     }
 
     // On the thread pool, so a slow start in one session does not hold up the others.
-    private Supervision StartSupervision(int sessionId, CancellationTokenSource stop)
+    private Supervision StartSupervision(SignIn signIn, List<Supervision> supervisions, CancellationTokenSource stop)
     {
+        var earlier = Task.WhenAll(
+            supervisions
+                .Where(supervision => supervision.SignIn.SessionId == signIn.SessionId)
+                .Select(supervision => supervision.Task)
+        );
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-        var task = Task.Run(() => Supervise(sessionId, stop, cancellation.Token), CancellationToken.None);
-        return new Supervision(cancellation, task);
+        var task = Task.Run(
+            () => Supervise(signIn.SessionId, earlier, stop, cancellation.Token),
+            CancellationToken.None
+        );
+        return new Supervision(signIn, cancellation, task);
     }
 
-    private async Task Supervise(int sessionId, CancellationTokenSource stop, CancellationToken cancellationToken)
+    // Waits for the earlier agents of a reused session first, so it never has two.
+    private async Task Supervise(
+        int sessionId,
+        Task earlier,
+        CancellationTokenSource stop,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
+            await earlier;
             await new SessionAgent(sessionId, _processes, _executable, _time, _logger).Run(cancellationToken);
         }
         catch
@@ -103,22 +136,8 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         }
     }
 
-    private static async Task End(Dictionary<SignIn, Supervision> running, IReadOnlyList<SignIn> signIns)
-    {
-        var ending = signIns.Select(signIn => running[signIn]).ToList();
-        foreach (var supervision in ending)
-            await supervision.Cancellation.CancelAsync();
-
-        await Task.WhenAll(ending.Select(supervision => supervision.Task));
-        foreach (var signIn in signIns)
-        {
-            running.Remove(signIn, out var ended);
-            ended?.Cancellation.Dispose();
-        }
-    }
-
     // Windows reuses session numbers, so the number alone does not name a sign-in.
     private sealed record SignIn(int SessionId, string UserSid);
 
-    private sealed record Supervision(CancellationTokenSource Cancellation, Task Task);
+    private sealed record Supervision(SignIn SignIn, CancellationTokenSource Cancellation, Task Task);
 }

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Agents;
 
-// Keeps one agent running in one session until it is cancelled.
 internal sealed class SessionAgent
 {
     private static readonly TimeSpan _exitLimit = TimeSpan.FromSeconds(5);

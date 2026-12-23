@@ -5,10 +5,10 @@ namespace GameOver.Windows.UnitTests.Agents;
 internal sealed class FakeAgentProcess : IAgentProcess
 {
     private readonly TaskCompletionSource _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _disposal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Action _onTerminate;
     private volatile bool _ignoresTerminate;
     private volatile bool _isTerminated;
-    private volatile bool _isDisposed;
 
     public FakeAgentProcess(Action onTerminate)
     {
@@ -17,9 +17,12 @@ internal sealed class FakeAgentProcess : IAgentProcess
 
     public bool IsTerminated => _isTerminated;
 
-    public bool IsDisposed => _isDisposed;
+    public bool IsDisposed => _disposal.Task.IsCompleted;
 
     public void Exit() => _exit.TrySetResult();
+
+    public Task WaitForDispose(CancellationToken cancellationToken) =>
+        _disposal.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
 
     public void IgnoreTerminate() => _ignoresTerminate = true;
 
@@ -33,5 +36,5 @@ internal sealed class FakeAgentProcess : IAgentProcess
             Exit();
     }
 
-    public void Dispose() => _isDisposed = true;
+    public void Dispose() => _disposal.TrySetResult();
 }
