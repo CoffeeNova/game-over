@@ -1,6 +1,8 @@
 using GameOver.Web.Host.Configuration;
+using GameOver.Web.Host.Csrf;
 using GameOver.Web.Host.ErrorHandling;
 using GameOver.Web.Host.PanelFiles;
+using GameOver.Web.Host.SignIn;
 using Microsoft.Extensions.Options;
 
 namespace GameOver.Web.Host.Bootstrap;
@@ -76,15 +78,26 @@ internal static class WebHostBootstrap
         {
             app.UseExceptionHandler();
             app.UseMiddleware<PanelOriginMiddleware>();
+            app.Use(PreventAuthCaching);
             app.UseRouting();
+            app.UseMiddleware<CsrfMiddleware>();
             return app;
         }
 
         public WebApplication MapPanelHostEndpoints()
         {
+            app.MapAuthEndpoints();
             app.MapPanelFiles();
             return app;
         }
+    }
+
+    private static Task PreventAuthCaching(HttpContext context, RequestDelegate next)
+    {
+        if (context.Request.Path.StartsWithSegments(AuthEndpoints.PathPrefix))
+            context.Response.Headers.CacheControl = "no-store";
+
+        return next(context);
     }
 
     private static void LimitEveryProvider(LoggerFilterOptions options)
