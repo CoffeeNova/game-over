@@ -11,20 +11,25 @@ Manual checks of how the installed Windows service starts, stops, and is restart
 dotnet publish windows/GameOver.Windows.Service/GameOver.Windows.Service.csproj -c Release -r win-x64 --self-contained -o <folder>
 ```
 
-- The service registered in the guest with the options of `deploy/windows/dev-install.cs`, from an elevated PowerShell:
+- The service registered in the guest with the options of `deploy/windows/dev-install.cs`, from an elevated PowerShell. The restart options come later:
 
 ```
 sc.exe create GameOver binPath= "$env:ProgramFiles\GameOver\service\GameOver.Windows.Service.exe" start= auto obj= LocalSystem DisplayName= "Game Over"
-sc.exe failure GameOver reset= 86400 actions= restart/5000/restart/5000/restart/30000
-sc.exe failureflag GameOver 1
 ```
 
-- The service creates the data root at its first start. That start fails, because `Server:BaseUrl` is missing. Stop the service, then create the machine settings:
+- The service creates the data root at its first start. That start fails, because `Server:BaseUrl` is missing, and Windows does not restart it without the restart options. Wait until the service is stopped, then create the machine settings:
 
 ```
 sc.exe start GameOver
-sc.exe stop GameOver
+(Get-Service GameOver).WaitForStatus('Stopped', '00:01:00')
 Set-Content "$env:ProgramFiles\GameOver\data\appsettings.machine.json" '{ "Server": { "BaseUrl": "https://127.0.0.1:1" } }'
+```
+
+- The restart options of `deploy/windows/dev-install.cs`, set after the machine settings exist:
+
+```
+sc.exe failure GameOver reset= 86400 actions= restart/5000/restart/5000/restart/30000
+sc.exe failureflag GameOver 1
 ```
 
 - Cases 2 to 6 run without a restart of the PC after the installation, because the failure flag takes effect only at the next system start ([SERVICE_FAILURE_ACTIONS_FLAG](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_failure_actions_flag)). Each of them starts with the service stopped and ends with the cause removed.

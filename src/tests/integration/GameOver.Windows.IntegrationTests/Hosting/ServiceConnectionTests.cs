@@ -38,28 +38,12 @@ public class ServiceConnectionTests
         var stop = Task.Run(connection.Stop, Token);
         await WaitForStopRequest(connection, Token);
         var stoppedEarly = stop.IsCompleted;
-        _ = connection.ReportStopped();
-        await stop.WaitAsync(_patience, Token);
-
-        // Assert
-        stoppedEarly.ShouldBeFalse();
-    }
-
-    [Test]
-    public async Task ReportStopped_ReleasesStop_WhenStopWasRequested()
-    {
-        // Arrange
-        using var connection = Create(TimeSpan.FromMinutes(1));
-        var stop = Task.Run(connection.Stop, Token);
-        await WaitForStopRequest(connection, Token);
-
-        // Act
         // Without a dispatcher the returned task never completes.
         _ = connection.ReportStopped();
         await stop.WaitAsync(_patience, Token);
 
         // Assert
-        stop.IsCompletedSuccessfully.ShouldBeTrue();
+        stoppedEarly.ShouldBeFalse();
     }
 
     [Test]
