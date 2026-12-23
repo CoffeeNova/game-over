@@ -74,14 +74,15 @@ The host calls the provider's token and revocation endpoints with its own named 
 
 ### Sign-out
 
-1. The session ID is marked as ended for 15 minutes, the longest life of an access token. Requests of that session get `401` and never write a cookie, so neither a copied cookie nor a running request brings it back.
+1. The session ID is marked as ended for 15 minutes, the longest life of an access token. Requests of that session get `401`. The mark is checked again when an answer starts, so a request that was forwarded before the sign-out does not write its renewed cookie. Neither a copied cookie nor a running request brings the session back.
 2. The newest refresh token is revoked at the provider (5 second timeout). A failure is logged and does not stop the sign-out.
-3. The cookie is deleted, and the browser goes to the provider's end-session address. When the provider cannot be reached, it goes to `/?signOut=incomplete`: the provider's session may still be alive, and the panel can say so.
+3. The cookie is deleted, and the browser goes to the provider's end-session address. When the host cannot load the provider's discovery document, it goes to `/?signOut=incomplete`: the provider's session may still be alive, and the panel can say so.
 
 ### Accepted limits
 
 - The browser closes, or the host restarts, after the provider rotated the refresh token and before the browser stored the new cookie: the parent signs in again. Remembering renewals for days would hold tokens in memory to cover a rare case.
 - The mark of an ended session is lost on a host restart and unknown to other instances, and a failed revocation leaves the refresh token valid. Both are residual risks in [security and privacy](../security-and-privacy.md) section 4.
+- The host keeps the discovery document once it is loaded. When the provider fails after that, `/auth/login` and `/auth/logout` still redirect the browser to it, and the browser shows its own error instead of `/?signIn=failed` or `/?signOut=incomplete`. A sign-out has already ended the session at the host by then.
 - With more than one instance, two instances can renew the same token at once, and the loser is refused. The MVP runs one instance.
 
 ## Panel files
