@@ -1,4 +1,5 @@
 using GameOver.Host.IntegrationTests.Migrations;
+using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Jobs;
 
@@ -24,6 +25,22 @@ public sealed class CleanupCommandTests
     }
 
     [Test]
+    public async Task Program_RunsLaterJobsAndExitsOne_WhenOneJobFails()
+    {
+        // Arrange
+        var database = await MigratedDatabase.Create();
+        await DropPairings(database.ConnectionString);
+
+        // Act
+        var result = await HostProcess.Run([Cleanup], database.ConnectionString, CancellationToken);
+
+        // Assert
+        result.ExitCode.ShouldBe(1, result.Output);
+        result.Output.ShouldContain("Cleanup devices-pairings failed");
+        result.Output.ShouldContain("Running cleanup devices-accounts");
+    }
+
+    [Test]
     public async Task Program_RejectsUnknownCommand_ListingBothCommands()
     {
         // Act
@@ -34,5 +51,13 @@ public sealed class CleanupCommandTests
         result.Output.ShouldContain("clean-up");
         result.Output.ShouldContain("migrate");
         result.Output.ShouldContain("cleanup");
+    }
+
+    private static async Task DropPairings(string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(CancellationToken);
+        await using var command = new NpgsqlCommand("DROP TABLE devices.pairings", connection);
+        await command.ExecuteNonQueryAsync(CancellationToken);
     }
 }
