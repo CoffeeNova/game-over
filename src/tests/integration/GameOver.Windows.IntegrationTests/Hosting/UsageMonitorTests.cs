@@ -144,6 +144,45 @@ public class UsageMonitorTests
         AssertNoSid();
     }
 
+    // A failed read never reaches the save, so the warning shows that the step is over.
+    [Test]
+    public async Task ExecuteAsync_KeepsRunning_WhenReadFails()
+    {
+        // Arrange
+        await _host.Start(Token);
+        await _host.RefuseReads(Token);
+        await _host.Step(Token, saves: 0);
+        await WaitForAccountingLogs(1);
+        await _host.AllowReads(Token);
+
+        // Act
+        await _host.Step(Token, saves: 2);
+        await _host.Step(Token);
+
+        // Assert
+        _host.IsStopping.ShouldBeFalse();
+        await AssertIntervals((_step, false));
+        AssertNoSid();
+    }
+
+    [Test]
+    public async Task ExecuteAsync_LogsAnotherWarning_WhenErrorCodeChanges()
+    {
+        // Arrange
+        await _host.Start(Token);
+        await _host.RefuseWrites(Token);
+        await _host.Step(Token);
+        await _host.AllowWrites(Token);
+        await _host.RefuseReads(Token);
+
+        // Act
+        await _host.Step(Token);
+        await WaitForAccountingLogs(2);
+
+        // Assert
+        AccountingLogs.Select(record => record.GetStructuredStateValue("SqliteErrorCode")).ShouldBe(["19", "1"]);
+    }
+
     [Test]
     public async Task ExecuteAsync_LogsRecovery_WhenSavingWorksAgain()
     {
@@ -242,6 +281,14 @@ public class UsageMonitorTests
 
     private static UsageInterval Leftover() =>
         new(UsageTestHost.ChildSid, new DateTimeOffset(1999, 1, 1, 0, 0, 0, TimeSpan.Zero), _step);
+
+    private async Task WaitForAccountingLogs(int count)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        while (AccountingLogs.Count < count)
+            await Task.Delay(20, timeout.Token);
+    }
 
     private void AssertNoSid()
     {

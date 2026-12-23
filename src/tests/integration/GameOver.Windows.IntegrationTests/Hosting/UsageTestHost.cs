@@ -96,6 +96,12 @@ internal sealed class UsageTestHost : IAsyncDisposable
         await _database.Execute("DROP TRIGGER refuse_UPDATE", cancellationToken);
     }
 
+    public Task RefuseReads(CancellationToken cancellationToken) =>
+        _database.Execute("ALTER TABLE controlled_accounts RENAME TO refused_accounts", cancellationToken);
+
+    public Task AllowReads(CancellationToken cancellationToken) =>
+        _database.Execute("ALTER TABLE refused_accounts RENAME TO controlled_accounts", cancellationToken);
+
     public async Task Store(object aggregate, CancellationToken cancellationToken)
     {
         await using var scope = _database.CreateScope();

@@ -15,8 +15,8 @@ internal sealed class UsageMonitor : BackgroundService
     private readonly ILogger<UsageMonitor> _logger;
     private readonly PeriodicTimer _timer;
     private readonly SemaphoreSlim _gate = new(1);
+    private readonly HashSet<LocalDatabaseError> _reportedErrors = [];
     private bool _closeFirst;
-    private bool _failureReported;
 
     // The timer is created here: ExecuteAsync runs on another thread, after StartAsync has returned.
     public UsageMonitor(
@@ -138,20 +138,20 @@ internal sealed class UsageMonitor : BackgroundService
     private void ReportSaved(ChangesSaved saved)
     {
         _closeFirst = false;
-        if (!_failureReported || saved.Rows == 0)
+        if (_reportedErrors.Count == 0 || saved.Rows == 0)
             return;
 
-        _failureReported = false;
+        _reportedErrors.Clear();
         _logger.LogInformation("Saving screen time works again.");
     }
 
+    // Each error once until a write succeeds: a full disk can give several codes in turn.
     private void ReportFailure(LocalDatabaseError error)
     {
         _closeFirst = true;
-        if (_failureReported)
+        if (!_reportedErrors.Add(error))
             return;
 
-        _failureReported = true;
         _logger.LogWarning(
             "Saving screen time failed with SQLite error {SqliteErrorCode}. No time is counted until saving works.",
             error.SqliteErrorCode
