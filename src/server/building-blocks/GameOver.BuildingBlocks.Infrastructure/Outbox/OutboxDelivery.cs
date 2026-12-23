@@ -51,11 +51,11 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
             message.Payload,
             cancellationToken
         );
-        if (result is DeliveryResult.Delivered)
-            await Delete(message.Id, cancellationToken);
-        else
-            await RecordFailure(message, cancellationToken);
-        return result;
+        if (result is DeliveryResult.Delivered && await TryDelete(message.Id, cancellationToken))
+            return DeliveryResult.Delivered;
+
+        await RecordFailure(message, cancellationToken);
+        return DeliveryResult.Failed;
     }
 
     private async Task<OutboxMessage?> Find(Guid messageId, CancellationToken cancellationToken)
@@ -64,6 +64,22 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
         return await Messages(scope)
             .AsNoTracking()
             .FirstOrDefaultAsync(message => message.Id == messageId, cancellationToken);
+    }
+
+    private async Task<bool> TryDelete(Guid messageId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Delete(messageId, cancellationToken);
+            return true;
+        }
+#pragma warning disable CA1031 // A row that stays stored is delivered again, so it counts as a failed attempt (ADR-0031).
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogDeliveryFailure(messageId, exception);
+            return false;
+        }
     }
 
     private async Task Delete(Guid messageId, CancellationToken cancellationToken)

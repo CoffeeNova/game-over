@@ -5,6 +5,7 @@ using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.Outbox;
 
@@ -122,6 +123,24 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
     }
 
     [Test]
+    public async Task Deliver_IncrementsFailedAttempts_WhenRowCannotBeDeleted()
+    {
+        // Arrange
+        var messageId = await StoreFailedEvent();
+        await RefuseRowDeletion();
+
+        // Act
+        var result = await Deliver(messageId);
+
+        // Assert
+        result.ShouldBe(DeliveryResult.Failed);
+        Outbox.Deliveries.ShouldHaveSingleItem();
+        var messages = await Messages();
+        messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(2);
+        ErrorsOfDelivery()[^1].ShouldContain("Failed attempts: 2.");
+    }
+
+    [Test]
     public async Task Deliver_ReturnsDelivered_WhenMessageIsGone()
     {
         // Act
@@ -150,6 +169,26 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         var messages = await Messages();
         messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(1);
         ErrorsOfDelivery().Count.ShouldBe(errorsBefore);
+    }
+
+    [TearDown]
+    public Task AllowRowDeletion() => Execute("DROP TRIGGER IF EXISTS refuse_deletion ON test.outbox_messages");
+
+    private static Task RefuseRowDeletion() =>
+        Execute(
+            """
+            CREATE OR REPLACE FUNCTION test.refuse_deletion() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN RAISE EXCEPTION 'Deletion refused by the test.'; END $$;
+            CREATE TRIGGER refuse_deletion BEFORE DELETE ON test.outbox_messages
+                FOR EACH ROW EXECUTE FUNCTION test.refuse_deletion();
+            """
+        );
+
+    private static async Task Execute(string sql)
+    {
+        await using var dataSource = NpgsqlDataSource.Create(PostgresFixture.ConnectionString);
+        await using var command = dataSource.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Cancellation);
     }
 
     private List<string> ErrorsOfDelivery() =>
