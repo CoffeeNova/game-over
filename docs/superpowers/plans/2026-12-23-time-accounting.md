@@ -152,7 +152,7 @@ Communication: comm/e06-f03-s01, file `communication.md`, script `bash "$(git re
   - `ExecuteAsync_LogsNoSid_WhenCounting`
   - `ExecuteAsync_UsesNewScope_WhenNextStepRuns` (a scoped registration observes a new instance per step)
 - [ ] **Step 2: Run** `dotnet test --solution windows.slnf`, expect FAIL.
-- [ ] **Step 3: Implement.** Leftovers are closed in `StartAsync`, after the migration has run. A step is `Record` then `SaveChanges`; steps never overlap. `StopAsync` waits for the running step, then `CloseOpen` and `SaveChanges`, within the 10 second shutdown. No `catch (Exception)`: an unexpected failure ends the host as elsewhere.
+- [ ] **Step 3: Implement.** Leftovers are closed in `StartAsync`, after the migration has run. A step is `Record` then `SaveChanges`; steps never overlap. `StopAsync` waits for the running step, then `CloseOpen` and `SaveChanges`, within the 10 second shutdown. Local database failures are handled as in the spec, "Database failures" (tests: `ExecuteAsync_KeepsRunning_WhenSaveFails`, `ExecuteAsync_LogsOneWarning_WhenSavesKeepFailing`, `ExecuteAsync_ClosesOpenIntervals_WhenSavingWorksAgain`, `StartAsync_Succeeds_WhenLeftoversCannotBeClosed`, `StopAsync_Completes_WhenSaveFails`, and no SID in those logs). No `catch (Exception)`: any other failure ends the host as elsewhere.
 - [ ] **Step 4: Run,** expect PASS.
 
 ### Task 6: Documentation and verification

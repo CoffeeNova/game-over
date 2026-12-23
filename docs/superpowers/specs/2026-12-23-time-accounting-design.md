@@ -23,6 +23,9 @@ Non-goals: daily totals, day boundary, server time (E06-F03-S02); upload and del
 
 6. An unknown lock state no longer counts as unlocked (this replaces the rule in ADR-0005, approved by the owner). The session keeps its last known lock state for 2 minutes; after that, or when it was never known for this sign-in, it counts as locked. Reason: a failure must not take time from a child.
 
+7. A failure of the local database does not end the service (owner, after the developer's Q1: a child can fill the disk). The time of a failed step is lost, in the child's favour.
+8. Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 in the client are approved by the owner.
+
 ## Approaches
 
 | Approach | Trade-off | Verdict |
@@ -70,6 +73,10 @@ Each step yields `Counting`, `NotCounting` (nobody to count), or `SessionsUnknow
 
 Tables `controlled_accounts` (ID, SID, unique) and `usage_intervals` in the local database, one additive migration. Queries follow ADR-0030: specifications are added by the first story that needs them, so the client gets Ardalis.Specification (already used by the server, MIT) and `IRepository<T>.List(specification)`.
 
+### Database failures
+
+Only failures of the local database (`SqliteException`, `DbUpdateException`, on reads and writes of accounting) are handled. `Infrastructure` translates them into an expected error value (ADR-0013), so `Application` and `Service` see no EF or SQLite type; the shape of the port is left to the builder. The monitor discards the scope, logs one warning when failures start and one information entry when saving works again, and tries again at the next step. The log carries the SQLite error code only, never the exception or its message, which can contain a SID. After a failed step, and after a failed close of leftovers at start, the open intervals are closed before any interval is extended. A failed close at stop is logged and the stop continues. Any other exception still ends the host. The database migration at start is unchanged (ADR-0030). ADR-0030 gets a dated note about this.
+
 ### Code
 
 - `GameOver.Windows.Domain/Accounting/`: `ControlledAccount`, `UsageInterval` (aggregates).
@@ -86,6 +93,7 @@ Tables `controlled_accounts` (ID, SID, unique) and `usage_intervals` in the loca
 | The real clock works | the adapter returns a value that does not decrease and advances | integration |
 | Saved at least every 30 seconds, closed intervals with client IDs, a crash loses at most 30 seconds | recorder tests: extend, 5 minute split, close; host tests: saved per step, leftover closed at start | integration |
 | An unknown lock state takes no time after 2 minutes | tracker tests: last known kept, 2 minute boundary, never known, new sign-in | unit |
+| A database failure does not end the service; no time is added for the failed step | host test with a database that refuses writes: host runs on, one warning, recovery logged, leftover closed before extending, no SID in logs | integration |
 | Stale or never read differs from "nobody signed in" | statuses for never read, stale, empty state; 2 minute boundary | unit |
 | Tracker age | null before a read, grows on failures, resets on success | unit |
 | Intervals and accounts persist; SID unique; migration | real SQLite | integration |
