@@ -1,8 +1,10 @@
-using GameOver.Web.Host.PanelFiles;
+using GameOver.Web.Host.Bootstrap;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args).UseConfigurationSources().UseLoggingFilters();
+builder.Services.AddPanelHost(builder.Configuration);
 
 var app = builder.Build();
 
-app.MapPanelFiles();
+app.UsePanelHost();
+app.MapPanelHostEndpoints();
 await app.RunAsync();
