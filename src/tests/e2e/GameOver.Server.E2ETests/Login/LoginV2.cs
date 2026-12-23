@@ -23,14 +23,15 @@ internal sealed class LoginV2
     public async Task Navigate(Uri url, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var watch = new ClientNavigationWatch(_page);
         try
         {
-            await _page.GotoAsync(url.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            await Goto(url);
         }
-        catch (PlaywrightException) when (watch.ClientFailed)
+        catch (PlaywrightException exception) when (IsInterruptedByErrorPage(exception))
         {
-            // The client origin has no listener; RedirectCapture already recorded the redirect.
+            // RedirectCapture reports a redirect to the client origin before Chromium shows its error page for it, so
+            // the error page of the previous navigation can still interrupt this one, once.
+            await Goto(url);
         }
     }
 
@@ -144,6 +145,22 @@ internal sealed class LoginV2
         await error.WaitForAsync();
         return await error.InnerTextAsync();
     }
+
+    private async Task Goto(Uri url)
+    {
+        using var watch = new ClientNavigationWatch(_page);
+        try
+        {
+            await _page.GotoAsync(url.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        }
+        catch (PlaywrightException) when (watch.ClientFailed)
+        {
+            // The client origin has no listener; RedirectCapture already recorded the redirect.
+        }
+    }
+
+    private static bool IsInterruptedByErrorPage(PlaywrightException exception) =>
+        exception.Message.Contains("interrupted by another navigation to \"chrome-error://", StringComparison.Ordinal);
 
     private async Task SubmitRegistration(
         string email,

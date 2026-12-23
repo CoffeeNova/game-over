@@ -53,6 +53,43 @@ public sealed class LoginV2Tests
     }
 
     [Test]
+    public async Task Navigate_NavigatesAgain_WhenClientErrorPageInterrupts()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        page.GotoAsync(Arg.Any<string>(), Arg.Any<PageGotoOptions>())
+            .Returns(
+                _ => Task.FromException<IResponse?>(Interrupted("chrome-error://chromewebdata/")),
+                _ => Task.FromResult<IResponse?>(null)
+            );
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act
+        await login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None);
+
+        // Assert
+        await page.Received(2).GotoAsync("http://localhost:8080/oauth/v2/authorize", Arg.Any<PageGotoOptions>());
+    }
+
+    [Test]
+    public async Task Navigate_Throws_WhenAnotherPageInterrupts()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        page.GotoAsync(Arg.Any<string>(), Arg.Any<PageGotoOptions>())
+            .Returns(_ => Task.FromException<IResponse?>(Interrupted("http://localhost:8080/ui/v2/login")));
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act
+        var error = await Should.ThrowAsync<PlaywrightException>(() =>
+            login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None)
+        );
+
+        // Assert
+        error.Message.ShouldContain("interrupted");
+    }
+
+    [Test]
     public async Task SubmitPassword_WaitsFromSubmission_WhenFillingIsDelayed()
     {
         await AssertWaitsFromSubmission(login => login.SubmitPassword("password", CancellationToken.None));
@@ -126,6 +163,9 @@ public sealed class LoginV2Tests
             });
         return page;
     }
+
+    private static PlaywrightException Interrupted(string url) =>
+        new($"Navigation is interrupted by another navigation to \"{url}\"");
 
     private static IPage PageFailingAt(params IEnumerable<string> urls)
     {
