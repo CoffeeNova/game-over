@@ -21,6 +21,7 @@ public sealed class PairingCompensationTests
     private IDeviceIdentities _identities = null!;
     private IServiceScopeFactory _scopes = null!;
     private ServiceProvider _provider = null!;
+    private CancellationTokenSource _cancellation = null!;
     private FakeTimeProvider _clock = null!;
     private FakeLogger<PairingCompensation> _logger = null!;
     private PairingCompensation _compensation = null!;
@@ -46,13 +47,18 @@ public sealed class PairingCompensationTests
             .BuildServiceProvider();
         _scopes = Substitute.For<IServiceScopeFactory>();
         _scopes.CreateScope().Returns(_ => _provider.CreateScope());
+        _cancellation = new CancellationTokenSource();
         _clock = new FakeTimeProvider(_now);
         _logger = new FakeLogger<PairingCompensation>();
         _compensation = new PairingCompensation(_scopes, _reader, _clock, _logger);
     }
 
     [TearDown]
-    public async Task TearDown() => await _provider.DisposeAsync();
+    public async Task TearDown()
+    {
+        _cancellation.Dispose();
+        await _provider.DisposeAsync();
+    }
 
     [Test]
     public async Task Run_AbandonsClaim_WhenWindowPassed()
@@ -283,11 +289,10 @@ public sealed class PairingCompensationTests
     {
         // Arrange
         Rows(Many(2, Abandoned));
-        using var source = new CancellationTokenSource();
-        _identities.Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => CancelAndFail(source));
+        _identities.Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => CancelAndFail());
 
         // Act
-        var run = () => _compensation.Run(source.Token);
+        var run = () => _compensation.Run(_cancellation.Token);
 
         // Assert
         await Should.ThrowAsync<OperationCanceledException>(run);
@@ -518,10 +523,10 @@ public sealed class PairingCompensationTests
                 return result;
             });
 
-    private static async Task<DeactivateDeviceIdentityResult> CancelAndFail(CancellationTokenSource source)
+    private async Task<DeactivateDeviceIdentityResult> CancelAndFail()
     {
-        await source.CancelAsync();
-        throw new OperationCanceledException(source.Token);
+        await _cancellation.CancelAsync();
+        throw new OperationCanceledException(_cancellation.Token);
     }
 
     private void AssertError(Exception exception, Guid pairingId)
