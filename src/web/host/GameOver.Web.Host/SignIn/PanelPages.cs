@@ -5,4 +5,7 @@ internal static class PanelPages
 {
     public const string Root = "/";
     public const string SignInFailed = "/?signIn=failed";
+
+    // The parent may still be signed in at the provider.
+    public const string SignOutIncomplete = "/?signOut=incomplete";
 }

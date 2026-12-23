@@ -59,6 +59,19 @@ internal sealed class PanelBrowser : IDisposable
         return await Navigate(callback);
     }
 
+    // Posts the sign-out form, as a page with this origin does.
+    public Task<HttpResponseMessage> SignOut(string? origin = PanelHostFactory.PanelOrigin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/auth/logout")
+        {
+            Content = new FormUrlEncodedContent([]),
+        };
+        if (origin is not null)
+            request.Headers.Add(HeaderNames.Origin, origin);
+
+        return SendAsIs(request);
+    }
+
     // Opens the provider's page that a response redirects to. Returns where the provider redirects next.
     public async Task<string> FollowToProvider(HttpResponseMessage redirect)
     {

@@ -8,6 +8,9 @@ namespace GameOver.Web.Host.SignIn;
 
 internal sealed class SignInEvents : OpenIdConnectEvents
 {
+    // The sign-out passes the ID token under this name.
+    public const string IdTokenHintParameter = "id_token_hint";
+
     private readonly ILogger<SignInEvents> _logger;
 
     // Where the OpenIdConnect handler puts the provider's error code.
@@ -44,6 +47,13 @@ internal sealed class SignInEvents : OpenIdConnectEvents
             errorCode is null ? null : ProviderErrorCode.ForLog(errorCode)
         );
         ReturnToPanel(context);
+        return Task.CompletedTask;
+    }
+
+    // The handler takes the ID token from the cookie, which can be older than the newest one.
+    public override Task RedirectToIdentityProviderForSignOut(RedirectContext context)
+    {
+        context.ProtocolMessage.IdTokenHint = context.Properties.GetParameter<string>(IdTokenHintParameter);
         return Task.CompletedTask;
     }
 

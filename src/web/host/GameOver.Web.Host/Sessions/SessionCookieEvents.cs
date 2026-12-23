@@ -25,6 +25,9 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
             return;
         }
 
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutRenewalMetadata>() is not null)
+            return;
+
         var result = await _tokens.GetCurrent(session, context.HttpContext.RequestAborted);
         Action apply = result switch
         {

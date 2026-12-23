@@ -21,6 +21,12 @@ internal static class AuthEndpoints
             auth.MapGet("/login", SignIn).RequireCsrf(CsrfCheck.None);
             auth.MapGet("/user", GetUser).RequireCsrf(CsrfCheck.Header).RequireAuthorization(SessionPolicy.Name);
 
+            // A form post: the browser follows the redirect itself, so its address, which holds the ID token, never
+            // reaches a script.
+            auth.MapPost("/logout", SignOutEndpoint.SignOut)
+                .RequireCsrf(CsrfCheck.Origin)
+                .WithMetadata(new WithoutRenewalMetadata());
+
             // Without this the panel's page would answer a mistyped address.
             auth.Map("/{**rest}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound))
                 .RequireCsrf(CsrfCheck.Header);
