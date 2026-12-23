@@ -124,6 +124,21 @@ public partial class WindowsAgentProcessesTests
     }
 
     [Test]
+    public async Task EndAll_EndsAgent_WhenInstalledFileIsLocked()
+    {
+        // Arrange
+        using var agent = TestAgent.Start(_installed.Path);
+        using var fileLock = File.OpenHandle(agent.Path, share: FileShare.None);
+
+        // Act
+        var result = await _processes.EndAll(agent.Path, Token);
+
+        // Assert
+        result.Ended.ShouldBe(1);
+        agent.Process.HasExited.ShouldBeTrue();
+    }
+
+    [Test]
     public async Task EndAll_ReturnsZero_WhenNoAgentRuns()
     {
         // Act

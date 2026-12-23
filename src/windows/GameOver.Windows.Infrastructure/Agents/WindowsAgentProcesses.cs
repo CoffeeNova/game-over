@@ -53,6 +53,20 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         if (!File.Exists(fullPath))
             return fullPath;
 
+        try
+        {
+            return ResolveLinks(fullPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The file cannot be opened, for example while another process locks it.
+            // Failing here would end the host before any agent starts.
+            return fullPath;
+        }
+    }
+
+    private static string ResolveLinks(string fullPath)
+    {
         using var file = File.OpenHandle(fullPath, share: FileShare.ReadWrite | FileShare.Delete);
         var path = new char[short.MaxValue];
         var length = GetFinalPathNameByHandle(file, path, path.Length, flags: 0);
