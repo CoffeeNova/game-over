@@ -3,6 +3,7 @@ using GameOver.BuildingBlocks.Application.Data;
 using GameOver.Devices.Application;
 using GameOver.Devices.Domain.Pairing;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Devices;
 
@@ -57,6 +58,14 @@ internal static class StoredPairings
         foreach (var pairing in pairings)
             repository.Add(pairing);
         await Commit(scope);
+    }
+
+    public static async Task DropTable(string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Cancellation);
+        await using var command = new NpgsqlCommand("DROP TABLE devices.pairings", connection);
+        await command.ExecuteNonQueryAsync(Cancellation);
     }
 
     public static async Task Commit(AsyncServiceScope scope) =>

@@ -1,6 +1,5 @@
 using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
-using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Jobs;
 
@@ -30,7 +29,7 @@ public sealed class CleanupCommandTests
     {
         // Arrange
         var database = await MigratedDatabase.Create();
-        await DropPairings(database.ConnectionString);
+        await StoredPairings.DropTable(database.ConnectionString);
 
         // Act
         var result = await HostProcess.Run([Cleanup], database.ConnectionString, CancellationToken);
@@ -75,13 +74,5 @@ public sealed class CleanupCommandTests
         await using var factory = new GameOverFactory(connectionString);
         var pairing = StoredPairings.Abandoned("BCDFGHJB", DateTimeOffset.UtcNow.AddHours(-1));
         await StoredPairings.Save(factory.Services, pairing);
-    }
-
-    private static async Task DropPairings(string connectionString)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(CancellationToken);
-        await using var command = new NpgsqlCommand("DROP TABLE devices.pairings", connection);
-        await command.ExecuteNonQueryAsync(CancellationToken);
     }
 }

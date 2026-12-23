@@ -10,8 +10,6 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class ExpiredPairingsCleanupFailureTests
 {
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task Run_LogsCompensationFailure_WhenDeletesFailToo()
     {
@@ -20,7 +18,7 @@ public sealed class ExpiredPairingsCleanupFailureTests
         await using var factory = new GameOverFactory(database.ConnectionString, FailCompensation);
         var services = factory.Services;
         var logs = services.GetRequiredService<FakeLogCollector>();
-        await DropPairings(database.ConnectionString);
+        await StoredPairings.DropTable(database.ConnectionString);
 
         // Act
         var run = () => CleanupJobs.Run(services, "devices-pairings");
@@ -35,13 +33,5 @@ public sealed class ExpiredPairingsCleanupFailureTests
         var compensation = Substitute.For<IPairingCompensation>();
         compensation.Run(Arg.Any<CancellationToken>()).ThrowsAsyncForAnyArgs(new TimeoutException());
         services.AddLogging(logging => logging.AddFakeLogging()).AddSingleton(compensation);
-    }
-
-    private static async Task DropPairings(string connectionString)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(CancellationToken);
-        await using var command = new NpgsqlCommand("DROP TABLE devices.pairings", connection);
-        await command.ExecuteNonQueryAsync(CancellationToken);
     }
 }
