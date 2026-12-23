@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Story: E06-F03-S01
-Communication: comm/e06-f03-s01, file `communication.md`, script `bash "$(git rev-parse --git-common-dir)/story-comm-local.sh"` (local channel, same arguments as `.agents/scripts/story-comm.sh`, never pushes; use it wherever a skill names that script)
+Communication: comm/e06-f03-s01, file `communication.md`, script `bash "$(git rev-parse --git-common-dir)/story-comm-local.sh"` (local channel, same arguments as `.agents/scripts/story-comm.sh`, never pushes; use it wherever a skill names that script; on Windows run it with Git Bash, `C:\Program Files\Git\bin\bash.exe`, not the WSL `bash`)
 
 **Goal:** Count the screen time of controlled Windows accounts and store it as local usage intervals.
 
