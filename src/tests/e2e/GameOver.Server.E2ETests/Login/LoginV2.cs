@@ -7,6 +7,7 @@ internal sealed class LoginV2
 {
     private readonly IPage _page;
     private readonly PasswordPacer _pacer;
+    private readonly ClientPageWatch _clientPage;
     private readonly TimeSpan _secondPostTimeout;
     internal const string DefaultFirstName = "E2E";
 
@@ -14,6 +15,7 @@ internal sealed class LoginV2
     {
         _page = page;
         _pacer = pacer;
+        _clientPage = new ClientPageWatch(page);
         _secondPostTimeout = secondPostTimeout ?? TimeSpan.FromSeconds(15);
     }
 
@@ -23,16 +25,8 @@ internal sealed class LoginV2
     public async Task Navigate(Uri url, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            await Goto(url);
-        }
-        catch (PlaywrightException exception) when (IsInterruptedByErrorPage(exception))
-        {
-            // RedirectCapture reports a redirect to the client origin before Chromium shows its error page for it, so
-            // the error page of the previous navigation can still interrupt this one, once.
-            await Goto(url);
-        }
+        await _clientPage.WaitUntilSettled(cancellationToken);
+        await Goto(url);
     }
 
     public async Task<LoginPageState> ReadState(CancellationToken cancellationToken)
@@ -124,7 +118,7 @@ internal sealed class LoginV2
 
     public async Task RequestPasswordReset(CancellationToken cancellationToken)
     {
-        await Paced(() => _page.GetByTestId("reset-button").ClickAsync(), cancellationToken);
+        await PacedPost("reset-button", cancellationToken);
         await _page.GetByTestId(TestIds.PasswordSet).WaitForAsync();
     }
 
@@ -189,9 +183,6 @@ internal sealed class LoginV2
         }
     }
 
-    private static bool IsInterruptedByErrorPage(PlaywrightException exception) =>
-        exception.Message.Contains("interrupted by another navigation to \"chrome-error://", StringComparison.Ordinal);
-
     private async Task SubmitRegistration(
         string email,
         string password,
@@ -211,7 +202,7 @@ internal sealed class LoginV2
         await _page.GetByTestId(TestIds.Password).FillAsync(password);
         await _page.GetByTestId("password-confirm-text-input").FillAsync(password);
         await CheckLegalBoxes(cancellationToken);
-        await Paced(() => _page.GetByTestId(TestIds.Submit).ClickAsync(), cancellationToken);
+        await PacedPost(TestIds.Submit, cancellationToken);
     }
 
     private async Task<IReadOnlyList<string>> VisibleTestIds(CancellationToken cancellationToken)
@@ -266,6 +257,23 @@ internal sealed class LoginV2
             throw new TimeoutException("The set-password form did not send its sign-in post after the change.");
     }
 
+    // The proxy counts a password step when the post arrives, which can be long after the click.
+    private async Task PacedPost(string buttonId, CancellationToken cancellationToken)
+    {
+        await _pacer.WaitTurn(cancellationToken);
+        var response = await PostPasswordStep(buttonId);
+        if (response.Status == 429)
+            throw new InvalidOperationException("The identity proxy refused a paced password step with 429.");
+    }
+
+    private Task<IResponse> PostPasswordStep(string buttonId) =>
+        Recorded(() =>
+            _page.RunAndWaitForResponseAsync(
+                () => _page.GetByTestId(buttonId).ClickAsync(),
+                response => IsPost(response, "/password")
+            )
+        );
+
     private async Task Paced(Func<Task> action, CancellationToken cancellationToken)
     {
         await _pacer.WaitTurn(cancellationToken);
@@ -306,12 +314,7 @@ internal sealed class LoginV2
     {
         cancellationToken.ThrowIfCancellationRequested();
         await _page.GetByTestId(TestIds.Password).FillAsync(password);
-        return await Recorded(() =>
-            _page.RunAndWaitForResponseAsync(
-                () => _page.GetByTestId(TestIds.Submit).ClickAsync(),
-                response => IsPost(response, "/password")
-            )
-        );
+        return await PostPasswordStep(TestIds.Submit);
     }
 
     private static class TestIds

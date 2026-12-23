@@ -52,23 +52,71 @@ public sealed class LoginV2Tests
         error.Message.ShouldContain("ERR_CONNECTION_REFUSED");
     }
 
-    [Test]
-    public async Task Navigate_NavigatesAgain_WhenClientErrorPageInterrupts()
+    [TestCase("chrome-error://chromewebdata/")]
+    [TestCase("http://localhost:5090/signin-oidc")]
+    public async Task Navigate_WaitsForClientPage_WhenClientRedirectIsPending(string clientPage)
     {
         // Arrange
         var page = Substitute.For<IPage>();
-        page.GotoAsync(Arg.Any<string>(), Arg.Any<PageGotoOptions>())
-            .Returns(
-                _ => Task.FromException<IResponse?>(Interrupted("chrome-error://chromewebdata/")),
-                _ => Task.FromResult<IResponse?>(null)
-            );
         var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+        RaiseNavigationRequest(page, "http://localhost:5090/signin-oidc?code=x&state=y");
+
+        // Act
+        var navigation = login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None);
+
+        // Assert
+        await page.DidNotReceive().GotoAsync(Arg.Any<string>(), Arg.Any<PageGotoOptions>());
+        page.MainFrame.Url.Returns(clientPage);
+        page.FrameNavigated += Raise.Event<EventHandler<IFrame>>(page, page.MainFrame);
+        await navigation;
+        await page.Received(1).GotoAsync("http://localhost:8080/oauth/v2/authorize", Arg.Any<PageGotoOptions>());
+    }
+
+    [Test]
+    public async Task Navigate_DoesNotWait_WhenProviderPageFollowsClientRedirect()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+        RaiseNavigationRequest(page, "http://localhost:5090/signin-oidc?code=x&state=y");
+        RaiseNavigationRequest(page, "http://localhost:8080/ui/v2/login");
 
         // Act
         await login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None);
 
         // Assert
-        await page.Received(2).GotoAsync("http://localhost:8080/oauth/v2/authorize", Arg.Any<PageGotoOptions>());
+        await page.Received(1).GotoAsync("http://localhost:8080/oauth/v2/authorize", Arg.Any<PageGotoOptions>());
+    }
+
+    [Test]
+    public async Task TryRegister_WaitsFromResponse_WhenPostIsSlow()
+    {
+        await AssertWaitsFromResponse(login =>
+            login.TryRegister("test@example.com", "password", "Pat", CancellationToken.None)
+        );
+    }
+
+    [Test]
+    public async Task RequestPasswordReset_WaitsFromResponse_WhenPostIsSlow()
+    {
+        await AssertWaitsFromResponse(login => login.RequestPasswordReset(CancellationToken.None));
+    }
+
+    [Test]
+    public async Task TryRegister_Throws_WhenProxyRefusesPasswordStep()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        var response = Substitute.For<IResponse>();
+        response.Status.Returns(429);
+        page.RunAndWaitForResponseAsync(Arg.Any<Func<Task>>(), Arg.Any<Func<IResponse, bool>>()).Returns(response);
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act and Assert
+        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            login.TryRegister("test@example.com", "password", "Pat", CancellationToken.None)
+        );
+        error.Message.ShouldContain("429");
     }
 
     [Test]
@@ -235,6 +283,41 @@ public sealed class LoginV2Tests
                 return Task.FromException<IResponse?>(new PlaywrightException("net::ERR_CONNECTION_REFUSED"));
             });
         return page;
+    }
+
+    private static void RaiseNavigationRequest(IPage page, string url)
+    {
+        var frame = page.MainFrame;
+        var request = Substitute.For<IRequest>();
+        request.Url.Returns(url);
+        request.IsNavigationRequest.Returns(true);
+        request.Frame.Returns(frame);
+        page.Request += Raise.Event<EventHandler<IRequest>>(page, request);
+    }
+
+    private static async Task AssertWaitsFromResponse(Func<LoginV2, Task> submit)
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        var pacer = new PasswordPacer(clock);
+        var page = Substitute.For<IPage>();
+        page.RunAndWaitForResponseAsync(Arg.Any<Func<Task>>(), Arg.Any<Func<IResponse, bool>>())
+            .Returns(_ =>
+            {
+                clock.Advance(TimeSpan.FromSeconds(5));
+                return Task.FromResult(Substitute.For<IResponse>());
+            });
+
+        // Act
+        await submit(new LoginV2(page, pacer));
+        var next = pacer.WaitTurn(CancellationToken.None);
+
+        // Assert
+        await page.Received(1).RunAndWaitForResponseAsync(Arg.Any<Func<Task>>(), Arg.Any<Func<IResponse, bool>>());
+        clock.Advance(TimeSpan.FromSeconds(10));
+        next.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await next;
     }
 
     private static async Task AssertWaitsFromSubmission(Func<LoginV2, Task<IResponse>> submit)
