@@ -55,6 +55,7 @@ Approved with this spec:
 8. The step of `SRV-PAIR-07` with a second parent of the same family moves to a new scenario `SRV-PAIR-11`, `Planned: E03-F03`: no API adds a second parent yet. `PairingCodeErrorTests` covers the behavior at the integration level.
 9. The pull request proves the workflow through a temporary `pull_request` trigger (section Workflow).
 10. The `--local` mode of `story-comm.sh` ships on this branch.
+11. The e2e project leaves `server.slnf` and stays in `linux.slnf` and `GameOver.slnx`. With the dev stack up, the backend loop `dotnet test --solution server.slnf` would otherwise run the whole suite, write into the dev database, and stop the shared Zitadel. ADR-0014 records the exception.
 
 ## Checked on the live dev stack (2026-12-23)
 
@@ -92,7 +93,7 @@ Start order, the same locally and in CI: bootstrap `init`, `up` without the API,
 
 ## Test project
 
-Rename `src/tests/e2e/GameOver.IdentityProvider.E2ETests` to `src/tests/e2e/GameOver.Server.E2ETests`, namespaces included. Existing test names and scenario IDs stay. Update `GameOver.slnx`, `server.slnf`, `linux.slnf`, `AGENTS.md`, `local-development.md`, and `.agents/rules/tests.md`.
+Rename `src/tests/e2e/GameOver.IdentityProvider.E2ETests` to `src/tests/e2e/GameOver.Server.E2ETests`, namespaces included. Existing test names and scenario IDs stay. Remove it from `server.slnf` (decision 11). Update `GameOver.slnx`, `linux.slnf`, `AGENTS.md`, `local-development.md`, and `.agents/rules/tests.md`.
 
 The project still references no product project. The tests see the JSON a client sees, so a renamed contract property fails them. Small response records in the test project repeat only the fields the tests read; this is the reason for the copy.
 
@@ -188,8 +189,8 @@ New helper logic that needs no stack (assertion building, settings, the CI decis
 
 ## Approvals
 
-- ADR, new dependency, rule change, new kind of child data, hosting cost: none.
-- Approved by the owner on 2026-12-23: decisions 1 to 10. Nothing is open.
+- ADR: one sentence in ADR-0014, section "Solution filters" (decision 11). New dependency, rule change, new kind of child data, hosting cost: none.
+- Approved by the owner on 2026-12-23: decisions 1 to 11. Nothing is open.
 
 ## Notes for the developer
 

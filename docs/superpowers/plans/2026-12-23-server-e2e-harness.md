@@ -68,9 +68,9 @@ All under `src/tests/e2e/GameOver.Server.E2ETests/` unless a full path is given.
 **Interfaces:**
 - Produces: root namespace `GameOver.Server.E2ETests`. Type and test names do not change.
 
-- [ ] **Step 1: Rename with `git mv`**, then replace `GameOver.IdentityProvider.E2ETests` with `GameOver.Server.E2ETests` in the files above. Keep the sorted order in the solution files.
+- [ ] **Step 1: Rename with `git mv`**, then replace `GameOver.IdentityProvider.E2ETests` with `GameOver.Server.E2ETests` in the files above. Keep the sorted order in the solution files. Remove the project from `src/server.slnf`: it stays in `linux.slnf`, which CI builds, and in `GameOver.slnx`.
 - [ ] **Step 2: Check for leftovers.** Run `git grep -n "IdentityProvider.E2ETests" -- . ":!docs/superpowers"`. Expected: only the notes line in `docs/backlog/epics/E15-e2e-scenarios.md`, which Task 11 rewrites.
-- [ ] **Step 3: Build and run.** `dotnet build server.slnf`, then the suite. Expected: helper tests pass; scenario tests pass, or are inconclusive without a stack.
+- [ ] **Step 3: Build and run.** `dotnet build linux.slnf`, then the suite. Expected: helper tests pass; scenario tests pass, or are inconclusive without a stack.
 
 ### Task 2: Overlay, API address, and failing in CI
 
@@ -504,11 +504,12 @@ FindChangedKeys_ReturnsKey_WhenKeyWasRemoved
 ### Task 11: Catalog, backlog, and final verification
 
 **Files:**
-- Modify: `docs/operations/test-scenarios/e2e/README.md`, `docs/backlog/epics/E15-e2e-scenarios.md`, `docs/backlog/epics/E04-devices.md`, `docs/backlog/epics/E03-family.md`, `.agents/rules/tests.md`, `AGENTS.md`
+- Modify: `docs/architecture/decisions/0014-clean-architecture-modules.md`, `docs/operations/test-scenarios/e2e/README.md`, `docs/backlog/epics/E15-e2e-scenarios.md`, `docs/backlog/epics/E04-devices.md`, `docs/backlog/epics/E03-family.md`, `.agents/rules/tests.md`, `AGENTS.md`
 
 - [ ] **Step 1: Catalog README.** `Planned:` may name a feature while no story exists; `Automated:` may list several tests; the environment is the dev compose with the e2e overlay, including Zitadel, and the suite runs nightly.
 - [ ] **Step 2: E15.** Story status `Done` and notes with the decisions that last: overlay instead of a second stack, one project because of password pacing, real 10-minute expiry, no database read, exceptions `SRV-DID-03`, `SRV-DID-04`, `SRV-PAIR-11`. The database criterion becomes "No scenario reads the database; the first one that needs it adds one read-only helper." The compose criterion and the E15-F02 row name Zitadel and the overlay. The last E15-F03-S01 criterion becomes "The suite runs in the same workflow as the server e2e suite, on a schedule and on manual dispatch."
 - [ ] **Step 3: Notes on E04-F04 and E03-F03:** the feature automates its waiting scenarios.
-- [ ] **Step 4: Compare the catalog with the tests.** Every name after `Automated:` exists in the project, every `SRV_` test is named in the catalog, no server scenario is `Manual`, and exactly three are `Planned` (`SRV-DID-03`, `SRV-DID-04`, `SRV-PAIR-11`). Result: 40 automated scenarios.
-- [ ] **Step 5: Run everything** from `src/`: `dotnet build linux.slnf`, `dotnet test --solution server.slnf`, architecture tests, `dotnet csharpier check .`, the inspection gate, and the whole suite twice in a row. Expected: all pass, and the second run does not depend on data of the first. Write the measured run time into `local-development.md`.
-- [ ] **Step 6: Prepare the proof of the workflow** (approved by the owner). A schedule or manual start works only after the merge. As the last commit of the branch, on its own, add `pull_request: branches: [main]` to `e2e.yml` with the subject `test: Run the e2e workflow on this pull request`. Report to the owner that the pull request needs a green `Server e2e` run and that this commit must then be reverted before the merge. The developer does not push.
+- [ ] **Step 4: Solution filters.** ADR-0014, "Solution filters": `server.slnf` leaves out `GameOver.Server.E2ETests`, because the backend loop must not write into the dev database or stop the shared Zitadel; the project stays in `linux.slnf`, so CI compiles it. `AGENTS.md` (Commands) and `local-development.md` warn that `dotnet test --solution linux.slnf` also runs the e2e suite when the dev stack with the `api` profile is up.
+- [ ] **Step 5: Compare the catalog with the tests.** Every name after `Automated:` exists in the project, every `SRV_` test is named in the catalog, no server scenario is `Manual`, and exactly three are `Planned` (`SRV-DID-03`, `SRV-DID-04`, `SRV-PAIR-11`). Result: 40 automated scenarios.
+- [ ] **Step 6: Run everything** from `src/`: `dotnet build linux.slnf`, `dotnet test --solution server.slnf`, architecture tests, `dotnet csharpier check .`, the inspection gate, and the whole suite twice in a row. Expected: all pass, and the second run does not depend on data of the first. Write the measured run time into `local-development.md`.
+- [ ] **Step 7: Prepare the proof of the workflow** (approved by the owner). A schedule or manual start works only after the merge. As the last commit of the branch, on its own, add `pull_request: branches: [main]` to `e2e.yml` with the subject `test: Run the e2e workflow on this pull request`. Report to the owner that the pull request needs a green `Server e2e` run and that this commit must then be reverted before the merge. The developer does not push.
