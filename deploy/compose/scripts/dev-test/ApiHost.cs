@@ -58,8 +58,18 @@ internal sealed class ApiHost
             Directory.Delete(HostFolder, recursive: true);
 
         string[] arguments = ["publish", Path.Combine(ProjectFolder, "GameOver.Host.csproj"), "-c", "Debug"];
-        // Without the property the build rewrites the committed API contract.
-        string[] options = ["-o", HostFolder, "-p:OpenApiGenerateDocumentsOnBuild=false", "--nologo", "-v", "quiet"];
+        // Without the property the build rewrites the committed API contract. Without node reuse Ctrl+C ends only the
+        // processes of this build, not those that builds in other checkouts share.
+        string[] options =
+        [
+            "-o",
+            HostFolder,
+            "-p:OpenApiGenerateDocumentsOnBuild=false",
+            "-nodeReuse:false",
+            "--nologo",
+            "-v",
+            "quiet",
+        ];
         var startInfo = new ProcessStartInfo("dotnet", [.. arguments, .. options])
         {
             WorkingDirectory = _checkout.Workspace,
