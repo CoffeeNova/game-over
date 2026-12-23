@@ -299,6 +299,8 @@ dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 
 `install` builds both projects first (a compile error leaves the installed service running), creates or checks the data root `%ProgramFiles%\GameOver\data\` (a failure here leaves the installed service running too), stops the service if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
 
+`install` can print that the service is running although it fails right after: Windows shows it as running before it is ready, and restarts it after a failure. The reason is in the Application event log: `Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'GameOver.Windows.Service' } -MaxEvents 5 | Format-List TimeCreated, Message`.
+
 `uninstall` stops and deletes the service, deletes the `service\` and `agent\` folders, and removes the Event Log source. It keeps `%ProgramFiles%\GameOver\data\` (logs, `appsettings.machine.json`, the local database `gameover.db`, `service.lock`, and the device credential) and prints that; `--purge` deletes the whole `%ProgramFiles%\GameOver\`. Without an installation, `uninstall` succeeds and says so.
 
 Working with files in `%ProgramFiles%\GameOver\data\`:
@@ -311,7 +313,7 @@ The script is temporary: the MSI replaces it.
 
 ## Windows test VM
 
-A Hyper-V VM for checks that need a real Windows with several accounts: the [Windows sessions checklist](test-scenarios/windows-sessions.md). Agents drive it with PowerShell Direct and keyboard input, without a console window.
+A Hyper-V VM for checks that need a real Windows with several accounts: the [Windows sessions checklist](test-scenarios/windows-sessions.md) and the [service host checklist](test-scenarios/windows-service-host.md). Agents drive it with PowerShell Direct and keyboard input, without a console window.
 
 Requirements: Windows Pro or Enterprise with Hyper-V, about 70 GB free, and membership in Hyper-V Administrators (once, in an elevated terminal, then sign out and in):
 

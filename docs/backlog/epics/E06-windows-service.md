@@ -57,13 +57,14 @@ Acceptance criteria:
 Notes: decisions, rejected alternatives, and residual risks are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). The data root is in Program Files because standard users can create entries in `%ProgramData%`. The HMAC key (M2, E08) uses the same DPAPI protection. The MSI (E12-F01) uses the same data root code. HMAC over state is M2 (E08). The service is a long-lived process: one operation is one scope with its own `DbContext`, never one for the process lifetime. Changes go through `IRepository<T>` and are committed by `IUnitOfWork`; saving the credential does not commit, so pairing (E04-F01-S03) commits it together with its state. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
 
 ### E06-F01-S04 Connect to the service control manager before initialization
-Milestone: M1 | Status: Todo | Depends on: E06-F05-S01
+Milestone: M1 | Status: In progress | Depends on: E06-F05-S01
 
 Acceptance criteria:
 - The service connects to the service control manager before the data root rule, the single-instance lock, and the host build run.
 - A failure in any of these steps ends the service with a non-zero exit code, is written to the Event Log with its reason, and is restarted by the recovery actions (manual check on an installed service).
+- A failure of the running service, for example an exception in a background task, is written to the Event Log and restarted the same way; a stop requested through Windows is never restarted.
 
-Notes: the lifetime that connects to the service control manager is `SessionAwareServiceLifetime`. Today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
+Notes: the start order, the failure rule, and the rejected alternatives are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 3. The code and its automated tests are done. Open: the [service host checklist](../../operations/test-scenarios/windows-service-host.md) and cases 1 to 4 and 11 of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) on the test VM.
 
 ### E06-F01-S05 Restrict access to the service program folder
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01

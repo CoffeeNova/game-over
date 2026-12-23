@@ -194,6 +194,7 @@ Owner decision of 2026-12-22 (E06-F05-S01), for all code under `src/`, server an
 - In every project that has a DI container, server and clients, an adapter used while the application runs is registered in the container by the project's `Bootstrap` code, and its consumers receive the port through the constructor. They never create the adapter themselves or take it from a static factory.
 - The only exception is code that runs before the container exists: its adapters are created by a factory in the `Bootstrap` namespace of `Infrastructure` (`StartupAdapters` in the Windows client). When a port from that factory is also needed at run time, it is registered in the container too.
 - Configuring a framework that does its own I/O (JSON configuration files, Serilog sinks, EF Core providers, the HTTP client factory) in a `Bootstrap` namespace is not a direct call.
+- Connecting the process to the Windows service control manager is hosting, not an infrastructure call of the application (owner decision of 2026-12-23, E06-F01-S04). It stays in `GameOver.Windows.Service` behind an internal interface and has no port in `Application`: no use case needs it, and the service control manager calls the process from outside, as Kestrel does in `GameOver.Host`.
 - Exempt: C# scripts outside `src/` (`build/scripts/`, `deploy/`) and tests.
 - Rejected: [System.IO.Abstractions](https://github.com/TestableIO/System.IO.Abstractions). It covers only the file system, its interface is as wide as `System.IO`, and Windows access rules would still reach the logic.
 
