@@ -70,3 +70,13 @@ The enhanced session mode was not measured: it uses Remote Desktop Services, and
 | 2026-12-23 | 26300.9457 | 6c34f79 | 9 | Pass |
 | 2026-12-23 | 26300.9457 | 6c34f79 | 10 | Not run: the VM has no sleep states |
 | 2026-12-23 | 26300.9457 | 6c34f79 | 11 | Pass, log files and Application event log |
+| 2026-12-23 | 26300.9457 | fa8667f | 11 | Pass, log files and Application event log, after the agent cases |
+| 2026-12-23 | 26300.9457 | fa8667f | 12 | Pass, checked in two sign-ins |
+| 2026-12-23 | 26300.9457 | fa8667f | 13 | Pass |
+| 2026-12-23 | 26300.9457 | fa8667f | 14 | Pass |
+| 2026-12-23 | 26300.9457 | fa8667f | 15 | Pass: back after 1.0, 2.0, 5.0, 10.0, and 10.0 seconds. The agent was ended with `Stop-Process` as `child-a` instead of Task Manager |
+| 2026-12-23 | 26300.9457 | fa8667f | 16 | Pass. While a signed-out session was still closing (10 seconds in one run), its agent was started again and exited at once a few times; nothing was started after `ended` |
+| 2026-12-23 | 26300.9457 | fa8667f | 17 | Pass, also with three sessions: the service process exited within 0.2 seconds |
+| 2026-12-23 | 26300.9457 | fa8667f | 18 | Pass. The leftover agent was ended before the new one started |
+| 2026-12-23 | 26300.9457 | fa8667f | 19 | Not run: the VM has no .NET SDK. After a service stop, both program folders were deleted and replaced without a locked file |
+| 2026-12-23 | 26300.9457 | fa8667f | 20 | Pass, connected from inside the VM |

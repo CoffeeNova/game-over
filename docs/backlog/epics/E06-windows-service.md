@@ -109,11 +109,15 @@ Notes:
 - The [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM except case 10 (sleep and wake): the VM has no sleep states. The owner accepted running it later on a real PC.
 
 ### E06-F08-S01 Agent launch and supervision
-Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
+Milestone: M1 | Status: In progress | Depends on: E06-F02-S01
 
 Acceptance criteria:
 - For every interactive session the service starts the agent with the session user's token (`WTSQueryUserToken`, `CreateProcessAsUser`) from the install folder.
 - If the agent exits, it is restarted with backoff (1, 2, 5, 10 seconds, then every 10 seconds).
+
+Notes:
+- Behavior and rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md). The heartbeat is part of E07-F01-S01.
+- Open: case 19 of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) (`dev-install.cs install` over a running installation). The other agent cases passed on the test VM.
 
 ### E06-F03-S01 Time accounting
 Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01
