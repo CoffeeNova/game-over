@@ -106,7 +106,12 @@ internal sealed class DownCommand
 
         if (await TestDatabase.Exists(cancellationToken))
         {
-            await RemoveLostDevices(cancellationToken);
+            if (!await RemoveLostDevices(cancellationToken))
+            {
+                Console.Error.WriteLine($"The {DatabaseItem} is kept: run the down command again.");
+                return 1;
+            }
+
             await DropDatabase(cancellationToken);
         }
 
@@ -115,16 +120,26 @@ internal sealed class DownCommand
     }
 
     // Only the database still names these users, so a failure here keeps it for another try.
-    private async Task RemoveLostDevices(CancellationToken cancellationToken)
+    private async Task<bool> RemoveLostDevices(CancellationToken cancellationToken)
     {
         var devices = await TestDatabase.DeviceUserIds(cancellationToken);
         if (devices.Count == 0)
-            return;
+            return true;
 
         var runningBefore = await _stack.RunningServices(cancellationToken);
-        await _stack.EnsureProvider(cancellationToken);
-        await ZitadelUsers.Delete(devices, cancellationToken);
-        Report.Line("users", $"{devices.Count} PCs removed from Zitadel");
-        await StopServices(runningBefore, cancellationToken);
+        var removed =
+            await Step("stack", () => _stack.EnsureProvider(cancellationToken), cancellationToken)
+            && await Step("users", () => DeleteDeviceUsers(devices, cancellationToken), cancellationToken);
+        await Step("services", () => StopServices(runningBefore, cancellationToken), cancellationToken);
+        return removed;
+    }
+
+    private static async Task DeleteDeviceUsers(
+        IReadOnlyCollection<string> userIds,
+        CancellationToken cancellationToken
+    )
+    {
+        await ZitadelUsers.Delete(userIds, cancellationToken);
+        Report.Line("users", $"{userIds.Count} PCs removed from Zitadel");
     }
 }
