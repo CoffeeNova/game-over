@@ -17,13 +17,20 @@ internal static class StackProbe
         if (missing.Count > 0)
             return $"Missing settings: {string.Join(", ", missing)}. {Guide}";
         var settings = E2ESettings.Read(configuration);
-        var discovery = new Uri(settings.Authority, "/.well-known/openid-configuration");
         var mailpit = new Uri(settings.MailpitBaseUrl, "/api/v1/info");
         var api = new Uri(settings.ApiBaseUrl, "/health/ready");
-        return await Unavailable(discovery, http, cancellationToken)
+        return await Unavailable(Discovery(settings.Authority), http, cancellationToken)
             ?? await Unavailable(mailpit, http, cancellationToken)
             ?? await Unavailable(api, http, cancellationToken);
     }
+
+    public static async Task<bool> IsProviderReachable(
+        HttpClient http,
+        Uri authority,
+        CancellationToken cancellationToken
+    ) => await Unavailable(Discovery(authority), http, cancellationToken) is null;
+
+    private static Uri Discovery(Uri authority) => new(authority, "/.well-known/openid-configuration");
 
     private static async Task<string?> Unavailable(Uri uri, HttpClient http, CancellationToken cancellationToken)
     {

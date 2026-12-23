@@ -81,14 +81,22 @@ public abstract class ApiTest
         return pc;
     }
 
+    private protected static async Task<PairingStatusResponse> PollStatus(
+        SimulatedPc pc,
+        CancellationToken cancellationToken
+    )
+    {
+        var reply = await pc.Poll(cancellationToken);
+        return reply.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
+    }
+
     private protected async Task<PairedPc> Pair(FamilyOwner owner, string name, CancellationToken cancellationToken)
     {
         var pc = NewPc();
         var pairing = await pc.Start(cancellationToken);
         var confirmed = await FamilySetup.Confirm(Api, owner, pairing.UserCode, name, cancellationToken);
         var device = confirmed.Require(HttpStatusCode.Created, "Confirming a pairing").Read<DeviceResponse>();
-        var poll = await pc.Poll(cancellationToken);
-        var status = poll.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
+        var status = await PollStatus(pc, cancellationToken);
         var identity = status.Identity ?? throw new InvalidOperationException($"The pairing is {status.Status}.");
         return new PairedPc(device.Id, identity, pc);
     }

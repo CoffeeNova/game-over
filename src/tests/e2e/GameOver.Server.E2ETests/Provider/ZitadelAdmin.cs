@@ -1,10 +1,17 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using GameOver.Server.E2ETests.Oidc;
+using GameOver.Server.E2ETests.Scenarios;
+using GameOver.Server.E2ETests.Settings;
 
 namespace GameOver.Server.E2ETests.Provider;
 
 internal sealed class ZitadelAdmin
 {
+    private static readonly TimeSpan _clientTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _clientPollInterval = TimeSpan.FromMilliseconds(500);
+
     private readonly HttpClient _http;
     private readonly Uri _authority;
     private readonly string _token;
@@ -37,16 +44,106 @@ internal sealed class ZitadelAdmin
             cancellationToken
         );
 
+    public async Task<OtherClient> CreateClient(string projectId, CancellationToken cancellationToken)
+    {
+        var body = new
+        {
+            name = $"e2e-{Guid.NewGuid():N}",
+            redirectUris = new[] { E2ESettings.RedirectUri },
+            responseTypes = new[] { "OIDC_RESPONSE_TYPE_CODE" },
+            grantTypes = new[] { "OIDC_GRANT_TYPE_AUTHORIZATION_CODE" },
+            appType = "OIDC_APP_TYPE_WEB",
+            authMethodType = "OIDC_AUTH_METHOD_TYPE_BASIC",
+            accessTokenType = "OIDC_TOKEN_TYPE_JWT",
+            devMode = true,
+        };
+        var path = $"/management/v1/projects/{projectId}/apps/oidc";
+        var created = await Send(HttpMethod.Post, path, body, cancellationToken);
+        var credentials = new OidcClientCredentials(
+            created.GetProperty("clientId").GetString()!,
+            created.GetProperty("clientSecret").GetString()!
+        );
+        var client = new OtherClient(this, projectId, created.GetProperty("appId").GetString()!, credentials);
+        try
+        {
+            await WaitUntilUsable(credentials, cancellationToken);
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
+    }
+
+    public Task DeleteClient(string projectId, string appId, CancellationToken cancellationToken) =>
+        Send(HttpMethod.Delete, $"/management/v1/projects/{projectId}/apps/{appId}", null, cancellationToken);
+
+    // The same searches as in zitadel-bootstrap.cs.
+    public async Task<ProviderObjects> CountBootstrapObjects(CancellationToken cancellationToken)
+    {
+        var projects = await Search("/management/v1/projects", NameQuery("GameOver"), cancellationToken);
+        var appsPath = $"/management/v1/projects/{Id(projects[0])}/apps";
+        var panels = await Search(appsPath, NameQuery("web-panel"), cancellationToken);
+        var userQuery = new
+        {
+            queries = new[]
+            {
+                new { userNameQuery = new { userName = "gameover-api", method = "TEXT_QUERY_METHOD_EQUALS" } },
+            },
+        };
+        var users = await Search("/management/v1/users", userQuery, cancellationToken);
+        var keys = await Search($"/management/v1/users/{Id(users[0])}/keys", new { }, cancellationToken);
+        var mailProviders = await Search("/admin/v1/email", new { }, cancellationToken);
+        return new ProviderObjects(
+            projects.Count,
+            panels.Count,
+            users.Count,
+            keys.Count,
+            mailProviders.Count(provider => provider.GetProperty("description").GetString() == "Mailpit")
+        );
+    }
+
+    private static object NameQuery(string name) =>
+        new { queries = new[] { new { nameQuery = new { name, method = "TEXT_QUERY_METHOD_EQUALS" } } } };
+
+    private static string Id(JsonElement item) => item.GetProperty("id").GetString()!;
+
+    private async Task<IReadOnlyList<JsonElement>> Search(string path, object body, CancellationToken cancellationToken)
+    {
+        var response = await Send(HttpMethod.Post, $"{path}/_search", body, cancellationToken);
+        return response.TryGetProperty("result", out var result) ? [.. result.EnumerateArray()] : [];
+    }
+
+    // The provider can refuse the authorization of a client it has just created.
+    private static async Task WaitUntilUsable(OidcClientCredentials client, CancellationToken cancellationToken)
+    {
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using var http = new HttpClient(handler);
+        var url = E2EStack.Oidc.CreateAuthorization(client, OidcClient.DefaultScopes).Url;
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            using var response = await http.GetAsync(url, cancellationToken);
+            if (response.Headers.Location is not null)
+                return;
+            if (elapsed.Elapsed >= _clientTimeout)
+                throw new TimeoutException("The provider does not accept its new client.");
+            await Task.Delay(_clientPollInterval, cancellationToken);
+        }
+    }
+
     private async Task<JsonElement> Send(
         HttpMethod method,
         string path,
-        object body,
+        object? body,
         CancellationToken cancellationToken
     )
     {
         using var request = new HttpRequestMessage(method, new Uri(_authority, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
-        request.Content = JsonContent.Create(body);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
         using var response = await _http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"{method} {path} gave HTTP {(int)response.StatusCode}.");

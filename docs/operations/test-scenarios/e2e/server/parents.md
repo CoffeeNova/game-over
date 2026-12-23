@@ -39,7 +39,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-03 A token issued to another client is rejected
 
-Status: Manual
+Status: Automated: SRV_PAR_03_PostParents_ReturnsUnauthorized_WhenTokenIsOfOtherClient, SRV_PAR_03_GetParentsMe_ReturnsUnauthorized_WhenTokenIsOfOtherClient
 Source: E02-F05-S06
 
 Preconditions:
@@ -55,7 +55,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-04 The parent's verified email is copied
 
-Status: Manual
+Status: Automated: SRV_PAR_04_PostParents_CopiesEmail_WhenAccountIsNew, SRV_PAR_04_PostParents_CopiesNewEmail_WhenEmailChanged
 Source: E02-F01-S06
 
 Preconditions:
@@ -65,12 +65,13 @@ Preconditions:
 Steps:
 - When the client sends `POST /api/v1/parents` with the access token
 - Then the response is `201 Created`
-- And the row of the parent in `identity.parents` holds the user's email
+- When the parent creates a family and the client sends `GET /api/v1/families/{familyId}`
+- Then the parent's entry in `members` holds the user's email
 - When the email of the user is changed and verified again in the provider, a new access token is obtained, and the client sends `POST /api/v1/parents` with it
 - Then the response is `200 OK` with the same parent ID
-- And the row holds the new email
+- And `GET /api/v1/families/{familyId}` shows the new email
 
-Observation: HTTP responses from the API and a read-only query on `identity.parents` (for example `SELECT email FROM identity.parents WHERE id = '<parent ID>'`). The database read is needed because no endpoint returns the email; it stays until an endpoint shows the parent's email (none is planned yet).
+Observation: HTTP responses from the API.
 
 ### SRV-PAR-05 The parent's login is copied
 

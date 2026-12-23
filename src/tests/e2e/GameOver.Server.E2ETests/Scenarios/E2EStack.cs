@@ -1,4 +1,5 @@
 using GameOver.Server.E2ETests.Api;
+using GameOver.Server.E2ETests.Devices;
 using GameOver.Server.E2ETests.Login;
 using GameOver.Server.E2ETests.Mail;
 using GameOver.Server.E2ETests.Oidc;
@@ -22,6 +23,7 @@ internal sealed class E2EStack
     private static Mailpit? _mail;
     private static ApiClient? _api;
     private static ZitadelAdmin? _admin;
+    private static ExpiringPairing? _unconfirmedPairing;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
 
@@ -33,6 +35,10 @@ internal sealed class E2EStack
     internal static Mailpit Mail => _mail ?? throw new InvalidOperationException("E2E stack is unavailable.");
     internal static ApiClient Api => _api ?? throw new InvalidOperationException("E2E stack is unavailable.");
     internal static IBrowser Browser => _browser ?? throw new InvalidOperationException("E2E stack is unavailable.");
+
+    // Started with the run, so the real expiry of 10 minutes passes while other scenarios run. Never confirm it.
+    internal static ExpiringPairing UnconfirmedPairing =>
+        _unconfirmedPairing ?? throw new InvalidOperationException("E2E stack is unavailable.");
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -46,6 +52,7 @@ internal sealed class E2EStack
         _oidc = await OidcClient.Discover(_http, _settings, cancellationToken);
         _mail = new Mailpit(_http, _settings.MailpitBaseUrl);
         _api = new ApiClient(_http, _settings.ApiBaseUrl);
+        _unconfirmedPairing = await StartPairing(_api, cancellationToken);
         StartBrowserInstall();
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
@@ -57,6 +64,7 @@ internal sealed class E2EStack
         if (_browser is not null)
             await _browser.CloseAsync();
         _playwright?.Dispose();
+        _unconfirmedPairing?.Pc.Dispose();
         _http.Dispose();
     }
 
@@ -79,6 +87,22 @@ internal sealed class E2EStack
             return _admin;
         var token = await ComposeStack.ReadFile("zitadel", "/zitadel/admin/admin.pat", cancellationToken);
         return _admin = new ZitadelAdmin(_http, Settings.Authority, token.Trim());
+    }
+
+    internal static Task<ProviderOutage> StopProvider(CancellationToken cancellationToken) =>
+        ProviderOutage.Begin(token => ComposeStack.Stop("zitadel", token), StartProvider, cancellationToken);
+
+    private static async Task StartProvider(CancellationToken cancellationToken)
+    {
+        await ComposeStack.Start("zitadel", cancellationToken);
+        while (!await StackProbe.IsProviderReachable(_http, Settings.Authority, cancellationToken))
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+    }
+
+    private static async Task<ExpiringPairing> StartPairing(ApiClient api, CancellationToken cancellationToken)
+    {
+        var pc = new SimulatedPc(api, _http);
+        return new ExpiringPairing(pc, await pc.Start(cancellationToken));
     }
 
     private static void StartBrowserInstall()

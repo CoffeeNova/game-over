@@ -8,7 +8,7 @@ Assertion for the token request: a JWT signed with RS256 by the PC's private key
 
 ### SRV-DID-01 A paired PC gets a token with its own key
 
-Status: Manual
+Status: Automated: SRV_DID_01_PostToken_ReturnsDeviceToken_WhenAssertionIsSignedByPairedKey
 Source: E02-F05-S03
 
 Preconditions:
@@ -27,7 +27,7 @@ Observation: HTTP responses of the API and the provider, and the decoded access 
 
 ### SRV-DID-02 A key of another PC is rejected
 
-Status: Manual
+Status: Automated: SRV_DID_02_PostToken_ReturnsNoToken_WhenAssertionIsSignedByAnotherKey
 Source: E02-F05-S03
 
 Preconditions:
@@ -42,7 +42,7 @@ Observation: HTTP response of the provider.
 
 ### SRV-DID-03 A deactivated identity gets no new token
 
-Status: Manual
+Status: Planned: E04-F04
 Source: E02-F05-S03
 
 Preconditions:
@@ -57,7 +57,7 @@ Observation: HTTP response of the provider. Tokens issued before the deactivatio
 
 ### SRV-DID-04 A device token is accepted until unpairing
 
-Status: Manual
+Status: Planned: E04-F04
 Source: E02-F05-S04
 
 Runnable once the unpair endpoint (E04-F04) exists; pairing confirmation (E04-F01-S02) is available. Until then the story's integration tests cover the same behavior with a local test issuer.
