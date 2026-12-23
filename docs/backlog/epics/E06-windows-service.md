@@ -117,7 +117,7 @@ Acceptance criteria:
 - The service tracks agent heartbeat per session (from E07-F01-S01).
 
 ### E06-F03-S01 Time accounting
-Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01
+Milestone: M1 | Status: Done | Depends on: E06-F02-S01, E06-F05-S01
 
 Acceptance criteria:
 - For each mapped SID, time accrues only while its session is the active console session and unlocked.
@@ -125,7 +125,7 @@ Acceptance criteria:
 - Usage is persisted at least every 30 seconds and as closed intervals with client-generated IDs; a crash loses at most 30 seconds.
 - A lasting failure to read the Windows sessions does not silently give free time: accounting tells a stale or never read session state from "nobody is signed in" (test).
 
-Notes: idle detection is M2. Today `ISessionTracker` keeps the last state, or an empty list before the first successful read, and only logs a warning ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)); how consumers learn about it is decided in this story.
+Notes: idle detection is M2. The counting rules, the limits for a stale or unknown state, and the rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md); failures of the local database are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). Manual cases 12 to 17 are in the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md).
 
 ### E06-F03-S02 Day boundary from server time
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01
