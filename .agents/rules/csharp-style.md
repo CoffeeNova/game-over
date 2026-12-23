@@ -56,6 +56,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: every field (`static readonly` included), then constants, constructor, public members, private members (private properties included), nested types. This also applies to test classes.
+- P/Invoke declarations are private members: place them after the other private methods and before nested types, native structs included.
 
 ## Methods
 
@@ -87,6 +88,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
 - Before finishing, list every comment line the change adds (`git diff origin/main` filtered for added `//`, `#`, and `<!--`, plus new untracked files). Delete each one that restates a name, a signature, or an ADR.
+- When a change adds or updates an ADR, compare every comment the change adds with that ADR and delete what the ADR already says. An interface added by the change has no comment unless it states something every implementation must do.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
