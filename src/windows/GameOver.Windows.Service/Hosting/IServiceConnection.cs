@@ -8,7 +8,5 @@ internal interface IServiceConnection
 
     Task Connect();
 
-    void WaitUntilRunning();
-
     Task ReportStopped();
 }

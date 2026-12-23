@@ -165,7 +165,6 @@ public class ServiceRunnerTests
         // Assert
         var exception = await run.ShouldThrowAsync<IOException>();
         exception.Message.ShouldBe(ThrowingLogger.Message);
-        _connection.Calls.ShouldContain("WaitUntilRunning");
         _connection.Calls.ShouldNotContain("ReportStopped");
     }
 
@@ -256,13 +255,13 @@ public class ServiceRunnerTests
     }
 
     [Test]
-    public async Task Run_DisposesHostBeforeReporting_WhenHostFails()
+    public async Task Run_DisposesHostWithoutReportingStopped_WhenHostFails()
     {
         // Act
         await Run(CreateHostThatEndsItself);
 
         // Assert
-        _connection.Calls.ShouldBe(["Connect", Dispose, "WaitUntilRunning"]);
+        _connection.Calls.ShouldBe(["Connect", Dispose]);
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
@@ -274,7 +273,6 @@ public class ServiceRunnerTests
     {
         var calls = (connection ?? _connection).Calls;
         exitCode.ShouldBe(1);
-        calls.ShouldContain("WaitUntilRunning");
         calls.ShouldNotContain("ReportStopped");
         var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Critical);
@@ -285,7 +283,6 @@ public class ServiceRunnerTests
     {
         exitCode.ShouldBe(0);
         _connection.Calls.ShouldContain("ReportStopped");
-        _connection.Calls.ShouldNotContain("WaitUntilRunning");
         _logger.Collector.GetSnapshot().ShouldNotContain(record => record.Level == LogLevel.Critical);
     }
 

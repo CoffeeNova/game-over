@@ -16,7 +16,7 @@ internal static class ServiceRunner
         var failure = await RunHost(connection, createHost);
         return connection.StopRequested.IsCancellationRequested
             ? await EndAsRequested(connection, failure, logger)
-            : EndUnexpectedly(connection, failure, logger);
+            : EndUnexpectedly(failure, logger);
     }
 
     private static async Task<Exception?> RunHost(IServiceConnection connection, Func<SingleInstanceHost> createHost)
@@ -66,17 +66,9 @@ internal static class ServiceRunner
     }
 
     // STOPPED is never reported here: Windows then restarts the service whatever its failure flag says.
-    private static int EndUnexpectedly(IServiceConnection connection, Exception? failure, ILogger logger)
+    private static int EndUnexpectedly(Exception? failure, ILogger logger)
     {
-        try
-        {
-            logger.LogCritical(failure, "GameOver service ended unexpectedly.");
-        }
-        finally
-        {
-            connection.WaitUntilRunning();
-        }
-
+        logger.LogCritical(failure, "GameOver service ended unexpectedly.");
         return Failed;
     }
 }

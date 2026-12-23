@@ -1,11 +1,9 @@
-using System.ComponentModel;
 using System.ServiceProcess;
 
 namespace GameOver.Windows.Service.Hosting;
 
 internal sealed class ServiceConnection : ServiceBase, IServiceConnection
 {
-    private static readonly TimeSpan _runningTimeout = TimeSpan.FromSeconds(5);
     private readonly TimeSpan _stopTimeout;
     private readonly CancellationTokenSource _stopRequested = new();
     private readonly ManualResetEventSlim _endReported = new();
@@ -29,21 +27,6 @@ internal sealed class ServiceConnection : ServiceBase, IServiceConnection
     {
         new Thread(RunDispatcher) { IsBackground = true, Name = "Service control dispatcher" }.Start();
         return _connected.Task;
-    }
-
-    // ServiceBase reports RUNNING only after OnStart has returned, and it has no notification for that moment.
-    public void WaitUntilRunning()
-    {
-        try
-        {
-            using var controller = new ServiceController(ServiceName);
-            controller.WaitForStatus(ServiceControllerStatus.Running, _runningTimeout);
-        }
-        catch (Exception exception)
-            when (exception is InvalidOperationException or Win32Exception or System.ServiceProcess.TimeoutException)
-        {
-            // The failure that ends the process is already logged, and the process ends with it either way.
-        }
     }
 
     public Task ReportStopped()

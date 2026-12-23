@@ -21,8 +21,6 @@ internal sealed class FakeServiceConnection : IServiceConnection, IDisposable
         return ConnectFailure is null ? Task.CompletedTask : Task.FromException(ConnectFailure);
     }
 
-    public void WaitUntilRunning() => Calls.Add(nameof(WaitUntilRunning));
-
     public Task ReportStopped()
     {
         Calls.Add(nameof(ReportStopped));

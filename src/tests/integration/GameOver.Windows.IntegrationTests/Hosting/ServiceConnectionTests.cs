@@ -75,16 +75,6 @@ public class ServiceConnectionTests
         connection.StopRequested.IsCancellationRequested.ShouldBeTrue();
     }
 
-    [Test]
-    public void WaitUntilRunning_Returns_WhenServiceIsNotInstalled()
-    {
-        // Arrange
-        using var connection = Create(TimeSpan.FromMinutes(1));
-
-        // Act and Assert
-        Should.NotThrow(connection.WaitUntilRunning);
-    }
-
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     // AutoLog off: an elevated run would otherwise create an Event Log source for each random name.
