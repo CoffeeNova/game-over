@@ -9,6 +9,7 @@ namespace GameOver.Server.E2ETests.Provider;
 
 internal sealed class ZitadelAdmin
 {
+    private static readonly HttpClient _withoutRedirects = new(new HttpClientHandler { AllowAutoRedirect = false });
     private static readonly TimeSpan _clientTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _clientPollInterval = TimeSpan.FromMilliseconds(500);
 
@@ -118,13 +119,11 @@ internal sealed class ZitadelAdmin
     // The provider can refuse the authorization of a client it has just created.
     private static async Task WaitUntilUsable(OidcClientCredentials client, CancellationToken cancellationToken)
     {
-        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
-        using var http = new HttpClient(handler);
         var url = E2EStack.Oidc.CreateAuthorization(client, OidcClient.DefaultScopes).Url;
         var elapsed = Stopwatch.StartNew();
         while (true)
         {
-            using var response = await http.GetAsync(url, cancellationToken);
+            using var response = await _withoutRedirects.GetAsync(url, cancellationToken);
             if (response.Headers.Location is not null)
                 return;
             if (elapsed.Elapsed >= _clientTimeout)
