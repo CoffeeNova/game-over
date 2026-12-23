@@ -35,11 +35,7 @@ public static class BuildingBlocksApplicationBootstrap
             return services;
         }
 
-        /// <summary>
-        /// Maps a domain event to the integration event that is stored with the change and delivered after the commit.
-        /// Stored events are found by <paramref name="name"/>, so it must not change while undelivered ones can exist.
-        /// </summary>
-        /// <exception cref="InvalidOperationException">The name or the domain event is already declared.</exception>
+        // Stored events are found by name, so it must not change while undelivered ones can exist.
         public IServiceCollection AddIntegrationEvent<TDomainEvent, TEvent>(string name, Func<TDomainEvent, TEvent> map)
             where TDomainEvent : IDomainEvent
             where TEvent : IIntegrationEvent

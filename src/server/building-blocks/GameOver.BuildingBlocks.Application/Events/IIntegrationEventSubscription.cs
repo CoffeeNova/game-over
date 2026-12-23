@@ -2,10 +2,7 @@ using GameOver.BuildingBlocks.Contracts;
 
 namespace GameOver.BuildingBlocks.Application.Events;
 
-/// <summary>
-/// One subscriber of an integration event type. Registered per handler, keyed by the event's <see cref="Type"/>, by
-/// <c>AddIntegrationEventHandler</c>.
-/// </summary>
+// Registered per handler by AddIntegrationEventHandler, keyed by the event type.
 public interface IIntegrationEventSubscription
 {
     string HandlerName { get; }

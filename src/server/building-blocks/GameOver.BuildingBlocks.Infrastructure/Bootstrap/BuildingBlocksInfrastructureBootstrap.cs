@@ -59,13 +59,8 @@ public static class BuildingBlocksInfrastructureBootstrap
             return builder;
         }
 
-        /// <summary>
-        /// Registers a module's <see cref="DbContext"/> on the shared <see cref="NpgsqlDataSource"/> with its own schema,
-        /// the module's <see cref="IUnitOfWork"/> keyed by <paramref name="moduleKey"/>, the module's
-        /// <see cref="IModuleMigrator"/> for the host's <c>migrate</c> command, and an <see cref="ICleanupJob"/> that
-        /// delivers integration events left in the module's outbox (ADR-0031). Every table, column, key, and index
-        /// gets a snake_case name (ADR-0020). Saving a family-owned row outside the caller's families throws.
-        /// </summary>
+        // The host's migrate command runs the migrator, and its cleanup command runs the job that delivers integration
+        // events left in the outbox (ADR-0031). Saving a family-owned row outside the caller's families throws.
         public IServiceCollection AddModuleDbContext<TContext>(string schema, string moduleKey)
             where TContext : ModuleDbContext
         {
