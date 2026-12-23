@@ -7,10 +7,13 @@ public sealed class InfrastructureCallRulesTests
     private const string Service = "windows/GameOver.Windows.Service/Any.cs";
 
     [Test]
-    public void DirectInfrastructureCallViolations_ReturnsNone_WhenRealCodeIsScanned()
+    public async Task DirectInfrastructureCallViolations_ReturnsNone_WhenRealCodeIsScanned()
     {
         // Act
-        var violations = CodeRules.DirectInfrastructureCallViolations(ProjectGraph.FindSourceRoot());
+        var violations = await CodeRules.DirectInfrastructureCallViolations(
+            ProjectGraph.FindSourceRoot(),
+            TestContext.CurrentContext.CancellationToken
+        );
 
         // Assert
         violations.ShouldBeEmpty();

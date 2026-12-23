@@ -247,6 +247,8 @@ Architecture tests (E01-F01-S04) fail when:
 - A type implements `GameOver.BuildingBlocks.Domain.IFamilyRoot` outside `GameOver.Families.Domain` (`FamilyRootViolations`): only the Families module decides what defines a family.
 - A class in a module `Domain` namespace (not `BuildingBlocks`) has a property named `Id` and does not derive from `GameOver.BuildingBlocks.Domain.Entity` (`EntityBaseViolations`): an entity key is always a `Guid` created in code, never a database identity or sequence value.
 - Server code calls an EF Core API that lets the database generate a key or a default value (`ValueGeneratedOnAdd`, `UseIdentityColumn`, `UseIdentityAlwaysColumn`, `UseIdentityByDefaultColumn`, `UseSerialColumn`, `UseHiLo`, `UseSequence`, `HasDefaultValueSql`), matched by method name like `IgnoreQueryFilters` (`DatabaseGeneratedKeyViolations`). Generated migrations and snapshots are scanned too (a property with a constant default is mapped with `ValueGeneratedNever()` so that EF Core does not write `ValueGeneratedOnAdd` into them).
+- A project or shared build file under `src/`, test projects included, references a `Polly` package or `Microsoft.Extensions.Http.Polly` directly or adds a global `Using` item for it (`DirectReferenceViolations`), or code outside the HTTP client folders names `Polly` (`PollyUsageViolations`). The folders and reasons are in [ADR-0025](0025-outbound-http-api-client.md), Package and licenses. The architecture test project is exempt from `PollyUsageViolations`, because its test cases contain planted violations.
+- A Windows project other than `GameOver.Windows.Infrastructure` references `Microsoft.Extensions.Http.Resilience` directly (`ForbiddenPackages`, [ADR-0029](0029-windows-client-server-connection.md), decision 1).
 
 That `AcrossFamilies` skips only the `FamilyScope` filter, by using the `IgnoreQueryFilters` overload that names it, is guaranteed by code review of the single `FamilyScope.AcrossFamilies` method, not by a rule.
 
@@ -258,6 +260,7 @@ How the tests work:
 - Code rules load the server assemblies with ArchUnitNET (Apache-2.0) and cover what references cannot show: layer dependencies on framework namespaces and other modules, `Api` to `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` calls, and handler references.
 - Modules, layers, and projects are discovered from the repository, so new ones are covered without editing the tests.
 - Each rule has fixtures that break it on purpose and tests that the rule reports exactly those fixtures. A rule that finds nothing to check fails instead of passing silently, except the `Api` to `Infrastructure` rule, because real `Api` projects hold only `Bootstrap` types today; its fixtures prove it works.
+- A rule that constrains several project kinds has a planted violation for each kind, and its real-graph test lists each kind as required.
 - Architecture tests are not changed or weakened without a new or updated ADR. When one fails, the code is fixed.
 
 ## Alternatives

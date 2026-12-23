@@ -141,17 +141,20 @@ Acceptance criteria:
 Notes: written after E06-F05-S01 so the rules reflect the packages the client really uses (EF Core, SQLite, Serilog, Mediator).
 
 ### E01-F01-S08 Polly license and usage check
-Milestone: M1 | Status: Todo | Depends on: none
+Milestone: M1 | Status: Done | Depends on: none
 
-The owner reports that Polly's author moved it toward commercial licensing, so Polly may be used only as a transitive dependency ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses). Find out what is allowed and remove the direct use.
+The story started from a report that Polly was moving toward commercial licensing. The check did not confirm it: the license stays BSD-3-Clause, and a new maintenance fee does not cover transitive use. Record the facts, keep the package, and limit where Polly may appear ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses).
 
 Acceptance criteria:
-- The license of every Polly version that `Microsoft.Extensions.Http.Resilience` can pull in is checked against primary sources (license file in the package, repository, announcements) and recorded with links in ADR-0025.
-- One outcome is chosen with the owner and applied: pin a permitted Polly version (possibly an earlier one, if that is the simplest path), use only what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the resilience package with an OSI-licensed alternative on the [ADR-0011](../../architecture/decisions/0011-license-agpl.md) allowlist.
-- No code outside the chosen exception uses `Polly` namespaces: today `ApiRetryPolicy`, `ApiClient` (`BrokenCircuitException`, `TimeoutRejectedException`), and `ApiClientResilienceTests`. The resilience behavior of ADR-0025 (timeouts, retry rule, circuit breaker, `ExternalApiException` mapping) keeps its tests green.
-- An architecture test or the license check fails when a project references Polly directly or code uses `Polly` namespaces, unless the chosen outcome allows it; a planted violation proves it.
+- The license and fee terms of the Polly versions that `Microsoft.Extensions.Http.Resilience` can pull in are checked against primary sources and recorded with links in ADR-0025.
+- `Microsoft.Extensions.Http.Resilience` and the server resilience code stay. Polly types are named only in the HTTP client folders listed in ADR-0025. The resilience tests of ADR-0025 stay green without edits.
+- Architecture tests fail when a project under `src/` references a Polly package directly or adds a global `Using` for it, or when code outside those folders names `Polly`; planted violations prove it.
+- The ban on `Microsoft.Extensions.Http.Resilience` in the Windows client is lifted in [ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md).
 
-Notes: found while designing E01-F03-S04. The Windows service HTTP client of E01-F03-S04 uses neither Polly nor `Microsoft.Extensions.Http.Resilience`.
+Notes:
+- Owner decisions of 2026-12-23: keep the package and the types inside the HTTP layer, over removing every Polly type or replacing the package (reasons in ADR-0025, Alternatives); lift the Windows ban now, but add the handler with the first real calls (E04-F01-S03, E06-F06-S02), because the startup check has no retries.
+- Both rules were also checked by a temporary change of real files: a `PackageReference` to `Polly.Core` in a unit test project and `using Polly;` in `BuildingBlocksInfrastructureBootstrap.cs` each failed its test, then were reverted.
+- Found while designing E01-F03-S04.
 
 ### E01-F01-S09 Transactional outbox for integration events
 Milestone: M1 | Status: Todo | Depends on: E04-F02-S01

@@ -5,10 +5,13 @@ namespace GameOver.ArchitectureTests.Code;
 public sealed class DataProtectionScopeRulesTests
 {
     [Test]
-    public void LocalMachineScopeViolations_ReturnsNone_WhenRealWindowsCodeIsScanned()
+    public async Task LocalMachineScopeViolations_ReturnsNone_WhenRealWindowsCodeIsScanned()
     {
         // Act
-        var violations = CodeRules.LocalMachineScopeViolations(ProjectGraph.FindSourceRoot());
+        var violations = await CodeRules.LocalMachineScopeViolations(
+            ProjectGraph.FindSourceRoot(),
+            TestContext.CurrentContext.CancellationToken
+        );
 
         // Assert
         violations.ShouldBeEmpty();

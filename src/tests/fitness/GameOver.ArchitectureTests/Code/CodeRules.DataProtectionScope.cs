@@ -22,10 +22,14 @@ public static partial class CodeRules
     )]
     private static partial Regex MachineScope();
 
-    public static IReadOnlyList<Violation> LocalMachineScopeViolations(string sourceRoot)
+    public static async Task<IReadOnlyList<Violation>> LocalMachineScopeViolations(
+        string sourceRoot,
+        CancellationToken cancellationToken
+    )
     {
         var windowsRoot = Path.Combine(sourceRoot, WindowsFolder);
-        return LocalMachineScopeViolations(ReadSources(sourceRoot, windowsRoot));
+        var files = await ReadSources(sourceRoot, windowsRoot, cancellationToken);
+        return LocalMachineScopeViolations(files);
     }
 
     public static IReadOnlyList<Violation> LocalMachineScopeViolations(IEnumerable<(string Path, string Text)> files) =>
@@ -41,20 +45,11 @@ public static partial class CodeRules
 
     private static bool UsesMachineScope(string text) => CodeLines(text).Any(line => MachineScope().IsMatch(line));
 
-    private static List<(string Path, string Text)> ReadSources(string sourceRoot, string folder)
-    {
-        var files = Directory
-            .EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Where(file => Path.GetExtension(file) is ".cs" or ".razor")
-            .Select(file => (File: file, RelativePath: Path.GetRelativePath(sourceRoot, file).Replace('\\', '/')))
-            .Where(entry => !ProjectGraph.IsBuildOutput(entry.RelativePath))
-            .Select(entry => (entry.RelativePath, File.ReadAllText(entry.File)))
-            .ToList();
-        if (files.Count == 0)
-            throw new InvalidOperationException($"No source file was found under {folder}.");
-
-        return files;
-    }
+    private static Task<IReadOnlyList<(string Path, string Text)>> ReadSources(
+        string sourceRoot,
+        string folder,
+        CancellationToken cancellationToken
+    ) => SourceFiles.Read(sourceRoot, folder, [".cs", ".razor"], cancellationToken);
 
     private static IEnumerable<string> CodeLines(string text) =>
         text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
