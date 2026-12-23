@@ -28,7 +28,7 @@ public sealed class StackProbeTests
     public async Task FindUnavailableReason_NamesMailpit_WhenMailpitIsUnreachable()
     {
         // Arrange
-        using var http = new HttpClient(new ProbeHandler());
+        using var http = new HttpClient(new ProbeHandler(unavailablePort: 8025));
 
         // Act
         var reason = await StackProbe.FindUnavailableReason(Configuration(Values()), http, CancellationToken.None);
@@ -38,10 +38,23 @@ public sealed class StackProbeTests
     }
 
     [Test]
+    public async Task FindUnavailableReason_NamesApi_WhenApiIsNotReady()
+    {
+        // Arrange
+        using var http = new HttpClient(new ProbeHandler(unavailablePort: 5081));
+
+        // Act
+        var reason = await StackProbe.FindUnavailableReason(Configuration(Values()), http, CancellationToken.None);
+
+        // Assert
+        reason.ShouldNotBeNull().ShouldContain("http://localhost:5081/health/ready");
+    }
+
+    [Test]
     public async Task FindUnavailableReason_ReturnsNull_WhenServicesAreAvailable()
     {
         // Arrange
-        using var http = new HttpClient(new ProbeHandler(HttpStatusCode.OK));
+        using var http = new HttpClient(new ProbeHandler());
 
         // Act
         var reason = await StackProbe.FindUnavailableReason(Configuration(Values()), http, CancellationToken.None);
@@ -63,11 +76,11 @@ public sealed class StackProbeTests
 
     private sealed class ProbeHandler : HttpMessageHandler
     {
-        private readonly HttpStatusCode _mailpitStatus;
+        private readonly int? _unavailablePort;
 
-        public ProbeHandler(HttpStatusCode mailpitStatus = HttpStatusCode.ServiceUnavailable)
+        public ProbeHandler(int? unavailablePort = null)
         {
-            _mailpitStatus = mailpitStatus;
+            _unavailablePort = unavailablePort;
         }
 
         protected override Task<HttpResponseMessage> SendAsync(
@@ -75,7 +88,9 @@ public sealed class StackProbeTests
             CancellationToken cancellationToken
         ) =>
             Task.FromResult(
-                new HttpResponseMessage(request.RequestUri!.Port == 8025 ? _mailpitStatus : HttpStatusCode.OK)
+                new HttpResponseMessage(
+                    request.RequestUri!.Port == _unavailablePort ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK
+                )
             );
     }
 }

@@ -10,8 +10,7 @@ public abstract class IdentityProviderTest
     [SetUp]
     public async Task SetUp()
     {
-        if (E2EStack.UnavailableReason is { } reason)
-            Assert.Inconclusive(reason);
+        E2EStack.Require();
         _session = await NewSession(TestContext.CurrentContext.CancellationToken);
     }
 

@@ -16,6 +16,7 @@ public sealed class E2ESettingsTests
         // Assert
         settings.Authority.ShouldBe(new Uri("http://localhost:8080/"));
         settings.MailpitBaseUrl.ShouldBe(new Uri("http://localhost:8025/"));
+        settings.ApiBaseUrl.ShouldBe(new Uri("http://localhost:5081/"));
     }
 
     [Test]
@@ -74,12 +75,13 @@ public sealed class E2ESettingsTests
     }
 
     [Test]
-    public void Read_UsesOverrides_WhenAuthorityAndMailpitAreSet()
+    public void Read_UsesOverrides_WhenAddressesAreSet()
     {
         // Arrange
         var values = ClientSettings();
         values["E2E:IdentityProvider:Authority"] = "http://localhost:9080";
         values["E2E:Mailpit:BaseUrl"] = "http://localhost:9025";
+        values["E2E:Api:BaseUrl"] = "http://localhost:9081";
 
         // Act
         var settings = E2ESettings.Read(Configuration(values));
@@ -87,6 +89,7 @@ public sealed class E2ESettingsTests
         // Assert
         settings.Authority.ShouldBe(new Uri("http://localhost:9080/"));
         settings.MailpitBaseUrl.ShouldBe(new Uri("http://localhost:9025/"));
+        settings.ApiBaseUrl.ShouldBe(new Uri("http://localhost:9081/"));
     }
 
     [TestCase("http://localhost:5090/signin-oidc?code=x", true)]

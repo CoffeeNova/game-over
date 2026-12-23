@@ -13,13 +13,13 @@ internal sealed class E2EStack
 {
     private static readonly HttpClient _http = new();
     private static readonly PasswordPacer _pacer = new(TimeProvider.System);
+    private static string? _unavailableReason;
     private static E2ESettings? _settings;
     private static OidcClient? _oidc;
     private static Mailpit? _mail;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
 
-    internal static string? UnavailableReason { get; private set; }
     internal static HttpClient Http => _http;
     internal static PasswordPacer Pacer => _pacer;
     internal static E2ESettings Settings =>
@@ -33,8 +33,8 @@ internal sealed class E2EStack
     {
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var configuration = E2ESettings.LoadConfiguration();
-        UnavailableReason = await StackProbe.FindUnavailableReason(configuration, _http, cancellationToken);
-        if (UnavailableReason is not null)
+        _unavailableReason = await StackProbe.FindUnavailableReason(configuration, _http, cancellationToken);
+        if (_unavailableReason is not null)
             return;
         _settings = E2ESettings.Read(configuration);
         _oidc = await OidcClient.Discover(_http, _settings, cancellationToken);
@@ -51,6 +51,18 @@ internal sealed class E2EStack
             await _browser.CloseAsync();
         _playwright?.Dispose();
         _http.Dispose();
+    }
+
+    internal static void Require()
+    {
+        var decision = StackRequirement.Decide(
+            _unavailableReason,
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS")
+        );
+        if (decision == StackDecision.Fail)
+            Assert.Fail(_unavailableReason!);
+        if (decision == StackDecision.Skip)
+            Assert.Inconclusive(_unavailableReason!);
     }
 
     private static void StartBrowserInstall()

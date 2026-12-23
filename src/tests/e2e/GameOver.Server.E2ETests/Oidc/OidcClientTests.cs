@@ -85,6 +85,7 @@ public sealed class OidcClientTests
             new E2ESettings(
                 new Uri("http://localhost:8080"),
                 new Uri("http://localhost:8025"),
+                new Uri("http://localhost:5081"),
                 "client",
                 "secret",
                 "project"

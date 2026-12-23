@@ -5,6 +5,7 @@ namespace GameOver.Server.E2ETests.Settings;
 internal sealed record E2ESettings(
     Uri Authority,
     Uri MailpitBaseUrl,
+    Uri ApiBaseUrl,
     string ClientId,
     string ClientSecret,
     string ProjectId
@@ -33,6 +34,7 @@ internal sealed record E2ESettings(
         return new E2ESettings(
             new Uri(configuration["E2E:IdentityProvider:Authority"] ?? "http://localhost:8080"),
             new Uri(configuration["E2E:Mailpit:BaseUrl"] ?? "http://localhost:8025"),
+            new Uri(configuration["E2E:Api:BaseUrl"] ?? "http://localhost:5081"),
             configuration["Oidc:ClientId"]!,
             configuration["Oidc:ClientSecret"]!,
             configuration["Oidc:Audience"]!

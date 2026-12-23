@@ -19,8 +19,10 @@ internal static class StackProbe
         var settings = E2ESettings.Read(configuration);
         var discovery = new Uri(settings.Authority, "/.well-known/openid-configuration");
         var mailpit = new Uri(settings.MailpitBaseUrl, "/api/v1/info");
+        var api = new Uri(settings.ApiBaseUrl, "/health/ready");
         return await Unavailable(discovery, http, cancellationToken)
-            ?? await Unavailable(mailpit, http, cancellationToken);
+            ?? await Unavailable(mailpit, http, cancellationToken)
+            ?? await Unavailable(api, http, cancellationToken);
     }
 
     private static async Task<string?> Unavailable(Uri uri, HttpClient http, CancellationToken cancellationToken)
