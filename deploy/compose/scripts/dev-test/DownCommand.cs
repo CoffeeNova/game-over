@@ -35,7 +35,12 @@ internal sealed class DownCommand
             && provided
             && await Step("users", () => RemoveUsers(state, cancellationToken), cancellationToken)
             && await Step(DatabaseItem, () => DropDatabase(cancellationToken), cancellationToken);
-        return await Step("services", () => StopServices(state, cancellationToken), cancellationToken) && dropped;
+        var restored = await Step(
+            "services",
+            () => StopServices(state.ServicesRunningBefore, cancellationToken),
+            cancellationToken
+        );
+        return restored && dropped;
     }
 
     private static async Task<bool> Step(string item, Func<Task> action, CancellationToken cancellationToken)
@@ -76,9 +81,9 @@ internal sealed class DownCommand
         Report.Line(DatabaseItem, "dropped");
     }
 
-    private async Task StopServices(TestState state, CancellationToken cancellationToken)
+    private async Task StopServices(IEnumerable<string> runningBefore, CancellationToken cancellationToken)
     {
-        var stopped = await _stack.StopAllExcept(state.ServicesRunningBefore, cancellationToken);
+        var stopped = await _stack.StopAllExcept(runningBefore, cancellationToken);
         Report.Line("services", stopped.Count == 0 ? "kept, they ran before" : $"stopped {string.Join(", ", stopped)}");
     }
 
@@ -89,7 +94,7 @@ internal sealed class DownCommand
         return Task.CompletedTask;
     }
 
-    private static async Task<int> RemoveLostRun(CancellationToken cancellationToken)
+    private async Task<int> RemoveLostRun(CancellationToken cancellationToken)
     {
         if (!await TestDatabase.IsServerRunning(cancellationToken))
         {
@@ -100,8 +105,26 @@ internal sealed class DownCommand
         }
 
         if (await TestDatabase.Exists(cancellationToken))
+        {
+            await RemoveLostDevices(cancellationToken);
             await DropDatabase(cancellationToken);
-        Console.WriteLine("No test environment. If one was lost, its users in Zitadel cannot be found and stay.");
+        }
+
+        Console.WriteLine("No test environment. If one was lost, its parents in Zitadel stay.");
         return 0;
+    }
+
+    // Only the database still names these users, so a failure here keeps it for another try.
+    private async Task RemoveLostDevices(CancellationToken cancellationToken)
+    {
+        var devices = await TestDatabase.DeviceUserIds(cancellationToken);
+        if (devices.Count == 0)
+            return;
+
+        var runningBefore = await _stack.RunningServices(cancellationToken);
+        await _stack.EnsureProvider(cancellationToken);
+        await ZitadelUsers.Delete(devices, cancellationToken);
+        Report.Line("users", $"{devices.Count} PCs removed from Zitadel");
+        await StopServices(runningBefore, cancellationToken);
     }
 }

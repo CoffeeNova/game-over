@@ -159,7 +159,7 @@ dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
 - One environment per machine: the containers, ports, and database are shared by all worktrees, so `up` from another checkout is refused until `down`. Port 5080 is also the port of the `GameOver.Host` launch profile: stop that API first.
 - The state, the published API, and `api.log` are in `.scratch/dev-test/` of the main checkout. `state.json` holds tokens and private keys of the test users: never print or share it.
 - `down` stops the services that did not run before the first `up`. If you started using the dev stack after that, start it again.
-- If the state folder is lost, `down` still drops the database, but the Zitadel users stay. In the [console](#use), delete the users named `dev-test-...` and the machine users of the lost PCs. A machine user is named by its device ID; keep those listed in `identity.device_identities` of `gameover`.
+- If the state folder is lost, `down` still removes the users of the PCs and drops the database, but the parents stay. In the [console](#use), delete the users named `dev-test-...`.
 
 Security: `parent` signs in with the token of `login-client`, the service account of Login V2, which can sign in as any user of this local Zitadel without a password. The token must never exist outside a development machine.
 

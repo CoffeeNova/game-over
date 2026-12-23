@@ -1,4 +1,3 @@
-// Root is the checkout the script lies in; MainRoot is the main checkout, which every worktree shares.
 internal sealed record Checkout(string Root, string MainRoot, string Commit)
 {
     public string EnvFile => Repository.EnvFile(MainRoot);

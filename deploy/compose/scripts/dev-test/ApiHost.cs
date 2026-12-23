@@ -25,8 +25,6 @@ internal sealed class ApiHost
 
     private string HostFolder => Path.Combine(_store.Folder, "host");
 
-    private string ProjectFolder => Path.Combine(_checkout.Workspace, "server", "host", "GameOver.Host");
-
     public static bool IsRunning(ApiProcess? recorded)
     {
         using var process = Find(recorded);
@@ -55,7 +53,7 @@ internal sealed class ApiHost
         if (Directory.Exists(HostFolder))
             Directory.Delete(HostFolder, recursive: true);
 
-        string[] arguments = ["publish", Path.Combine(ProjectFolder, "GameOver.Host.csproj"), "-c", "Debug"];
+        string[] arguments = ["publish", Path.Combine(ProjectFolder(_checkout), "GameOver.Host.csproj"), "-c", "Debug"];
         // Without the first property the build rewrites the committed API contract. Without node reuse and the shared
         // compiler server, Ctrl+C ends no process that builds in other checkouts use.
         string[] options =
@@ -80,7 +78,7 @@ internal sealed class ApiHost
 
     public async Task Migrate(CancellationToken cancellationToken)
     {
-        var startInfo = await HostStartInfo(MigrateCommand, [MigrateCommand], cancellationToken);
+        var startInfo = await HostStartInfo(_checkout, MigrateCommand, [MigrateCommand], cancellationToken);
         var result = await Command.Capture(startInfo, cancellationToken);
         if (result.ExitCode != 0)
             throw new ScriptFailure($"migrate exited with {result.ExitCode}:\n{Tail(result.Output + result.Error)}");
@@ -89,14 +87,16 @@ internal sealed class ApiHost
     // Does not hold the lock while the job runs, so that several jobs can run at the same time.
     public async Task<int> RunCleanup(CancellationToken cancellationToken)
     {
-        await _store.Read(cancellationToken);
-        var startInfo = await HostStartInfo(CleanupCommand, [CleanupCommand], cancellationToken);
+        var state = await _store.Read(cancellationToken);
+        // The published API belongs to the checkout of up, so its settings do too.
+        var checkout = _checkout with { Root = state.CheckoutRoot };
+        var startInfo = await HostStartInfo(checkout, CleanupCommand, [CleanupCommand], cancellationToken);
         return await Command.Attach(startInfo, cancellationToken);
     }
 
     public async Task<ApiProcess> Start(CancellationToken cancellationToken)
     {
-        var startInfo = await HostStartInfo(ApiProfile, [], cancellationToken);
+        var startInfo = await HostStartInfo(_checkout, ApiProfile, [], cancellationToken);
         using var log = File.OpenHandle(_store.LogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
         startInfo.StartDetached = true;
         // Otherwise the API keeps the output pipe of the script open, and a caller that reads it waits forever.
@@ -142,6 +142,9 @@ internal sealed class ApiHost
         }
     }
 
+    private static string ProjectFolder(Checkout checkout) =>
+        Path.Combine(checkout.Workspace, "server", "host", "GameOver.Host");
+
     // The system can give the ID of a finished process to another program, so the start time has to match too.
     private static Process? Find(ApiProcess? recorded)
     {
@@ -165,12 +168,13 @@ internal sealed class ApiHost
 
     // Launch profiles do not apply to a published DLL, so its variables are read from the file.
     private async Task<ProcessStartInfo> HostStartInfo(
+        Checkout checkout,
         string profileName,
         string[] arguments,
         CancellationToken cancellationToken
     )
     {
-        var profile = await LaunchProfile(profileName, cancellationToken);
+        var profile = await LaunchProfile(checkout, profileName, cancellationToken);
         var startInfo = new ProcessStartInfo("dotnet", [Path.Combine(HostFolder, "GameOver.Host.dll"), .. arguments])
         {
             WorkingDirectory = HostFolder,
@@ -183,9 +187,13 @@ internal sealed class ApiHost
         return startInfo;
     }
 
-    private async Task<JsonObject> LaunchProfile(string name, CancellationToken cancellationToken)
+    private static async Task<JsonObject> LaunchProfile(
+        Checkout checkout,
+        string name,
+        CancellationToken cancellationToken
+    )
     {
-        var path = Path.Combine(ProjectFolder, "Properties", "launchSettings.json");
+        var path = Path.Combine(ProjectFolder(checkout), "Properties", "launchSettings.json");
         var settings = JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken));
         return settings?["profiles"]?[name]?.AsObject() ?? throw new ScriptFailure($"{path} has no profile {name}.");
     }
