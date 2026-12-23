@@ -104,34 +104,38 @@ internal sealed class DownCommand
             return 1;
         }
 
+        var restored = true;
         if (await TestDatabase.Exists(cancellationToken))
         {
-            if (!await RemoveLostDevices(cancellationToken))
+            var devices = await RemoveLostDevices(cancellationToken);
+            if (!devices.Removed)
             {
                 Console.Error.WriteLine($"The {DatabaseItem} is kept: run the down command again.");
                 return 1;
             }
 
             await DropDatabase(cancellationToken);
+            restored = devices.Restored;
         }
 
         Console.WriteLine("No test environment. If one was lost, its parents in Zitadel stay.");
-        return 0;
+        return restored ? 0 : 1;
     }
 
-    // Only the database still names these users, so a failure here keeps it for another try.
-    private async Task<bool> RemoveLostDevices(CancellationToken cancellationToken)
+    // Only the database still names these users, so a failed removal keeps it for another try.
+    // A failed service stop does not: the next run would count the services as running before.
+    private async Task<(bool Removed, bool Restored)> RemoveLostDevices(CancellationToken cancellationToken)
     {
         var devices = await TestDatabase.DeviceUserIds(cancellationToken);
         if (devices.Count == 0)
-            return true;
+            return (true, true);
 
         var runningBefore = await _stack.RunningServices(cancellationToken);
         var removed =
             await Step("stack", () => _stack.EnsureProvider(cancellationToken), cancellationToken)
             && await Step("users", () => DeleteDeviceUsers(devices, cancellationToken), cancellationToken);
-        await Step("services", () => StopServices(runningBefore, cancellationToken), cancellationToken);
-        return removed;
+        var restored = await Step("services", () => StopServices(runningBefore, cancellationToken), cancellationToken);
+        return (removed, restored);
     }
 
     private static async Task DeleteDeviceUsers(
