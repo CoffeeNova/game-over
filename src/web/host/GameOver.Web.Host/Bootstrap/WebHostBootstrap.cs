@@ -9,12 +9,16 @@ namespace GameOver.Web.Host.Bootstrap;
 
 internal static class WebHostBootstrap
 {
-    // These log request addresses with their query strings, which can carry authorization codes and WebSocket tokens.
-    private static readonly string[] _addressLoggingCategories =
-    [
-        "Microsoft.AspNetCore.Hosting.Diagnostics",
-        "Yarp.ReverseProxy.Forwarder.HttpForwarder",
-    ];
+    private static readonly Dictionary<string, LogLevel> _categoryLimits = new()
+    {
+        // These log request addresses with their query strings, which can carry authorization codes.
+        ["Microsoft.AspNetCore.Hosting.Diagnostics"] = LogLevel.Warning,
+        ["Yarp.ReverseProxy.Forwarder.HttpForwarder"] = LogLevel.Warning,
+
+        // Logs tokens, account data, and the provider's error descriptions, also in its errors. SignInEvents logs
+        // every failure without them.
+        ["Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectHandler"] = LogLevel.None,
+    };
 
     extension(WebApplicationBuilder builder)
     {
@@ -37,8 +41,8 @@ internal static class WebHostBootstrap
         // repeated for every provider that configuration names. Added last, so they win ties.
         public WebApplicationBuilder UseLoggingFilters()
         {
-            foreach (var category in _addressLoggingCategories)
-                builder.Logging.AddFilter(category, LogLevel.Warning);
+            foreach (var (category, level) in _categoryLimits)
+                builder.Logging.AddFilter(category, level);
 
             builder.Services.PostConfigure<LoggerFilterOptions>(LimitEveryProvider);
             return builder;
@@ -58,6 +62,7 @@ internal static class WebHostBootstrap
             services.AddValidatedOptions<ApiOptions, ApiOptionsValidator>(
                 configuration.GetSection(ApiOptions.SectionName)
             );
+            services.AddSignIn();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();
             return services;
@@ -81,6 +86,8 @@ internal static class WebHostBootstrap
             app.Use(PreventAuthCaching);
             app.UseRouting();
             app.UseMiddleware<CsrfMiddleware>();
+            app.UseAuthentication();
+            app.UseAuthorization();
             return app;
         }
 
@@ -109,8 +116,8 @@ internal static class WebHostBootstrap
             .ToList();
         foreach (var provider in providers)
         {
-            foreach (var category in _addressLoggingCategories)
-                options.Rules.Add(new(provider, category, LogLevel.Warning, null));
+            foreach (var (category, level) in _categoryLimits)
+                options.Rules.Add(new(provider, category, level, null));
         }
     }
 }

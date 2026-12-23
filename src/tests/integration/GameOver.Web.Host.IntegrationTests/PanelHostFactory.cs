@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -57,6 +58,8 @@ internal sealed class PanelHostFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddFakeLogging());
+            // Cookies are never encrypted with the key ring of the developer's Windows profile.
+            services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             _configureServices?.Invoke(services);
         });
     }

@@ -1,0 +1,45 @@
+using GameOver.Web.Host.Sessions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace GameOver.Web.Host.UnitTests.Sessions;
+
+// A SessionTokenStore over a substituted provider and a clock that the test moves.
+internal sealed class TokenStoreFixture
+{
+    public TokenStoreFixture()
+    {
+        Store = new SessionTokenStore(Provider, Clock);
+    }
+
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero));
+
+    public IProviderTokens Provider { get; } = Substitute.For<IProviderTokens>();
+
+    public SessionTokenStore Store { get; }
+
+    // Tokens called "A" have the refresh token "refresh-A".
+    public SessionTokens Tokens(string name, TimeSpan lifetime) =>
+        new($"access-{name}", $"refresh-{name}", $"id-{name}", Clock.GetUtcNow() + lifetime);
+
+    public PanelSession Session(string name, TimeSpan lifetime, string id = "session-1") =>
+        new(id, $"subject-{id}", Tokens(name, lifetime));
+
+    public void Renews(string name, RenewalResult result) =>
+        Provider.Renew(HasName(name), Arg.Any<string>()).Returns(result);
+
+    // The renewal runs until the test completes the returned source.
+    public TaskCompletionSource<RenewalResult> HoldsRenewal(string name)
+    {
+        TaskCompletionSource<RenewalResult> renewal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Provider.Renew(HasName(name), Arg.Any<string>()).Returns(renewal.Task);
+        return renewal;
+    }
+
+    public Task<CurrentTokensResult> GetCurrent(PanelSession session) =>
+        Store.GetCurrent(session, CancellationToken.None);
+
+    public int Renewals => Provider.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(Provider.Renew));
+
+    private static SessionTokens HasName(string name) =>
+        Arg.Is<SessionTokens>(tokens => tokens.RefreshToken == $"refresh-{name}");
+}

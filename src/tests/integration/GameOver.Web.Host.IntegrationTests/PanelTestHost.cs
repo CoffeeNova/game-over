@@ -1,0 +1,97 @@
+using GameOver.Web.Host.IntegrationTests.Provider;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
+
+namespace GameOver.Web.Host.IntegrationTests;
+
+// The panel host with an identity provider of its own.
+internal sealed class PanelTestHost : IAsyncDisposable
+{
+    private readonly List<PanelBrowser> _browsers = [];
+
+    public const string AudienceScope = "urn:test:audience";
+    public const string SessionCookie = "__Host-Http-gameover";
+
+    private PanelTestHost(FakeProvider provider, PanelHostFactory factory)
+    {
+        Provider = provider;
+        Factory = factory;
+    }
+
+    public FakeProvider Provider { get; }
+
+    public PanelHostFactory Factory { get; }
+
+    // Two hosts with the same keys accept each other's session cookies.
+    public static async Task<PanelTestHost> Start(
+        IReadOnlyDictionary<string, string?>? settings = null,
+        IDataProtectionProvider? keys = null
+    )
+    {
+        var provider = await FakeProvider.Start();
+        var all = ProviderSettings(provider);
+        foreach (var setting in settings ?? new Dictionary<string, string?>())
+            all[setting.Key] = setting.Value;
+
+        var sessionKeys = keys ?? new EphemeralDataProtectionProvider();
+        var factory = new PanelHostFactory(all, services => services.AddSingleton(sessionKeys));
+        factory.StartServer();
+        return new PanelTestHost(provider, factory);
+    }
+
+    public PanelBrowser NewBrowser(IReadOnlyDictionary<string, string>? cookies = null)
+    {
+        var address = Factory.ClientOptions.BaseAddress.GetLeftPart(UriPartial.Authority);
+        var browser = new PanelBrowser(address, cookies ?? new Dictionary<string, string>());
+        _browsers.Add(browser);
+        return browser;
+    }
+
+    public async Task<PanelBrowser> SignedInBrowser()
+    {
+        var browser = NewBrowser();
+        using var response = await browser.SignIn();
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/");
+        return browser;
+    }
+
+    public IReadOnlyList<FakeLogRecord> Logs() => Factory.Logs();
+
+    // No record at any level holds a code, a token, a cookie, or account data.
+    public void AssertLogsArePrivate(PanelBrowser browser)
+    {
+        var texts = Logs().SelectMany(LogCapture.Texts).ToList();
+        string[] secrets =
+        [
+            .. Provider.PrivateValues,
+            .. browser
+                .Cookies.Where(cookie => cookie.Key.StartsWith(SessionCookie, StringComparison.Ordinal))
+                .Select(cookie => cookie.Value),
+            FakeProvider.ClientSecret,
+            FakeProvider.PrivateErrorDescription,
+        ];
+        texts.ShouldNotBeEmpty();
+        foreach (var secret in secrets)
+            texts.Where(text => text.Contains(secret, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var browser in _browsers)
+            browser.Dispose();
+
+        await Provider.DisposeAsync();
+        await Factory.DisposeAsync();
+    }
+
+    private static Dictionary<string, string?> ProviderSettings(FakeProvider provider) =>
+        new()
+        {
+            ["Oidc:Authority"] = provider.Address,
+            ["Oidc:AllowInsecureHttp"] = "true",
+            ["Oidc:ClientId"] = FakeProvider.ClientId,
+            ["Oidc:ClientSecret"] = FakeProvider.ClientSecret,
+            ["Oidc:AudienceScope"] = AudienceScope,
+        };
+}

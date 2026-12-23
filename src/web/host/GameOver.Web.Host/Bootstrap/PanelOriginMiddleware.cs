@@ -15,7 +15,9 @@ internal sealed class PanelOriginMiddleware
         _next = next;
         var origin = new Uri(options.Value.Origin);
         _scheme = origin.Scheme;
-        _host = HostString.FromUriComponent(origin);
+
+        // Not FromUriComponent(Uri): it writes the default port, and the provider compares redirect addresses exactly.
+        _host = HostString.FromUriComponent(origin.Authority);
     }
 
     public Task InvokeAsync(HttpContext context)
