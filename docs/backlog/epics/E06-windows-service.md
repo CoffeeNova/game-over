@@ -135,6 +135,8 @@ Acceptance criteria:
 - Before the first successful sync the device clock is used and the state is flagged as unverified.
 - Usage is attributed to the correct local date across midnight (test).
 
+Notes: until this story the start of a usage interval is the UTC clock of the device minus the first counted gap, so a clock change can make intervals overlap or shift; durations are not affected.
+
 ### E06-F06-S01 Sync endpoint (server)
 Milestone: M1 | Status: Todo | Depends on: E04-F02-S01, E05-F02-S01, E01-F01-S09
 
@@ -154,7 +156,7 @@ Acceptance criteria:
 - Unsent intervals stay in the local database and are retried with exponential backoff; nothing is lost during a 24-hour offline period (test with a fake server).
 - The last successful sync payload is stored and used for enforcement while offline.
 
-Notes: choose the retry policy in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)). Design retries inside the HTTP client together with the backoff of the offline queue, so they do not multiply.
+Notes: choose the retry policy in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)). Design retries inside the HTTP client together with the backoff of the offline queue, so they do not multiply. Sync fills the local table `controlled_accounts` with the SIDs mapped to children (time accounting counts only these) and adjusts it when needed. It uploads closed usage intervals only and deletes them after the server has accepted them; nothing deletes them before this story.
 
 ### E06-F04-S01 Basic enforcement
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S02, E06-F06-S02, E06-F08-S01, E07-F04-S01
