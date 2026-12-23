@@ -1,0 +1,14 @@
+{
+  "solution": {
+    "path": "GameOver.slnx",
+    "projects": [
+      "shared/contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj",
+      "shared/theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj",
+      "tests/integration/GameOver.Web.Host.IntegrationTests/GameOver.Web.Host.IntegrationTests.csproj",
+      "tests/unit/GameOver.Web.Host.UnitTests/GameOver.Web.Host.UnitTests.csproj",
+      "tests/unit/GameOver.Web.Panel.UnitTests/GameOver.Web.Panel.UnitTests.csproj",
+      "web/host/GameOver.Web.Host/GameOver.Web.Host.csproj",
+      "web/panel/GameOver.Web.Panel/GameOver.Web.Panel.csproj"
+    ]
+  }
+}

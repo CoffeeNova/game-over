@@ -26,6 +26,7 @@ public sealed class ProjectClassifierTests
             new SharedKind("Policy")
         );
         yield return new TestCaseData("web/panel/GameOver.Web.Panel", "GameOver.Web.Panel", new WebKind("Panel"));
+        yield return new TestCaseData("web/host/GameOver.Web.Host", "GameOver.Web.Host", new WebKind("Host"));
         yield return new TestCaseData(
             "windows/GameOver.Windows.Agent",
             "GameOver.Windows.Agent",
