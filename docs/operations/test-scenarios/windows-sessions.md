@@ -8,6 +8,7 @@ Manual checks of the installed Windows service on the [Windows test VM](../local
 - The service installed in `%ProgramFiles%\GameOver\service\` as the LocalSystem service `GameOver` with automatic start. An unreachable server only logs a warning.
 - Client Windows allows one active session. For case 8 without a second PC: in the guest, run `tsdiscon` and then connect from the disconnected session with `mstsc /v:127.0.0.2` as the other child.
 - Case 8 only: enable remote desktop in the guest (`Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0`, `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`) and add the connecting child to `Remote Desktop Users`.
+- Cases 12 to 20 only: the agent installed in `%ProgramFiles%\GameOver\agent\`. List the agents as the administrator with `Get-Process GameOver.Windows.Agent -IncludeUserName | Format-Table Id, SessionId, UserName, StartTime`; the `Elevated` column of Task Manager (Details) shows whether one is elevated.
 - Read the log as the administrator. The file holds one JSON object per line, so render the session lines:
 
 ```
@@ -30,7 +31,16 @@ A session line, with its values filled in, says `Session <number> started|change
 | 8 | Connect with remote desktop, then disconnect | The remote session has console False, then stays signed in after disconnect |
 | 9 | Restart the PC and sign in | The service starts automatically and logs `started` |
 | 10 | Put the PC to sleep and wake it | The state after wake matches the PC within one refresh interval |
-| 11 | Search all log files and the `GameOver` entries of the Application event log for `S-1-` and for the account names | No match |
+| 11 | Search all log files and the `GameOver` entries of the Application event log for `S-1-` and for the account names | No match. Run it last, so it covers the lines of the agent cases |
+| 12 | Sign in `child-a` | One agent in the session, owned by `child-a`, not elevated |
+| 13 | Sign in `parent` (administrator) | One agent in the session, owned by `parent`, not elevated |
+| 14 | With `child-a` signed in, switch user to `child-b`, then switch back | One agent in each session, before and after switching back |
+| 15 | End the agent as `child-a` in Task Manager, five times in a row | It returns after about 1, 2, 5, 10, and 10 seconds |
+| 16 | Sign out | No agent of that session remains, and no later log line reports a start in it |
+| 17 | Stop the service, then start it | No agent after the stop; one agent per session after the start |
+| 18 | End the service process by force | Windows restarts the service; one agent per session again, with new process IDs |
+| 19 | Run `dev-install.cs install` over a running installation | It succeeds without a locked file |
+| 20 | Connect with remote desktop | One agent in the remote session |
 
 ## Results
 

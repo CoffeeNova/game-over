@@ -159,6 +159,8 @@ Configuration sources, in order: `appsettings.json`, `appsettings.{Environment}.
 
 Session tracking ([ADR-0005](decisions/0005-windows-client-service-agent.md)): the service keeps in memory which Windows sessions have a signed-in user, their SID, which one is the active console session, and which are locked. A session change notification is only a signal: each one, and a periodic timer, makes the service read the full state from Windows, so the order of notifications does not matter and a lost one is repaired. The interval is `Sessions:RefreshInterval` (default 30 seconds, 5 seconds with `--console`, which gets no notifications; valid from 1 second to 5 minutes).
 
+Agent launch ([ADR-0005](decisions/0005-windows-client-service-agent.md)): the service starts one agent in every session with a signed-in user, as that user, from the `agent\` folder. An agent that exits is started again after 1, 2, 5, and then every 10 seconds; after a run of 60 seconds the delays start from 1 second again. The agent ends with its session and with the service, and agents left by a crashed service are ended before the first start. With `--console` the service starts no agents.
+
 IPC: named pipe with an ACL. The service verifies the connecting process (executable path and Authenticode signature, see open question on code signing in [cost-model.md](cost-model.md)).
 
 ### 6.6 Theming ([ADR-0009](decisions/0009-design-tokens-theming.md))
