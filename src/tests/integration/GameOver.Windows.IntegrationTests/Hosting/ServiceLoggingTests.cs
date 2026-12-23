@@ -107,6 +107,26 @@ public class ServiceLoggingTests
         string.Join(Environment.NewLine, await ReadLogLines(Token)).ShouldContain("GameOver service started");
     }
 
+    [Test]
+    public async Task StartAsync_WritesOnlyConfiguredLevels_WhenLogLevelsAreSet()
+    {
+        // Arrange
+        await _folders.WriteMachineSettings(
+            """{ "Logging": { "LogLevel": { "Default": "Information", "Microsoft": "Warning" } } }""",
+            Token
+        );
+
+        // Act
+        await RunHost(Token);
+
+        // Assert
+        var lines = await ReadLogLines(Token);
+        var sources = lines.Select(line => JsonElement.Parse(line).GetProperty("SourceContext").GetString()!).ToList();
+        sources.ShouldNotBeEmpty();
+        sources.ShouldNotContain(source => source.StartsWith("Microsoft.", StringComparison.Ordinal));
+        lines.ShouldNotContain(line => line.Contains("\"@l\":\"Debug\"", StringComparison.Ordinal));
+    }
+
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
     private static bool HasConsoleProvider(HostApplicationBuilder builder) =>
