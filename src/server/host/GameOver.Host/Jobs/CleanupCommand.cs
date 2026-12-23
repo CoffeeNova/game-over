@@ -11,7 +11,7 @@ internal static class CleanupCommand
 
     extension(IServiceProvider services)
     {
-        /// <summary>Runs every cleanup job and returns the exit code: 1 when at least one job failed.</summary>
+        // Returns the exit code of the process.
         public async Task<int> RunCleanupJobs(CancellationToken cancellationToken)
         {
             await services.ValidateStartupOptions(cancellationToken);

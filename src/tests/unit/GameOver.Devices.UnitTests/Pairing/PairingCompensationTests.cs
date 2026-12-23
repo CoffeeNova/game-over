@@ -433,20 +433,28 @@ public sealed class PairingCompensationTests
     {
         // Arrange
         Rows([.. Many(10, Lapsed), AbandonedAgo(TimeSpan.FromHours(2))]);
-        _commits
-            .Commit(Arg.Any<CancellationToken>())
-            .Returns(_ =>
-            {
-                _clock.Advance(TimeSpan.FromMinutes(1));
-                return Task.FromResult<PairingCommitResult>(new PairingCommitted());
-            });
+        CommitTakesOneMinute();
 
         // Act
         await _compensation.Run(Cancellation);
 
         // Assert
         await _identities.DidNotReceiveWithAnyArgs().Deactivate(default, default);
-        AssertBacklog("1", "02:00:00");
+        AssertBacklog("identities to release", "1", "02:00:00");
+    }
+
+    [Test]
+    public async Task Run_ReportsClaimBacklog_WhenClaimsExceedTimeLimit()
+    {
+        // Arrange
+        Rows(Many(15, Lapsed));
+        CommitTakesOneMinute();
+
+        // Act
+        await _compensation.Run(Cancellation);
+
+        // Assert
+        AssertBacklog("lapsed claims", "5", "00:10:00");
     }
 
     [Test]
@@ -460,7 +468,7 @@ public sealed class PairingCompensationTests
         await _compensation.Run(Cancellation);
 
         // Assert
-        AssertBacklog("2", "03:00:00");
+        AssertBacklog("identities to release", "2", "03:00:00");
     }
 
     [Test]
@@ -514,6 +522,15 @@ public sealed class PairingCompensationTests
                 _ => Task.FromResult(Deactivated())
             );
 
+    private void CommitTakesOneMinute() =>
+        _commits
+            .Commit(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _clock.Advance(TimeSpan.FromMinutes(1));
+                return Task.FromResult<PairingCommitResult>(new PairingCommitted());
+            });
+
     private void DeactivateTakesOneMinute(DeactivateDeviceIdentityResult result) =>
         _identities
             .Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -536,12 +553,13 @@ public sealed class PairingCompensationTests
         record.GetStructuredStateValue("PairingId").ShouldBe(pairingId.ToString());
     }
 
-    private void AssertBacklog(string count, string oldestAge)
+    private void AssertBacklog(string queue, string count, string oldestAge)
     {
         var record = _logger
             .Collector.GetSnapshot()
             .Single(entry => entry.GetStructuredStateValue("PairingCount") is not null);
         record.Level.ShouldBe(LogLevel.Warning);
+        record.GetStructuredStateValue("Queue").ShouldBe(queue);
         record.GetStructuredStateValue("PairingCount").ShouldBe(count);
         record.GetStructuredStateValue("OldestAge").ShouldBe(oldestAge);
     }

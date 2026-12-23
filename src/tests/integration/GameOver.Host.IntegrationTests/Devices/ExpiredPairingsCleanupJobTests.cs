@@ -300,13 +300,14 @@ public sealed class ExpiredPairingsCleanupJobTests
         var expired = Unconfirmed(_now.AddHours(-2));
         await Insert([failing, expired]);
         FailRelease(failing);
+        Logs.Clear();
 
         // Act
         var run = RunCleanup;
 
         // Assert
         var failure = await Should.ThrowAsync<InvalidOperationException>(run);
-        failure.Message.ShouldContain("1");
+        failure.Message.ShouldBe("Compensation failed for 1 pairings.");
         var stored = await List([failing, expired]);
         stored.ShouldHaveSingleItem().Id.ShouldBe(failing.Id);
         stored[0].IdentityReleasedAt.ShouldBeNull();
