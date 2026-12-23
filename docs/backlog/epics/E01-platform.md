@@ -11,7 +11,7 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F03 | Local development environment | Docker Compose for dev, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
 | E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry, OpenAPI contract check | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for `gameover-dev` and `gameover-prod` in North Europe (Container Apps environment, apps, jobs including the hourly `cleanup` job of E02-F01-S02 per ADR-0022, Key Vault, managed identity, Log Analytics, Application Insights, backup storage in prod), budgets; runbook for `proxy_group` and the VM (NSG rules, DNS label, PostgreSQL compose in `deploy/vm/`, CA and certificates, databases and roles) per ADR-0018. Verify that the environment's outbound IPs fall inside the NSG service tag `AzureCloud.NorthEurope` (widen to `AzureCloud` if not) and check the ingestion of the existing `DefaultWorkspace-...-NEU`, which shares the free 5 GB log allowance. Only dev is provisioned at first; the prod resource group is deployed before the first external family joins, after E01-F02-S01, never earlier | MVP | Must | E01-F04 |
-| E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
+| E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, the `cleanup` job updated before `api` and rolled back after it (ADR-0031), smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
 | E01-F07 | Backups and restore | Nightly `backup` job in prod: encrypted `pg_dump` to Blob Storage, 14-day lifecycle plus 7-day soft delete (fully gone within 21 days); monthly restore test into `gameover_restore_test`, never into dev | MVP | Must | E01-F05 |
 | E01-F08 | Observability | OpenTelemetry SDK with the exporter chosen in the host composition, Application Insights with daily caps, structured logs without personal data, health probes, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
 | E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets and certificates, VM-side and `proxy_group` setup, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
@@ -21,6 +21,8 @@ Notes on E01-F05 (from E02-F01-S02, [ADR-0022](../../architecture/decisions/0022
 Notes on E01-F05 (from E04-F01-S01): set `Devices__Pairing__MaxPending` for the API and jobs (default 2000). Configure `Proxy:TrustedNetworks` for `api`, preferring the Container Apps infrastructure range; use `0.0.0.0/0` only as a fallback. Confirm the ingress hop count and that the container cannot be reached around the ingress. Verify on `dev` that the limiter sees the client IP and ignores a client-sent `X-Forwarded-For`.
 
 Notes on E01-F05 (from E04-F01-S02): bring back a per-network failed-attempt limit for pairing preview and confirm once the panel host forwards the client address through a trusted proxy. Until then the API sees the panel host's address, so a network partition would be one bucket shared by all parents. Also confirm the hourly cleanup job can reach the identity provider, because the pairing compensation calls it.
+
+Notes on E01-F05 (from E01-F01-S09, [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md)): the `cleanup` job also delivers integration events, so its database role needs the data rights of the application role in every publishing and subscribing schema, and its image must never be older than that of `api`. Until the scheduled job exists in `dev`, failed events are not retried there.
 
 Notes on running two or more `api` replicas (from E04-F01-S02, owner decision of 2026-12-22): move the rate limit counters to a store shared by all replicas before adding the second one. All limits are in memory per instance (pairing start, poll, preview, confirm, and device client reports), so N replicas allow up to N times each limit. No story is needed while prod runs one replica ([scaling stages](../../architecture/deployment.md#6-scaling-stages)).
 
@@ -154,9 +156,9 @@ Acceptance criteria:
 Notes: found while designing E01-F03-S04. The Windows service HTTP client of E01-F03-S04 uses neither Polly nor `Microsoft.Extensions.Http.Resilience`.
 
 ### E01-F01-S09 Transactional outbox for integration events
-Milestone: M1 | Status: Todo | Depends on: E04-F02-S01
+Milestone: M1 | Status: Done | Depends on: E04-F02-S01
 
-Integration events are delivered in-process after commit, so a failure loses them ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md#events)).
+Before this story, integration events were delivered in-process after commit, so a failure lost them ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md#events)).
 
 Acceptance criteria:
 - An event is stored in the transaction of the change that caused it.
@@ -165,6 +167,13 @@ Acceptance criteria:
 - Delivered events are deleted.
 - `ChildProfileRemoved` uses it first.
 - A new ADR records the design, and ADR-0014 (Events) links to it.
+
+Notes:
+- Design: [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md). Owner decisions of 2026-12-23: own code with one outbox table per publishing module; failed events are retried by the hourly `cleanup` without a limit and never dropped; one row per event, so a retry repeats every handler.
+- `IIntegrationEventPublisher` is gone: a module declares its event with `AddIntegrationEvent` and `AddOutbox()`.
+- `cleanup` now runs every job even when one fails, and exits non-zero afterwards.
+- `GameOver.Host` gives its integration tests access to internal types, so the exit code and log records of `cleanup` are tested without a child process.
+- Events lost before this story are not repaired. An event published by the previous release during a deployment can still be lost.
 
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
