@@ -11,7 +11,6 @@ using Npgsql;
 
 namespace GameOver.BuildingBlocks.UnitTests.Outbox;
 
-// Modules whose database cannot be reached: nothing tested with them may need a connection.
 internal static class UnreachableOutbox
 {
     public const string ModuleKey = "with-outbox";
@@ -22,6 +21,7 @@ internal static class UnreachableOutbox
     {
         var services = new ServiceCollection();
         services.AddFakeLogging();
+        // Port 1 refuses every connection.
         services.AddSingleton(
             NpgsqlDataSource.Create(
                 "Host=127.0.0.1;Port=1;Database=private-database;Username=private-user;Password=private-password"

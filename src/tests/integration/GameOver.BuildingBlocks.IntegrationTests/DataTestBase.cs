@@ -52,23 +52,6 @@ public abstract class DataTestBase
 
     protected virtual void ConfigureServices(IServiceCollection services) { }
 
-    protected ServiceProvider BuildServices(NpgsqlDataSource dataSource)
-    {
-        var services = new ServiceCollection();
-        services.AddFakeLogging();
-        services.AddSingleton(dataSource);
-        services.AddSingleton<TimeProvider>(Time);
-        services.AddSingleton(Probe);
-        services.AddDomainEventHandler<TestItemCreated, TestItemCreatedHandler>();
-        services.AddDomainEventHandler<TestItemCreated, CreationFailingTestItemCreatedHandler>();
-        services.AddBuildingBlocksInfrastructure();
-        services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, ModuleKey);
-        services.AddScoped<IRepository<TestItem>, EfRepository<TestItem, TestDbContext>>();
-        services.AddScoped<IReadRepository<TestItem>, EfReadRepository<TestItem, TestDbContext>>();
-        ConfigureServices(services);
-        return services.BuildServiceProvider();
-    }
-
     protected AsyncServiceScope CreateScope(params Guid[] familyIds)
     {
         var ids = familyIds.Length == 0 ? [FamilyId] : familyIds;
@@ -105,6 +88,23 @@ public abstract class DataTestBase
         scope
             .ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey)
             .SaveChanges(TestContext.CurrentContext.CancellationToken);
+
+    private ServiceProvider BuildServices(NpgsqlDataSource dataSource)
+    {
+        var services = new ServiceCollection();
+        services.AddFakeLogging();
+        services.AddSingleton(dataSource);
+        services.AddSingleton<TimeProvider>(Time);
+        services.AddSingleton(Probe);
+        services.AddDomainEventHandler<TestItemCreated, TestItemCreatedHandler>();
+        services.AddDomainEventHandler<TestItemCreated, CreationFailingTestItemCreatedHandler>();
+        services.AddBuildingBlocksInfrastructure();
+        services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, ModuleKey);
+        services.AddScoped<IRepository<TestItem>, EfRepository<TestItem, TestDbContext>>();
+        services.AddScoped<IReadRepository<TestItem>, EfReadRepository<TestItem, TestDbContext>>();
+        ConfigureServices(services);
+        return services.BuildServiceProvider();
+    }
 
     private AsyncServiceScope CreateCallerScope(Caller caller, IReadOnlyList<Guid> familyIds)
     {

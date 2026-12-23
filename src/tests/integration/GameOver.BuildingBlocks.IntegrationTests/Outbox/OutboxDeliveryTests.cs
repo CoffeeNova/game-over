@@ -42,7 +42,7 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         // Assert
         var messages = await Messages();
         messages.ShouldBeEmpty();
-        ErrorsOfDelivery(Services).ShouldBeEmpty();
+        ErrorsOfDelivery().ShouldBeEmpty();
     }
 
     [Test]
@@ -99,7 +99,7 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         result.ShouldBe(DeliveryResult.Failed);
         var messages = await Messages();
         messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(2);
-        var error = ErrorsOfDelivery(Services)[^1];
+        var error = ErrorsOfDelivery()[^1];
         error.ShouldContain(messageId.ToString());
         error.ShouldContain("test.item-archived");
         error.ShouldContain("Failed attempts: 2.");
@@ -137,7 +137,7 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
     {
         // Arrange
         var messageId = await StoreFailedEvent();
-        var errorsBefore = ErrorsOfDelivery(Services).Count;
+        var errorsBefore = ErrorsOfDelivery().Count;
         using var cancellation = new CancellationTokenSource();
         Outbox.CancelDuringHandler = cancellation;
         var delivery = Services.GetRequiredService<IOutboxDelivery<TestDbContext>>();
@@ -149,12 +149,12 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         await Should.ThrowAsync<OperationCanceledException>(deliver);
         var messages = await Messages();
         messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(1);
-        ErrorsOfDelivery(Services).Count.ShouldBe(errorsBefore);
+        ErrorsOfDelivery().Count.ShouldBe(errorsBefore);
     }
 
-    private static List<string> ErrorsOfDelivery(IServiceProvider services) =>
+    private List<string> ErrorsOfDelivery() =>
         [
-            .. services
+            .. Services
                 .GetFakeLogCollector()
                 .GetSnapshot()
                 .Where(record => record.Level == LogLevel.Error)
