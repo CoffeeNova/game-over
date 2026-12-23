@@ -134,6 +134,35 @@ Emails are queued in memory (capacity 1000; a full queue drops the message and l
 
 Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
 
+## Test environment
+
+For testing the server by hand without touching your development data: a separate, empty database `gameover_test`, the API of the current checkout, verified parents, and simulated PCs. It needs the [identity provider set up](#set-up) once and Node.js for the Bruno CLI. Agents use it through the skill [manual-test](../../.agents/skills/manual-test/SKILL.md). From `src/`, also in a worktree:
+
+```
+dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
+```
+
+| Command | What it does |
+|---|---|
+| `up` | Starts what is missing of the dev stack, creates `gameover_test`, builds the API from the current checkout, applies the migrations, and starts the API on `http://localhost:5080`. Run it again to rebuild and restart the API; the data stays |
+| `parent [--no-family]` | Creates a parent with a verified email, an account, and a family, without a browser or an email |
+| `fake-device [--parent <n>]` | Pairs a simulated PC with the family of a parent. To the server a PC is a key and a device record; no Windows runs |
+| `fake-device --start-only` | Only starts a pairing and prints the code that a PC would show |
+| `fake-device --finish <n>` | Gets the token of a PC whose pairing was confirmed |
+| `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself |
+| `cleanup` | Runs the [cleanup job](#run-the-cleanup-job) against `gameover_test` |
+| `status` | Shows the environment, its parents, and its PCs |
+| `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started |
+
+`<n>` counts from 1 in the order of creation; the default is the last one created. Exit codes: 0 success, 1 failure, 2 wrong usage; `bru` and `cleanup` return the code of the program they run.
+
+- One environment per machine: the containers, ports, and database are shared by all worktrees, so `up` from another checkout is refused until `down`. Port 5080 is also the port of the `GameOver.Host` launch profile: stop that API first.
+- The state, the published API, and `api.log` are in `.scratch/dev-test/` of the main checkout. `state.json` holds tokens and private keys of the test users: never print or share it.
+- `down` stops the services that did not run before the first `up`. If you started using the dev stack after that, start it again.
+- If the state folder is lost, `down` still drops the database, but the Zitadel users stay. Delete users named `dev-test-...` in the [console](#use).
+
+Security: `parent` signs in with the token of `login-client`, the service account of Login V2, which can sign in as any user of this local Zitadel without a password. The token must never exist outside a development machine.
+
 ## Read emails in Mailpit
 
 With the dev stack running, every email lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered. Today only Zitadel sends emails (verification codes at registration, password reset), through the SMTP settings the bootstrap applies. The API's Notifications module has no caller since the built-in registration was removed.
