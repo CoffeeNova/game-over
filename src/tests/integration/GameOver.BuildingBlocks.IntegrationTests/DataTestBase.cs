@@ -98,6 +98,14 @@ public abstract class DataTestBase
         await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey).SaveChanges(cancellationToken);
     }
 
+    protected static TestDbContext Context(AsyncServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredService<TestDbContext>();
+
+    protected static Task Save(AsyncServiceScope scope) =>
+        scope
+            .ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey)
+            .SaveChanges(TestContext.CurrentContext.CancellationToken);
+
     private AsyncServiceScope CreateCallerScope(Caller caller, IReadOnlyList<Guid> familyIds)
     {
         var scope = Services.CreateAsyncScope();

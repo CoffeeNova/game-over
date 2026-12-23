@@ -21,9 +21,7 @@ public sealed class OutboxProbe
 {
     public bool FailHandler { get; set; }
 
-    public bool FailRestoredMapping { get; set; }
-
-    /// <summary>Cancelled by the handler while it runs, simulating a job that is stopped during a delivery.</summary>
+    // Simulates a job that is stopped during a delivery.
     public CancellationTokenSource? CancelDuringHandler { get; set; }
 
     public List<ItemArchivedDelivery> Deliveries { get; } = [];

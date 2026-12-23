@@ -32,6 +32,11 @@ partial class _20261222234227_AddOutbox
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("EventName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("event_name");
+
                 b.Property<int>("FailedAttempts")
                     .HasColumnType("integer")
                     .HasColumnName("failed_attempts");
@@ -48,11 +53,6 @@ partial class _20261222234227_AddOutbox
                     .IsRequired()
                     .HasColumnType("jsonb")
                     .HasColumnName("payload");
-
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("type");
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");

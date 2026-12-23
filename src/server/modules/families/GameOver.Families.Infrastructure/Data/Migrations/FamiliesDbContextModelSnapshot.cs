@@ -34,6 +34,11 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("EventName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("event_name");
+
                 b.Property<int>("FailedAttempts")
                     .HasColumnType("integer")
                     .HasColumnName("failed_attempts");
@@ -50,11 +55,6 @@ partial class FamiliesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb")
                     .HasColumnName("payload");
-
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("type");
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");

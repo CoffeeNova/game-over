@@ -1,6 +1,6 @@
 namespace GameOver.BuildingBlocks.Infrastructure.Events;
 
-public enum DeliveryResult
+internal enum DeliveryResult
 {
     Delivered,
     Failed,

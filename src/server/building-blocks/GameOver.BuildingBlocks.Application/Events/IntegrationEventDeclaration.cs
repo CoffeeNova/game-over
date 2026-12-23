@@ -20,8 +20,6 @@ internal sealed class IntegrationEventDeclaration<TDomainEvent, TEvent> : IInteg
 
     public Type DomainEventType => typeof(TDomainEvent);
 
-    public Type EventType => typeof(TEvent);
-
     public IIntegrationEvent Map(IDomainEvent domainEvent) => _map((TDomainEvent)domainEvent);
 
     public string Serialize(IIntegrationEvent integrationEvent) =>

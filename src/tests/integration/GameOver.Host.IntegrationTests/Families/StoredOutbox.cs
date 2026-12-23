@@ -2,11 +2,10 @@ using Npgsql;
 
 namespace GameOver.Host.IntegrationTests.Families;
 
-// The rows of families.outbox_messages, read and written with direct SQL.
 internal static class StoredOutbox
 {
     private const string Insert = """
-        INSERT INTO families.outbox_messages (id, type, family_id, payload, occurred_at, failed_attempts)
+        INSERT INTO families.outbox_messages (id, event_name, family_id, payload, occurred_at, failed_attempts)
         VALUES (@id, 'families.child-profile-removed', @family_id,
             jsonb_build_object('FamilyId', @family_id, 'ChildId', @child_id), @occurred_at, 0)
         """;
@@ -22,8 +21,6 @@ internal static class StoredOutbox
     private const string Age = """
         UPDATE families.outbox_messages SET occurred_at = occurred_at - @age WHERE family_id = @family_id
         """;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     public static async Task Add(string connectionString, Guid familyId, Guid childId, DateTimeOffset occurredAt)
     {
@@ -48,6 +45,8 @@ internal static class StoredOutbox
         command.Parameters.AddWithValue("age", age);
         await command.ExecuteNonQueryAsync(Cancellation);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static async Task<int> Number(string connectionString, string sql, Guid familyId)
     {

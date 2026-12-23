@@ -9,9 +9,9 @@ namespace GameOver.BuildingBlocks.UnitTests.Events;
 
 public sealed class IntegrationEventDeclarationTests
 {
-    private const string EventName = "test.note-added";
-
     private readonly Guid _familyId = Guid.NewGuid();
+
+    private const string EventName = "test.note-added";
 
     [Test]
     public void AddIntegrationEvent_Throws_WhenNameIsDeclaredTwice()

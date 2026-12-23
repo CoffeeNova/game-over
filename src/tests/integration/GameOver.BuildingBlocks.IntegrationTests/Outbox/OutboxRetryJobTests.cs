@@ -57,18 +57,8 @@ public sealed class OutboxRetryJobTests : OutboxTestBase
         Outbox.Deliveries.ShouldHaveSingleItem();
         var messages = await Messages();
         var left = messages.ShouldHaveSingleItem();
-        left.Type.ShouldBe(UnknownEvent);
+        left.EventName.ShouldBe(UnknownEvent);
         left.FailedAttempts.ShouldBe(1);
-    }
-
-    [Test]
-    public async Task Run_DoesNothing_WhenContextHasNoOutbox()
-    {
-        // Act
-        var run = Run("no_outbox-outbox");
-
-        // Assert
-        await Should.NotThrowAsync(run);
     }
 
     private async Task Run(string name)

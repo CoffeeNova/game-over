@@ -27,13 +27,16 @@ internal sealed class OutboxStore<TContext> : IOutboxStore<TContext>
         // Everything is mapped before the first row is added, so a mapping that throws leaves the context unchanged.
         var messages = domainEvents.Select(ToMessage).OfType<OutboxMessage>().ToList();
         _context.AddRange(messages);
-        return
-        [
-            .. _context
-                .ChangeTracker.Entries<OutboxMessage>()
-                .Where(entry => entry.State == EntityState.Added)
-                .Select(entry => entry.Entity.Id),
-        ];
+        return [.. messages.Select(message => message.Id)];
+    }
+
+    public void Discard(IReadOnlyList<Guid> messageIds)
+    {
+        var entries = _context
+            .ChangeTracker.Entries<OutboxMessage>()
+            .Where(entry => messageIds.Contains(entry.Entity.Id));
+        foreach (var entry in entries.ToList())
+            entry.State = EntityState.Detached;
     }
 
     private OutboxMessage? ToMessage(IDomainEvent domainEvent)

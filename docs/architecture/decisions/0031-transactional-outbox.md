@@ -33,13 +33,14 @@ Owner decisions:
 ### Storing
 
 - `UnitOfWork` adds one row per mapped domain event to `outbox_messages` before it saves, so the row and the change commit together, also inside a transaction the command opened. A mapped event in a context without the table fails the save.
-- When a save fails and the same context is saved again, the rows of the first attempt are stored and delivered with the second.
+- When a save fails, the rows leave the context and the aggregates keep their events, so a later save stores an event only if it still tracks the aggregate that raised it. A handler that discards the failed change must detach the aggregate or clear the change tracker, not reload it, because a reloaded instance keeps its events.
 - The row is technical data and not `IFamilyOwned`: the job reads it without a caller, and no request reads it.
 
 ### Delivering
 
 - Each handler runs in its own DI scope, so changes that a failed handler left in its `DbContext` cannot be saved by the next one. The caller of that scope is `SystemCaller` with exactly the family of the event. `SystemCaller` is neither a parent nor a device: it cannot create a family, and checks for a parent or a device refuse it. Only the dispatcher of integration events uses it.
 - After a failure the remaining handlers still run. The row is deleted when all handlers succeeded or there are none; otherwise `failed_attempts` grows.
+- A handler is registered with `AddIntegrationEventHandler`. One registered any other way would be skipped and the event deleted, so a host test refuses it.
 - A handler finishes its work before it returns, or throws, because a normal return deletes the event. It waits for advisory locks, in a fixed key order, and never skips work because a lock is held. It never hands work to in-memory state such as the email queue: `cleanup` runs without the hosted services that read it.
 - Delivery after the commit ignores the cancellation of the request, and its failures never reach the request.
 

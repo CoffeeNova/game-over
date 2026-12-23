@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Net;
 using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Families.Contracts.Children;
 using GameOver.Host.IntegrationTests.Devices;
+using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +15,7 @@ public sealed class OutboxRetryTests
 {
     private static readonly TimeSpan _retryAge = TimeSpan.FromMinutes(10);
     private readonly HandlerSwitch _switch = new();
+    private readonly ConcurrentQueue<ChildProfileRemoved> _handled = new();
     private ParentTokenTestHost _host = null!;
     private int _nextSid;
 
@@ -22,6 +25,8 @@ public sealed class OutboxRetryTests
         _host = await ParentTokenTestHost.Create(configure: services =>
             services
                 .AddSingleton(_switch)
+                .AddSingleton(_handled)
+                .AddIntegrationEventHandler<ChildProfileRemoved, RecordingChildProfileRemovedHandler>()
                 .AddIntegrationEventHandler<ChildProfileRemoved, SwitchableChildProfileRemovedHandler>()
         );
         _host.Issuer.EmailVerified = true;
@@ -36,20 +41,34 @@ public sealed class OutboxRetryTests
         // Arrange
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        var path = $"{FamilyApi.FamiliesPath}/{familyId}/children/{child.Id}";
         _switch.FailingFamilyId = familyId;
 
         // Act
-        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), owner.Token);
+        using var response = await DeleteChild(owner, familyId, child.Id);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var failedAttempts = await StoredOutbox.FailedAttempts(ConnectionString, familyId);
         failedAttempts.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Run_DeliversEvent_WhenHandlerWorksAgain()
+    {
+        // Arrange
+        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
+        var child = await FamilyApi.CreateChild(_host, owner, familyId);
+        _switch.FailingFamilyId = familyId;
+        using var response = await DeleteChild(owner, familyId, child.Id);
         _switch.FailingFamilyId = null;
         await StoredOutbox.MakeOlder(ConnectionString, familyId, _retryAge);
+
+        // Act
         await RunRetry();
-        _switch.Handled.ShouldContain(new ChildProfileRemoved(familyId, child.Id));
+
+        // Assert
+        // Once after the commit and once from the job.
+        _handled.Count(handled => handled == new ChildProfileRemoved(familyId, child.Id)).ShouldBe(2);
         await AssertDelivered(familyId);
     }
 
@@ -58,7 +77,7 @@ public sealed class OutboxRetryTests
     {
         // Arrange
         var childId = Guid.NewGuid();
-        var account = await SaveMappedAccount(childId);
+        var account = await SaveMappedAccountInNewFamily(childId);
         await StoreEvent(account.FamilyId, childId);
 
         // Act
@@ -75,7 +94,7 @@ public sealed class OutboxRetryTests
     {
         // Arrange
         var childId = Guid.NewGuid();
-        var account = await SaveMappedAccount(childId);
+        var account = await SaveMappedAccountInNewFamily(childId);
         await StoreEvent(account.FamilyId, childId);
         await RunRetry();
         var afterFirst = await Stored(account);
@@ -95,8 +114,8 @@ public sealed class OutboxRetryTests
     {
         // Arrange
         var childId = Guid.NewGuid();
-        var own = await SaveMappedAccount(childId);
-        var foreign = await SaveMappedAccount(childId);
+        var own = await SaveMappedAccountInNewFamily(childId);
+        var foreign = await SaveMappedAccountInNewFamily(childId);
         await StoreEvent(own.FamilyId, childId);
 
         // Act
@@ -111,6 +130,12 @@ public sealed class OutboxRetryTests
 
     private string ConnectionString => _host.Database.ConnectionString;
 
+    private Task<HttpResponseMessage> DeleteChild(TestParent owner, Guid familyId, Guid childId) =>
+        _host.Send(
+            new HttpRequestMessage(HttpMethod.Delete, $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}"),
+            owner.Token
+        );
+
     private Task RunRetry() => CleanupJobs.Run(_host.Factory.Services, "families-outbox");
 
     private Task StoreEvent(Guid familyId, Guid childId) =>
@@ -122,8 +147,7 @@ public sealed class OutboxRetryTests
         undelivered.ShouldBe(0);
     }
 
-    // An account in a family of its own.
-    private async Task<DeviceAccount> SaveMappedAccount(Guid childId)
+    private async Task<DeviceAccount> SaveMappedAccountInNewFamily(Guid childId)
     {
         var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, Guid.NewGuid());
         var account = StoredAccounts.Create(device, $"S-1-5-21-1-2-3-{++_nextSid}");
@@ -141,8 +165,6 @@ public sealed class OutboxRetryTests
     private sealed class HandlerSwitch
     {
         public Guid? FailingFamilyId { get; set; }
-
-        public List<ChildProfileRemoved> Handled { get; } = [];
     }
 
     private sealed class SwitchableChildProfileRemovedHandler : IIntegrationEventHandler<ChildProfileRemoved>
@@ -154,13 +176,9 @@ public sealed class OutboxRetryTests
             _switch = handlerSwitch;
         }
 
-        public Task Handle(ChildProfileRemoved integrationEvent, CancellationToken cancellationToken)
-        {
-            if (integrationEvent.FamilyId == _switch.FailingFamilyId)
-                throw new InvalidOperationException("Handler failure requested by the test.");
-
-            _switch.Handled.Add(integrationEvent);
-            return Task.CompletedTask;
-        }
+        public Task Handle(ChildProfileRemoved integrationEvent, CancellationToken cancellationToken) =>
+            integrationEvent.FamilyId == _switch.FailingFamilyId
+                ? throw new InvalidOperationException("Handler failure requested by the test.")
+                : Task.CompletedTask;
     }
 }

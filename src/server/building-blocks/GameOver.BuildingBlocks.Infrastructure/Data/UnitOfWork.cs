@@ -11,7 +11,7 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 /// When a command began an explicit transaction (for example to hold an advisory lock), it is committed too, before
 /// the events are dispatched. An open transaction that is never committed is rolled back when the context is disposed.
 /// </summary>
-public sealed class UnitOfWork<TContext> : IUnitOfWork
+internal sealed class UnitOfWork<TContext> : IUnitOfWork
     where TContext : DbContext
 {
     private readonly TContext _context;
@@ -36,18 +36,32 @@ public sealed class UnitOfWork<TContext> : IUnitOfWork
     {
         var aggregates = _context.ChangeTracker.Entries<AggregateRoot>().Select(entry => entry.Entity).ToList();
         var domainEvents = aggregates.SelectMany(aggregate => aggregate.DomainEvents).ToList();
-        // Before the events are cleared, so a mapping that throws loses nothing.
         var messageIds = _outbox.Add(domainEvents);
+        await Save(messageIds, cancellationToken);
         foreach (var aggregate in aggregates)
             aggregate.ClearDomainEvents();
 
-        await Commit(cancellationToken);
+        await CommitTransaction(cancellationToken);
         await Publish(domainEvents, messageIds);
     }
 
-    private async Task Commit(CancellationToken cancellationToken)
+    // After a failure the aggregates keep their events and the rows leave the context, so a later save stores an event
+    // only together with its aggregate.
+    private async Task Save(IReadOnlyList<Guid> messageIds, CancellationToken cancellationToken)
     {
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            _outbox.Discard(messageIds);
+            throw;
+        }
+    }
+
+    private async Task CommitTransaction(CancellationToken cancellationToken)
+    {
         if (_context.Database.CurrentTransaction is { } transaction)
             await transaction.CommitAsync(cancellationToken);
     }

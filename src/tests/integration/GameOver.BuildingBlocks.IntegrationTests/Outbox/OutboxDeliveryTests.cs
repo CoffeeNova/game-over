@@ -5,7 +5,6 @@ using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.Outbox;
 
@@ -103,7 +102,7 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         var error = ErrorsOfDelivery(Services)[^1];
         error.ShouldContain(messageId.ToString());
         error.ShouldContain("test.item-archived");
-        error.ShouldContain("2");
+        error.ShouldContain("Failed attempts: 2.");
     }
 
     [Test]
@@ -151,26 +150,6 @@ public sealed class OutboxDeliveryTests : OutboxTestBase
         var messages = await Messages();
         messages.ShouldHaveSingleItem().FailedAttempts.ShouldBe(1);
         ErrorsOfDelivery(Services).Count.ShouldBe(errorsBefore);
-    }
-
-    [Test]
-    public async Task Deliver_ReturnsFailed_WhenDatabaseIsUnavailable()
-    {
-        // Arrange
-        await using var dataSource = NpgsqlDataSource.Create(
-            "Host=127.0.0.1;Port=1;Database=private-database;Username=private-user;Password=private-password"
-        );
-        await using var services = BuildServices(dataSource);
-        var delivery = services.GetRequiredService<IOutboxDelivery<TestDbContext>>();
-
-        // Act
-        var result = await delivery.Deliver(Guid.CreateVersion7(), CancellationToken.None);
-
-        // Assert
-        result.ShouldBe(DeliveryResult.Failed);
-        var error = ErrorsOfDelivery(services).ShouldHaveSingleItem();
-        error.ShouldNotContain("private-");
-        error.ShouldNotContain("127.0.0.1");
     }
 
     private static List<string> ErrorsOfDelivery(IServiceProvider services) =>

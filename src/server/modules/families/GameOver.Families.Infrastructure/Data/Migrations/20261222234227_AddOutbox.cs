@@ -17,7 +17,7 @@ public partial class _20261222234227_AddOutbox : Migration
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
-                type = table.Column<string>(type: "text", nullable: false),
+                event_name = table.Column<string>(type: "text", nullable: false),
                 family_id = table.Column<Guid>(type: "uuid", nullable: false),
                 payload = table.Column<string>(type: "jsonb", nullable: false),
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),

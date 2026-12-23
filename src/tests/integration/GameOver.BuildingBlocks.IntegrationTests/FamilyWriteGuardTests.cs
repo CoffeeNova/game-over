@@ -1,8 +1,6 @@
-using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.IntegrationTests;
 
@@ -537,13 +535,7 @@ public sealed class FamilyWriteGuardTests : DataTestBase
         await Should.ThrowAsync<InvalidOperationException>(save);
     }
 
-    private static TestDbContext Context(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<TestDbContext>();
-
     private static Action SynchronousSave(DbContext context) => () => context.SaveChanges();
-
-    private static Task Save(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey).SaveChanges(default);
 
     private async Task<bool> Exists(Guid itemId, Guid familyId) => await StoredName(itemId, familyId) is not null;
 

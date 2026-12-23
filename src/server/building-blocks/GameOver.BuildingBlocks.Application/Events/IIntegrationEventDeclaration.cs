@@ -9,8 +9,6 @@ public interface IIntegrationEventDeclaration
 
     Type DomainEventType { get; }
 
-    Type EventType { get; }
-
     IIntegrationEvent Map(IDomainEvent domainEvent);
 
     string Serialize(IIntegrationEvent integrationEvent);

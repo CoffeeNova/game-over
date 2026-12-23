@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using GameOver.BuildingBlocks.Infrastructure.Events;
+using GameOver.BuildingBlocks.Infrastructure.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -37,12 +37,7 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            _logger.LogError(
-                "Delivering integration event {MessageId} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
-                messageId,
-                exception.GetType().FullName,
-                new StackTrace(exception, false).ToString()
-            );
+            LogDeliveryFailure(messageId, exception);
             return DeliveryResult.Failed;
         }
     }
@@ -50,7 +45,12 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
     // No connection is held while the handlers run: the row is read and settled in scopes of their own.
     private async Task<DeliveryResult> Deliver(OutboxMessage message, CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.Dispatch(message.Type, message.FamilyId, message.Payload, cancellationToken);
+        var result = await _dispatcher.Dispatch(
+            message.EventName,
+            message.FamilyId,
+            message.Payload,
+            cancellationToken
+        );
         if (result is DeliveryResult.Delivered)
             await Delete(message.Id, cancellationToken);
         else
@@ -77,7 +77,7 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
         _logger.LogError(
             "Integration event {MessageId} ({EventName}) was not delivered. Failed attempts: {FailedAttempts}.",
             failed.Id,
-            failed.Type,
+            failed.EventName,
             failed.FailedAttempts + 1
         );
         await using var scope = _scopeFactory.CreateAsyncScope();
@@ -88,6 +88,14 @@ internal sealed class OutboxDelivery<TContext> : IOutboxDelivery<TContext>
                 cancellationToken
             );
     }
+
+    private void LogDeliveryFailure(Guid messageId, Exception exception) =>
+        _logger.LogError(
+            "Delivering integration event {MessageId} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+            messageId,
+            exception.TypeName,
+            exception.StackFramesWithoutFiles
+        );
 
     private static DbSet<OutboxMessage> Messages(AsyncServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<TContext>().Set<OutboxMessage>();

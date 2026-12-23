@@ -13,16 +13,12 @@ namespace GameOver.BuildingBlocks.UnitTests.Events;
 
 public sealed class IntegrationEventDispatcherTests
 {
+    private readonly Guid _familyId = Guid.NewGuid();
+
     private const string EventName = "test.note-added";
     private const string PrivatePayload = "private-payload";
     private const string PrivateMessage = "private-message";
     private const string PrivateInnerMessage = "private-inner-message";
-
-    private readonly Guid _familyId = Guid.NewGuid();
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string Payload => $$"""{"FamilyId":"{{_familyId}}","Content":"{{PrivatePayload}}"}""";
 
     [Test]
     public async Task Dispatch_CallsEveryHandler_WhenHandlersAreRegistered()
@@ -175,6 +171,10 @@ public sealed class IntegrationEventDispatcherTests
         await Should.ThrowAsync<OperationCanceledException>(dispatch);
         Logs(provider).ShouldBeEmpty();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string Payload => $$"""{"FamilyId":"{{_familyId}}","Content":"{{PrivatePayload}}"}""";
 
     private Task<DeliveryResult> Dispatch(ServiceProvider provider, string name, string payload) =>
         provider.GetRequiredService<IIntegrationEventDispatcher>().Dispatch(name, _familyId, payload, Cancellation);

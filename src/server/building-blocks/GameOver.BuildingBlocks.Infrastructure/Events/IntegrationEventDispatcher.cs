@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Contracts;
+using GameOver.BuildingBlocks.Infrastructure.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -52,13 +52,15 @@ internal sealed class IntegrationEventDispatcher : IIntegrationEventDispatcher
 
     private IIntegrationEvent? Read(string name, string payload)
     {
-        var declaration = _declarations.FirstOrDefault(candidate => candidate.Name == name);
-        if (declaration is null)
-        {
-            _logger.LogError("No integration event is declared with the name {EventName}.", name);
-            return null;
-        }
+        if (_declarations.FirstOrDefault(candidate => candidate.Name == name) is { } declaration)
+            return Deserialize(declaration, payload);
 
+        _logger.LogError("No integration event is declared with the name {EventName}.", name);
+        return null;
+    }
+
+    private IIntegrationEvent? Deserialize(IIntegrationEventDeclaration declaration, string payload)
+    {
         try
         {
             return declaration.Deserialize(payload);
@@ -67,12 +69,7 @@ internal sealed class IntegrationEventDispatcher : IIntegrationEventDispatcher
         catch (Exception exception)
 #pragma warning restore CA1031
         {
-            _logger.LogError(
-                "Reading the payload of {EventName} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
-                name,
-                exception.GetType().FullName,
-                new StackTrace(exception, false).ToString()
-            );
+            LogUnreadablePayload(declaration.Name, exception);
             return null;
         }
     }
@@ -93,13 +90,7 @@ internal sealed class IntegrationEventDispatcher : IIntegrationEventDispatcher
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            _logger.LogError(
-                "Integration event handler {HandlerType} failed for {EventType} with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
-                subscription.HandlerName,
-                integrationEvent.GetType().Name,
-                exception.GetType().FullName,
-                new StackTrace(exception, false).ToString()
-            );
+            LogHandlerFailure(subscription.HandlerName, integrationEvent, exception);
             return DeliveryResult.Failed;
         }
     }
@@ -116,4 +107,21 @@ internal sealed class IntegrationEventDispatcher : IIntegrationEventDispatcher
         scope.ServiceProvider.GetRequiredService<ICallerContextWriter>().Initialize(new SystemCaller(), [familyId]);
         await subscription.Handle(scope.ServiceProvider, integrationEvent, cancellationToken);
     }
+
+    private void LogUnreadablePayload(string eventName, Exception exception) =>
+        _logger.LogError(
+            "Reading the payload of {EventName} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+            eventName,
+            exception.TypeName,
+            exception.StackFramesWithoutFiles
+        );
+
+    private void LogHandlerFailure(string handlerName, IIntegrationEvent integrationEvent, Exception exception) =>
+        _logger.LogError(
+            "Integration event handler {HandlerType} failed for {EventType} with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+            handlerName,
+            integrationEvent.GetType().Name,
+            exception.TypeName,
+            exception.StackFramesWithoutFiles
+        );
 }

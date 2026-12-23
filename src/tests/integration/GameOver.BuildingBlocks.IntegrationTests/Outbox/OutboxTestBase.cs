@@ -1,6 +1,4 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
-using GameOver.BuildingBlocks.Application.Data;
-using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
 using GameOver.BuildingBlocks.Infrastructure.Events;
 using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
@@ -24,9 +22,11 @@ public abstract class OutboxTestBase : DataTestBase
                 archived.FamilyId,
                 archived.Id
             ))
-            .AddIntegrationEvent<TestItemRestored, ItemRestored>("test.item-restored", MapRestored)
-            .AddIntegrationEventHandler<ItemArchived, RecordingItemArchivedHandler>()
-            .AddModuleDbContext<NoOutboxDbContext>(NoOutboxDbContext.Schema, NoOutboxDbContext.Schema);
+            .AddIntegrationEvent<TestItemRestored, ItemRestored>("test.item-restored", restored => new ItemRestored(
+                restored.FamilyId,
+                restored.Id
+            ))
+            .AddIntegrationEventHandler<ItemArchived, RecordingItemArchivedHandler>();
     }
 
     protected async Task<TestItem> SeedItem(Guid? familyId = null)
@@ -59,7 +59,7 @@ public abstract class OutboxTestBase : DataTestBase
         Outbox.FailHandler = false;
     }
 
-    protected Task<DeliveryResult> Deliver(Guid messageId) =>
+    private protected Task<DeliveryResult> Deliver(Guid messageId) =>
         Services.GetRequiredService<IOutboxDelivery<TestDbContext>>().Deliver(messageId, Cancellation);
 
     protected async Task<bool> IsArchived(Guid itemId)
@@ -79,15 +79,4 @@ public abstract class OutboxTestBase : DataTestBase
         Context(scope)
             .Items.IgnoreQueryFilters([TestDbContext.NotArchivedFilter])
             .SingleAsync(item => item.Id == itemId, Cancellation);
-
-    protected static Task Save(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(ModuleKey).SaveChanges(Cancellation);
-
-    protected static TestDbContext Context(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<TestDbContext>();
-
-    private ItemRestored MapRestored(TestItemRestored restored) =>
-        Outbox.FailRestoredMapping
-            ? throw new InvalidOperationException("Mapping failure requested by the test.")
-            : new ItemRestored(restored.FamilyId, restored.Id);
 }

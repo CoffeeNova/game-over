@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.BuildingBlocks.Infrastructure.Logging;
 using GameOver.Host.Bootstrap;
 
 namespace GameOver.Host.Jobs;
@@ -48,15 +48,18 @@ internal static class CleanupCommand
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            logger.LogError(
-                "Cleanup {JobName} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
-                name,
-                exception.GetType().FullName,
-                new StackTrace(exception, false).ToString()
-            );
+            LogFailure(logger, name, exception);
             return false;
         }
     }
+
+    private static void LogFailure(ILogger logger, string name, Exception exception) =>
+        logger.LogError(
+            "Cleanup {JobName} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+            name,
+            exception.TypeName,
+            exception.StackFramesWithoutFiles
+        );
 
     private static List<string> JobNames(IServiceProvider services)
     {
