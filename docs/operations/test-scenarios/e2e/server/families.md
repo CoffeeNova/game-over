@@ -6,7 +6,7 @@ These scenarios are automated by `FamilyEndpointsTests` and `ChildEndpointsTests
 
 ### SRV-FAM-01 A verified parent creates and reads a family
 
-Status: Automated: FamilyEndpointsTests.PostFamilies_ReturnsCreatedWithOwner_WhenParentIsVerified
+Status: Automated: SRV_FAM_01_PostFamilies_ReturnsFamilyWithOwner_WhenParentIsVerified
 Source: E03-F01-S01
 
 Preconditions:
@@ -22,7 +22,7 @@ Observation: HTTP responses from the API. The read step is also covered by `Fami
 
 ### SRV-FAM-02 An unverified parent cannot create a family
 
-Status: Automated: FamilyEndpointsTests.PostFamilies_ReturnsForbidden_WhenEmailIsUnverified
+Status: Automated: SRV_FAM_02_PostFamilies_ReturnsForbidden_WhenEmailIsUnverified, SRV_FAM_02_GetFamilies_ReturnsEmptyList_WhenRefusedParentVerifiesEmail
 Source: E03-F01-S01
 
 Preconditions:
@@ -38,7 +38,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-FAM-03 A second family for the same parent is refused
 
-Status: Automated: FamilyEndpointsTests.PostFamilies_ReturnsConflict_WhenParentAlreadyHasFamily
+Status: Automated: SRV_FAM_03_PostFamilies_ReturnsConflict_WhenParentHasFamily
 Source: E03-F01-S01
 
 Preconditions:
@@ -53,7 +53,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-FAM-04 A parent cannot read another family
 
-Status: Automated: FamilyEndpointsTests.GetFamily_ReturnsNotFound_WhenParentIsOfOtherFamily
+Status: Automated: SRV_FAM_04_GetFamily_ReturnsNotFound_WhenParentIsOfOtherFamily
 Source: E03-F01-S01
 
 Preconditions:
@@ -67,7 +67,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-FAM-05 A parent manages a child profile
 
-Status: Automated: ChildEndpointsTests.DeleteChild_ReturnsNoContent_WhenChildExists
+Status: Automated: SRV_FAM_05_PostChildren_ReturnsCreated_WhenProfileIsValid, SRV_FAM_05_PutChild_ReplacesProfile_WhenAvatarIsNull, SRV_FAM_05_DeleteChild_RemovesChild_WhenChildExists
 Source: E03-F02-S01
 
 Preconditions:
@@ -85,7 +85,7 @@ Observation: HTTP responses from the API. Creation, reads, and updates are cover
 
 ### SRV-FAM-06 A parent cannot access another family's child
 
-Status: Automated: ChildEndpointsTests.GetChild_ReturnsNotFound_WhenParentIsOfOtherFamily
+Status: Automated: SRV_FAM_06_GetChild_ReturnsNotFound_WhenParentIsOfOtherFamily, SRV_FAM_06_PutChild_ReturnsNotFound_WhenParentIsOfOtherFamily, SRV_FAM_06_DeleteChild_ReturnsNotFound_WhenParentIsOfOtherFamily
 Source: E03-F02-S01
 
 Preconditions:

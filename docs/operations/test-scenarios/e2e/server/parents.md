@@ -6,7 +6,7 @@ Run the API on the host or as the compose `api` container (after the bootstrap's
 
 ### SRV-PAR-01 Create and read a parent account
 
-Status: Manual
+Status: Automated: SRV_PAR_01_GetParentsMe_ReturnsNotFound_WhenParentHasNoAccount, SRV_PAR_01_PostParents_ReturnsCreated_WhenAccountIsNew
 Source: E02-F05-S06
 
 Preconditions:
@@ -25,7 +25,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-02 Creating twice returns the same account
 
-Status: Manual
+Status: Automated: SRV_PAR_02_PostParents_ReturnsSameAccount_WhenAccountExists
 Source: E02-F05-S06
 
 Preconditions:
@@ -74,7 +74,7 @@ Observation: HTTP responses from the API and a read-only query on `identity.pare
 
 ### SRV-PAR-05 The parent's login is copied
 
-Status: Manual
+Status: Automated: SRV_PAR_05_PostParents_CopiesFirstName_WhenTokenHasProfileScope, SRV_PAR_05_PostParents_UpdatesLogin_WhenFirstNameChanged, SRV_PAR_05_PostParents_KeepsLogin_WhenTokenHasNoProfileScope
 Source: E02-F01-S08
 
 Preconditions:

@@ -53,6 +53,27 @@ public abstract class ApiTest
         return new FamilyOwner(parent, await FamilySetup.CreateFamily(Api, token, cancellationToken));
     }
 
+    private protected static async Task<ApiReply> Get(
+        ParentSession parent,
+        string path,
+        CancellationToken cancellationToken
+    )
+    {
+        var token = await parent.AccessToken(cancellationToken);
+        return await Api.Get(path, token, cancellationToken);
+    }
+
+    private protected static async Task<ApiReply> Post(
+        ParentSession parent,
+        string path,
+        object? body,
+        CancellationToken cancellationToken
+    )
+    {
+        var token = await parent.AccessToken(cancellationToken);
+        return await Api.Post(path, token, body, cancellationToken);
+    }
+
     private protected SimulatedPc NewPc(string clientVersion = "1.0")
     {
         var pc = new SimulatedPc(Api, E2EStack.Http, clientVersion: clientVersion);

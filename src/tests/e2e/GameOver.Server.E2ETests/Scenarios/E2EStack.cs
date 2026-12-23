@@ -2,7 +2,9 @@ using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Login;
 using GameOver.Server.E2ETests.Mail;
 using GameOver.Server.E2ETests.Oidc;
+using GameOver.Server.E2ETests.Provider;
 using GameOver.Server.E2ETests.Settings;
+using GameOver.Server.E2ETests.Stack;
 using Microsoft.Playwright;
 
 [assembly: NonParallelizable]
@@ -19,6 +21,7 @@ internal sealed class E2EStack
     private static OidcClient? _oidc;
     private static Mailpit? _mail;
     private static ApiClient? _api;
+    private static ZitadelAdmin? _admin;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
 
@@ -67,6 +70,15 @@ internal sealed class E2EStack
             Assert.Fail(_unavailableReason!);
         if (decision == StackDecision.Skip)
             Assert.Inconclusive(_unavailableReason!);
+    }
+
+    // The bootstrap's token of the instance owner, read as zitadel-bootstrap.cs does and kept in memory only.
+    internal static async Task<ZitadelAdmin> Admin(CancellationToken cancellationToken)
+    {
+        if (_admin is not null)
+            return _admin;
+        var token = await ComposeStack.ReadFile("zitadel", "/zitadel/admin/admin.pat", cancellationToken);
+        return _admin = new ZitadelAdmin(_http, Settings.Authority, token.Trim());
     }
 
     private static void StartBrowserInstall()

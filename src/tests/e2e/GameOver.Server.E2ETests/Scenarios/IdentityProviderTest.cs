@@ -35,5 +35,5 @@ public abstract class IdentityProviderTest
         return session;
     }
 
-    private protected static string NewEmail() => $"e2e-{Guid.NewGuid():N}@example.com";
+    private protected static string NewEmail() => Accounts.NewEmail();
 }

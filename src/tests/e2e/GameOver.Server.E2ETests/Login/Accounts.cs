@@ -8,6 +8,8 @@ internal static class Accounts
 {
     internal const string Password = "Maple7tree";
 
+    public static string NewEmail() => $"e2e-{Guid.NewGuid():N}@example.com";
+
     public static async Task<string> CreateVerifiedParent(
         LoginV2 login,
         RedirectCapture redirects,
@@ -25,7 +27,7 @@ internal static class Accounts
         CancellationToken cancellationToken
     )
     {
-        var email = $"e2e-{Guid.NewGuid():N}@example.com";
+        var email = NewEmail();
         var request = await RegisterUnverified(login, email, Password, firstName, cancellationToken);
         var message = await E2EStack.Mail.WaitForMessage(email, cancellationToken);
         await login.EnterCode(Mailpit.ExtractCode(message.Text), cancellationToken);
