@@ -17,5 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Web.Host.UnitTests" />
     <InternalsVisibleTo Include="GameOver.Web.Host.IntegrationTests" />
+    <!-- NSubstitute creates its substitutes for internal interfaces in this assembly. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 </Project>
