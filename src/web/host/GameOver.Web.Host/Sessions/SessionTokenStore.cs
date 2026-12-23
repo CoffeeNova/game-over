@@ -61,9 +61,7 @@ internal sealed class SessionTokenStore : ISessionTokens, IDisposable
     public async Task<SessionTokens> End(PanelSession session)
     {
         lock (_gate)
-        {
             _endedSessions[session.Id] = _time.GetUtcNow() + _endedRetention;
-        }
 
         var tokens = session.Tokens;
         while (FindRenewal(tokens) is { } renewal && await TokensOf(renewal) is { } newer)
