@@ -5,7 +5,7 @@ namespace GameOver.Windows.Application.Sessions;
 internal sealed class SessionOptionsValidator : IValidateOptions<SessionOptions>
 {
     private static readonly TimeSpan _minimum = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan _maximum = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _maximum = TimeSpan.FromMinutes(1);
 
     private const string Key = $"{SessionOptions.SectionName}:{nameof(SessionOptions.RefreshInterval)}";
 

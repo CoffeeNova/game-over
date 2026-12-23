@@ -8,7 +8,6 @@ public class SessionOptionsValidatorTests
 {
     [TestCase("00:00:01")]
     [TestCase("00:00:30")]
-    [TestCase("00:05:00")]
     public void Validate_Succeeds_WhenIntervalIsInRange(string value)
     {
         // Act
@@ -21,7 +20,6 @@ public class SessionOptionsValidatorTests
     [TestCase("00:00:00")]
     [TestCase("-00:00:05")]
     [TestCase("00:00:00.999")]
-    [TestCase("00:05:00.001")]
     [TestCase("30")] // TimeSpan reads a bare number as days.
     public void Validate_Fails_WhenIntervalIsOutOfRange(string value)
     {
@@ -31,6 +29,26 @@ public class SessionOptionsValidatorTests
         // Assert
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Sessions:RefreshInterval");
+    }
+
+    [Test]
+    public void Validate_Succeeds_WhenIntervalIsOneMinute()
+    {
+        // Act
+        var result = Validate("00:01:00");
+
+        // Assert
+        result.Succeeded.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Validate_Fails_WhenIntervalIsAboveOneMinute()
+    {
+        // Act
+        var result = Validate("00:01:01");
+
+        // Assert
+        result.Failed.ShouldBeTrue();
     }
 
     private static ValidateOptionsResult Validate(string value)

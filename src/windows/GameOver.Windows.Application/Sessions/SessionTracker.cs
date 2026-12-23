@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using GameOver.Windows.Application.Accounting;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Sessions;
@@ -8,23 +9,38 @@ namespace GameOver.Windows.Application.Sessions;
 internal sealed class SessionTracker : ISessionTracker
 {
     private readonly ISessionReader _reader;
+    private readonly IUnbiasedClock _clock;
     private readonly ILogger<SessionTracker> _logger;
     private readonly Lock _refreshGate = new();
     private readonly Lock _subscribersGate = new();
     private readonly List<Channel<IReadOnlyList<UserSession>>> _subscribers = [];
     private volatile IReadOnlyList<UserSession> _current = [];
+    private long _readAtTicks = NeverRead;
     private bool _readFailing;
     private (int SessionId, string UserSid)? _unknownLockSignIn;
     private IReadOnlyList<UnreadSession> _unread = [];
 
-    public SessionTracker(ISessionReader reader, ILogger<SessionTracker> logger)
+    private const long NeverRead = -1;
+
+    public SessionTracker(ISessionReader reader, IUnbiasedClock clock, ILogger<SessionTracker> logger)
     {
         _reader = reader;
+        _clock = clock;
         _logger = logger;
     }
 
     // Without the lock, so a read that does not return cannot stall the consumers.
     public IReadOnlyList<UserSession> Current => _current;
+
+    // Without the lock, for the same reason.
+    public TimeSpan? StateAge
+    {
+        get
+        {
+            var readAt = Volatile.Read(ref _readAtTicks);
+            return readAt == NeverRead ? null : _clock.Elapsed - TimeSpan.FromTicks(readAt);
+        }
+    }
 
     // The read is inside the lock, so an older read never replaces a newer one.
     // Subscribers have their own lock, because a read may not return.
@@ -90,11 +106,13 @@ internal sealed class SessionTracker : ISessionTracker
 
     private void Apply(SessionReadings readings)
     {
+        var readAt = _clock.Elapsed;
         ReportRecovery();
         ReportUnread(readings.Unread);
         var tracked = SignedInSessions(readings.Sessions).Concat(KeptSessions(readings.Unread)).ToList();
         ReportUnknownLockState(tracked);
         Publish([.. tracked.Select(item => item.Session).OrderBy(session => session.SessionId)]);
+        Volatile.Write(ref _readAtTicks, readAt.Ticks);
     }
 
     private static IEnumerable<TrackedSession> SignedInSessions(IReadOnlyList<SessionReading> readings) =>

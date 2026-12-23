@@ -258,6 +258,50 @@ public class SessionTrackerTests
         _fixture.Tracker.Current.ShouldBeEmpty();
     }
 
+    [Test]
+    public void StateAge_IsNull_WhenNothingWasRead()
+    {
+        // Arrange
+        _fixture.Fail(5);
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBeNull();
+    }
+
+    [Test]
+    public void StateAge_Grows_WhenReadsFail()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(3));
+        _fixture.Fail(5);
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBe(TimeSpan.FromMinutes(3));
+    }
+
+    [Test]
+    public void StateAge_IsZero_WhenReadSucceedsAgain()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(3));
+        _fixture.Fail(5);
+        _fixture.Tracker.Refresh();
+
+        // Act
+        _fixture.Read(ChildA());
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBe(TimeSpan.Zero);
+    }
+
     private static TimeSpan Timeout => TimeSpan.FromSeconds(5);
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
