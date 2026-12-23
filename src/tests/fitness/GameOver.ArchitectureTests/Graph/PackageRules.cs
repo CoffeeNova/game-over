@@ -4,6 +4,8 @@ public static class PackageRules
 {
     private static readonly string[] _aspNetCorePackages = ["Microsoft.AspNetCore"];
     private static readonly string[] _dataAccessPackages = ["Microsoft.EntityFrameworkCore", "Npgsql"];
+    private static readonly string[] _resiliencePackages = [ResiliencePackage];
+    internal const string ResiliencePackage = "Microsoft.Extensions.Http.Resilience";
     private const string AspNetCoreFramework = "Microsoft.AspNetCore.App";
 
     public static IReadOnlyList<Violation> ForbiddenPackages(ProjectGraph graph)
@@ -35,6 +37,9 @@ public static class PackageRules
                 case ModuleLayerKind { Layer: "Application" }:
                     violations.AddRange(Check(project, [.. _dataAccessPackages, .. _aspNetCorePackages]));
                     break;
+                case WindowsLayerKind { Layer: not "Infrastructure" }:
+                    violations.AddRange(CheckPackages(project, _resiliencePackages));
+                    break;
             }
         }
 
@@ -55,6 +60,15 @@ public static class PackageRules
 
     private static IEnumerable<Violation> Check(ProjectInfo project, string[] forbiddenPrefixes)
     {
+        foreach (var violation in CheckPackages(project, forbiddenPrefixes))
+            yield return violation;
+
+        if (project.FrameworkReferences.Contains(AspNetCoreFramework))
+            yield return new Violation(project.Name, $"references framework {AspNetCoreFramework}.");
+    }
+
+    private static IEnumerable<Violation> CheckPackages(ProjectInfo project, string[] forbiddenPrefixes)
+    {
         foreach (var package in project.PackageReferences)
         {
             var prefix = forbiddenPrefixes.FirstOrDefault(prefix =>
@@ -68,8 +82,5 @@ public static class PackageRules
                 );
             }
         }
-
-        if (project.FrameworkReferences.Contains(AspNetCoreFramework))
-            yield return new Violation(project.Name, $"references framework {AspNetCoreFramework}.");
     }
 }

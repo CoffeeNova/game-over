@@ -32,8 +32,10 @@ public static partial class CodeRules
     )]
     private static partial Regex InfrastructureCall();
 
-    public static IReadOnlyList<Violation> DirectInfrastructureCallViolations(string sourceRoot) =>
-        DirectInfrastructureCallViolations(ReadSources(sourceRoot, sourceRoot));
+    public static async Task<IReadOnlyList<Violation>> DirectInfrastructureCallViolations(
+        string sourceRoot,
+        CancellationToken cancellationToken
+    ) => DirectInfrastructureCallViolations(await ReadSources(sourceRoot, sourceRoot, cancellationToken));
 
     public static IReadOnlyList<Violation> DirectInfrastructureCallViolations(
         IEnumerable<(string Path, string Text)> files

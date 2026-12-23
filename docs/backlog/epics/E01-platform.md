@@ -11,7 +11,7 @@ Architecture: [overview](../../architecture/overview.md), [deployment](../../arc
 | E01-F03 | Local development environment | Docker Compose for dev, one-command start, Windows client pointing to local API | MVP | Must | E01-F01 |
 | E01-F04 | CI pipeline | Build, unit and integration tests (Testcontainers), formatting check, code inspection gate, vulnerability scan, multi-arch images to GitHub Container Registry, OpenAPI contract check | MVP | Must | E01-F01 |
 | E01-F05 | Azure infrastructure | Bicep for `gameover-dev` and `gameover-prod` in North Europe (Container Apps environment, apps, jobs including the hourly `cleanup` job of E02-F01-S02 per ADR-0022, Key Vault, managed identity, Log Analytics, Application Insights, backup storage in prod), budgets; runbook for `proxy_group` and the VM (NSG rules, DNS label, PostgreSQL compose in `deploy/vm/`, CA and certificates, databases and roles) per ADR-0018. Verify that the environment's outbound IPs fall inside the NSG service tag `AzureCloud.NorthEurope` (widen to `AzureCloud` if not) and check the ingestion of the existing `DefaultWorkspace-...-NEU`, which shares the free 5 GB log allowance. Only dev is provisioned at first; the prod resource group is deployed before the first external family joins, after E01-F02-S01, never earlier | MVP | Must | E01-F04 |
-| E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
+| E01-F06 | Deployment pipeline | CD workflow with per-environment federated credentials and GitHub environments, `migrate` job before the app update, the `cleanup` job updated before `api` and rolled back after it (ADR-0031), smoke test, promotion of the same tag from dev to prod with owner approval, rollback by image tag or revision without down migrations (ADR-0002); `web` and `api` deploy and roll back independently (ADR-0017) | MVP | Must | E01-F04, E01-F05 |
 | E01-F07 | Backups and restore | Nightly `backup` job in prod: encrypted `pg_dump` to Blob Storage, 14-day lifecycle plus 7-day soft delete (fully gone within 21 days); monthly restore test into `gameover_restore_test`, never into dev | MVP | Must | E01-F05 |
 | E01-F08 | Observability | OpenTelemetry SDK with the exporter chosen in the host composition, Application Insights with daily caps, structured logs without personal data, health probes, free external uptime monitor, alert email to owner, client error reports endpoint | MVP | Must | E01-F06 |
 | E01-F09 | Operations runbooks | Deploy, rollback, restore, rotate secrets and certificates, VM-side and `proxy_group` setup, move to another cloud, account recovery support process | MVP | Should | E01-F06, E01-F07 |
@@ -23,6 +23,8 @@ Notes on E01-F05 (from E04-F01-S01): set `Devices__Pairing__MaxPending` for the 
 Notes on E01-F05 (from E04-F01-S02): bring back a per-network failed-attempt limit for pairing preview and confirm once the panel host forwards the client address through a trusted proxy. Until then the API sees the panel host's address, so a network partition would be one bucket shared by all parents. Also confirm the hourly cleanup job can reach the identity provider, because the pairing compensation calls it.
 
 Notes on E01-F05 (from E04-F01-S04, [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)): set `replicaTimeout` 1800 and `replicaRetryLimit` 0 on the `cleanup` job, and alert on failed `cleanup` executions. A run fails when any job or any pairing release failed, so every hourly run with pairings to release fails during an identity provider outage.
+
+Notes on E01-F05 (from E01-F01-S09, [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md)): the `cleanup` job also delivers integration events, so its database role needs the data rights of the application role in every publishing and subscribing schema, and its image must never be older than that of `api`. Until the scheduled job exists in `dev`, failed events are not retried there.
 
 Notes on running two or more `api` replicas (from E04-F01-S02, owner decision of 2026-12-22): move the rate limit counters to a store shared by all replicas before adding the second one. All limits are in memory per instance (pairing start, poll, preview, confirm, and device client reports), so N replicas allow up to N times each limit. No story is needed while prod runs one replica ([scaling stages](../../architecture/deployment.md#6-scaling-stages)).
 
@@ -143,22 +145,25 @@ Acceptance criteria:
 Notes: written after E06-F05-S01 so the rules reflect the packages the client really uses (EF Core, SQLite, Serilog, Mediator).
 
 ### E01-F01-S08 Polly license and usage check
-Milestone: M1 | Status: Todo | Depends on: none
+Milestone: M1 | Status: Done | Depends on: none
 
-The owner reports that Polly's author moved it toward commercial licensing, so Polly may be used only as a transitive dependency ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses). Find out what is allowed and remove the direct use.
+The story started from a report that Polly was moving toward commercial licensing. The check did not confirm it: the license stays BSD-3-Clause, and a new maintenance fee does not cover transitive use. Record the facts, keep the package, and limit where Polly may appear ([ADR-0025](../../architecture/decisions/0025-outbound-http-api-client.md), Package and licenses).
 
 Acceptance criteria:
-- The license of every Polly version that `Microsoft.Extensions.Http.Resilience` can pull in is checked against primary sources (license file in the package, repository, announcements) and recorded with links in ADR-0025.
-- One outcome is chosen with the owner and applied: pin a permitted Polly version (possibly an earlier one, if that is the simplest path), use only what `Microsoft.Extensions.Http.Resilience` exposes without Polly types, or replace the resilience package with an OSI-licensed alternative on the [ADR-0011](../../architecture/decisions/0011-license-agpl.md) allowlist.
-- No code outside the chosen exception uses `Polly` namespaces: today `ApiRetryPolicy`, `ApiClient` (`BrokenCircuitException`, `TimeoutRejectedException`), and `ApiClientResilienceTests`. The resilience behavior of ADR-0025 (timeouts, retry rule, circuit breaker, `ExternalApiException` mapping) keeps its tests green.
-- An architecture test or the license check fails when a project references Polly directly or code uses `Polly` namespaces, unless the chosen outcome allows it; a planted violation proves it.
+- The license and fee terms of the Polly versions that `Microsoft.Extensions.Http.Resilience` can pull in are checked against primary sources and recorded with links in ADR-0025.
+- `Microsoft.Extensions.Http.Resilience` and the server resilience code stay. Polly types are named only in the HTTP client folders listed in ADR-0025. The resilience tests of ADR-0025 stay green without edits.
+- Architecture tests fail when a project under `src/` references a Polly package directly or adds a global `Using` for it, or when code outside those folders names `Polly`; planted violations prove it.
+- The ban on `Microsoft.Extensions.Http.Resilience` in the Windows client is lifted in [ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md).
 
-Notes: found while designing E01-F03-S04. The Windows service HTTP client of E01-F03-S04 uses neither Polly nor `Microsoft.Extensions.Http.Resilience`.
+Notes:
+- Owner decisions of 2026-12-23: keep the package and the types inside the HTTP layer, over removing every Polly type or replacing the package (reasons in ADR-0025, Alternatives); lift the Windows ban now, but add the handler with the first real calls (E04-F01-S03, E06-F06-S02), because the startup check has no retries.
+- Both rules were also checked by a temporary change of real files: a `PackageReference` to `Polly.Core` in a unit test project and `using Polly;` in `BuildingBlocksInfrastructureBootstrap.cs` each failed its test, then were reverted.
+- Found while designing E01-F03-S04.
 
 ### E01-F01-S09 Transactional outbox for integration events
-Milestone: M1 | Status: Todo | Depends on: E04-F02-S01
+Milestone: M1 | Status: Done | Depends on: E04-F02-S01
 
-Integration events are delivered in-process after commit, so a failure loses them ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md#events)).
+Before this story, integration events were delivered in-process after commit, so a failure lost them ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md#events)).
 
 Acceptance criteria:
 - An event is stored in the transaction of the change that caused it.
@@ -167,6 +172,13 @@ Acceptance criteria:
 - Delivered events are deleted.
 - `ChildProfileRemoved` uses it first.
 - A new ADR records the design, and ADR-0014 (Events) links to it.
+
+Notes:
+- Design: [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md). Owner decisions of 2026-12-23: own code with one outbox table per publishing module; failed events are retried by the hourly `cleanup` without a limit and never dropped; one row per event, so a retry repeats every handler.
+- `IIntegrationEventPublisher` is gone: a module declares its event with `AddIntegrationEvent` and `AddOutbox()`.
+- `cleanup` now runs every job even when one fails, and exits non-zero afterwards.
+- `GameOver.Host` gives its integration tests access to internal types, so the exit code and log records of `cleanup` are tested without a child process.
+- Events lost before this story are not repaired. An event published by the previous release during a deployment can still be lost.
 
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
@@ -257,6 +269,31 @@ Acceptance criteria:
 Notes:
 - Only `local` can be verified; `dev` and `prod` hold `.invalid` placeholder URLs until E01-F05.
 - Verified without a database with `@usebruno/cli@4.4.0`: `/health/live` 200, `/health/ready` 503, registration 500 (no database), each printed with status and body; `{{$timestamp}}` makes the registration email unique; `dev` fails with a DNS error and exit code 1; a `bruno/.env` stays untracked. Against a local stub server: a folder run, `--env-var baseUrl=...`, and an empty 202 body print correctly; a refused connection exits with 1; a run outside `bruno/` exits with 4. Verified by the owner with the dev stack running: registration 202 and `/health/ready` 200 on `local`.
+
+### E01-F03-S08 Manual test tooling for agents
+Milestone: M1 | Status: Todo | Depends on: E01-F03-S07, E04-F02-S01, E01-F01-S09
+
+An AI agent or the owner tests a server feature by hand through one entry point: the skill `manual-test` and the script `deploy/compose/scripts/dev-test.cs`.
+
+Acceptance criteria:
+- `dev-test.cs up` starts the needed part of the dev stack, a separate empty database, and the API of the current checkout, also from a worktree. The database `gameover` is not changed.
+- The script creates verified parents with a family and simulated PCs without a browser, email, or a VM, and supports several of each for cross-family checks.
+- The script runs requests of the Bruno collection with valid tokens and renews them itself. No token, key, or secret is printed.
+- `dev-test.cs down` removes the API process, the database, and the Zitadel users it created, and stops only the services it started.
+- The skill `manual-test` can be loaded by the model itself, links to the documents instead of repeating them, and describes how to provoke failures.
+- An agent without earlier context runs a scenario with the skill alone.
+
+Notes:
+- Server only: Windows client checks stay on the test VM (E01-F03-S05 for the whole path).
+- Replaces the need behind the dropped E01-F03-S03.
+
+### E01-F03-S09 Split the local development guide
+Milestone: M1 | Status: Todo | Depends on: E01-F03-S08
+
+Acceptance criteria:
+- The server, the Windows service, and the Windows test VM have a guide each, so that a reader opens only the one they need.
+- Every link to the old sections works, checked by searching the repository for them.
+- The skill `manual-test` points to the new guides.
 
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03

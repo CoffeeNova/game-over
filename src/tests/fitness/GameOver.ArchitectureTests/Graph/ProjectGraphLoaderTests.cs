@@ -126,6 +126,19 @@ public sealed class ProjectGraphLoaderTests
     }
 
     [Test]
+    public void Load_SplitsIncludeList_WhenItemNamesSeveralPackages()
+    {
+        // Arrange
+        WriteProject("a/A.csproj", items: """<PackageReference Include="NUnit; Npgsql" />""");
+
+        // Act
+        var graph = ProjectGraph.Load(_tempRoot);
+
+        // Assert
+        graph["A"].PackageReferences.ShouldBe(["NUnit", "Npgsql"]);
+    }
+
+    [Test]
     public void Load_SkipsBinAndObjDirectories_WhenScanning()
     {
         // Arrange

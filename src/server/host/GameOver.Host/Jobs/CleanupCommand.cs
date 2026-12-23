@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.BuildingBlocks.Infrastructure.Logging;
 using GameOver.Host.Bootstrap;
 
 namespace GameOver.Host.Jobs;
@@ -12,6 +13,7 @@ internal static class CleanupCommand
 
     extension(IServiceProvider services)
     {
+        // Returns the exit code of the process.
         public async Task<int> RunCleanupJobs(CancellationToken cancellationToken)
         {
             await services.ValidateStartupOptions(cancellationToken);
@@ -34,11 +36,11 @@ internal static class CleanupCommand
         CancellationToken cancellationToken
     )
     {
+        logger.LogInformation("Running cleanup {JobName}", name);
         try
         {
             await using var scope = services.CreateAsyncScope();
             var job = scope.ServiceProvider.GetServices<ICleanupJob>().Single(candidate => candidate.Name == name);
-            logger.LogInformation("Running cleanup {JobName}", name);
             var result = await job.Run(cancellationToken);
             return result switch
             {
@@ -47,11 +49,11 @@ internal static class CleanupCommand
                 null => throw new UnreachableException(),
             };
         }
-#pragma warning disable CA1031 // One job must not stop the others; it is logged and the command exits as failed (ADR-0022).
+#pragma warning disable CA1031 // A failed job must not stop the jobs after it; the exit code reports it (ADR-0022, ADR-0031).
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            logger.LogError(exception, "Cleanup {JobName} failed.", name);
+            LogFailure(logger, name, exception);
             return Failed;
         }
     }
@@ -61,6 +63,14 @@ internal static class CleanupCommand
         logger.LogError("Cleanup {JobName} failed for {FailedRows} rows.", name, error.FailedRows);
         return Failed;
     }
+
+    private static void LogFailure(ILogger logger, string name, Exception exception) =>
+        logger.LogError(
+            "Cleanup {JobName} failed with {ExceptionType}. Stack trace: {ExceptionStackTrace}",
+            name,
+            exception.TypeName,
+            exception.StackFramesWithoutFiles
+        );
 
     private static List<string> JobNames(IServiceProvider services)
     {

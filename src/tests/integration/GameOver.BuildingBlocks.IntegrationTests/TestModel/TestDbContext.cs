@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Infrastructure.Data;
+using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.IntegrationTests.TestModel;
@@ -19,6 +20,7 @@ public sealed class TestDbContext : ModuleDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.AddOutbox();
         modelBuilder.Entity<TestGroup>(group =>
         {
             group.ToTable("groups");

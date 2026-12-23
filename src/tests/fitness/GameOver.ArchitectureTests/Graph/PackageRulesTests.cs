@@ -9,6 +9,11 @@ public sealed class PackageRulesTests
         "Module.Domain",
         "Module.Application",
         "Module.Contracts",
+        "Windows.Domain",
+        "Windows.Application",
+        "Windows.Contracts",
+        "Windows.Service",
+        "Windows.Agent",
     ];
 
     [Test]
@@ -36,6 +41,11 @@ public sealed class PackageRulesTests
     [TestCase("GameOver.Devices.Application", "Npgsql")]
     [TestCase("GameOver.Devices.Contracts", "Microsoft.EntityFrameworkCore")]
     [TestCase("GameOver.Devices.Contracts", "Any.Package")]
+    [TestCase("GameOver.Windows.Domain", "Microsoft.Extensions.Http.Resilience")]
+    [TestCase("GameOver.Windows.Application", "Microsoft.Extensions.Http.Resilience")]
+    [TestCase("GameOver.Windows.Contracts", "Microsoft.Extensions.Http.Resilience")]
+    [TestCase("GameOver.Windows.Service", "Microsoft.Extensions.Http.Resilience")]
+    [TestCase("GameOver.Windows.Agent", "Microsoft.Extensions.Http.Resilience")]
     public void ForbiddenPackages_ReportsViolation_WhenPackageIsPlanted(string project, string package)
     {
         // Arrange
@@ -88,6 +98,22 @@ public sealed class PackageRulesTests
     {
         // Arrange
         var graph = RealGraph.Value.WithPackage(project, "Any.Package");
+
+        // Act
+        var violations = PackageRules.ForbiddenPackages(graph);
+
+        // Assert
+        violations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ForbiddenPackages_ReturnsNone_WhenWindowsInfrastructureUsesResiliencePackage()
+    {
+        // Arrange
+        var graph = RealGraph.Value.WithPackage(
+            "GameOver.Windows.Infrastructure",
+            "Microsoft.Extensions.Http.Resilience"
+        );
 
         // Act
         var violations = PackageRules.ForbiddenPackages(graph);

@@ -35,9 +35,40 @@ public static class BuildingBlocksApplicationBootstrap
             return services;
         }
 
+        // Stored events are found by name, so it must not change while undelivered ones can exist.
+        public IServiceCollection AddIntegrationEvent<TDomainEvent, TEvent>(string name, Func<TDomainEvent, TEvent> map)
+            where TDomainEvent : IDomainEvent
+            where TEvent : IIntegrationEvent
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(map);
+            var declared = DeclaredEvents(services);
+            if (declared.Any(declaration => declaration.Name == name))
+                throw new InvalidOperationException($"The integration event name {name} is already declared.");
+            if (declared.Any(declaration => declaration.DomainEventType == typeof(TDomainEvent)))
+                throw new InvalidOperationException($"{typeof(TDomainEvent).Name} is already mapped.");
+
+            return services.AddSingleton<IIntegrationEventDeclaration>(
+                new IntegrationEventDeclaration<TDomainEvent, TEvent>(name, map)
+            );
+        }
+
         public IServiceCollection AddIntegrationEventHandler<TEvent, THandler>()
             where TEvent : IIntegrationEvent
             where THandler : class, IIntegrationEventHandler<TEvent> =>
-            services.AddScoped<IIntegrationEventHandler<TEvent>, THandler>();
+            services
+                .AddKeyedScoped<IIntegrationEventHandler<TEvent>, THandler>(typeof(THandler))
+                .AddKeyedSingleton<IIntegrationEventSubscription>(
+                    typeof(TEvent),
+                    new IntegrationEventSubscription<TEvent, THandler>()
+                );
     }
+
+    private static List<IIntegrationEventDeclaration> DeclaredEvents(IServiceCollection services) =>
+        [
+            .. services
+                .Where(service => service.ServiceType == typeof(IIntegrationEventDeclaration))
+                .Select(service => service.ImplementationInstance)
+                .OfType<IIntegrationEventDeclaration>(),
+        ];
 }
