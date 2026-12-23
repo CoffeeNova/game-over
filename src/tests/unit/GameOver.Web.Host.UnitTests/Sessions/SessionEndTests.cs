@@ -139,7 +139,7 @@ public sealed class SessionEndTests
     public async Task GetCurrent_ReturnsTokens_WhenAnotherSessionIsEnded()
     {
         // Arrange
-        var session = _fixture.Session("A", _fresh, "session-1");
+        var session = _fixture.Session("A", _fresh);
         await _fixture.Store.End(_fixture.Session("B", _fresh, "session-2"));
 
         // Act

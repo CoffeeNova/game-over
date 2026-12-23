@@ -34,9 +34,7 @@ public sealed class ErrorHandlingTests
     }
 
     private static void AddThrowingProbe(IServiceCollection services) =>
-        services.AddSingleton<IStartupFilter>(
-            new ProbeStartupFilter(endpoints => endpoints.MapGet(Probe, (RequestDelegate)Throw))
-        );
+        services.AddSingleton<IStartupFilter>(new ProbeStartupFilter(endpoints => endpoints.MapGet(Probe, Throw)));
 
     private static Task Throw(HttpContext context) => throw new InvalidOperationException(Sentinel);
 }

@@ -268,7 +268,7 @@ public sealed class SessionTokenStoreTests
         var secondTokens = _fixture.Tokens("B2", _fresh);
         var firstRenewal = _fixture.HoldsRenewal("A");
         var secondRenewal = _fixture.HoldsRenewal("B");
-        var first = _fixture.GetCurrent(_fixture.Session("A", _expiring, "session-1"));
+        var first = _fixture.GetCurrent(_fixture.Session("A", _expiring));
         var second = _fixture.GetCurrent(_fixture.Session("B", _expiring, "session-2"));
 
         // Act

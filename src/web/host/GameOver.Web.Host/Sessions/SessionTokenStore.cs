@@ -92,10 +92,10 @@ internal sealed class SessionTokenStore : ISessionTokens
         {
             if (IsEnded(session))
                 return new SessionRefusedError();
-        }
 
-        if (tokens.ExpiresAt > _time.GetUtcNow())
-            return tokens;
+            if (tokens.ExpiresAt > _time.GetUtcNow())
+                return tokens;
+        }
 
         return failure switch
         {

@@ -122,17 +122,11 @@ internal sealed class FakeProvider : IAsyncDisposable
     private IResult Authorize(HttpRequest request)
     {
         _authorizations.Enqueue(new Uri($"{Address}{request.Path}{request.QueryString}"));
-        Dictionary<string, string?> answer = new() { ["state"] = request.Query["state"] };
-        if (Failure == ProviderFailure.RefuseAuthorization)
-        {
-            answer["error"] = "access_denied";
-            answer["error_description"] = PrivateErrorDescription;
-        }
-        else
-        {
-            answer["code"] = CreateCode(request.Query);
-        }
-
+        Dictionary<string, string?> answer =
+            Failure == ProviderFailure.RefuseAuthorization
+                ? new() { ["error"] = "access_denied", ["error_description"] = PrivateErrorDescription }
+                : new() { ["code"] = CreateCode(request.Query) };
+        answer["state"] = request.Query["state"];
         return Results.Redirect(QueryHelpers.AddQueryString(request.Query["redirect_uri"].ToString(), answer));
     }
 
