@@ -26,6 +26,8 @@ Non-goals: daily totals, day boundary, server time (E06-F03-S02); upload and del
 7. A failure of the local database does not end the service (owner, after the developer's Q1: a child can fill the disk). The time of a failed step is lost, in the child's favour.
 8. Ardalis.Specification and Ardalis.Specification.EntityFrameworkCore 10.0.0 in the client are approved by the owner.
 
+9. The service log file must apply the configured log levels (owner, after the developer's Q5). The bug predates this story, but with a step every 5 seconds the debug output would push warnings out of the retained files. Fixed here, in a commit of its own, with a test.
+
 ## Approaches
 
 | Approach | Trade-off | Verdict |
