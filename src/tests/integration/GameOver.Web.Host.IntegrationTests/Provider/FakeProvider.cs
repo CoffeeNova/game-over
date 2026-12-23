@@ -54,6 +54,8 @@ internal sealed class FakeProvider : IAsyncDisposable
     // The refresh tokens sent to the token endpoint.
     public IReadOnlyList<string> Renewals => [.. _renewals];
 
+    public string? NewestRefreshToken { get; private set; }
+
     public IReadOnlyList<string> Revocations => [.. _revocations];
 
     // Requests of the host, without the browser's own ones.
@@ -219,6 +221,7 @@ internal sealed class FakeProvider : IAsyncDisposable
     {
         var refreshToken = Private(ProviderKeys.Opaque("refresh", TokenPadding));
         _refreshTokens[refreshToken] = account;
+        NewestRefreshToken = refreshToken;
         return refreshToken;
     }
 

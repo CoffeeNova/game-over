@@ -65,9 +65,6 @@ internal sealed class PanelBrowser : IDisposable
         return page.Headers.Location.ShouldNotBeNull().OriginalString;
     }
 
-    // The same cookies in a separate jar.
-    public PanelBrowser Copy() => new(_hostAddress, _cookies);
-
     public void Dispose() => _client.Dispose();
 
     // The panel's public origin does not resolve in tests; the host listens on a loopback port.

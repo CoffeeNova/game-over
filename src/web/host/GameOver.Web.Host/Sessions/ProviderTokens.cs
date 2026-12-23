@@ -1,0 +1,149 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+
+namespace GameOver.Web.Host.Sessions;
+
+// Calls the provider's token and revocation endpoints with the settings of the OpenIdConnect handler. Never retries:
+// a repeated renewal would send a refresh token that the provider may already have replaced.
+internal sealed class ProviderTokens : IProviderTokens
+{
+    private static readonly TimeSpan _renewalTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _revocationTimeout = TimeSpan.FromSeconds(5);
+
+    private readonly IOptionsMonitor<OpenIdConnectOptions> _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<ProviderTokens> _logger;
+
+    public ProviderTokens(
+        IOptionsMonitor<OpenIdConnectOptions> options,
+        TimeProvider time,
+        ILogger<ProviderTokens> logger
+    )
+    {
+        _options = options;
+        _time = time;
+        _logger = logger;
+    }
+
+    private OpenIdConnectOptions Options => _options.Get(AuthenticationSchemes.OpenIdConnect);
+
+    public async Task<RenewalResult> Renew(SessionTokens tokens, string subject)
+    {
+        Dictionary<string, string> form = new()
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = tokens.RefreshToken,
+        };
+        var answer = await Send(form, configuration => configuration.TokenEndpoint, _renewalTimeout);
+        return answer switch
+        {
+            null => Unavailable(RenewalFailureKind.Unavailable),
+            { Status: HttpStatusCode.OK } => await ReadTokens(TokenAnswer.Parse(answer.Body), tokens, subject),
+            { Status: HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError } => Unavailable(
+                RenewalFailureKind.Unavailable
+            ),
+            _ => ReadError(answer.Status, TokenAnswer.Parse(answer.Body)?.Error),
+        };
+    }
+
+    public async Task<RevocationResult> Revoke(string refreshToken)
+    {
+        Dictionary<string, string> form = new() { ["token"] = refreshToken, ["token_type_hint"] = "refresh_token" };
+        var answer = await Send(form, configuration => configuration.RevocationEndpoint, _revocationTimeout);
+        if (answer?.Status == HttpStatusCode.OK)
+            return new TokenRevoked();
+
+        _logger.LogWarning("The refresh token of an ended session was not revoked, status {Status}", answer?.Status);
+        return new ProviderUnavailableError();
+    }
+
+    // Null when the provider did not answer.
+    private async Task<ProviderAnswer?> Send(
+        Dictionary<string, string> form,
+        Func<OpenIdConnectConfiguration, string> endpoint,
+        TimeSpan limit
+    )
+    {
+        var options = Options;
+        form["client_id"] = options.ClientId!;
+        form["client_secret"] = options.ClientSecret!;
+        using var timeout = new CancellationTokenSource(limit, _time);
+        try
+        {
+            var configuration = await options.ConfigurationManager!.GetConfigurationAsync(timeout.Token);
+            using var content = new FormUrlEncodedContent(form);
+            using var response = await options.Backchannel.PostAsync(endpoint(configuration), content, timeout.Token);
+            return new ProviderAnswer(response.StatusCode, await response.Content.ReadAsStringAsync(timeout.Token));
+        }
+        // InvalidOperationException: the discovery document is not available, or it has no such endpoint.
+        catch (Exception exception)
+            when (exception is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        {
+            _logger.LogDebug(exception, "The identity provider did not answer.");
+            return null;
+        }
+    }
+
+    private async Task<RenewalResult> ReadTokens(TokenAnswer? answer, SessionTokens old, string subject)
+    {
+        if (answer is not { AccessToken.Length: > 0, ExpiresIn: > 0 and var lifetime })
+            return Unavailable(RenewalFailureKind.UnreadableAnswer);
+
+        // The same token again would be used twice, which a provider that rotates tokens refuses.
+        if (string.IsNullOrEmpty(answer.RefreshToken) || answer.RefreshToken == old.RefreshToken)
+            return Misconfigured(RenewalFailureKind.NoNewRefreshToken, errorCode: null);
+
+        if (answer.IdToken is not null && !await IsValid(answer.IdToken, subject))
+        {
+            _logger.LogWarning("Token renewal failed: {FailureKind}", RenewalFailureKind.InvalidIdToken);
+            return new SessionRefusedError();
+        }
+
+        var expiresAt = _time.GetUtcNow().AddSeconds(lifetime);
+        return new SessionTokens(answer.AccessToken, answer.RefreshToken, answer.IdToken ?? old.IdToken, expiresAt);
+    }
+
+    private RenewalResult ReadError(HttpStatusCode status, string? error)
+    {
+        if (error is null)
+            return Unavailable(RenewalFailureKind.UnreadableAnswer);
+
+        if (status != HttpStatusCode.BadRequest || error is not ("invalid_grant" or "invalid_request"))
+            return Misconfigured(RenewalFailureKind.UnexpectedError, ProviderErrorCode.ForLog(error));
+
+        _logger.LogInformation(
+            "Token renewal failed: {FailureKind}, provider error {ErrorCode}",
+            RenewalFailureKind.Refused,
+            error
+        );
+        return new SessionRefusedError();
+    }
+
+    private async Task<bool> IsValid(string idToken, string subject)
+    {
+        var options = Options;
+        var parameters = options.TokenValidationParameters.Clone();
+        parameters.ConfigurationManager = (BaseConfigurationManager)options.ConfigurationManager!;
+        var result = await options.TokenHandler.ValidateTokenAsync(idToken, parameters);
+        return result is { IsValid: true, SecurityToken: JsonWebToken token } && token.Subject == subject;
+    }
+
+    private ProviderUnavailableError Unavailable(RenewalFailureKind kind)
+    {
+        _logger.LogWarning("Token renewal failed: {FailureKind}", kind);
+        return new ProviderUnavailableError();
+    }
+
+    // Repeats on every renewal until somebody changes the settings of the host or the provider.
+    private ProviderUnavailableError Misconfigured(RenewalFailureKind kind, string? errorCode)
+    {
+        _logger.LogError("Token renewal failed: {FailureKind}, provider error {ErrorCode}", kind, errorCode);
+        return new ProviderUnavailableError();
+    }
+
+    private sealed record ProviderAnswer(HttpStatusCode Status, string Body);
+}

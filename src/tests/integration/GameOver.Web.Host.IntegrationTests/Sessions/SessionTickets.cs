@@ -11,11 +11,18 @@ internal static class SessionTickets
     private const string ChunkedPrefix = "chunks-";
 
     // Decrypts the browser's session cookie with the host's own keys.
-    public static AuthenticationTicket Read(PanelTestHost host, PanelBrowser browser)
-    {
-        var options = host.Factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>();
-        return options.Get("Cookie").TicketDataFormat.Unprotect(CookieValue(browser)).ShouldNotBeNull();
-    }
+    public static AuthenticationTicket Read(PanelTestHost host, PanelBrowser browser) =>
+        Format(host).Unprotect(CookieValue(browser)).ShouldNotBeNull();
+
+    // A cookie with this ticket, as the host itself would write it.
+    public static Dictionary<string, string> Cookie(PanelTestHost host, AuthenticationTicket ticket) =>
+        new() { [PanelTestHost.SessionCookie] = Format(host).Protect(ticket) };
+
+    private static ISecureDataFormat<AuthenticationTicket> Format(PanelTestHost host) =>
+        host
+            .Factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get("Cookie")
+            .TicketDataFormat;
 
     // ASP.NET Core splits a long cookie: the main one says "chunks-<n>", the parts have the suffix C1 to C<n>.
     private static string CookieValue(PanelBrowser browser)

@@ -27,6 +27,9 @@ internal static class SignInBootstrap
         {
             services.AddHttpClient(ProviderHttpClient, client => client.Timeout = _providerTimeout);
             services.AddSingleton<IProviderDiscovery, ProviderDiscovery>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<IProviderTokens, ProviderTokens>();
+            services.AddSingleton<ISessionTokens, SessionTokenStore>();
             services.AddScoped<SessionCookieEvents>();
             services.AddScoped<SignInEvents>();
             services
