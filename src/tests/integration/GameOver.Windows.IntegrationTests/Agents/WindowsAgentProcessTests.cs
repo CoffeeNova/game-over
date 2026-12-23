@@ -12,10 +12,10 @@ public class WindowsAgentProcessTests
     private WindowsAgentProcess _process = null!;
 
     [SetUp]
-    public async Task SetUp()
+    public void SetUp()
     {
         _folder = new TempFolder();
-        _agent = await TestAgent.Start(_folder.Path, Token);
+        _agent = TestAgent.Start(_folder.Path);
         _process = new WindowsAgentProcess(new SafeProcessHandle(_agent.Process.Handle, ownsHandle: false));
     }
 

@@ -13,6 +13,7 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
 
     private const uint CreateUnicodeEnvironment = 0x00000400;
     private const string UserDesktop = @"winsta0\default";
+    private const string LongPathPrefix = @"\\?\";
 
     public StartAgentResult Start(string executable, int sessionId)
     {
@@ -29,7 +30,7 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         try
         {
             var name = Path.GetFileNameWithoutExtension(executable);
-            var installed = Path.GetFullPath(executable);
+            var installed = FinalPathOf(executable);
             var outcomes = await Task.WhenAll(
                 processes
                     .Where(process => MayRun(process, name))
@@ -42,6 +43,26 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
             foreach (var process in processes)
                 process.Dispose();
         }
+    }
+
+    // Windows reports the path of a process with junctions resolved, so the installed path needs the same.
+    // A path that Windows cannot resolve stays as it is.
+    private static string FinalPathOf(string executable)
+    {
+        var fullPath = Path.GetFullPath(executable);
+        if (!File.Exists(fullPath))
+            return fullPath;
+
+        using var file = File.OpenHandle(fullPath, share: FileShare.ReadWrite | FileShare.Delete);
+        var path = new char[short.MaxValue];
+        var length = GetFinalPathNameByHandle(file, path, path.Length, flags: 0);
+        if (length == 0 || length >= path.Length)
+            return fullPath;
+
+        var finalPath = new string(path, 0, length);
+        return finalPath.StartsWith(LongPathPrefix, StringComparison.Ordinal)
+            ? finalPath[LongPathPrefix.Length..]
+            : finalPath;
     }
 
     // A process started through the short name of the file has that name, which contains "~".
@@ -131,19 +152,7 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
     {
         try
         {
-            // The open handle keeps the ID from being reused between the path check and the kill.
-            _ = process.SafeHandle;
-            var path = new char[short.MaxValue];
-            var length = path.Length;
-            if (!QueryFullProcessImageName(process.SafeHandle, flags: 0, path, ref length))
-                return await OutcomeOfRefusal(process, Marshal.GetLastPInvokeError(), cancellationToken);
-
-            if (!IsSameFile(new string(path, 0, length), installed))
-                return null;
-
-            process.Kill();
-            var exited = await ExitsInTime(process, cancellationToken);
-            return new LeftoverOutcome(Ended: exited, Win32Error: null);
+            return await EndIfInstalled(process, installed, cancellationToken);
         }
         catch (InvalidOperationException)
         {
@@ -154,6 +163,27 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         {
             return await OutcomeOfRefusal(process, exception.NativeErrorCode, cancellationToken);
         }
+    }
+
+    private static async Task<LeftoverOutcome?> EndIfInstalled(
+        Process process,
+        string installed,
+        CancellationToken cancellationToken
+    )
+    {
+        // The open handle keeps the ID from being reused between the path check and the kill.
+        _ = process.SafeHandle;
+        var path = new char[short.MaxValue];
+        var length = path.Length;
+        if (!QueryFullProcessImageName(process.SafeHandle, flags: 0, path, ref length))
+            return await OutcomeOfRefusal(process, Marshal.GetLastPInvokeError(), cancellationToken);
+
+        if (!IsSameFile(new string(path, 0, length), installed))
+            return null;
+
+        process.Kill();
+        var exited = await ExitsInTime(process, cancellationToken);
+        return new LeftoverOutcome(Ended: exited, Win32Error: null);
     }
 
     // Process.MainModule would keep a junction in the path. QueryFullProcessImageName resolves it, but may still
@@ -251,6 +281,14 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         [Out] char[] name,
         ref int size
     );
+
+    [LibraryImport(
+        "kernel32.dll",
+        EntryPoint = "GetFinalPathNameByHandleW",
+        SetLastError = true,
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    private static partial int GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, int size, uint flags);
 
     // No outcome for a process that needs no ending; the error is null when the process did not exit in time.
     private sealed record LeftoverOutcome(bool Ended, int? Win32Error);
