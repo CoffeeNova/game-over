@@ -29,10 +29,10 @@ internal sealed class OutboxRetryJob<TContext> : ICleanupJob
 
     public string Name { get; }
 
-    public async Task Run(CancellationToken cancellationToken)
+    public async Task<CleanupJobResult> Run(CancellationToken cancellationToken)
     {
         if (_context.Model.FindEntityType(typeof(OutboxMessage)) is null)
-            return;
+            return new CleanupCompleted();
 
         var failed = 0;
         foreach (var messageId in await UndeliveredIds(cancellationToken))
@@ -42,7 +42,9 @@ internal sealed class OutboxRetryJob<TContext> : ICleanupJob
         }
 
         if (failed > 0)
-            throw new InvalidOperationException($"{Name} could not deliver {failed} integration events.");
+            return new CleanupIncompleteError(failed);
+
+        return new CleanupCompleted();
     }
 
     private Task<List<Guid>> UndeliveredIds(CancellationToken cancellationToken)

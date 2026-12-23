@@ -5,6 +5,12 @@
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Infrastructure\GameOver.BuildingBlocks.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
   </ItemGroup>
 </Project>

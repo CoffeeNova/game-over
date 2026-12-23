@@ -41,7 +41,7 @@ public sealed class OutboxRetryJobTests : OutboxTestBase
     }
 
     [Test]
-    public async Task Run_DeliversOtherEventsAndThrows_WhenOneFails()
+    public async Task Run_DeliversOtherEventsAndReportsFailure_WhenOneFails()
     {
         // Arrange
         await StoreUnknownEvent();
@@ -50,10 +50,10 @@ public sealed class OutboxRetryJobTests : OutboxTestBase
         Time.Advance(TimeSpan.FromMinutes(10));
 
         // Act
-        var run = Run("test-outbox");
+        var result = await Run("test-outbox");
 
         // Assert
-        await Should.ThrowAsync<InvalidOperationException>(run);
+        result.Value.ShouldBe(new CleanupIncompleteError(1));
         Outbox.Deliveries.ShouldHaveSingleItem();
         var messages = await Messages();
         var left = messages.ShouldHaveSingleItem();
@@ -61,11 +61,11 @@ public sealed class OutboxRetryJobTests : OutboxTestBase
         left.FailedAttempts.ShouldBe(1);
     }
 
-    private async Task Run(string name)
+    private async Task<CleanupJobResult> Run(string name)
     {
         await using var scope = Services.CreateAsyncScope();
         var job = scope.ServiceProvider.GetServices<ICleanupJob>().Single(candidate => candidate.Name == name);
-        await job.Run(Cancellation);
+        return await job.Run(Cancellation);
     }
 
     private async Task StoreUnknownEvent()

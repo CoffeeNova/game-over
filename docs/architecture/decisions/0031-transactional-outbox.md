@@ -46,7 +46,7 @@ Owner decisions:
 
 ### Retrying
 
-- `AddModuleDbContext` registers the job `<schema>-outbox` for every module, so a publishing module cannot forget it. It delivers each event that is at least 5 minutes old once per run, oldest first, and throws at the end when any delivery failed.
+- `AddModuleDbContext` registers the job `<schema>-outbox` for every module, so a publishing module cannot forget it. It delivers each event that is at least 5 minutes old once per run, oldest first, and reports the number of failed deliveries at the end, so the run ends as failed.
 - There is no lock. The 5 minutes keep the job away from a delivery in progress, and a rare double delivery is harmless because handlers are idempotent.
 - `cleanup` runs every job even when one fails and then exits with a non-zero code, so the failure shows in the job's execution history.
 

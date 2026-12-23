@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.BuildingBlocks.Infrastructure.Logging;
 using GameOver.Host.Bootstrap;
@@ -7,9 +8,8 @@ namespace GameOver.Host.Jobs;
 internal static class CleanupCommand
 {
     public const string Name = "cleanup";
-
-    private const int Success = 0;
-    private const int JobFailed = 1;
+    private const int Succeeded = 0;
+    private const int Failed = 1;
 
     extension(IServiceProvider services)
     {
@@ -18,18 +18,18 @@ internal static class CleanupCommand
         {
             await services.ValidateStartupOptions(cancellationToken);
             var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("GameOver.Host.Jobs");
-            var exitCode = Success;
+            var exitCode = Succeeded;
             foreach (var name in JobNames(services))
             {
-                if (!await TryRun(services, name, logger, cancellationToken))
-                    exitCode = JobFailed;
+                if (await RunJob(services, name, logger, cancellationToken) == Failed)
+                    exitCode = Failed;
             }
 
             return exitCode;
         }
     }
 
-    private static async Task<bool> TryRun(
+    private static async Task<int> RunJob(
         IServiceProvider services,
         string name,
         ILogger logger,
@@ -41,16 +41,27 @@ internal static class CleanupCommand
         {
             await using var scope = services.CreateAsyncScope();
             var job = scope.ServiceProvider.GetServices<ICleanupJob>().Single(candidate => candidate.Name == name);
-            await job.Run(cancellationToken);
-            return true;
+            var result = await job.Run(cancellationToken);
+            return result switch
+            {
+                CleanupCompleted => Succeeded,
+                CleanupIncompleteError error => ReportIncomplete(name, error, logger),
+                null => throw new UnreachableException(),
+            };
         }
 #pragma warning disable CA1031 // A failed job must not stop the jobs after it; the exit code reports it (ADR-0022, ADR-0031).
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
             LogFailure(logger, name, exception);
-            return false;
+            return Failed;
         }
+    }
+
+    private static int ReportIncomplete(string name, CleanupIncompleteError error, ILogger logger)
+    {
+        logger.LogError("Cleanup {JobName} failed for {FailedRows} rows.", name, error.FailedRows);
+        return Failed;
     }
 
     private static void LogFailure(ILogger logger, string name, Exception exception) =>

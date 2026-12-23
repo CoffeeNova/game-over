@@ -21,6 +21,12 @@ First user: the `cleanup` command of E02-F01-S02.
 - A job that does bulk deletes may use `ExecuteDelete` or raw SQL (ADR-0014: infrastructure jobs). It processes rows in batches so the number of held locks stays bounded.
 - The commands read the same options as the API and validate every start-validated option, so a job needs the same settings as the API, including settings it does not use (for example the SMTP settings). Deployment must give them to every job (E01-F05).
 
+Update of 2026-12-23 (owner decision, E04-F01-S04): failures are isolated and always visible.
+
+- A failed job does not stop the jobs after it. The `cleanup` command runs every job, logs the failure with the job name, and exits with 1 when at least one job failed. Invalid settings still stop the command before any job.
+- A job that works through a queue of independent rows isolates each row, moves past a failed row instead of reading it again in the same run, and has a time limit of its own, checked between rows. It ends as failed when rows failed. Reaching the time limit is not a failure: the job logs what is left and the next run continues. First user: `devices-pairings`, 10 minutes for its compensation.
+- `catch (Exception)` is allowed in the loop of a scheduled job, around one independent unit of work (one row or one whole job), only when the exception is logged, the run ends as failed, and cancellation is not caught. This is an exception to the general rule that services do not catch `Exception`. The reason: one unit must not block the others whatever goes wrong in it, and the `Application` layer cannot name EF Core or Npgsql exceptions (ADR-0014).
+
 ## Alternatives
 
 - A hosted service in the API: does not run while the API is scaled to zero, runs on every instance, and a restart loses its schedule.

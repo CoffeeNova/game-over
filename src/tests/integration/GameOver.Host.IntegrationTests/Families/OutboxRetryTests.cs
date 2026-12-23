@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Events;
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Families.Contracts.Children;
 using GameOver.Host.IntegrationTests.Devices;
@@ -136,7 +137,7 @@ public sealed class OutboxRetryTests
             owner.Token
         );
 
-    private Task RunRetry() => CleanupJobs.Run(_host.Factory.Services, "families-outbox");
+    private Task<CleanupJobResult> RunRetry() => CleanupJobs.Run(_host.Factory.Services, "families-outbox");
 
     private Task StoreEvent(Guid familyId, Guid childId) =>
         StoredOutbox.Add(ConnectionString, familyId, childId, DateTimeOffset.UtcNow - _retryAge);

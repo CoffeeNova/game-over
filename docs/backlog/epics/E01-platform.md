@@ -22,6 +22,8 @@ Notes on E01-F05 (from E04-F01-S01): set `Devices__Pairing__MaxPending` for the 
 
 Notes on E01-F05 (from E04-F01-S02): bring back a per-network failed-attempt limit for pairing preview and confirm once the panel host forwards the client address through a trusted proxy. Until then the API sees the panel host's address, so a network partition would be one bucket shared by all parents. Also confirm the hourly cleanup job can reach the identity provider, because the pairing compensation calls it.
 
+Notes on E01-F05 (from E04-F01-S04, [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md)): set `replicaTimeout` 1800 and `replicaRetryLimit` 0 on the `cleanup` job, and alert on failed `cleanup` executions. A run fails when any job or any pairing release failed, so every hourly run with pairings to release fails during an identity provider outage.
+
 Notes on E01-F05 (from E01-F01-S09, [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md)): the `cleanup` job also delivers integration events, so its database role needs the data rights of the application role in every publishing and subscribing schema, and its image must never be older than that of `api`. Until the scheduled job exists in `dev`, failed events are not retried there.
 
 Notes on running two or more `api` replicas (from E04-F01-S02, owner decision of 2026-12-22): move the rate limit counters to a store shared by all replicas before adding the second one. All limits are in memory per instance (pairing start, poll, preview, confirm, and device client reports), so N replicas allow up to N times each limit. No story is needed while prod runs one replica ([scaling stages](../../architecture/deployment.md#6-scaling-stages)).
@@ -177,6 +179,26 @@ Notes:
 - `cleanup` now runs every job even when one fails, and exits non-zero afterwards.
 - `GameOver.Host` gives its integration tests access to internal types, so the exit code and log records of `cleanup` are tested without a child process.
 - Events lost before this story are not repaired. An event published by the previous release during a deployment can still be lost.
+
+### E01-F01-S10 Time limit for the outbox retry job
+Milestone: M3 | Status: Todo | Depends on: E01-F01-S09, E04-F01-S04
+
+The `<schema>-outbox` job tries every stored event in one run without a time limit, although [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md) requires one for a job that works through a queue. With a large backlog or slow handlers it can use up the 30-minute replica timeout of `cleanup`, and the jobs after it do not run.
+
+Acceptance criteria:
+- The job stops at its time limit, checked between events. The remaining events stay stored, and a later run delivers them (test).
+- The jobs after it still run when the limit is reached (test).
+- Reaching the limit is not a failure. A run with failed deliveries still ends as failed, also when it reached the limit (test).
+- Events left when the limit is reached are logged as a Warning with their count and oldest age, without personal data (test).
+- Old events that keep failing slowly do not keep newer events from being tried in every run (test).
+- [ADR-0031](../../architecture/decisions/0031-transactional-outbox.md) and [deployment](../../architecture/deployment.md) describe the limit.
+
+Notes:
+- Proposed limit: 10 minutes, to confirm in design. Every module has its own outbox job, so decide whether the limit is per job or shared by all of them: with several publishing modules, limits per job can add up to more than the replica timeout.
+- The job reads the oldest events first, so a limit alone would let slow failing events use up every run. Decide the order in design, for example by `failed_attempts` first. Delivery order is not guaranteed today (ADR-0031).
+- The limit does not interrupt a single handler that hangs. Only the replica timeout covers that; decide whether this is enough.
+- Keep the replica timeout at 30 minutes: a longer one only delays the detection of a hung run.
+- Do this before the `cleanup` job runs in production (E01-F05).
 
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02

@@ -21,13 +21,15 @@ internal sealed class RemovedAccountsCleanupJob : ICleanupJob
 
     public string Name => "devices-accounts";
 
-    public async Task Run(CancellationToken cancellationToken)
+    public async Task<CleanupJobResult> Run(CancellationToken cancellationToken)
     {
         var cutoff = _clock.GetUtcNow() - DeviceAccount.RemovedRetention;
         var expired = _database.Set<DeviceAccount>().AcrossFamilies().Where(account => account.RemovedAt <= cutoff);
         var deviceIds = await expired.Select(account => account.DeviceId).Distinct().ToListAsync(cancellationToken);
         foreach (var deviceId in deviceIds)
             await DeleteUnlessLocked(expired, deviceId, cancellationToken);
+
+        return new CleanupCompleted();
     }
 
     private async Task DeleteUnlessLocked(
