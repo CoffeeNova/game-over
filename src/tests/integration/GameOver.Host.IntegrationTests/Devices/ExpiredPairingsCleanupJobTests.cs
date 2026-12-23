@@ -1,4 +1,5 @@
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
 using GameOver.Host.IntegrationTests.Identity.Devices;
@@ -293,7 +294,7 @@ public sealed class ExpiredPairingsCleanupJobTests
     }
 
     [Test]
-    public async Task Run_DeletesExpiredAndThrows_WhenReleaseFails()
+    public async Task Run_DeletesExpiredAndReportsFailedRows_WhenReleaseFails()
     {
         // Arrange
         var failing = Abandoned();
@@ -303,11 +304,10 @@ public sealed class ExpiredPairingsCleanupJobTests
         Logs.Clear();
 
         // Act
-        var run = RunCleanup;
+        var result = await RunCleanup();
 
         // Assert
-        var failure = await Should.ThrowAsync<InvalidOperationException>(run);
-        failure.Message.ShouldBe("Compensation failed for 1 pairings.");
+        result.Value.ShouldBeOfType<CleanupIncompleteError>().FailedRows.ShouldBe(1);
         var stored = await List([failing, expired]);
         stored.ShouldHaveSingleItem().Id.ShouldBe(failing.Id);
         stored[0].IdentityReleasedAt.ShouldBeNull();
@@ -326,7 +326,7 @@ public sealed class ExpiredPairingsCleanupJobTests
         Logs.Clear();
 
         // Act
-        await Should.ThrowAsync<InvalidOperationException>(RunCleanup);
+        await RunCleanup();
 
         // Assert
         var texts = Logs.GetSnapshot().SelectMany(LogCapture.Texts).ToList();
@@ -339,20 +339,10 @@ public sealed class ExpiredPairingsCleanupJobTests
     private static PairingRequest[] Many(Func<PairingRequest> create) =>
         [.. Enumerable.Range(0, CompensationBacklogSize).Select(_ => create())];
 
-    private PairingRequest Abandoned()
-    {
-        var pairing = Claimed(_now.AddMinutes(-30));
-        return pairing.Abandon(_now - PairingRequest.CompletionWindow).Value.ShouldBeOfType<PairingRequest>();
-    }
+    private PairingRequest Abandoned() => StoredPairings.Abandoned(NextCode(), _now - PairingRequest.CompletionWindow);
 
-    private static PairingRequest Marked(string code)
-    {
-        var claimedAt = _now.AddMinutes(-30);
-        var pairing = StoredPairings.Create(code, claimedAt, MarkerOsVersion, MarkerClientVersion);
-        return pairing
-            .Claim(Guid.NewGuid(), Guid.NewGuid(), MarkerDeviceName, Guid.NewGuid(), claimedAt)
-            .Value.ShouldBeOfType<PairingRequest>();
-    }
+    private static PairingRequest Marked(string code) =>
+        StoredPairings.Claimed(code, _now.AddMinutes(-30), MarkerOsVersion, MarkerClientVersion, MarkerDeviceName);
 
     // The provider is asked to deactivate only a device it has a user for.
     private void FailRelease(PairingRequest pairing)
@@ -365,12 +355,7 @@ public sealed class ExpiredPairingsCleanupJobTests
     private static bool IsBacklogWarning(FakeLogRecord record) =>
         record.Level == LogLevel.Warning && record.GetStructuredStateValue("PairingCount") is not null;
 
-    private PairingRequest Claimed(DateTimeOffset confirmedAt)
-    {
-        var pairing = Create(confirmedAt.AddMinutes(-1));
-        pairing.Claim(Guid.NewGuid(), Guid.NewGuid(), "PC", Guid.NewGuid(), confirmedAt);
-        return pairing;
-    }
+    private PairingRequest Claimed(DateTimeOffset confirmedAt) => StoredPairings.Claimed(NextCode(), confirmedAt);
 
     private void ConfigureServices(IServiceCollection services) =>
         services
@@ -380,18 +365,12 @@ public sealed class ExpiredPairingsCleanupJobTests
 
     private PairingRequest Unconfirmed(DateTimeOffset expiresAt) => Create(expiresAt - PairingRequest.Lifetime);
 
-    private PairingRequest Confirmed(DateTimeOffset confirmedAt)
-    {
-        var pairing = Create(confirmedAt.AddMinutes(-1));
-        pairing.Claim(Guid.NewGuid(), Guid.NewGuid(), "PC", Guid.NewGuid(), confirmedAt);
-        return pairing.Complete(confirmedAt).Value.ShouldBeOfType<PairingRequest>();
-    }
+    private PairingRequest Confirmed(DateTimeOffset confirmedAt) =>
+        Claimed(confirmedAt).Complete(confirmedAt).Value.ShouldBeOfType<PairingRequest>();
 
-    private PairingRequest Create(DateTimeOffset startedAt)
-    {
-        var characters = string.Create(UserCode.Length, _nextCode++, WriteCode);
-        return StoredPairings.Create(characters, startedAt);
-    }
+    private PairingRequest Create(DateTimeOffset startedAt) => StoredPairings.Create(NextCode(), startedAt);
+
+    private string NextCode() => string.Create(UserCode.Length, _nextCode++, WriteCode);
 
     private static void WriteCode(Span<char> characters, int index)
     {
@@ -409,7 +388,8 @@ public sealed class ExpiredPairingsCleanupJobTests
     private Task Insert(PairingRequest[] pairings) =>
         StoredPairings.Save(_factory.ShouldNotBeNull().Services, pairings);
 
-    private Task RunCleanup() => CleanupJobs.Run(_factory.ShouldNotBeNull().Services, "devices-pairings");
+    private Task<CleanupJobResult> RunCleanup() =>
+        CleanupJobs.Run(_factory.ShouldNotBeNull().Services, "devices-pairings");
 
     private async Task<int> CountExisting(PairingRequest[] pairings)
     {

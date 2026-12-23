@@ -1,3 +1,4 @@
+using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
 using Npgsql;
 
@@ -41,6 +42,21 @@ public sealed class CleanupCommandTests
     }
 
     [Test]
+    public async Task Program_ExitsOne_WhenAJobReportsFailedRows()
+    {
+        // Arrange
+        var database = await MigratedDatabase.Create();
+        await SaveAbandonedPairing(database.ConnectionString);
+
+        // Act
+        var result = await HostProcess.Run([Cleanup], database.ConnectionString, CancellationToken);
+
+        // Assert
+        result.ExitCode.ShouldBe(1, result.Output);
+        result.Output.ShouldContain("Cleanup devices-pairings failed for 1 rows");
+    }
+
+    [Test]
     public async Task Program_RejectsUnknownCommand_ListingBothCommands()
     {
         // Act
@@ -51,6 +67,14 @@ public sealed class CleanupCommandTests
         result.Output.ShouldContain("clean-up");
         result.Output.ShouldContain("migrate");
         result.Output.ShouldContain("cleanup");
+    }
+
+    // The host process cannot reach an identity provider, so the release of this pairing fails.
+    private static async Task SaveAbandonedPairing(string connectionString)
+    {
+        await using var factory = new GameOverFactory(connectionString);
+        var pairing = StoredPairings.Abandoned("BCDFGHJB", DateTimeOffset.UtcNow.AddHours(-1));
+        await StoredPairings.Save(factory.Services, pairing);
     }
 
     private static async Task DropPairings(string connectionString)

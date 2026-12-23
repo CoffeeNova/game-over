@@ -34,9 +34,9 @@ public sealed class PairingBacklogTests
     {
         // Arrange
         await Save(
-            Claimed("BCDFGHJB", _now.AddHours(-1)),
-            Claimed("BCDFGHJC", _now.AddHours(-3)),
-            Claimed("BCDFGHJD", _now.AddMinutes(-1))
+            StoredPairings.Claimed("BCDFGHJB", _now.AddHours(-1)),
+            StoredPairings.Claimed("BCDFGHJC", _now.AddHours(-3)),
+            StoredPairings.Claimed("BCDFGHJD", _now.AddMinutes(-1))
         );
 
         // Act
@@ -51,12 +51,12 @@ public sealed class PairingBacklogTests
     public async Task AbandonedPairingsByAge_FindsCountAndOldest_WhenIdentitiesAreNotReleased()
     {
         // Arrange
-        var released = Abandoned("BCDFGHJF", _now.AddHours(-4));
+        var released = StoredPairings.Abandoned("BCDFGHJF", _now.AddHours(-4));
         released.ReleaseIdentity(_now).Value.ShouldBeOfType<PairingRequest>();
         await Save(
-            Abandoned("BCDFGHJG", _now.AddHours(-1)),
-            Abandoned("BCDFGHJH", _now.AddHours(-3)),
-            Abandoned("BCDFGHJJ", _now.AddMinutes(-1)),
+            StoredPairings.Abandoned("BCDFGHJG", _now.AddHours(-1)),
+            StoredPairings.Abandoned("BCDFGHJH", _now.AddHours(-3)),
+            StoredPairings.Abandoned("BCDFGHJJ", _now.AddMinutes(-1)),
             released
         );
 
@@ -66,21 +66,6 @@ public sealed class PairingBacklogTests
         // Assert
         count.ShouldBe(2);
         oldest.ShouldBe(_now.AddHours(-3));
-    }
-
-    private static PairingRequest Claimed(string code, DateTimeOffset claimedAt)
-    {
-        var pairing = StoredPairings.Create(code, claimedAt.AddMinutes(-1));
-        pairing
-            .Claim(Guid.NewGuid(), Guid.NewGuid(), "PC", Guid.NewGuid(), claimedAt)
-            .Value.ShouldBeOfType<PairingRequest>();
-        return pairing;
-    }
-
-    private static PairingRequest Abandoned(string code, DateTimeOffset abandonedAt)
-    {
-        var pairing = Claimed(code, abandonedAt.AddMinutes(-20));
-        return pairing.Abandon(abandonedAt).Value.ShouldBeOfType<PairingRequest>();
     }
 
     private Task Save(params PairingRequest[] pairings) =>

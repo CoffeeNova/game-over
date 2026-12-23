@@ -9,8 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 
 // Every row runs in a scope of its own, so a failed commit or an Identity transaction left open by an error result is
-// disposed with that row and cannot affect the next one. A row that fails stays, the run moves past it by ID, and the
-// next run repeats it.
+// disposed with that row and cannot affect the next one.
 internal sealed class PairingCompensation : IPairingCompensation
 {
     private static readonly TimeSpan _timeLimit = TimeSpan.FromMinutes(10);

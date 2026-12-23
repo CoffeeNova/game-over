@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Host.IntegrationTests.Migrations;
@@ -126,5 +127,5 @@ public sealed class RemovedAccountsCleanupJobTests
     private Task<IReadOnlyList<DeviceAccount>> Rows(Device device) =>
         StoredAccounts.List(Services, device.FamilyId, device.Id);
 
-    private Task RunCleanup() => CleanupJobs.Run(Services, "devices-accounts");
+    private Task<CleanupJobResult> RunCleanup() => CleanupJobs.Run(Services, "devices-accounts");
 }

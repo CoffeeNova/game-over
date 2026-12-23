@@ -76,7 +76,7 @@ The `migrate` and `cleanup` commands build the same host as the API and validate
 dotnet run --project server/host/GameOver.Host --launch-profile cleanup
 ```
 
-Without launch profiles, set the same variables as for `migrate` and pass `cleanup` instead. A failed job does not stop the others: the command runs them all, logs `Cleanup <job> failed.` with the exception, and exits with 1. It exits with 0 when every job succeeded. `devices-pairings` also fails when the identity provider did not answer for a pairing whose identity must be deactivated; the next run repeats it. Running it again right after deletes nothing more.
+Without launch profiles, set the same variables as for `migrate` and pass `cleanup` instead. A failed job does not stop the others: the command runs them all, logs `Cleanup <job> failed.` with the exception (or `Cleanup <job> failed for <n> rows.` when a job reports failed rows), and exits with 1. It exits with 0 when every job succeeded. `devices-pairings` also fails when the identity provider did not answer for a pairing whose identity must be deactivated; the next run repeats it. Running it again right after deletes nothing more.
 
 ## Run the API
 

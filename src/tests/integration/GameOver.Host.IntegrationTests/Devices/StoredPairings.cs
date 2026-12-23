@@ -30,6 +30,26 @@ internal static class StoredPairings
             .Start(UserCode.From(code), PublicKey, osVersion, clientVersion, startedAt)
             .Value.ShouldBeOfType<PairingRequest>();
 
+    public static PairingRequest Claimed(
+        string code,
+        DateTimeOffset claimedAt,
+        string osVersion = OsVersion,
+        string clientVersion = ClientVersion,
+        string deviceName = "PC"
+    )
+    {
+        var pairing = Create(code, claimedAt.AddMinutes(-1), osVersion, clientVersion);
+        return pairing
+            .Claim(Guid.NewGuid(), Guid.NewGuid(), deviceName, Guid.NewGuid(), claimedAt)
+            .Value.ShouldBeOfType<PairingRequest>();
+    }
+
+    public static PairingRequest Abandoned(string code, DateTimeOffset abandonedAt)
+    {
+        var pairing = Claimed(code, abandonedAt.AddMinutes(-20));
+        return pairing.Abandon(abandonedAt).Value.ShouldBeOfType<PairingRequest>();
+    }
+
     public static async Task Save(IServiceProvider services, params PairingRequest[] pairings)
     {
         await using var scope = services.CreateAsyncScope();

@@ -10,5 +10,5 @@ public interface ICleanupJob
 {
     string Name { get; }
 
-    Task Run(CancellationToken cancellationToken);
+    Task<CleanupJobResult> Run(CancellationToken cancellationToken);
 }
