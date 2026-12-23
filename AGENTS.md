@@ -73,7 +73,7 @@ Test (integration tests need Docker):
 
 ```
 dotnet test --solution server.slnf
-dotnet test --solution linux.slnf
+dotnet test --solution linux.slnf      # also runs the e2e suite when the dev stack with the api profile is up
 dotnet test --solution windows.slnf    # Windows only
 dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj    # needs the dev compose with Zitadel, see local development
 dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj

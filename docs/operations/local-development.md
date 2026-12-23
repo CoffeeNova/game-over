@@ -225,7 +225,7 @@ docker compose -f deploy/compose/docker-compose.dev.yml -f deploy/compose/docker
 dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj
 ```
 
-`init` and `apply` keep what exists, so the order is the same for a new and an existing stack. Add `--filter "Name~SRV_DEV"` to run one area.
+`init` and `apply` keep what exists, so the order is the same for a new and an existing stack. Add `--filter "Name~SRV_DEV"` to run one area. `dotnet test --solution linux.slnf` also runs this suite when the stack with the `api` profile is up; `server.slnf` never does.
 
 Scenario tests are inconclusive when required settings are missing or the provider, Mailpit, or the API is unreachable, and the message names the address; helper tests still run. In GitHub Actions the same state fails them. The first run downloads Chromium if necessary. Password steps are paced to respect the proxy rate limit. Other setup failures fail the run.
 
