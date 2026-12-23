@@ -28,6 +28,7 @@ public static class WindowsApplicationBootstrap
             services.AddSingleton<ISessionTracker, SessionTracker>();
             services.AddSingleton<IUsageMeter, UsageMeter>();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
+            services.AddScoped<IUsageRecorder, UsageRecorder>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();
             return services;
         }
