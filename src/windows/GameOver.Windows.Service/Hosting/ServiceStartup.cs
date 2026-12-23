@@ -12,7 +12,8 @@ internal static class ServiceStartup
         string[] args,
         ServiceHostPaths paths,
         RedirectionGuardResult redirectionGuard,
-        IFileSystem files
+        IFileSystem files,
+        IServiceConnection? connection = null
     )
     {
         var dataRoot = DataRootProtections.Create(files).Ensure(paths.DataRoot);
@@ -25,6 +26,9 @@ internal static class ServiceStartup
 
         var instanceLock = SingleInstanceLock.Acquire(files, paths.DataRoot);
         var builder = ServiceHostFactory.CreateBuilder(args, paths);
+        if (connection is not null)
+            builder.UseServiceConnection(connection);
+
         var host = builder.Build();
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ServiceStartup));
         StartupReport.Write(logger, new StartupFacts(redirectionGuard, dataRoot));
