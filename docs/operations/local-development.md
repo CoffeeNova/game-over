@@ -212,7 +212,7 @@ Then run `init`, start the stack, and run `apply` as in [Set up](#set-up). Deplo
 Start the dev compose and apply the identity provider bootstrap as described in [Set up](#set-up). From `src/`:
 
 ```powershell
-dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj
+dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj
 ```
 
 Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about eight minutes; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.

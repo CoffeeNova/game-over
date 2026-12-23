@@ -49,7 +49,7 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - `Families/StoredOutbox`: direct SQL on `families.outbox_messages`, by family: `Add` stores a `ChildProfileRemoved` that was never delivered (a simulated crash), `Count`, `FailedAttempts`, and `MakeOlder` (so `CleanupJobs.Run(services, "families-outbox")` picks the row up).
 - `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. `CreateChild(host, owner, familyId)` adds a child profile through the API, `PostChild` builds that request. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
 
-## E2E tests (`e2e/GameOver.IdentityProvider.E2ETests/`)
+## E2E tests (`e2e/GameOver.Server.E2ETests/`)
 
 - `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, and pacing setup.
 - `StackProbe`: checks required settings and service reachability before browser setup.
