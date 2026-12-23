@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using GameOver.Windows.Application.Agents;
+using GameOver.Windows.Infrastructure.Sessions;
 using Microsoft.Win32.SafeHandles;
 
 namespace GameOver.Windows.Infrastructure.Agents;
@@ -10,7 +11,6 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
 {
     private static readonly TimeSpan _exitLimit = TimeSpan.FromSeconds(5);
 
-    private const int NoToken = 1008;
     private const uint CreateUnicodeEnvironment = 0x00000400;
     private const string UserDesktop = @"winsta0\default";
 
@@ -25,16 +25,17 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
 
     public async Task<EndedAgents> EndAll(string executable, CancellationToken cancellationToken)
     {
-        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+        var processes = Process.GetProcesses();
         try
         {
+            var name = Path.GetFileNameWithoutExtension(executable);
+            var installed = Path.GetFullPath(executable);
             var outcomes = await Task.WhenAll(
-                processes.Select(process => EndLeftover(process, executable, cancellationToken))
+                processes
+                    .Where(process => MayRun(process, name))
+                    .Select(process => EndLeftover(process, installed, cancellationToken))
             );
-            return new EndedAgents(
-                outcomes.Count(outcome => outcome == LeftoverOutcome.Ended),
-                outcomes.Count(outcome => outcome == LeftoverOutcome.Failed)
-            );
+            return ToEndedAgents(outcomes);
         }
         finally
         {
@@ -43,9 +44,25 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         }
     }
 
+    // A process started through the short name of the file has that name, which contains "~".
+    private static bool MayRun(Process process, string name) =>
+        process.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase)
+        || process.ProcessName.Contains('~', StringComparison.Ordinal);
+
+    private static EndedAgents ToEndedAgents(IReadOnlyList<LeftoverOutcome?> outcomes) =>
+        new(
+            outcomes.Count(outcome => outcome is { Ended: true }),
+            [
+                .. outcomes
+                    .OfType<LeftoverOutcome>()
+                    .Where(outcome => !outcome.Ended)
+                    .Select(outcome => outcome.Win32Error),
+            ]
+        );
+
     private static StartAgentResult TokenFailure(int error)
     {
-        if (error == NoToken)
+        if (SessionTokenErrors.MeansNoUser(error))
             return new SessionWithoutUser();
 
         return new AgentStartFailedError(AgentStartStep.ReadUserToken, error);
@@ -77,7 +94,7 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
                 return new AgentStartFailedError(AgentStartStep.CreateProcess, Marshal.GetLastPInvokeError());
 
             using var thread = new SafeWaitHandle(process.Thread, ownsHandle: true);
-            return new AgentStarted(new WindowsAgentProcess(new SafeWaitHandle(process.Process, ownsHandle: true)));
+            return new AgentStarted(new WindowsAgentProcess(new SafeProcessHandle(process.Process, ownsHandle: true)));
         }
         finally
         {
@@ -85,7 +102,6 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         }
     }
 
-    // The executable is the application name, not the command line, so Windows does not parse the path for a program.
     private static bool CreateProcess(
         string executable,
         SafeAccessTokenHandle token,
@@ -107,9 +123,9 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
             out process
         );
 
-    private static async Task<LeftoverOutcome> EndLeftover(
+    private static async Task<LeftoverOutcome?> EndLeftover(
         Process process,
-        string executable,
+        string installed,
         CancellationToken cancellationToken
     )
     {
@@ -117,39 +133,49 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         {
             // The open handle keeps the ID from being reused between the path check and the kill.
             _ = process.SafeHandle;
-            if (!string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
-                return LeftoverOutcome.None;
+            if (!IsSameFile(process.MainModule?.FileName, installed))
+                return null;
 
             process.Kill();
-            return await ExitsInTime(process, cancellationToken) ? LeftoverOutcome.Ended : LeftoverOutcome.Failed;
+            var exited = await ExitsInTime(process, cancellationToken);
+            return new LeftoverOutcome(Ended: exited, Win32Error: null);
         }
         catch (InvalidOperationException)
         {
             // The process has exited, so there is nothing to end.
-            return LeftoverOutcome.None;
+            return null;
         }
-        catch (Win32Exception)
+        catch (Win32Exception exception)
         {
-            return await OutcomeOfRefusal(process, cancellationToken);
+            return await OutcomeOfRefusal(process, exception.NativeErrorCode, cancellationToken);
         }
     }
 
+    // Windows reports the path as the process was started, which may use short names. GetFullPath expands them.
+    private static bool IsSameFile(string? path, string installed) =>
+        path is not null && string.Equals(Path.GetFullPath(path), installed, StringComparison.OrdinalIgnoreCase);
+
     // Windows also refuses access to a process that is exiting, which is not a failure.
-    private static async Task<LeftoverOutcome> OutcomeOfRefusal(Process process, CancellationToken cancellationToken)
+    private static async Task<LeftoverOutcome?> OutcomeOfRefusal(
+        Process process,
+        int error,
+        CancellationToken cancellationToken
+    )
     {
+        var failed = new LeftoverOutcome(Ended: false, Win32Error: error);
         try
         {
-            return await ExitsInTime(process, cancellationToken) ? LeftoverOutcome.None : LeftoverOutcome.Failed;
+            return await ExitsInTime(process, cancellationToken) ? null : failed;
         }
         catch (InvalidOperationException)
         {
             // The process has exited, so there is nothing to end.
-            return LeftoverOutcome.None;
+            return null;
         }
         catch (Win32Exception)
         {
-            // Reported to the caller as a failure, which logs the count.
-            return LeftoverOutcome.Failed;
+            // The caller logs the error of the first refusal.
+            return failed;
         }
     }
 
@@ -167,47 +193,6 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
             // The time limit is over. The caller counts the process as not ended.
             return false;
         }
-    }
-
-    private enum LeftoverOutcome
-    {
-        None,
-        Ended,
-        Failed,
-    }
-
-    // STARTUPINFOW
-    [StructLayout(LayoutKind.Sequential)]
-    private struct StartupInfo
-    {
-        public int Size;
-        public nint Reserved;
-        public nint Desktop;
-        public nint Title;
-        public int X;
-        public int Y;
-        public int Width;
-        public int Height;
-        public int WidthInCharacters;
-        public int HeightInCharacters;
-        public int FillAttribute;
-        public int Flags;
-        public short ShowWindow;
-        public short Reserved2Size;
-        public nint Reserved2;
-        public nint StandardInput;
-        public nint StandardOutput;
-        public nint StandardError;
-    }
-
-    // PROCESS_INFORMATION
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct ProcessInformation
-    {
-        public readonly nint Process;
-        public readonly nint Thread;
-        public readonly int ProcessId;
-        public readonly int ThreadId;
     }
 
     [LibraryImport("wtsapi32.dll", EntryPoint = "WTSQueryUserToken", SetLastError = true)]
@@ -246,4 +231,41 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         in StartupInfo startupInfo,
         out ProcessInformation processInformation
     );
+
+    // No outcome for a process that needs no ending; the error is null when the process did not exit in time.
+    private sealed record LeftoverOutcome(bool Ended, int? Win32Error);
+
+    // STARTUPINFOW
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfo
+    {
+        public int Size;
+        public nint Reserved;
+        public nint Desktop;
+        public nint Title;
+        public int X;
+        public int Y;
+        public int Width;
+        public int Height;
+        public int WidthInCharacters;
+        public int HeightInCharacters;
+        public int FillAttribute;
+        public int Flags;
+        public short ShowWindow;
+        public short Reserved2Size;
+        public nint Reserved2;
+        public nint StandardInput;
+        public nint StandardOutput;
+        public nint StandardError;
+    }
+
+    // PROCESS_INFORMATION
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct ProcessInformation
+    {
+        public readonly nint Process;
+        public readonly nint Thread;
+        public readonly int ProcessId;
+        public readonly int ThreadId;
+    }
 }

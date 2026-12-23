@@ -13,7 +13,7 @@ internal sealed class FakeAgentProcesses : IAgentProcesses
     private readonly ConcurrentDictionary<int, Func<StartAgentResult>> _scripts = new();
     private readonly ConcurrentDictionary<int, Channel<FakeAgentProcess>> _started = new();
 
-    public EndedAgents Leftovers { get; set; } = new(0, 0);
+    public EndedAgents Leftovers { get; set; } = new(0, []);
 
     // "EndAll", "Start <session>", and "Terminate <session>" in order.
     public IReadOnlyList<string> Calls => [.. _calls];

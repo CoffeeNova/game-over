@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Infrastructure.Agents;
@@ -6,7 +7,7 @@ using GameOver.Windows.IntegrationTests.Support;
 
 namespace GameOver.Windows.IntegrationTests.Agents;
 
-public class WindowsAgentProcessesTests
+public partial class WindowsAgentProcessesTests
 {
     private readonly WindowsAgentProcesses _processes = new();
     private TempFolder _installed = null!;
@@ -53,7 +54,8 @@ public class WindowsAgentProcessesTests
         var result = await _processes.EndAll(agent.Path, Token);
 
         // Assert
-        result.ShouldBe(new EndedAgents(1, 0));
+        result.Ended.ShouldBe(1);
+        result.Failures.ShouldBeEmpty();
         agent.Process.HasExited.ShouldBeTrue();
         copy.Process.HasExited.ShouldBeFalse();
     }
@@ -68,7 +70,25 @@ public class WindowsAgentProcessesTests
         var result = await _processes.EndAll(agent.Path.ToUpperInvariant(), Token);
 
         // Assert
-        result.ShouldBe(new EndedAgents(1, 0));
+        result.Ended.ShouldBe(1);
+        result.Failures.ShouldBeEmpty();
+    }
+
+    [TestCase(ShortPart.Folder)]
+    [TestCase(ShortPart.FolderAndFile)]
+    public async Task EndAll_EndsAgent_WhenStartedThroughShortPath(ShortPart part)
+    {
+        // Arrange
+        var installed = _installed.Combine(TestAgent.FileName);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), installed);
+        using var agent = TestAgent.StartExisting(ShortPathOf(installed, part));
+
+        // Act
+        var result = await _processes.EndAll(installed, Token);
+
+        // Assert
+        result.Ended.ShouldBe(1);
+        agent.Process.HasExited.ShouldBeTrue();
     }
 
     [Test]
@@ -78,8 +98,30 @@ public class WindowsAgentProcessesTests
         var result = await _processes.EndAll(_installed.Combine(TestAgent.FileName), Token);
 
         // Assert
-        result.ShouldBe(new EndedAgents(0, 0));
+        result.Ended.ShouldBe(0);
+        result.Failures.ShouldBeEmpty();
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+
+    // Inconclusive on a volume without short names.
+    private static string ShortPathOf(string path, ShortPart part)
+    {
+        var buffer = new char[1024];
+        var length = GetShortPathName(path, buffer, buffer.Length);
+        var shortPath = new string(buffer, 0, length);
+        Assume.That(Path.GetFileName(shortPath), Does.Contain("~"));
+        return part == ShortPart.FolderAndFile
+            ? shortPath
+            : Path.Combine(Path.GetDirectoryName(shortPath)!, Path.GetFileName(path));
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetShortPathNameW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetShortPathName(string path, [Out] char[] buffer, int length);
+
+    public enum ShortPart
+    {
+        Folder,
+        FolderAndFile,
+    }
 }

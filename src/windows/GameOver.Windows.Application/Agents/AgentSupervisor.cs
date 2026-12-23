@@ -45,8 +45,16 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         if (leftovers.Ended > 0)
             _logger.LogInformation("Ended {Count} agents of an earlier service run.", leftovers.Ended);
 
-        if (leftovers.Failed > 0)
-            _logger.LogWarning("{Count} agents of an earlier service run could not be ended.", leftovers.Failed);
+        foreach (var error in leftovers.Failures)
+            LogLeftoverFailure(error);
+    }
+
+    private void LogLeftoverFailure(int? error)
+    {
+        if (error is null)
+            _logger.LogWarning("An ended agent of an earlier service run is still running.");
+        else
+            _logger.LogWarning("An agent of an earlier service run could not be ended, error {Win32Error}.", error);
     }
 
     // The source also stops the loop when one supervision fails; awaiting the supervisions then rethrows that failure.
@@ -116,7 +124,8 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         return new Supervision(signIn, cancellation, task);
     }
 
-    // Waits for the earlier agents of a reused session first, so it never has two.
+    // Waits for the earlier agents of a reused session first, at most up to their exit limit: a process that is stuck
+    // after its end must not leave the new user without an agent.
     private async Task Supervise(
         int sessionId,
         Task earlier,
@@ -136,7 +145,6 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         }
     }
 
-    // Windows reuses session numbers, so the number alone does not name a sign-in.
     private sealed record SignIn(int SessionId, string UserSid);
 
     private sealed record Supervision(SignIn SignIn, CancellationTokenSource Cancellation, Task Task);

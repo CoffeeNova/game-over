@@ -16,7 +16,7 @@ public class WindowsAgentProcessTests
     {
         _folder = new TempFolder();
         _agent = TestAgent.Start(_folder.Path);
-        _process = new WindowsAgentProcess(new SafeWaitHandle(_agent.Process.Handle, ownsHandle: false));
+        _process = new WindowsAgentProcess(new SafeProcessHandle(_agent.Process.Handle, ownsHandle: false));
     }
 
     [TearDown]

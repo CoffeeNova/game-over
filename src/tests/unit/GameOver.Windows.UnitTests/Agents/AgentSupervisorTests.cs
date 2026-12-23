@@ -285,6 +285,25 @@ public class AgentSupervisorTests
     }
 
     [Test]
+    public async Task Run_StartsNewAgent_WhenOldAgentOfReusedSessionOutlivesExitLimit()
+    {
+        // Arrange
+        _fixture.Sessions.Read(ChildA());
+        _fixture.Start();
+        var old = await _fixture.WaitForStart(1);
+        old.IgnoreTerminate();
+
+        // Act
+        _fixture.Sessions.Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unlocked));
+        var limit = await _fixture.PassDelay();
+        await _fixture.WaitForStart(1);
+
+        // Assert
+        limit.ShouldBe(5);
+        _fixture.Processes.Starts.ShouldBe([1, 1]);
+    }
+
+    [Test]
     public async Task Run_EndsAllAgentsAndReturns_WhenCancelled()
     {
         // Arrange

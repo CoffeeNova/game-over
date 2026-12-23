@@ -21,6 +21,11 @@ internal sealed class TestAgent : IDisposable
     {
         var path = System.IO.Path.Combine(folder, FileName);
         File.Copy(System.IO.Path.Combine(Environment.SystemDirectory, "cmd.exe"), path);
+        return StartExisting(path);
+    }
+
+    public static TestAgent StartExisting(string path)
+    {
         var startInfo = new ProcessStartInfo(path)
         {
             RedirectStandardInput = true,
