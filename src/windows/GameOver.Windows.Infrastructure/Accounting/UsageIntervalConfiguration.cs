@@ -1,0 +1,15 @@
+using GameOver.Windows.Domain.Accounting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GameOver.Windows.Infrastructure.Accounting;
+
+internal sealed class UsageIntervalConfiguration : IEntityTypeConfiguration<UsageInterval>
+{
+    public void Configure(EntityTypeBuilder<UsageInterval> builder)
+    {
+        builder.ToTable("usage_intervals");
+        builder.Property(interval => interval.Id).ValueGeneratedNever();
+        builder.Ignore(interval => interval.EndedAt);
+    }
+}

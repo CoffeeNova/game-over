@@ -3,6 +3,7 @@ using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
+using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Domain.Credentials;
 using GameOver.Windows.Infrastructure.Accounting;
 using GameOver.Windows.Infrastructure.Credentials;
@@ -40,6 +41,8 @@ public static class WindowsInfrastructureBootstrap
                 IRepository<StoredDeviceCredential>,
                 EfRepository<StoredDeviceCredential, LocalDbContext>
             >();
+            services.AddScoped<IRepository<ControlledAccount>, EfRepository<ControlledAccount, LocalDbContext>>();
+            services.AddScoped<IRepository<UsageInterval>, EfRepository<UsageInterval, LocalDbContext>>();
             services
                 .AddApiClient(ServerHttpClient.Name)
                 .ConfigureHttpClient(

@@ -8,6 +8,7 @@
     <ProjectReference Include="..\GameOver.Windows.Domain\GameOver.Windows.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Ardalis.Specification.EntityFrameworkCore" />
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />

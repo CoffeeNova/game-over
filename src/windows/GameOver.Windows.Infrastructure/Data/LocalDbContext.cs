@@ -1,3 +1,4 @@
+using GameOver.Windows.Infrastructure.Accounting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,10 @@ internal sealed class LocalDbContext : DbContext
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString())
             .UseSnakeCaseNamingConvention();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfiguration(new StoredDeviceCredentialConfiguration());
+        modelBuilder.ApplyConfiguration(new ControlledAccountConfiguration());
+        modelBuilder.ApplyConfiguration(new UsageIntervalConfiguration());
+    }
 }

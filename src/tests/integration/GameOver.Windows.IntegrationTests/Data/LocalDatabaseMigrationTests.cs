@@ -25,7 +25,7 @@ public class LocalDatabaseMigrationTests
 
         // Assert
         var historyRows = await database.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
-        historyRows.ShouldBe(1);
+        historyRows.ShouldBe(2);
         var columns = await database.Scalar(
             "SELECT COUNT(*) FROM pragma_table_info('device_credentials') WHERE name IN ('id', 'protected_key', 'written_at')",
             Token
@@ -48,7 +48,7 @@ public class LocalDatabaseMigrationTests
         // Assert
         File.GetLastWriteTimeUtc(databasePath).ShouldBe(written);
         var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
-        historyRows.ShouldBe(1);
+        historyRows.ShouldBe(2);
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class LocalDatabaseMigrationTests
 
         // Assert
         var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
-        historyRows.ShouldBe(2);
+        historyRows.ShouldBe(3);
         var credentialRows = await second.Scalar("SELECT COUNT(*) FROM device_credentials", Token);
         credentialRows.ShouldBe(1);
     }
@@ -84,6 +84,8 @@ public class LocalDatabaseMigrationTests
         await using (var first = await Migrate())
         {
             await first.Execute("DROP TABLE device_credentials", Token);
+            await first.Execute("DROP TABLE controlled_accounts", Token);
+            await first.Execute("DROP TABLE usage_intervals", Token);
             await first.Execute("DELETE FROM \"__EFMigrationsHistory\"", Token);
             await first.Execute(
                 "INSERT INTO \"__EFMigrationsLock\" (\"Id\", \"Timestamp\") VALUES (1, '2030-01-01 00:00:00')",
@@ -98,7 +100,7 @@ public class LocalDatabaseMigrationTests
         var lockRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsLock\"", Token);
         lockRows.ShouldBe(0);
         var historyRows = await second.Scalar("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"", Token);
-        historyRows.ShouldBe(1);
+        historyRows.ShouldBe(2);
     }
 
     [Test]

@@ -15,12 +15,62 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222123634_Initial";
+    public override string LastMigrationId => "20261223231340_AddUsageAccounting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("GameOver.Windows.Domain.Accounting.ControlledAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("id");
+
+                b.Property<string>("Sid")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("sid");
+
+                b.HasKey("Id")
+                    .HasName("pk_controlled_accounts");
+
+                b.HasIndex("Sid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_controlled_accounts_sid");
+
+                b.ToTable("controlled_accounts");
+            });
+
+        modelBuilder.Entity("GameOver.Windows.Domain.Accounting.UsageInterval", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("id");
+
+                b.Property<TimeSpan>("Duration")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("duration");
+
+                b.Property<bool>("IsClosed")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("is_closed");
+
+                b.Property<string>("Sid")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("sid");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("started_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_usage_intervals");
+
+                b.ToTable("usage_intervals");
+            });
 
         modelBuilder.Entity("GameOver.Windows.Domain.Credentials.StoredDeviceCredential", b =>
             {

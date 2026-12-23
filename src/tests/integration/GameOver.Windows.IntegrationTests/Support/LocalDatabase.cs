@@ -29,6 +29,8 @@ internal sealed class LocalDatabase : IAsyncDisposable
         return new LocalDatabase(provider, Path.Combine(dataRoot, LocalDbContext.FileName));
     }
 
+    public AsyncServiceScope CreateScope() => _provider.CreateAsyncScope();
+
     public async Task<long> Scalar(string sql, CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
