@@ -1,0 +1,96 @@
+name: Server e2e
+
+on:
+  schedule:
+    # Not on the hour, when GitHub says scheduled runs are likely to be delayed.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+# The .NET workspace (global.json, nuget.config, solution) lives in src/ (ADR-0021).
+defaults:
+  run:
+    working-directory: src
+
+jobs:
+  server:
+    name: Server e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSE_FILE: deploy/compose/docker-compose.dev.yml:deploy/compose/docker-compose.e2e.yml
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: src/global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/global.json', 'src/Directory.Packages.props', 'src/**/Directory.Build.props', 'src/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Cache Playwright browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('src/Directory.Packages.props') }}
+
+      - name: Build e2e tests
+        run: dotnet build tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj
+
+      - name: Install Chromium
+        timeout-minutes: 10
+        run: pwsh tests/e2e/GameOver.Server.E2ETests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
+
+      - name: Create identity provider settings
+        run: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
+
+      - name: Build images and start the stack
+        working-directory: .
+        run: docker compose up -d --wait --build
+
+      - name: Configure the identity provider
+        run: dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply
+
+      - name: Start the API
+        working-directory: .
+        run: docker compose --profile api up -d --wait --build
+
+      # Tests ignore exit code 8 (no tests ran), so the minimum fails a run that finds no test.
+      - name: Server e2e tests
+        timeout-minutes: 45
+        run: dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj --no-build --minimum-expected-tests 1
+
+      # Service logs only: the resolved compose configuration, .env, and User Secrets hold credentials.
+      - name: Collect service logs
+        if: failure() || cancelled()
+        working-directory: .
+        run: |
+          mkdir -p e2e-logs
+          for service in api migrate zitadel zitadel-login identity-proxy; do
+            docker compose --profile api logs --no-color --timestamps "$service" > "e2e-logs/$service.log" 2>&1 || true
+          done
+
+      - name: Keep service logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: service-logs
+          path: e2e-logs
+          retention-days: 7
