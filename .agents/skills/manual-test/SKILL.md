@@ -19,6 +19,8 @@ This skill covers server features: the API, its database, its cleanup jobs, and 
 
 ## 3. Run
 
+There is one environment per machine. Run `status` first: when it shows an environment that you did not start, somebody may be using it, so ask before you run `down` or `up`.
+
 From `src/`, with Docker running (`$t` only shortens the examples):
 
 ```powershell
@@ -32,15 +34,14 @@ dotnet run $t -- down                     # always at the end
 ```
 
 - `bru` runs one request file of `bruno/`, with the tokens, `familyId`, and `deviceId` of the chosen parent and PC (default: the last ones). Read the status line `<status> <method> <url>`, not the exit code: Bruno returns 0 for 4xx and 5xx too.
-- `--var <name>=<value>` sets any variable of the request and wins over the values of the script, so you can send a wrong ID or token on purpose. The request file shows its variables as `{{name}}`. Take IDs from earlier output: values that one run stores are gone in the next.
-- Pairing step by step: `fake-device --start-only` prints the code a PC would show, `bru Devices/preview-pairing.yml` and `bru Devices/confirm-pairing.yml` take it as `--var pairingUserCode=<code>`, and `fake-device --finish <n>` fetches the token of the PC afterwards.
+- `--var <name>=<value>` sets any variable of the request except the addresses `baseUrl` and `identityProviderUrl`, and wins over the values of the script, so you can send a wrong ID or token on purpose. The request file shows its variables as `{{name}}`. Take IDs from earlier output: values that one run stores are gone in the next.
+- Pairing step by step: `fake-device --start-only` (no `--parent`: the confirming parent decides the family) prints the pairing ID and the code a PC would show. `bru Devices/preview-pairing.yml` and `bru Devices/confirm-pairing.yml` take `--var pairingUserCode=<code>`, `bru Devices/get-pairing-status.yml` takes `--var pairingId=<ID>`, and `fake-device --finish <n>` fetches the token of the PC afterwards.
 - `up` again rebuilds and restarts the API and keeps the data: use it after a code change or a killed API.
 - `cleanup` runs the cleanup jobs, for example delivery of stored events.
-- Database: `docker exec gameover-dev-postgres-1 psql -U postgres -d gameover_test -c "<SQL>"`. The schemas are the module names, such as `identity`, `families`, `devices`; `\dt families.*` lists tables.
-- API log: the path from `status`.
+- Database: `docker exec gameover-dev-postgres-1 psql -U postgres -d gameover_test -c "<SQL>"`. The schemas are the module names, such as `identity`, `families`, `devices`; `\dt families.*` lists tables and `\d <table>` columns: look names up, do not guess them.
+- API log: the path from `status`. The level starts the line: `warn:` and `fail:` mark what to read. `up` starts a new log.
 - To make something fail or wait (refused write, lock, killed API, timeout, old rows, parallel jobs, migrations), use [failure recipes](references/failure-recipes.md).
 
-There is one environment per machine. If `up` says that it belongs to another checkout, somebody may be using it: ask before you run `down`.
 
 ## 4. Where to look
 

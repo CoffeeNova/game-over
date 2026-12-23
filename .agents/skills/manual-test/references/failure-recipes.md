@@ -110,6 +110,12 @@ update families.outbox_messages set occurred_at = now() - interval '6 minutes';
 
 Then run `dev-test.cs cleanup`. The job `families-outbox` takes rows that are at least 5 minutes old.
 
+An expired pairing code, with the ID that `fake-device --start-only` printed:
+
+```sql
+update devices.pairings set expires_at = now() - interval '1 minute' where id = '<pairing ID>';
+```
+
 ## Abort a request from the client
 
 1. Copy the collection without `.env`, which holds the client secret: `Copy-Item ../bruno ../.scratch/bruno-copy -Recurse; Remove-Item ../.scratch/bruno-copy/.env -ErrorAction Ignore`.
@@ -118,9 +124,18 @@ Then run `dev-test.cs cleanup`. The job `families-outbox` takes rows that are at
 4. `dev-test.cs bru Families/remove-child.yml --collection ../.scratch/bruno-copy --var childId=<child ID>`. Bruno gives up after two seconds and exits with 1.
 5. Check what the server did in the database and in the log, then delete the copy.
 
-## Run a cleanup job twice at the same time
+## Run two commands at the same time
 
-Run `dev-test.cs status` once first, so that the script is built. Then start two `dev-test.cs cleanup` commands in the background, and compare their exit codes and the rows they leave.
+Run `dev-test.cs status` once first, so that the script is built. Then start both in the background, for example two cleanup jobs, or two parents that confirm the same code:
+
+```powershell
+$jobs = 1, 2 | ForEach-Object {
+    Start-Job { param($folder, $parent) Set-Location $folder; dotnet run ../deploy/compose/scripts/dev-test.cs -- bru Devices/confirm-pairing.yml --parent $parent --var pairingUserCode=<code> } -ArgumentList $PWD, $_
+}
+$jobs | Wait-Job | Receive-Job
+```
+
+Compare the answers and the rows they leave.
 
 ## Migrate existing data
 

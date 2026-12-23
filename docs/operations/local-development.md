@@ -147,9 +147,9 @@ dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
 | `up` | Starts what is missing of the dev stack, creates `gameover_test`, builds the API from the current checkout, applies the migrations, and starts the API on `http://localhost:5080`. Run it again to rebuild and restart the API; the data stays |
 | `parent [--no-family]` | Creates a parent with a verified email, an account, and a family, without a browser or an email |
 | `fake-device [--parent <n>]` | Pairs a simulated PC with the family of a parent. To the server a PC is a key and a device record; no Windows runs |
-| `fake-device --start-only` | Only starts a pairing and prints the code that a PC would show |
+| `fake-device --start-only` | Only starts a pairing and prints its ID and the code that a PC would show. The parent who confirms it decides the family |
 | `fake-device --finish <n>` | Gets the token of a PC whose pairing was confirmed |
-| `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself |
+| `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself. `baseUrl` and `identityProviderUrl` cannot be changed, so the tokens stay on this machine |
 | `cleanup` | Runs the [cleanup job](#run-the-cleanup-job) against `gameover_test` |
 | `status` | Shows the environment, its parents, and its PCs |
 | `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started |
@@ -159,7 +159,7 @@ dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
 - One environment per machine: the containers, ports, and database are shared by all worktrees, so `up` from another checkout is refused until `down`. Port 5080 is also the port of the `GameOver.Host` launch profile: stop that API first.
 - The state, the published API, and `api.log` are in `.scratch/dev-test/` of the main checkout. `state.json` holds tokens and private keys of the test users: never print or share it.
 - `down` stops the services that did not run before the first `up`. If you started using the dev stack after that, start it again.
-- If the state folder is lost, `down` still drops the database, but the Zitadel users stay. Delete users named `dev-test-...` in the [console](#use).
+- If the state folder is lost, `down` still drops the database, but the Zitadel users stay. In the [console](#use), delete the users named `dev-test-...` and the machine users of the lost PCs. A machine user is named by its device ID; keep those listed in `identity.device_identities` of `gameover`.
 
 Security: `parent` signs in with the token of `login-client`, the service account of Login V2, which can sign in as any user of this local Zitadel without a password. The token must never exist outside a development machine.
 
