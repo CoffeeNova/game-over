@@ -260,6 +260,7 @@ How the tests work:
 - Code rules load the server assemblies with ArchUnitNET (Apache-2.0) and cover what references cannot show: layer dependencies on framework namespaces and other modules, `Api` to `Infrastructure` outside `Bootstrap`, `IgnoreQueryFilters` calls, and handler references.
 - Modules, layers, and projects are discovered from the repository, so new ones are covered without editing the tests.
 - Each rule has fixtures that break it on purpose and tests that the rule reports exactly those fixtures. A rule that finds nothing to check fails instead of passing silently, except the `Api` to `Infrastructure` rule, because real `Api` projects hold only `Bootstrap` types today; its fixtures prove it works.
+- A rule that constrains several project kinds has a planted violation for each kind, and its real-graph test lists each kind as required.
 - Architecture tests are not changed or weakened without a new or updated ADR. When one fails, the code is fixed.
 
 ## Alternatives

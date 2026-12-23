@@ -73,6 +73,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - I/O or waiting (file, network, database, process, stream, delay): call the asynchronous API when one exists (`File.ReadAllTextAsync`, `SaveChangesAsync`, `ToListAsync` on an `IQueryable`, `Task.Delay`, `Process.WaitForExitAsync`) and pass the `CancellationToken`. Not the synchronous counterpart.
 - Never block on a task: no `.Result`, `.Wait()`, or `GetAwaiter().GetResult()`.
 - Exception: code that cannot be asynchronous (constructors, `Dispose`, synchronous framework callbacks such as EF model configuration or options validation). Keep the synchronous call there.
+- Tests and test helpers follow these rules too, architecture tests included.
 - Do not wrap an `await` in parentheses to use a member of its result (`(await GetUser()).Name`, `(await Register()).Dispose()`). Assign the result to a local and use the local on the next line; for a disposable result use `using var`. This includes access through a cast or `!` (`(await Find())!.Id`); a cast or `!` alone with no member after it (`return (await Find())!;`) stays as it is.
 
 ## Comments
