@@ -265,6 +265,31 @@ Notes:
 - Only `local` can be verified; `dev` and `prod` hold `.invalid` placeholder URLs until E01-F05.
 - Verified without a database with `@usebruno/cli@4.4.0`: `/health/live` 200, `/health/ready` 503, registration 500 (no database), each printed with status and body; `{{$timestamp}}` makes the registration email unique; `dev` fails with a DNS error and exit code 1; a `bruno/.env` stays untracked. Against a local stub server: a folder run, `--env-var baseUrl=...`, and an empty 202 body print correctly; a refused connection exits with 1; a run outside `bruno/` exits with 4. Verified by the owner with the dev stack running: registration 202 and `/health/ready` 200 on `local`.
 
+### E01-F03-S08 Manual test tooling for agents
+Milestone: M1 | Status: Todo | Depends on: E01-F03-S07, E04-F02-S01, E01-F01-S09
+
+An AI agent or the owner tests a server feature by hand through one entry point: the skill `manual-test` and the script `deploy/compose/scripts/dev-test.cs`.
+
+Acceptance criteria:
+- `dev-test.cs up` starts the needed part of the dev stack, a separate empty database, and the API of the current checkout, also from a worktree. The database `gameover` is not changed.
+- The script creates verified parents with a family and simulated PCs without a browser, email, or a VM, and supports several of each for cross-family checks.
+- The script runs requests of the Bruno collection with valid tokens and renews them itself. No token, key, or secret is printed.
+- `dev-test.cs down` removes the API process, the database, and the Zitadel users it created, and stops only the services it started.
+- The skill `manual-test` can be loaded by the model itself, links to the documents instead of repeating them, and describes how to provoke failures.
+- An agent without earlier context runs a scenario with the skill alone.
+
+Notes:
+- Server only: Windows client checks stay on the test VM (E01-F03-S05 for the whole path).
+- Replaces the need behind the dropped E01-F03-S03.
+
+### E01-F03-S09 Split the local development guide
+Milestone: M1 | Status: Todo | Depends on: E01-F03-S08
+
+Acceptance criteria:
+- The server, the Windows service, and the Windows test VM have a guide each, so that a reader opens only the one they need.
+- Every link to the old sections works, checked by searching the repository for them.
+- The skill `manual-test` points to the new guides.
+
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03
 
