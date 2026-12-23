@@ -10,7 +10,7 @@ if (ServiceHostFactory.RunModeOf(args) == ServiceRunMode.Service && WindowsServi
     using var loggerFactory = WindowsServiceBootstrap.CreateStartupLoggerFactory();
     using var connection = new ServiceConnection(
         WindowsServiceBootstrap.ServiceName,
-        WindowsServiceBootstrap.StopTimeout
+        WindowsServiceBootstrap.ConnectionStopTimeout
     );
     var logger = loggerFactory.CreateLogger(nameof(ServiceRunner));
     return await ServiceRunner.Run(connection, () => CreateHost(connection), logger);

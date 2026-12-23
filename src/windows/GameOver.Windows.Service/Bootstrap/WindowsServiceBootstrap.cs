@@ -14,6 +14,9 @@ internal static class WindowsServiceBootstrap
 {
     internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
 
+    // Longer than StopTimeout: STOPPED must not be reported before the host is disposed and its failure is logged.
+    internal static readonly TimeSpan ConnectionStopTimeout = StopTimeout + TimeSpan.FromSeconds(5);
+
     internal const string ServiceName = "GameOver";
 
     extension(HostApplicationBuilder builder)

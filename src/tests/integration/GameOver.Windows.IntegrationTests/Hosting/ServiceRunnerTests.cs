@@ -20,6 +20,8 @@ public class ServiceRunnerTests
     private FakeLogger _logger = null!;
 
     private const string Dispose = "Dispose";
+    private const string CreateHostCall = "CreateHost";
+    private const string FailureMessage = "boom";
 
     [SetUp]
     public void SetUp()
@@ -43,12 +45,12 @@ public class ServiceRunnerTests
         // Act
         await Run(() =>
         {
-            _connection.Calls.Add("CreateHost");
-            throw new InvalidOperationException("boom");
+            _connection.Calls.Add(CreateHostCall);
+            throw new InvalidOperationException(FailureMessage);
         });
 
         // Assert
-        _connection.Calls.Take(2).ShouldBe(["Connect", "CreateHost"]);
+        _connection.Calls.Take(2).ShouldBe([nameof(IServiceConnection.Connect), CreateHostCall]);
     }
 
     [Test]
@@ -133,7 +135,7 @@ public class ServiceRunnerTests
     public async Task Run_ReturnsOne_WhenBackgroundServiceThrows()
     {
         // Arrange
-        var failure = new InvalidOperationException("boom");
+        var failure = new InvalidOperationException(FailureMessage);
         using var service = new ThrowingBackgroundService(failure);
 
         // Act
@@ -160,19 +162,20 @@ public class ServiceRunnerTests
         var logger = new ThrowingLogger();
 
         // Act
-        var run = () => ServiceRunner.Run(_connection, () => throw new InvalidOperationException("boom"), logger);
+        var run = () =>
+            ServiceRunner.Run(_connection, () => throw new InvalidOperationException(FailureMessage), logger);
 
         // Assert
         var exception = await run.ShouldThrowAsync<IOException>();
         exception.Message.ShouldBe(ThrowingLogger.Message);
-        _connection.Calls.ShouldNotContain("ReportStopped");
+        _connection.Calls.ShouldNotContain(nameof(IServiceConnection.ReportStopped));
     }
 
     [Test]
     public async Task Run_ReportsStopped_WhenLoggerThrowsDuringRequestedStop()
     {
         // Arrange
-        var service = new ScriptedService { Stop = _ => throw new InvalidOperationException("boom") };
+        var service = new ScriptedService { Stop = _ => throw new InvalidOperationException(FailureMessage) };
 
         // Act
         var run = () =>
@@ -185,7 +188,7 @@ public class ServiceRunnerTests
         // Assert
         var exception = await run.ShouldThrowAsync<IOException>();
         exception.Message.ShouldBe(ThrowingLogger.Message);
-        _connection.Calls.ShouldContain("ReportStopped");
+        _connection.Calls.ShouldContain(nameof(IServiceConnection.ReportStopped));
     }
 
     [Test]
@@ -217,7 +220,7 @@ public class ServiceRunnerTests
     public async Task Run_ReportsStopped_WhenHostFailsDuringRequestedStop()
     {
         // Arrange
-        var failure = new InvalidOperationException("boom");
+        var failure = new InvalidOperationException(FailureMessage);
         var service = new ScriptedService { Stop = _ => throw failure };
 
         // Act
@@ -251,7 +254,11 @@ public class ServiceRunnerTests
         await Run(() => CreateTestHost(new ScriptedService(), _ => _connection.RequestStop()));
 
         // Assert
-        _connection.Calls.ShouldBe(["Connect", Dispose, "ReportStopped"]);
+        _connection.Calls.ShouldBe([
+            nameof(IServiceConnection.Connect),
+            Dispose,
+            nameof(IServiceConnection.ReportStopped),
+        ]);
     }
 
     [Test]
@@ -261,7 +268,7 @@ public class ServiceRunnerTests
         await Run(CreateHostThatEndsItself);
 
         // Assert
-        _connection.Calls.ShouldBe(["Connect", Dispose]);
+        _connection.Calls.ShouldBe([nameof(IServiceConnection.Connect), Dispose]);
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
@@ -273,7 +280,7 @@ public class ServiceRunnerTests
     {
         var calls = (connection ?? _connection).Calls;
         exitCode.ShouldBe(1);
-        calls.ShouldNotContain("ReportStopped");
+        calls.ShouldNotContain(nameof(IServiceConnection.ReportStopped));
         var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Critical);
         return record.Exception;
@@ -282,7 +289,7 @@ public class ServiceRunnerTests
     private void AssertStopped(int exitCode)
     {
         exitCode.ShouldBe(0);
-        _connection.Calls.ShouldContain("ReportStopped");
+        _connection.Calls.ShouldContain(nameof(IServiceConnection.ReportStopped));
         _logger.Collector.GetSnapshot().ShouldNotContain(record => record.Level == LogLevel.Critical);
     }
 
