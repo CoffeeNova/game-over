@@ -132,5 +132,5 @@ public sealed class IntegrationEventDeclarationTests
 
     private sealed record NoteRemovedDomainEvent(Guid FamilyId) : IDomainEvent;
 
-    private sealed record NoteAdded(Guid FamilyId, string Content) : IIntegrationEvent;
+    internal sealed record NoteAdded(Guid FamilyId, string Content) : IIntegrationEvent;
 }

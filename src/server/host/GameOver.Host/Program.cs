@@ -35,9 +35,7 @@ if (args is [MigrateCommand.Name, ..])
 }
 
 if (args is [CleanupCommand.Name, ..])
-{
     return await app.Services.RunCleanupJobs(CancellationToken.None);
-}
 
 app.UseTrustedProxies();
 app.UseExceptionHandler();
