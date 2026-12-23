@@ -72,6 +72,55 @@ public sealed class LoginV2Tests
     }
 
     [Test]
+    public async Task TryRegister_ReturnsTrue_WhenCodePageAppears()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        page.GetByTestId("code-text-input").IsVisibleAsync().Returns(true);
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act
+        var isRegistered = await login.TryRegister("test@example.com", "password", "Pat", CancellationToken.None);
+
+        // Assert
+        isRegistered.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task TryRegister_ReturnsFalse_WhenRegistrationShowsError()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        page.GetByTestId("code-text-input").IsVisibleAsync().Returns(false);
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act
+        var isRegistered = await login.TryRegister("test@example.com", "password", "Pat", CancellationToken.None);
+
+        // Assert
+        isRegistered.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task WaitForCodePage_NamesPagePath_WhenCodePageDoesNotAppear()
+    {
+        // Arrange
+        var page = Substitute.For<IPage>();
+        page.Url.Returns("http://localhost:8080/ui/v2/login/register/password?email=test@example.com");
+        page.GetByTestId("code-text-input")
+            .WaitForAsync(Arg.Any<LocatorWaitForOptions>())
+            .Returns(Task.FromException(new TimeoutException("timeout")));
+        var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
+
+        // Act
+        var error = await Should.ThrowAsync<TimeoutException>(() => login.WaitForCodePage(CancellationToken.None));
+
+        // Assert
+        error.Message.ShouldContain("/ui/v2/login/register/password");
+        error.Message.ShouldNotContain("test@example.com");
+    }
+
+    [Test]
     public async Task Navigate_Throws_WhenAnotherPageInterrupts()
     {
         // Arrange

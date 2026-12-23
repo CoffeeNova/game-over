@@ -46,7 +46,25 @@ internal static class Accounts
     {
         var request = E2EStack.Oidc.CreateAuthorization();
         await login.Open(request, cancellationToken);
-        await login.Register(email, password, firstName, cancellationToken);
+        return await login.TryRegister(email, password, firstName, cancellationToken)
+            ? request
+            : await SignInUnverified(login, email, password, cancellationToken);
+    }
+
+    // Login V2 creates the user, then tries for about 1.5 seconds to open a session. When the provider's read model
+    // needs longer, it shows an error, but the user exists. A sign-in then leads to the same code page.
+    private static async Task<AuthorizationRequest> SignInUnverified(
+        LoginV2 login,
+        string email,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
+        var request = E2EStack.Oidc.CreateAuthorization();
+        await login.Open(request, cancellationToken);
+        await login.EnterLoginName(email, cancellationToken);
+        await login.SubmitPassword(password, cancellationToken);
+        await login.WaitForCodePage(cancellationToken);
         return request;
     }
 }

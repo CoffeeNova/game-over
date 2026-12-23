@@ -89,15 +89,26 @@ internal sealed class LoginV2
 
     public async Task Register(string email, string password, string firstName, CancellationToken cancellationToken)
     {
-        await SubmitRegistration(email, password, firstName, cancellationToken);
-        await WaitForCodePage(cancellationToken);
+        if (!await TryRegister(email, password, firstName, cancellationToken))
+            throw new InvalidOperationException("Login V2 showed an error instead of the code page.");
     }
 
-    public async Task WaitForCodePage(CancellationToken cancellationToken)
+    // False when Login V2 shows an error instead of the code page; the user can exist nevertheless.
+    public async Task<bool> TryRegister(
+        string email,
+        string password,
+        string firstName,
+        CancellationToken cancellationToken
+    )
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        await _page.GetByTestId(TestIds.Code).WaitForAsync();
+        await SubmitRegistration(email, password, firstName, cancellationToken);
+        var code = _page.GetByTestId(TestIds.Code);
+        await WaitFor(code.Or(RegistrationError), cancellationToken);
+        return await code.IsVisibleAsync();
     }
+
+    public Task WaitForCodePage(CancellationToken cancellationToken) =>
+        WaitFor(_page.GetByTestId(TestIds.Code), cancellationToken);
 
     public async Task<string> RegisterExpectingRefusal(
         string email,
@@ -106,10 +117,8 @@ internal sealed class LoginV2
     )
     {
         await SubmitRegistration(email, password, DefaultFirstName, cancellationToken);
-        // Login V2's registration alert has neither a role nor a test ID.
-        var error = _page.Locator("form > div.border > span");
-        await error.WaitForAsync();
-        var text = await error.InnerTextAsync();
+        await RegistrationError.WaitForAsync();
+        var text = await RegistrationError.InnerTextAsync();
         return text.Trim();
     }
 
@@ -144,6 +153,27 @@ internal sealed class LoginV2
         var error = _page.GetByTestId(TestIds.Error);
         await error.WaitForAsync();
         return await error.InnerTextAsync();
+    }
+
+    // Login V2's registration alert has neither a role nor a test ID, and the code page shows a hint with the same
+    // markup, so the form is found by its password confirmation.
+    private ILocator RegistrationError =>
+        _page.Locator("form:has([data-testid='password-confirm-text-input']) > div.border > span");
+
+    // A timeout names the page by path and test IDs only: its URL can hold an email and a code.
+    private async Task WaitFor(ILocator codePage, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await codePage.WaitForAsync();
+        }
+        catch (TimeoutException exception)
+        {
+            var state = await ReadState(cancellationToken);
+            var ids = string.Join(", ", state.VisibleTestIds);
+            throw new TimeoutException($"The code page did not appear. Page: {state.Path}, visible: {ids}.", exception);
+        }
     }
 
     private async Task Goto(Uri url)
