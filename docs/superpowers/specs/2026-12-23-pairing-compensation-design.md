@@ -74,11 +74,11 @@ After both steps, count the rows that are still eligible at the start time of th
 
 ### Job (`ExpiredPairingsCleanupJob`)
 
-The deletes still run in every case, also when the compensation threw. After them, a failed compensation result makes the job throw, with the number of failed rows in the message.
+The deletes still run in every case, also when the compensation threw. After them, the job returns a `CleanupJobResult`: `CleanupCompleted`, or `CleanupIncompleteError` with the number of failed rows when the compensation reports failed rows. When the compensation itself throws, the job logs the exception before the deletes, because an exception from them would replace it, and rethrows it.
 
 ### Command (`CleanupCommand`)
 
-Each job runs in its own scope and `try`, with the same catch rule: log Error with the job name, continue, remember the failure. The command returns exit code 1 when a job failed, otherwise 0. A failed options validation still stops the command before any job.
+Each job runs in its own scope and `try`, with the same catch rule: log Error with the job name, continue, remember the failure. A job that returns `CleanupIncompleteError` also counts as failed: the command logs Error with the job name and the number of failed rows, without an exception. The command returns exit code 1 when a job failed, otherwise 0. A failed options validation still stops the command before any job.
 
 ## Order of effects (unchanged)
 
@@ -99,7 +99,7 @@ Unit tests in `GameOver.Devices.UnitTests/Pairing/PairingCompensationTests`, int
 | 7 | An outage ends at the time limit | each failing `Deactivate` advances the fake clock; no row starts after 10 minutes; the rest is left | unit |
 | 8 | An interrupted queue continues | a second run handles what the time limit left | unit |
 | 9 | The backlog is logged | Warning with count and oldest age when rows remain, none when the queue is empty | unit + integration (queries) |
-| 10 | Deletes run and the job fails | the provider fails for one row: an expired pairing is deleted, `Run` throws; the next run releases the row | integration, the next run as unit |
+| 10 | Deletes run and the job fails | the provider fails for one row: an expired pairing is deleted, `Run` returns `CleanupIncompleteError`; the next run releases the row | integration, the next run as unit |
 | 11 | A failed job does not stop the next one, exit code 1 | run `cleanup` on a migrated database whose table `devices.pairings` was dropped: `devices-accounts` still runs, exit code 1 | integration (`HostProcess`) |
 | 12 | Success exits with 0 | existing `CleanupCommandTests` | integration |
 | 13 | No personal data in logs | captured logs of a run with a failing row hold no code, device name, key, OS or client version | integration (`LogCapture`) |
