@@ -64,7 +64,7 @@ public class ServiceHostFactoryTests
     }
 
     [Test]
-    public void CreateBuilder_StartsSessionMonitorBeforeServerCheck_WhenHostIsBuilt()
+    public void CreateBuilder_StartsUsageMonitorAfterSessionMonitor_WhenHostIsBuilt()
     {
         // Arrange
         using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
@@ -73,7 +73,7 @@ public class ServiceHostFactoryTests
         var services = host.Services.GetServices<IHostedService>().Select(service => service.GetType().Name).ToList();
 
         // Assert
-        string[] expected = ["LocalDatabaseMigration", "SessionMonitor", "ServerReachabilityCheck"];
+        string[] expected = ["LocalDatabaseMigration", "SessionMonitor", "UsageMonitor", "ServerReachabilityCheck"];
         services.Where(expected.Contains).ShouldBe(expected);
     }
 

@@ -5,5 +5,6 @@ namespace GameOver.Windows.Application.Data;
 /// </summary>
 public interface IUnitOfWork
 {
-    Task SaveChanges(CancellationToken cancellationToken);
+    /// <summary>Returns the number of rows written.</summary>
+    Task<int> SaveChanges(CancellationToken cancellationToken);
 }

@@ -59,6 +59,7 @@ internal static class WindowsServiceBootstrap
                 .Services.AddWindowsApplication(builder.Configuration, policy)
                 .AddWindowsInfrastructure(paths.DataRoot);
             builder.Services.AddHostedService<SessionMonitor>();
+            builder.Services.AddHostedService<UsageMonitor>();
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(

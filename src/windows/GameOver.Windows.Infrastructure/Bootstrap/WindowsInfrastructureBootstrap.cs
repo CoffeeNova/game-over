@@ -36,6 +36,7 @@ public static class WindowsInfrastructureBootstrap
             services.AddSingleton<IUnbiasedClock, WindowsUnbiasedClock>();
             services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
             services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
+            services.AddSingleton<ILocalDatabaseGuard, LocalDatabaseGuard>();
             services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();
             services.AddScoped<
                 IRepository<StoredDeviceCredential>,
