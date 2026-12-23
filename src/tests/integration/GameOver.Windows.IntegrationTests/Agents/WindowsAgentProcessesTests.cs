@@ -47,8 +47,8 @@ public partial class WindowsAgentProcessesTests
     public async Task EndAll_EndsOnlyExactPath_WhenCopyRunsFromAnotherFolder()
     {
         // Arrange
-        using var agent = TestAgent.Start(_installed.Path);
-        using var copy = TestAgent.Start(_other.Path);
+        using var agent = await TestAgent.Start(_installed.Path, Token);
+        using var copy = await TestAgent.Start(_other.Path, Token);
 
         // Act
         var result = await _processes.EndAll(agent.Path, Token);
@@ -64,7 +64,7 @@ public partial class WindowsAgentProcessesTests
     public async Task EndAll_EndsAgent_WhenPathDiffersOnlyInCase()
     {
         // Arrange
-        using var agent = TestAgent.Start(_installed.Path);
+        using var agent = await TestAgent.Start(_installed.Path, Token);
 
         // Act
         var result = await _processes.EndAll(agent.Path.ToUpperInvariant(), Token);
@@ -81,7 +81,25 @@ public partial class WindowsAgentProcessesTests
         // Arrange
         var installed = _installed.Combine(TestAgent.FileName);
         File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), installed);
-        using var agent = TestAgent.StartExisting(ShortPathOf(installed, part));
+        using var agent = await TestAgent.StartExisting(ShortPathOf(installed, part), Token);
+
+        // Act
+        var result = await _processes.EndAll(installed, Token);
+
+        // Assert
+        result.Ended.ShouldBe(1);
+        agent.Process.HasExited.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task EndAll_EndsAgent_WhenStartedThroughJunction()
+    {
+        // Arrange
+        var installed = _installed.Combine(TestAgent.FileName);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), installed);
+        var link = _other.Combine("link");
+        await Links.CreateAsAdministrator(link, _installed.Path, Token);
+        using var agent = await TestAgent.StartExisting(Path.Combine(link, TestAgent.FileName), Token);
 
         // Act
         var result = await _processes.EndAll(installed, Token);

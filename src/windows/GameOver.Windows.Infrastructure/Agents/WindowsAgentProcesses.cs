@@ -133,7 +133,12 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         {
             // The open handle keeps the ID from being reused between the path check and the kill.
             _ = process.SafeHandle;
-            if (!IsSameFile(process.MainModule?.FileName, installed))
+            var path = new char[short.MaxValue];
+            var length = path.Length;
+            if (!QueryFullProcessImageName(process.SafeHandle, flags: 0, path, ref length))
+                return await OutcomeOfRefusal(process, Marshal.GetLastPInvokeError(), cancellationToken);
+
+            if (!IsSameFile(new string(path, 0, length), installed))
                 return null;
 
             process.Kill();
@@ -151,9 +156,10 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         }
     }
 
-    // Windows reports the path as the process was started, which may use short names. GetFullPath expands them.
-    private static bool IsSameFile(string? path, string installed) =>
-        path is not null && string.Equals(Path.GetFullPath(path), installed, StringComparison.OrdinalIgnoreCase);
+    // Process.MainModule would keep a junction in the path. QueryFullProcessImageName resolves it, but may still
+    // report short names, which GetFullPath expands.
+    private static bool IsSameFile(string path, string installed) =>
+        string.Equals(Path.GetFullPath(path), installed, StringComparison.OrdinalIgnoreCase);
 
     // Windows also refuses access to a process that is exiting, which is not a failure.
     private static async Task<LeftoverOutcome?> OutcomeOfRefusal(
@@ -230,6 +236,20 @@ internal sealed partial class WindowsAgentProcesses : IAgentProcesses
         string? currentDirectory,
         in StartupInfo startupInfo,
         out ProcessInformation processInformation
+    );
+
+    [LibraryImport(
+        "kernel32.dll",
+        EntryPoint = "QueryFullProcessImageNameW",
+        SetLastError = true,
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageName(
+        SafeProcessHandle process,
+        uint flags,
+        [Out] char[] name,
+        ref int size
     );
 
     // No outcome for a process that needs no ending; the error is null when the process did not exit in time.
