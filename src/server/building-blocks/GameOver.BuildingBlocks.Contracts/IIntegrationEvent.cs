@@ -1,3 +1,6 @@
 namespace GameOver.BuildingBlocks.Contracts;
 
-public interface IIntegrationEvent;
+public interface IIntegrationEvent
+{
+    Guid FamilyId { get; }
+}

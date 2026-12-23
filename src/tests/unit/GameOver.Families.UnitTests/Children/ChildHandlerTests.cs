@@ -2,6 +2,7 @@ using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Contracts.Errors;
+using GameOver.Families.Application.Bootstrap;
 using GameOver.Families.Application.Children.AddChild;
 using GameOver.Families.Application.Children.GetChild;
 using GameOver.Families.Application.Children.Models;
@@ -10,6 +11,7 @@ using GameOver.Families.Application.Children.UpdateChild;
 using GameOver.Families.Contracts.Children;
 using GameOver.Families.Domain.Children;
 using GameOver.Families.Domain.Families;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 
 namespace GameOver.Families.UnitTests.Children;
@@ -170,17 +172,19 @@ public sealed class ChildHandlerTests
     }
 
     [Test]
-    public async Task Handle_PublishesChildProfileRemoved_WhenDomainEventIsHandled()
+    public void AddFamiliesApplication_DeclaresChildProfileRemoved_WhenRegistered()
     {
         // Arrange
-        var publisher = Substitute.For<IIntegrationEventPublisher>();
         var removed = new ChildProfileRemovedDomainEvent(Guid.NewGuid(), Guid.NewGuid());
 
         // Act
-        await new ChildProfileRemovedHandler(publisher).Handle(removed, Cancellation);
+        using var provider = new ServiceCollection().AddFamiliesApplication().BuildServiceProvider();
 
         // Assert
-        await publisher.Received(1).Publish(new ChildProfileRemoved(removed.FamilyId, removed.ChildId), Cancellation);
+        var declaration = provider.GetServices<IIntegrationEventDeclaration>().ShouldHaveSingleItem();
+        declaration.Name.ShouldBe("families.child-profile-removed");
+        declaration.DomainEventType.ShouldBe(typeof(ChildProfileRemovedDomainEvent));
+        declaration.Map(removed).ShouldBe(new ChildProfileRemoved(removed.FamilyId, removed.ChildId));
     }
 
     private AddChildHandler AddHandler() => new(_families, _children, new FakeLogger<AddChildHandler>());

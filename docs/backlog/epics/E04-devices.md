@@ -85,7 +85,7 @@ Current behavior:
 Gaps:
 - Throughput: 4000 lapsed claims need 20 runs (about 20 hours) to abandon, and release trails behind. If claims arrive faster than 200 per hour, the backlog grows.
 - Starvation: a row whose release keeps failing stays at the head of the order. 200 such rows block every later row forever.
-- Exceptions: an error result from the provider is handled, but a thrown exception (database, timeout, bug) on one row ends the run. In step 1 it also skips step 2. A permanent one repeats every hour. `CleanupCommand` runs jobs in sequence without catching, so it also skips the cleanup jobs registered after this one.
+- Exceptions: an error result from the provider is handled, but a thrown exception (database, timeout, bug) on one row ends the run. In step 1 it also skips step 2. A permanent one repeats every hour. The other cleanup jobs still run, and the command exits non-zero (since E01-F01-S09).
 - Provider outage: every row of the batch is still tried, one call each.
 - Visibility: a failed release logs a warning per row, but nothing reports the size or age of the backlog.
 
@@ -137,7 +137,7 @@ Notes:
 - Owner decisions of 2026-12-22: the PC reports the accounts of all real people, not only children; one full-list `PUT`; the route names our account ID, not the SID, which would reach request logs; a list holds 1 to 50 accounts, at most 6 reports per minute per device, and an empty list is refused; an invalid or duplicate SID refuses the whole list; display names are cleaned, never refused; any family member may list and map; several accounts, also administrator ones, may map to one child; removed accounts are not shown; a foreign device, a foreign child, and an unknown child give the same `404`; removing a child and unmapping share no transaction; mapping at the moment a child is removed is not guarded.
 - Reports of one device are serialized by a PostgreSQL advisory lock taken before the stored list is read, so overlapping reports cannot fail on the unique index, merge two lists, or delete an account that just returned. The cleanup job takes the same key with a try-lock per device and skips a locked device until its next run (ADR-0022).
 - Above 200 stored accounts, removed ones are deleted early, unmapped before mapped, then the longest removed. The report itself is never refused for this reason.
-- Known limit until E01-F01-S09: a lost event leaves an account mapped to a child that no longer exists until a parent changes it. The outbox does not repair events lost before it.
+- `ChildProfileRemoved` is delivered through the outbox since E01-F01-S09 ([ADR-0031](../../architecture/decisions/0031-transactional-outbox.md)). Known limit: an event lost before that leaves an account mapped to a child that no longer exists until a parent changes it.
 - A PC controls its own report, so someone with administrator rights on it can send a false list. New SIDs cannot grow the table past the cap but can push out removed, unmapped accounts early. The 90 days start only when a later list arrives.
 - SID forms accepted: `S-1-5-21-` and `S-1-12-1-` with four 32-bit numbers. That the second is the form of Microsoft Entra accounts is not verified on an Entra-joined PC (E04-F02-S02).
 

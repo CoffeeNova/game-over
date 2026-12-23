@@ -29,7 +29,17 @@ public sealed class TestItem : AggregateRoot, IAuditable, IFamilyOwned
         return item;
     }
 
-    public void Archive() => IsArchived = true;
+    public void Archive()
+    {
+        IsArchived = true;
+        RaiseDomainEvent(new TestItemArchived(Id, FamilyId));
+    }
+
+    public void Restore()
+    {
+        IsArchived = false;
+        RaiseDomainEvent(new TestItemRestored(Id, FamilyId));
+    }
 
     public void Rename(string name)
     {
@@ -41,5 +51,9 @@ public sealed class TestItem : AggregateRoot, IAuditable, IFamilyOwned
 public sealed record TestItemCreated(Guid Id) : IDomainEvent;
 
 public sealed record TestItemRenamed(Guid Id) : IDomainEvent;
+
+public sealed record TestItemArchived(Guid Id, Guid FamilyId) : IDomainEvent;
+
+public sealed record TestItemRestored(Guid Id, Guid FamilyId) : IDomainEvent;
 
 public sealed record TestItemModel(Guid Id, string Name);

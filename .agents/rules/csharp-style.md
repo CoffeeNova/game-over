@@ -63,6 +63,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
 - Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
 - Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
+- In a method with `try`/`catch`, a log call that spans several lines goes into its own `Log<What>` method, so the `catch` block stays one or two lines.
 - A helper returns its result instead of filling a collection passed in. When it can fail, return a `union` of the value and the problem (`union TokenValueResult(TokenValue, ValueProblem)`); only the top-level method collects problems.
 - Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement. This does not apply to branching over every case of a `union` or `closed` hierarchy: there the `switch` expression picks an `Action` (see `csharp.md`, C# 15), so the compiler still checks that every case is handled.
 - No Boolean parameters that select behavior (`Refusal(pair: true, deactivate: false)`); use an enum or separate methods.
@@ -85,6 +86,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A comment on a specification never lists its filter or sort order. It says only why a condition is needed or what the database does that the query does not show.
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
+- Before finishing, list every comment line the change adds (`git diff origin/main` filtered for added `//`, `#`, and `<!--`, plus new untracked files). Delete each one that restates a name, a signature, or an ADR.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
@@ -124,6 +126,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
 - For a test that checks a side effect of a call (logs, events, identical responses), `Method` is still the call (`PostParents_LogsNoLogin_...`), never the side effect (`Logs_...`, `Events_...`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
+- One test has one act. The Assert section only reads state: a call that changes state after the first assertion belongs in a second test.
 - When one call both acts and asserts (`Should.Throw`, the `CrossFamily` helpers), mark it `// Act and Assert`. Every other test keeps separate markers.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
