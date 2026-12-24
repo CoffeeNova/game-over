@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using GameOver.BuildingBlocks.Contracts.Localization;
 using GameOver.Notifications.Application.Email;
 
@@ -52,7 +53,50 @@ internal sealed class EmailRendererTests
         var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
 
         // Assert
-        email.HtmlBody.ShouldContain(">https://example.test/verify-email?token=abc</a>");
+        email
+            .HtmlBody.Replace("<wbr>", string.Empty)
+            .ShouldContain(">https://example.test/verify-email?token=abc</a>");
+    }
+
+    [Test]
+    public void Render_PutsButtonInTableCell_WhenVerification()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain(
+            """<td bgcolor="#2563eb" style="padding:12px 24px;border-radius:6px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
+        );
+    }
+
+    [Test]
+    public void Render_KeepsVisibleLinkInFixedTable_WhenVerification()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain("""width="100%" style="table-layout:fixed;">""");
+        email.HtmlBody.ShouldContain("""<td style="word-wrap:break-word;font-family:Arial""");
+    }
+
+    [Test]
+    public void Render_BreaksVisibleLinkWithoutChangingIt_WhenVerification([Range(0, 9)] int padding)
+    {
+        // Arrange
+        var link = new Uri(
+            $"https://example.test/verify-email?a={new string('x', padding)}&token={new string('t', 43)}"
+        );
+
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, link);
+
+        // Assert
+        var pieces = VisibleLink(email.HtmlBody).Split("<wbr>").Select(WebUtility.HtmlDecode).ToList();
+        pieces.ShouldAllBe(piece => piece!.Length <= 10);
+        string.Concat(pieces).ShouldBe(link.AbsoluteUri);
+        email.HtmlBody.Split($"href=\"{WebUtility.HtmlEncode(link.AbsoluteUri)}\"").Length.ShouldBe(3);
     }
 
     [Test]
@@ -66,7 +110,7 @@ internal sealed class EmailRendererTests
 
         // Assert
         email.TextBody.Split(link.AbsoluteUri).Length.ShouldBe(2);
-        email.HtmlBody.Split(link.AbsoluteUri).Length.ShouldBe(4);
+        email.HtmlBody.Replace("<wbr>", string.Empty).Split(link.AbsoluteUri).Length.ShouldBe(4);
     }
 
     [Test]
@@ -159,5 +203,14 @@ internal sealed class EmailRendererTests
         // Assert
         email.TextBody.ShouldContain("If it wasn't you");
         email.HtmlBody.ShouldContain("If it wasn&#x27;t you");
+    }
+
+    private static string VisibleLink(string html)
+    {
+        const string LinkStart = "style=\"color:#2563eb;\">";
+        var start = html.IndexOf(LinkStart, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        start += LinkStart.Length;
+        return html[start..html.IndexOf("</a>", start, StringComparison.Ordinal)];
     }
 }
