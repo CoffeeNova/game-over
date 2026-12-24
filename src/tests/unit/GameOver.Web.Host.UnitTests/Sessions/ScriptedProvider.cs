@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
@@ -23,7 +24,10 @@ internal sealed class ScriptedProvider : IDisposable
     private readonly RSA _otherKey = RSA.Create(2048);
     private readonly ScriptedHandler _handler = new();
     private readonly HttpClient _client;
-    private int _keyRequests;
+    private readonly bool _rotatesKeys;
+    private bool _firstLoadFails;
+    private readonly ConcurrentDictionary<string, bool> _loaded = [];
+    private readonly ConcurrentDictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _reloads = [];
 
     public const string Issuer = "https://issuer.test";
     private const string MetadataAddress = $"{Issuer}/.well-known/openid-configuration";
@@ -34,6 +38,7 @@ internal sealed class ScriptedProvider : IDisposable
 
     public ScriptedProvider(bool rotatesKeys = false)
     {
+        _rotatesKeys = rotatesKeys;
         _handler.Document = Document;
         _client = new HttpClient(_handler);
         var options = Substitute.For<IOptionsMonitor<OpenIdConnectOptions>>();
@@ -62,12 +67,42 @@ internal sealed class ScriptedProvider : IDisposable
     public Task<RenewalResult> Renew() => Tokens.Renew(Old, Subject);
 
     public void Answers(HttpStatusCode status, string body) =>
-        _handler.Answer = _ => Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+        _handler.Answer = _ => Task.FromResult(Response(status, body));
 
     public void Answers(object body) => Answers(HttpStatusCode.OK, JsonSerializer.Serialize(body));
 
     public void AnswersError(HttpStatusCode status, string error) =>
         Answers(status, JsonSerializer.Serialize(new { error, error_description = ErrorDescription }));
+
+    public void AnswersAfter(TimeSpan delay, object body) =>
+        _handler.Answer = _ =>
+        {
+            Clock.Advance(delay);
+            return Task.FromResult(Response(HttpStatusCode.OK, JsonSerializer.Serialize(body)));
+        };
+
+    // With rotating keys it applies from the second request of a discovery path, so that the first load succeeds.
+    public void ReloadAnswers(string path, HttpStatusCode status, string body) =>
+        _reloads[path] = _ => Task.FromResult(Response(status, body));
+
+    // The task completes when the reload arrived.
+    public Task ReloadNeverArrives(string path)
+    {
+        TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _reloads[path] = async cancellationToken =>
+        {
+            arrived.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new UnreachableException();
+        };
+        return arrived.Task;
+    }
+
+    public Task FirstLoadNeverArrives(string path)
+    {
+        _firstLoadFails = true;
+        return ReloadNeverArrives(path);
+    }
 
     public void Throws(Exception exception) => _handler.Answer = _ => throw exception;
 
@@ -86,11 +121,16 @@ internal sealed class ScriptedProvider : IDisposable
 
     public string IdToken(IdTokenDefect defect = IdTokenDefect.None)
     {
+        var key = defect == IdTokenDefect.Key ? _otherKey : _key;
+        return CreateIdToken(defect, new RsaSecurityKey(key) { KeyId = "key-1" });
+    }
+
+    public string IdTokenSignedWithNextKey() =>
+        CreateIdToken(IdTokenDefect.None, new RsaSecurityKey(_otherKey) { KeyId = "key-2" });
+
+    private static string CreateIdToken(IdTokenDefect defect, SecurityKey key)
+    {
         var expires = DateTime.UtcNow.AddHours(defect == IdTokenDefect.Expired ? -1 : 1);
-        var key =
-            defect == IdTokenDefect.RotatedKey
-                ? new RsaSecurityKey(_otherKey) { KeyId = "key-2" }
-                : new RsaSecurityKey(defect == IdTokenDefect.Key ? _otherKey : _key) { KeyId = "key-1" };
         return new JsonWebTokenHandler().CreateToken(
             new SecurityTokenDescriptor
             {
@@ -157,7 +197,16 @@ internal sealed class ScriptedProvider : IDisposable
     }
 
     // Null for a path that is not a discovery document.
-    private string? Document(string path) =>
+    private Task<HttpResponseMessage>? Document(string path, CancellationToken cancellationToken)
+    {
+        var isReload = !_loaded.TryAdd(path, true);
+        if ((isReload || !_rotatesKeys || _firstLoadFails) && _reloads.TryGetValue(path, out var reload))
+            return reload(cancellationToken);
+
+        return DocumentBody(path, isReload) is { } body ? Task.FromResult(Response(HttpStatusCode.OK, body)) : null;
+    }
+
+    private string? DocumentBody(string path, bool isReload) =>
         path switch
         {
             "/.well-known/openid-configuration" => JsonSerializer.Serialize(
@@ -168,9 +217,12 @@ internal sealed class ScriptedProvider : IDisposable
                     jwks_uri = $"{Issuer}/keys",
                 }
             ),
-            "/keys" => Interlocked.Increment(ref _keyRequests) == 1 ? Keys(_key, "key-1") : Keys(_otherKey, "key-2"),
+            "/keys" => isReload ? Keys(_otherKey, "key-2") : Keys(_key, "key-1"),
             _ => null,
         };
+
+    private static HttpResponseMessage Response(HttpStatusCode status, string body) =>
+        new(status) { Content = new StringContent(body) };
 
     private static string Keys(RSA key, string id)
     {
@@ -191,7 +243,7 @@ internal sealed class ScriptedProvider : IDisposable
         public Func<CancellationToken, Task<HttpResponseMessage>> Answer { get; set; } =
             _ => throw new InvalidOperationException("No answer was scripted.");
 
-        public Func<string, string?> Document { get; set; } = _ => null;
+        public Func<string, CancellationToken, Task<HttpResponseMessage>?> Document { get; set; } = (_, _) => null;
 
         public string? Path { get; private set; }
 
@@ -202,8 +254,8 @@ internal sealed class ScriptedProvider : IDisposable
             CancellationToken cancellationToken
         )
         {
-            if (Document(request.RequestUri!.AbsolutePath) is { } document)
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(document) };
+            if (Document(request.RequestUri!.AbsolutePath, cancellationToken) is { } document)
+                return await document;
 
             Path = request.RequestUri.AbsolutePath;
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
@@ -221,7 +273,4 @@ public enum IdTokenDefect
     Key,
     Expired,
     NoSignature,
-
-    // Not a defect of the token: the provider signs with its next key.
-    RotatedKey,
 }

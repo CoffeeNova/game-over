@@ -124,13 +124,54 @@ public sealed class ProviderTokenClientTests
     {
         // Arrange
         using var provider = new ScriptedProvider(rotatesKeys: true);
-        provider.Answers(Answer(provider.IdToken(IdTokenDefect.RotatedKey)));
+        provider.Answers(Answer(provider.IdTokenSignedWithNextKey()));
 
         // Act
         var result = await provider.Renew();
 
         // Assert
         result.Value.ShouldBeOfType<SessionTokens>();
+    }
+
+    [TestCase("/.well-known/openid-configuration", HttpStatusCode.OK, "<html>")]
+    [TestCase("/keys", HttpStatusCode.OK, "<html>")]
+    [TestCase("/.well-known/openid-configuration", HttpStatusCode.ServiceUnavailable, "")]
+    [TestCase("/keys", HttpStatusCode.ServiceUnavailable, "")]
+    public async Task Renew_ReturnsRefused_WhenNewSigningKeysCannotBeLoaded(
+        string path,
+        HttpStatusCode status,
+        string body
+    )
+    {
+        // Arrange
+        using var provider = new ScriptedProvider(rotatesKeys: true);
+        provider.ReloadAnswers(path, status, body);
+        provider.Answers(Answer(provider.IdTokenSignedWithNextKey()));
+
+        // Act
+        var result = await provider.Renew();
+
+        // Assert
+        result.Value.ShouldBeOfType<SessionRefusedError>();
+        provider.SingleLog.GetStructuredStateValue("FailureKind").ShouldBe("InvalidIdToken");
+    }
+
+    [Test]
+    public async Task Renew_ReturnsRefused_WhenNewSigningKeysDoNotArriveWithinTenSeconds()
+    {
+        // Arrange
+        // Without rotating keys no background refresh asks for the same document.
+        var arrived = _provider.ReloadNeverArrives("/keys");
+        _provider.AnswersAfter(TimeSpan.FromSeconds(6), Answer(_provider.IdTokenSignedWithNextKey()));
+        var renewal = _provider.Renew();
+        await arrived;
+
+        // Act
+        _provider.Clock.Advance(TimeSpan.FromSeconds(4));
+        var result = await renewal.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        result.Value.ShouldBeOfType<SessionRefusedError>();
     }
 
     [Test]
@@ -192,6 +233,23 @@ public sealed class ProviderTokenClientTests
         // Assert
         result.Value.ShouldBeOfType<ProviderUnavailableError>();
         AssertLog(LogLevel.Warning, "Unavailable");
+    }
+
+    [Test]
+    public async Task Renew_ReturnsUnavailable_WhenDiscoveryDocumentDoesNotArriveWithinTenSeconds()
+    {
+        // Arrange
+        using var provider = new ScriptedProvider(rotatesKeys: true);
+        var arrived = provider.FirstLoadNeverArrives("/.well-known/openid-configuration");
+        var renewal = provider.Renew();
+        await arrived;
+
+        // Act
+        provider.Clock.Advance(TimeSpan.FromSeconds(10));
+        var result = await renewal.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        result.Value.ShouldBeOfType<ProviderUnavailableError>();
     }
 
     [TestCase(HttpStatusCode.OK, "<html>")]

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -36,11 +37,18 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
             [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.RefreshToken,
             [OpenIdConnectParameterNames.RefreshToken] = tokens.RefreshToken,
         };
-        var answer = await Send(form, configuration => configuration.TokenEndpoint, _renewalTimeout);
+        // Covers the whole renewal, also loading new signing keys.
+        using var timeout = new CancellationTokenSource(_renewalTimeout, _time);
+        var answer = await Send(form, configuration => configuration.TokenEndpoint, timeout.Token);
         return answer switch
         {
             null => Unavailable(RenewalFailureKind.Unavailable),
-            { Status: HttpStatusCode.OK } => await ReadTokens(TokenAnswer.Parse(answer.Body), tokens, subject),
+            { Status: HttpStatusCode.OK } => await ReadTokens(
+                TokenAnswer.Parse(answer.Body),
+                tokens,
+                subject,
+                timeout.Token
+            ),
             { Status: HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError } => Unavailable(
                 RenewalFailureKind.Unavailable
             ),
@@ -55,7 +63,8 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
             ["token"] = refreshToken,
             ["token_type_hint"] = OpenIdConnectParameterNames.RefreshToken,
         };
-        var answer = await Send(form, configuration => configuration.RevocationEndpoint, _revocationTimeout);
+        using var timeout = new CancellationTokenSource(_revocationTimeout, _time);
+        var answer = await Send(form, configuration => configuration.RevocationEndpoint, timeout.Token);
         if (answer?.Status == HttpStatusCode.OK)
             return new TokenRevoked();
 
@@ -69,16 +78,15 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
     private async Task<ProviderAnswer?> Send(
         Dictionary<string, string> form,
         Func<OpenIdConnectConfiguration, string> endpoint,
-        TimeSpan limit
+        CancellationToken cancellationToken
     )
     {
         var options = Options;
         form[OpenIdConnectParameterNames.ClientId] = options.ClientId!;
         form[OpenIdConnectParameterNames.ClientSecret] = options.ClientSecret!;
-        using var timeout = new CancellationTokenSource(limit, _time);
         try
         {
-            return await Post(options, form, endpoint, timeout.Token);
+            return await Post(options, form, endpoint, cancellationToken);
         }
         // InvalidOperationException: the discovery document is not available, or it has no such endpoint.
         catch (Exception exception)
@@ -96,13 +104,21 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         CancellationToken cancellationToken
     )
     {
-        var configuration = await options.ConfigurationManager!.GetConfigurationAsync(cancellationToken);
+        // The first load does not pass the token to its requests either.
+        var configuration = await options
+            .ConfigurationManager!.GetConfigurationAsync(cancellationToken)
+            .WaitAsync(cancellationToken);
         using var content = new FormUrlEncodedContent(form);
         using var response = await options.Backchannel.PostAsync(endpoint(configuration), content, cancellationToken);
         return new ProviderAnswer(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private async Task<RenewalResult> ReadTokens(TokenAnswer? answer, SessionTokens old, string subject)
+    private async Task<RenewalResult> ReadTokens(
+        TokenAnswer? answer,
+        SessionTokens old,
+        string subject,
+        CancellationToken cancellationToken
+    )
     {
         if (answer is not { AccessToken.Length: > 0, ExpiresIn: > 0 and var lifetime })
             return Unavailable(RenewalFailureKind.UnreadableAnswer);
@@ -111,7 +127,7 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         if (string.IsNullOrEmpty(answer.RefreshToken) || answer.RefreshToken == old.RefreshToken)
             return Misconfigured(RenewalFailureKind.NoNewRefreshToken, errorCode: null);
 
-        if (answer.IdToken is not null && !await IsValid(answer.IdToken, subject))
+        if (answer.IdToken is not null && !await IsValid(answer.IdToken, subject, cancellationToken))
         {
             _logger.LogWarning("Token renewal failed: {FailureKind}", RenewalFailureKind.InvalidIdToken);
             return new SessionRefusedError();
@@ -137,41 +153,51 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         return new SessionRefusedError();
     }
 
-    private async Task<bool> IsValid(string idToken, string subject)
+    private async Task<bool> IsValid(string idToken, string subject, CancellationToken cancellationToken)
     {
         var options = Options;
         var parameters = options.TokenValidationParameters.Clone();
         parameters.ConfigurationManager = (BaseConfigurationManager)options.ConfigurationManager!;
         var result = await options.TokenHandler.ValidateTokenAsync(idToken, parameters);
         if (result.Exception is SecurityTokenSignatureKeyNotFoundException)
-            result = await ValidateWithNewKeys(idToken, parameters);
+            result = await ValidateWithNewKeys(idToken, parameters, cancellationToken);
 
         return result is { IsValid: true, SecurityToken: JsonWebToken token } && token.Subject == subject;
     }
 
     // The handler's configuration manager refreshes in the background, so it can still answer with the old keys. The
     // refresh token is used up by now, so this renewal must not fail for that.
-    private async Task<TokenValidationResult> ValidateWithNewKeys(string idToken, TokenValidationParameters parameters)
+    private async Task<TokenValidationResult> ValidateWithNewKeys(
+        string idToken,
+        TokenValidationParameters parameters,
+        CancellationToken cancellationToken
+    )
+    {
+        // Without new keys the token is validated with the old ones again and refused.
+        if (await LoadConfiguration(cancellationToken) is { } configuration)
+            parameters.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+
+        return await Options.TokenHandler.ValidateTokenAsync(idToken, parameters);
+    }
+
+    private async Task<OpenIdConnectConfiguration?> LoadConfiguration(CancellationToken cancellationToken)
     {
         var options = Options;
-        using var timeout = new CancellationTokenSource(_renewalTimeout, _time);
         var retriever = new HttpDocumentRetriever(options.Backchannel) { RequireHttps = options.RequireHttpsMetadata };
         try
         {
-            var configuration = await OpenIdConnectConfigurationRetriever.GetAsync(
-                options.MetadataAddress,
-                retriever,
-                timeout.Token
-            );
-            parameters.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            // The retriever does not pass the token to its requests, so the wait ends by itself.
+            return await OpenIdConnectConfigurationRetriever
+                .GetAsync(options.MetadataAddress, retriever, cancellationToken)
+                .WaitAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is IOException or OperationCanceledException)
+        // JsonException and ArgumentException: an answer of the discovery or key address cannot be read.
+        catch (Exception exception)
+            when (exception is IOException or OperationCanceledException or JsonException or ArgumentException)
         {
-            // The token is then validated with the old keys again and refused.
             _logger.LogDebug(exception, "The new signing keys of the identity provider could not be loaded.");
+            return null;
         }
-
-        return await options.TokenHandler.ValidateTokenAsync(idToken, parameters);
     }
 
     private ProviderUnavailableError Unavailable(RenewalFailureKind kind)

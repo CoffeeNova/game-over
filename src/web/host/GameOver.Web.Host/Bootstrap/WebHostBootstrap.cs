@@ -109,8 +109,11 @@ internal static class WebHostBootstrap
     // Set when the answer starts, because the exception handler clears the headers of a failed request.
     private static Task AddSecurityHeaders(HttpContext context, RequestDelegate next)
     {
+        // UseHsts has set it already, or left it out.
+        var transportSecurity = context.Response.Headers.StrictTransportSecurity;
         context.Response.OnStarting(() =>
         {
+            context.Response.Headers.StrictTransportSecurity = transportSecurity;
             context.Response.Headers.XContentTypeOptions = "nosniff";
             context.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'";
             return Task.CompletedTask;

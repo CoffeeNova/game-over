@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 
 namespace GameOver.Web.Host.IntegrationTests;
 
@@ -26,6 +27,9 @@ public sealed class ErrorHandlingTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Headers.GetValues(HeaderNames.XContentTypeOptions).ShouldBe(["nosniff"]);
+        response.Headers.GetValues(HeaderNames.StrictTransportSecurity).ShouldHaveSingleItem();
+        response.Headers.GetValues(HeaderNames.ContentSecurityPolicy).ShouldBe(["frame-ancestors 'none'"]);
         var body = await response.Content.ReadAsStringAsync();
         body.ShouldNotContain(Sentinel);
         body.ShouldContain("\"traceId\"");

@@ -58,7 +58,7 @@ Redirect addresses are built from `Panel:Origin`, never from the `Host` header.
 
 The host renews tokens, not the panel: this is the usual BFF design ([OAuth 2.0 for Browser-Based Applications](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps), section 6.1.2.2), and a new UI stack then needs no token code.
 
-- A renewal starts when the access token has 5 minutes or less left. All parallel requests with the same refresh token share one renewal, because the provider accepts a refresh token once. It has its own 10 second timeout and does not end with the request that started it.
+- A renewal starts when the access token has 5 minutes or less left. All parallel requests with the same refresh token share one renewal, because the provider accepts a refresh token once. It has its own 10 second timeout, which also covers loading new signing keys, and does not end with the request that started it.
 - The result is remembered in memory by the hash of the used refresh token, until the new access token expires. A late request with an old cookie therefore still reaches the newest tokens. A request waits for at most one renewal.
 - A failed renewal never deletes the cookie. The request goes on while the old access token is valid. After that it gets `401` when the provider refused, `503` when it could not be reached.
 
