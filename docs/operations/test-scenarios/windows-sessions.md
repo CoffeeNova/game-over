@@ -87,3 +87,12 @@ The enhanced session mode was not measured: it uses Remote Desktop Services, and
 | 2026-12-23 | 26300.9457 | 044f3b8 | 5 | Pass |
 | 2026-12-23 | 26300.9457 | 044f3b8 | 7 | Pass |
 | 2026-12-23 | 26300.9457 | 044f3b8 | 11 | Pass, log files and Application event log |
+| 2026-12-24 | 26300.9457 | 38aa89e | 11 | Pass, log files and Application event log, after the agent cases |
+| 2026-12-24 | 26300.9457 | 38aa89e | 12 | Pass |
+| 2026-12-24 | 26300.9457 | 38aa89e | 13 | Pass |
+| 2026-12-24 | 26300.9457 | 38aa89e | 14 | Pass |
+| 2026-12-24 | 26300.9457 | 38aa89e | 15 | Pass: back after 1.0, 2.0, 5.0, 10.0, and 10.0 seconds. The agent was ended with `Stop-Process` as `child-a` instead of Task Manager |
+| 2026-12-24 | 26300.9457 | 38aa89e | 16 | Pass, signed out with `logoff`. While the session was closing, its agent was started again and exited at once a few times; nothing was started after `ended` |
+| 2026-12-24 | 26300.9457 | 38aa89e | 17 | Pass with three sessions: the service process exited within 0.2 seconds |
+| 2026-12-24 | 26300.9457 | 38aa89e | 18 | Pass with three sessions. The leftover agents were ended before the new ones started |
+| 2026-12-24 | 26300.9457 | 38aa89e | 19 | Pass, with the .NET SDK and the packages copied into the VM |

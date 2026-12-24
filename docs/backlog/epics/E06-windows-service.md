@@ -118,7 +118,7 @@ Acceptance criteria:
 
 Notes:
 - Behavior and rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md). The heartbeat is part of E07-F01-S01.
-- Open: case 19 of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) (`dev-install.cs install` over a running installation). The other agent cases passed on the test VM at `fa8667f`; repeat cases 12 to 18 after the later refactoring of the agent code. Also open: on the test VM, check that Windows restarts the service when the supervision throws.
+- The agent cases of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM, and Windows restarts the service when the supervision throws ([service host checklist](../../operations/test-scenarios/windows-service-host.md), case 6).
 
 ### E06-F03-S01 Time accounting
 Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01
