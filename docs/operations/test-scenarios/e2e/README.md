@@ -1,6 +1,6 @@
 # End-to-end scenarios
 
-Human-readable scenarios for the server and the parent web panel, run against the built Docker images. Automation is planned in [E15](../../../backlog/epics/E15-e2e-scenarios.md). The Windows client is not covered here: its steps stay in the manual checklists (E01-F03-S05, `windows-sessions.md` from E06).
+Human-readable scenarios for the server and the parent web panel, run against the built Docker images. Automation is planned in [E15](../../../backlog/epics/E15-e2e-scenarios.md). The Windows client is not covered here: its steps stay in the manual checklists (E01-F03-S05, `windows-sessions.md` and `windows-service-host.md` from E06).
 
 ## Layout
 

@@ -90,3 +90,5 @@ dotnet csharpier check .     # verify, as CI does
 Dev environment, running the API locally, and running the Windows service: read [docs/operations/local-development.md](docs/operations/local-development.md) when the task needs them.
 
 Calling the API (Bruno collection and CLI): read [docs/operations/api-requests.md](docs/operations/api-requests.md).
+
+Testing a server feature by hand: use the skill [manual-test](.agents/skills/manual-test/SKILL.md).

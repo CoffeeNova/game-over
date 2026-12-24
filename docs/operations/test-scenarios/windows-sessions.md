@@ -80,3 +80,10 @@ The enhanced session mode was not measured: it uses Remote Desktop Services, and
 | 2026-12-23 | 26300.9457 | fa8667f | 18 | Pass. The leftover agent was ended before the new one started |
 | 2026-12-23 | 26300.9457 | fa8667f | 19 | Not run: the VM has no .NET SDK. After a service stop, both program folders were deleted and replaced without a locked file |
 | 2026-12-23 | 26300.9457 | fa8667f | 20 | Pass, connected from inside the VM |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 1 | Pass |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 2 | Pass |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 3 | Pass. The log line preceded the Windows lock event (4800) by 57 ms and followed the unlock event (4801) by 56 ms |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 4 | Pass |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 5 | Pass |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 7 | Pass |
+| 2026-12-23 | 26300.9457 | 044f3b8 | 11 | Pass, log files and Application event log |

@@ -1,6 +1,8 @@
 using GameOver.Windows.Application.Security;
 using GameOver.Windows.Application.Storage;
 using GameOver.Windows.Service.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
@@ -8,15 +10,13 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 public class ServiceStartupTests
 {
     private ServiceHostFolders _folders = null!;
-    private IFileSystem _files = null!;
+    private StartupFiles _startup = null!;
 
     [SetUp]
     public void SetUp()
     {
         _folders = new ServiceHostFolders();
-        _files = Substitute.For<IFileSystem>();
-        _files.GetAttributes(_folders.Paths.DataRoot).Returns(FileAttributes.Directory);
-        UseSecurity(new FolderSecurity(OwnerIsTrusted: true, IsProtected: true));
+        _startup = new StartupFiles(_folders.Paths);
     }
 
     [TearDown]
@@ -26,7 +26,7 @@ public class ServiceStartupTests
     public void CreateHost_ThrowsWithReasonAndTakesNoLock_WhenDataRootIsRejected()
     {
         // Arrange
-        UseSecurity(new FolderSecurity(OwnerIsTrusted: false, IsProtected: true));
+        _startup.UseSecurity(new FolderSecurity(OwnerIsTrusted: false, IsProtected: true));
 
         // Act
         var start = () => CreateHost();
@@ -35,7 +35,7 @@ public class ServiceStartupTests
         start
             .ShouldThrow<InvalidOperationException>()
             .Message.ShouldBe($"Data root rejected (foreign owner): {_folders.Paths.DataRoot}.");
-        _files.DidNotReceiveWithAnyArgs().OpenExclusively(default!);
+        _startup.Files.DidNotReceiveWithAnyArgs().OpenExclusively(default!);
         Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
     }
 
@@ -43,8 +43,8 @@ public class ServiceStartupTests
     public void CreateHost_ChecksDataRootThenLocksBeforeBuilding_WhenDataRootIsVerified()
     {
         // Arrange
-        _files
-            .OpenExclusively(LockFile)
+        _startup
+            .Files.OpenExclusively(_startup.LockFile)
             .Returns(_ =>
             {
                 Directory.Exists(_folders.LogsFolder).ShouldBeFalse();
@@ -57,8 +57,8 @@ public class ServiceStartupTests
         // Assert
         Received.InOrder(() =>
         {
-            _files.GetFolderSecurity(_folders.Paths.DataRoot);
-            _files.OpenExclusively(LockFile);
+            _startup.Files.GetFolderSecurity(_folders.Paths.DataRoot);
+            _startup.Files.OpenExclusively(_startup.LockFile);
         });
     }
 
@@ -66,7 +66,7 @@ public class ServiceStartupTests
     public void CreateHost_Throws_WhenAnotherInstanceHoldsTheLock()
     {
         // Arrange
-        _files.OpenExclusively(LockFile).Returns((IDisposable?)null);
+        _startup.Files.OpenExclusively(_startup.LockFile).Returns((IDisposable?)null);
 
         // Act
         var start = () => CreateHost();
@@ -83,7 +83,7 @@ public class ServiceStartupTests
     {
         // Arrange
         var heldFile = Substitute.For<IDisposable>();
-        _files.OpenExclusively(LockFile).Returns(heldFile);
+        _startup.Files.OpenExclusively(_startup.LockFile).Returns(heldFile);
 
         // Act
         var started = CreateHost();
@@ -94,11 +94,29 @@ public class ServiceStartupTests
         heldFile.Received(1).Dispose();
     }
 
-    private string LockFile => Path.Combine(_folders.Paths.DataRoot, "service.lock");
+    [Test]
+    public void CreateHost_UsesConnectionLifetime_WhenConnectionIsGiven()
+    {
+        // Arrange
+        using var connection = new FakeServiceConnection();
 
-    private void UseSecurity(FolderSecurity security) =>
-        _files.GetFolderSecurity(_folders.Paths.DataRoot).Returns(security);
+        // Act
+        using var started = CreateHost(connection);
 
-    private SingleInstanceHost CreateHost() =>
-        ServiceStartup.CreateHost([], _folders.Paths, new RedirectionGuardEnabled(), _files);
+        // Assert
+        started.Host.Services.GetRequiredService<IHostLifetime>().ShouldBeOfType<ServiceConnectionLifetime>();
+    }
+
+    [Test]
+    public void CreateHost_UsesNoConnectionLifetime_WhenConnectionIsMissing()
+    {
+        // Act
+        using var started = CreateHost();
+
+        // Assert
+        started.Host.Services.GetRequiredService<IHostLifetime>().ShouldNotBeOfType<ServiceConnectionLifetime>();
+    }
+
+    private SingleInstanceHost CreateHost(IServiceConnection? connection = null) =>
+        ServiceStartup.CreateHost([], _folders.Paths, new RedirectionGuardEnabled(), _startup.Files, connection);
 }

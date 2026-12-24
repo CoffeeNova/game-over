@@ -27,7 +27,7 @@ npx @usebruno/cli@4.4.0 run Health/ready.yml --env local                        
 npx.cmd @usebruno/cli@4.4.0 run Health --env local                              # every request in a folder
 ```
 
-A collection script prints `<status> <method> <url>` and the JSON response body, except for pairing start responses, whose body is omitted to keep the active code out of CLI output. The exit code is 0 whenever a response arrived, including 4xx and 5xx; it is 1 when the request failed without a response (seen for a DNS error and a refused connection). Read the status line, not the exit code. `--env-var <name>=<value>` overrides an environment variable for one run.
+A collection script prints `<status> <method> <url>` and the JSON response body, except for pairing start responses, whose body is omitted to keep the active code out of CLI output. The exit code is 0 whenever a response arrived, including 4xx and 5xx; it is 1 when the request failed without a response (seen for a DNS error and a refused connection). Read the status line, not the exit code. `--env-var <name>=<value>` overrides an environment variable for one run. For requests that need a parent or PC token, `dev-test.cs -- bru <request>` runs the same CLI with valid tokens against a separate database ([test environment](local-development.md#test-environment)).
 
 The printed output can contain sensitive responses, including tokens once endpoints return them. JSON reports contain the full request and response. Do not paste them into issues, pull requests, or shared chats, and write reports outside the repository. To keep the full request and response, add `--reporter-json <file outside the repository>`. Options: [bru run](https://docs.usebruno.com/bru-cli/run/overview).
 
@@ -43,7 +43,7 @@ In the Bruno app, run `Identity provider/Sign in parent` before the `Parents` re
 
 Setup, once per Zitadel instance: copy `IDENTITY_PROVIDER_PROJECT_ID`, `WEB_PANEL_CLIENT_ID`, and `WEB_PANEL_CLIENT_SECRET` from `bruno/.env.example` into `bruno/.env` and fill them from `dotnet user-secrets list --id gameover-web-host` (run from `src/`; keys `Oidc:Audience`, `Oidc:ClientId`, `Oidc:ClientSecret`, [generated values](local-development.md#generated-values-in-user-secrets)). Reopen the collection after editing `.env`.
 
-The Bruno CLI cannot run this flow: pass a token with `--env-var parentAccessToken=<token>` instead.
+The Bruno CLI cannot run this flow: pass a token with `--env-var parentAccessToken=<token>` instead, or let `dev-test.cs -- bru` create the parent and the token ([test environment](local-development.md#test-environment)).
 
 ## Add or change a request
 

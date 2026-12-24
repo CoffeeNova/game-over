@@ -1,16 +1,23 @@
+#!/usr/bin/env -S dotnet --
 // Configures the dev compose Zitadel to the ADR-0024 baseline and stores the generated credentials. Development only.
 // Usage and steps: docs/operations/local-development.md#identity-provider
-using System.Diagnostics;
+#:include shared/Command.cs
+#:include shared/ContainerFile.cs
+#:include shared/DevEnvironment.cs
+#:include shared/Report.cs
+#:include shared/Repository.cs
+#:include shared/UserSecrets.cs
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
 var cancellationToken = CancellationToken.None;
+var envFile = Repository.EnvFile(await Repository.FindMainRoot(cancellationToken));
 return args switch
 {
-    ["init"] => await EnvFile.Create(cancellationToken),
-    ["apply"] => await Bootstrap.Apply(cancellationToken),
+    ["init"] => await EnvFile.Create(envFile, cancellationToken),
+    ["apply"] => await Bootstrap.Apply(envFile, cancellationToken),
     _ => Usage(),
 };
 
@@ -22,9 +29,6 @@ static int Usage()
 
 internal static class Target
 {
-    public const string ZitadelUrl = "http://localhost:8080";
-    public const string PanelHostUrl = "http://localhost:5090";
-
     // Bruno's default System Browser callback: its hosted page forwards the code to the Bruno app (PKCE protects the code).
     public const string BrunoCallbackUrl = "https://oauth.usebruno.com/callback";
     public const string ProjectName = "GameOver";
@@ -33,40 +37,14 @@ internal static class Target
     public const string ApiServiceAccountRole = "ORG_USER_MANAGER";
     public const string SmtpDescription = "Mailpit";
     public const string DefaultLanguage = "en";
-    public const string ApiSecretsId = "gameover-host";
-    public const string PanelSecretsId = "gameover-web-host";
 
     // Zitadel's tags for en-US, ru-RU, es-ES, pt-BR, zh-Hans, it-IT, fr-FR.
     public static readonly string[] Languages = ["en", "ru", "es", "pt", "zh", "it", "fr"];
 }
 
-internal static class SecretKeys
-{
-    public const string ApiAuthority = "IdentityProvider:Authority";
-    public const string ApiAudience = "IdentityProvider:Audience";
-    public const string ApiParentClientId = "IdentityProvider:ParentClientId";
-    public const string ApiServiceAccountKey = "IdentityProvider:Management:ServiceAccountKey";
-    public const string PanelAuthority = "Oidc:Authority";
-    public const string PanelAudience = "Oidc:Audience";
-    public const string PanelClientId = "Oidc:ClientId";
-    public const string PanelClientSecret = "Oidc:ClientSecret";
-}
-
 internal static class Paths
 {
-    public static string RepositoryRoot => Path.GetFullPath(Path.Combine(ScriptDirectory, "..", "..", ".."));
-    public static string ComposeFile => Path.Combine(RepositoryRoot, "deploy", "compose", "docker-compose.dev.yml");
-    public static string EnvFile => Path.Combine(RepositoryRoot, "deploy", "compose", ".env");
-    public static string BrunoEnv => Path.Combine(RepositoryRoot, "bruno", ".env");
-
-    private static string ScriptDirectory =>
-        AppContext.GetData("EntryPointFileDirectoryPath") as string
-        ?? throw new InvalidOperationException("Run the script with dotnet run <file>.cs.");
-}
-
-internal static class Report
-{
-    public static void Line(string item, string outcome) => Console.WriteLine($"{item}: {outcome}");
+    public static string BrunoEnv => Path.Combine(Repository.Root, "bruno", ".env");
 }
 
 internal static class EnvFile
@@ -80,47 +58,45 @@ internal static class EnvFile
     // Zitadel checks the first admin password against its default policy: upper, lower, digit, and symbol.
     private static readonly GeneratedSetting[] GeneratedSettings =
     [
-        new("ZITADEL_MASTERKEY", () => RandomNumberGenerator.GetString(Alphanumeric, 32), true),
-        new("ZITADEL_ADMIN_PASSWORD", () => $"{RandomNumberGenerator.GetString(Alphanumeric, 24)}aA1-", true),
-        new("ZITADEL_LOGIN_COOKIE_SECRET", () => RandomNumberGenerator.GetString(Alphanumeric, 48), false),
+        new(ZitadelSettingKeys.Masterkey, () => RandomNumberGenerator.GetString(Alphanumeric, 32), true),
+        new(ZitadelSettingKeys.AdminPassword, () => $"{RandomNumberGenerator.GetString(Alphanumeric, 24)}aA1-", true),
+        new(ZitadelSettingKeys.LoginCookieSecret, () => RandomNumberGenerator.GetString(Alphanumeric, 48), false),
     ];
 
     // Adds the generated settings that are missing and never changes a line that exists.
-    public static async Task<int> Create(CancellationToken cancellationToken)
+    public static async Task<int> Create(string path, CancellationToken cancellationToken)
     {
-        var existing = File.Exists(Paths.EnvFile)
-            ? await File.ReadAllTextAsync(Paths.EnvFile, cancellationToken)
-            : string.Empty;
+        var existing = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : string.Empty;
         var missing = GeneratedSettings.Where(setting => !Defines(existing, setting.Key)).ToList();
         if (missing.Count == 0)
         {
-            Report.Line(Paths.EnvFile, "kept");
+            Report.Line(path, "kept");
             return 0;
         }
 
         if (await WouldBreakZitadelData(missing, cancellationToken))
         {
-            Console.Error.WriteLine(ZitadelDataExists(missing));
+            Console.Error.WriteLine(ZitadelDataExists(path, missing));
             return 1;
         }
 
         var added = missing.Select(setting => $"{setting.Key}={setting.Generate()}\n");
         var text = WithTrailingNewline(existing) + string.Concat(added);
-        await File.WriteAllTextAsync(Paths.EnvFile, text, cancellationToken);
+        await File.WriteAllTextAsync(path, text, cancellationToken);
         foreach (var setting in missing)
-            Report.Line($"{Paths.EnvFile} {setting.Key}", "added");
+            Report.Line($"{path} {setting.Key}", "added");
 
         return 0;
     }
 
     // The compose api container reads these. Single quotes keep a value literal in a Compose env file.
-    public static async Task SetApiSettings(UserSecrets secrets, CancellationToken cancellationToken)
+    public static async Task SetApiSettings(string path, UserSecrets secrets, CancellationToken cancellationToken)
     {
-        if (!File.Exists(Paths.EnvFile))
-            throw new InvalidOperationException($"{Paths.EnvFile} is missing: run the init command first.");
+        if (!File.Exists(path))
+            throw new InvalidOperationException($"{path} is missing: run the init command first.");
 
         var settings = ApiSettings(secrets);
-        var lines = await File.ReadAllLinesAsync(Paths.EnvFile, cancellationToken);
+        var lines = await File.ReadAllLinesAsync(path, cancellationToken);
         string[] updated =
         [
             .. lines.Where(line => !settings.Keys.Any(key => line.StartsWith($"{key}=", StringComparison.Ordinal))),
@@ -128,12 +104,12 @@ internal static class EnvFile
         ];
         if (lines.SequenceEqual(updated))
         {
-            Report.Line($"{Paths.EnvFile} api settings", "unchanged");
+            Report.Line($"{path} api settings", "unchanged");
             return;
         }
 
-        await File.WriteAllTextAsync(Paths.EnvFile, string.Join('\n', updated) + "\n", cancellationToken);
-        Report.Line($"{Paths.EnvFile} api settings", "written");
+        await File.WriteAllTextAsync(path, string.Join('\n', updated) + "\n", cancellationToken);
+        Report.Line($"{path} api settings", "written");
     }
 
     private static Dictionary<string, string> ApiSettings(UserSecrets secrets) =>
@@ -148,7 +124,8 @@ internal static class EnvFile
         };
 
     private static string Required(UserSecrets secrets, string key) =>
-        secrets.Get(key) ?? throw new InvalidOperationException($"User Secrets {Target.ApiSecretsId} miss {key}.");
+        secrets.Get(key)
+        ?? throw new InvalidOperationException($"User Secrets {DevEnvironment.ApiSecretsId} miss {key}.");
 
     internal static string Quoted(string value) =>
         value.Contains('\'', StringComparison.Ordinal)
@@ -177,8 +154,8 @@ internal static class EnvFile
         return volumes.Trim().Length > 0;
     }
 
-    private static string ZitadelDataExists(List<GeneratedSetting> missing) => $"""
-        Not written: {string.Join(", ", missing.Select(setting => setting.Key))} missing in {Paths.EnvFile},
+    private static string ZitadelDataExists(string path, List<GeneratedSetting> missing) => $"""
+        Not written: {string.Join(", ", missing.Select(setting => setting.Key))} missing in {path},
         but the Docker volume {ZitadelTokenVolume} shows that Zitadel already ran.
         A new value does not fit its data. Restore the old file, or delete the Zitadel data and run init again:
         docs/operations/local-development.md#when-env-is-lost
@@ -222,7 +199,7 @@ internal static class BrunoSettings
     private static string Required(UserSecrets panelSecrets) =>
         panelSecrets.Get(SecretKeys.PanelClientSecret)
         ?? throw new InvalidOperationException(
-            $"User Secrets {Target.PanelSecretsId} miss {SecretKeys.PanelClientSecret}."
+            $"User Secrets {DevEnvironment.PanelSecretsId} miss {SecretKeys.PanelClientSecret}."
         );
 }
 
@@ -242,37 +219,23 @@ internal static class EnvKeys
 
 internal static class Bootstrap
 {
-    public static async Task<int> Apply(CancellationToken cancellationToken)
+    public static async Task<int> Apply(string envFile, CancellationToken cancellationToken)
     {
-        using var zitadel = new ZitadelClient(await AdminToken.Read(cancellationToken));
+        var token = await ContainerFile.Read(
+            DevEnvironment.ZitadelContainer,
+            DevEnvironment.AdminTokenPath,
+            cancellationToken
+        );
+        using var zitadel = new ZitadelClient(token);
         await InstanceSettings.Apply(zitadel, cancellationToken);
         await Smtp.Ensure(zitadel, cancellationToken);
         var projectId = await Project.Ensure(zitadel, cancellationToken);
         var clientId = await WebPanel.Ensure(zitadel, projectId, cancellationToken);
         var apiSecrets = await ApiServiceAccount.Ensure(zitadel, projectId, clientId, cancellationToken);
-        await EnvFile.SetApiSettings(apiSecrets, cancellationToken);
-        var panelSecrets = await UserSecrets.Load(Target.PanelSecretsId, cancellationToken);
+        await EnvFile.SetApiSettings(envFile, apiSecrets, cancellationToken);
+        var panelSecrets = await UserSecrets.Load(DevEnvironment.PanelSecretsId, cancellationToken);
         await BrunoSettings.Set(projectId, clientId, panelSecrets, cancellationToken);
         return 0;
-    }
-}
-
-internal static class AdminToken
-{
-    private const string TokenPath = "zitadel:/zitadel/admin/admin.pat";
-
-    public static async Task<string> Read(CancellationToken cancellationToken)
-    {
-        var file = Path.GetTempFileName();
-        try
-        {
-            await Command.Run("docker", ["compose", "-f", Paths.ComposeFile, "cp", TokenPath, file], cancellationToken);
-            return (await File.ReadAllTextAsync(file, cancellationToken)).Trim();
-        }
-        finally
-        {
-            File.Delete(file);
-        }
     }
 }
 
@@ -460,13 +423,13 @@ internal static class WebPanel
         CancellationToken cancellationToken
     )
     {
-        var secrets = await UserSecrets.Load(Target.PanelSecretsId, cancellationToken);
+        var secrets = await UserSecrets.Load(DevEnvironment.PanelSecretsId, cancellationToken);
         var app = await Find(zitadel, projectId, cancellationToken);
         var client = app is null
             ? await Create(zitadel, projectId, cancellationToken)
             : await Converge(zitadel, projectId, app, secrets, cancellationToken);
 
-        await secrets.Set(SecretKeys.PanelAuthority, Target.ZitadelUrl, cancellationToken);
+        await secrets.Set(SecretKeys.PanelAuthority, DevEnvironment.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.PanelAudience, projectId, cancellationToken);
         await secrets.Set(SecretKeys.PanelClientId, client.ClientId, cancellationToken);
         if (client.ClientSecret is not null)
@@ -478,8 +441,8 @@ internal static class WebPanel
     private static JsonObject Desired =>
         new()
         {
-            ["redirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signin-oidc", Target.BrunoCallbackUrl]),
-            ["postLogoutRedirectUris"] = Json.Array([$"{Target.PanelHostUrl}/signout-callback-oidc"]),
+            ["redirectUris"] = Json.Array([DevEnvironment.PanelRedirectUri, Target.BrunoCallbackUrl]),
+            ["postLogoutRedirectUris"] = Json.Array([$"{DevEnvironment.PanelHostUrl}/signout-callback-oidc"]),
             ["responseTypes"] = Json.Array(["OIDC_RESPONSE_TYPE_CODE"]),
             ["grantTypes"] = Json.Array(["OIDC_GRANT_TYPE_AUTHORIZATION_CODE", "OIDC_GRANT_TYPE_REFRESH_TOKEN"]),
             ["appType"] = "OIDC_APP_TYPE_WEB",
@@ -570,11 +533,11 @@ internal static class ApiServiceAccount
         CancellationToken cancellationToken
     )
     {
-        var secrets = await UserSecrets.Load(Target.ApiSecretsId, cancellationToken);
+        var secrets = await UserSecrets.Load(DevEnvironment.ApiSecretsId, cancellationToken);
         var userId = await EnsureUser(zitadel, cancellationToken);
         await EnsureRole(zitadel, userId, cancellationToken);
         await EnsureKey(zitadel, userId, secrets, cancellationToken);
-        await secrets.Set(SecretKeys.ApiAuthority, Target.ZitadelUrl, cancellationToken);
+        await secrets.Set(SecretKeys.ApiAuthority, DevEnvironment.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.ApiAudience, projectId, cancellationToken);
         await secrets.Set(SecretKeys.ApiParentClientId, clientId, cancellationToken);
         return secrets;
@@ -694,7 +657,7 @@ internal sealed class ZitadelClient : IDisposable
 
     public ZitadelClient(string token)
     {
-        _http = new HttpClient { BaseAddress = new Uri(Target.ZitadelUrl) };
+        _http = new HttpClient { BaseAddress = new Uri(DevEnvironment.ZitadelUrl) };
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
@@ -729,67 +692,6 @@ internal sealed class ZitadelClient : IDisposable
             throw new InvalidOperationException($"{method} {path} failed with {(int)response.StatusCode}: {text}");
 
         return JsonNode.Parse(text)?.AsObject() ?? [];
-    }
-}
-
-internal sealed class UserSecrets
-{
-    private readonly string _id;
-    private readonly JsonObject _values;
-    private const string BeginMarker = "//BEGIN";
-    private const string EndMarker = "//END";
-
-    private UserSecrets(string id, JsonObject values)
-    {
-        _id = id;
-        _values = values;
-    }
-
-    public static async Task<UserSecrets> Load(string id, CancellationToken cancellationToken)
-    {
-        var output = await Command.Run("dotnet", ["user-secrets", "list", "--json", "--id", id], cancellationToken);
-        var start = output.IndexOf(BeginMarker, StringComparison.Ordinal);
-        var end = output.IndexOf(EndMarker, StringComparison.Ordinal);
-        var json = start < 0 || end < start ? "{}" : output[(start + BeginMarker.Length)..end];
-        return new UserSecrets(id, JsonNode.Parse(json)?.AsObject() ?? []);
-    }
-
-    public string? Get(string key) => _values[key]?.GetValue<string>();
-
-    public async Task Set(string key, string value, CancellationToken cancellationToken)
-    {
-        if (Get(key) == value)
-            return;
-
-        await Command.Run("dotnet", ["user-secrets", "set", key, value, "--id", _id], cancellationToken);
-        _values[key] = value;
-        Report.Line($"User Secrets {_id} {key}", "written");
-    }
-}
-
-internal static class Command
-{
-    // The arguments may carry secrets, so a failure reports the program and its error output only.
-    public static async Task<string> Run(
-        string fileName,
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken
-    )
-    {
-        var startInfo = new ProcessStartInfo(fileName, arguments)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"{fileName} did not start.");
-        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{fileName} exited with {process.ExitCode}: {await error}");
-
-        return await output;
     }
 }
 
