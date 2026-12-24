@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GameOver.Windows.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223231340_AddUsageAccounting : Migration
+public partial class _20261224005126_AddUsageAccounting : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -45,6 +45,13 @@ public partial class _20261223231340_AddUsageAccounting : Migration
             table: "controlled_accounts",
             column: "sid",
             unique: true
+        );
+
+        migrationBuilder.CreateIndex(
+            name: "ix_usage_intervals_is_closed",
+            table: "usage_intervals",
+            column: "is_closed",
+            filter: "NOT is_closed"
         );
     }
 

@@ -1,7 +1,9 @@
 using System.Globalization;
+using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -31,6 +33,23 @@ internal sealed class LocalDatabase : IAsyncDisposable
 
     public AsyncServiceScope CreateScope() => _provider.CreateAsyncScope();
 
+    public async Task Store(object[] aggregates, CancellationToken cancellationToken)
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        context.AddRange(aggregates);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    // Oldest first: the IDs are ordered by time.
+    public async Task<IReadOnlyList<UsageInterval>> Intervals(CancellationToken cancellationToken)
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var intervals = await context.Set<UsageInterval>().AsNoTracking().ToListAsync(cancellationToken);
+        return [.. intervals.OrderBy(interval => interval.Id)];
+    }
+
     public async Task<long> Scalar(string sql, CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
@@ -38,6 +57,21 @@ internal sealed class LocalDatabase : IAsyncDisposable
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+    }
+
+    // The details of EXPLAIN QUERY PLAN, one line per step.
+    public async Task<string> QueryPlan(string sql, CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"EXPLAIN QUERY PLAN {sql}";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<string> steps = [];
+        while (await reader.ReadAsync(cancellationToken))
+            steps.Add(reader.GetString(3));
+
+        return string.Join('\n', steps);
     }
 
     public async Task Execute(string sql, CancellationToken cancellationToken)

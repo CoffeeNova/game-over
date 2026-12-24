@@ -1,11 +1,14 @@
+using Ardalis.Specification.EntityFrameworkCore;
 using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Domain;
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Accounting;
 
@@ -14,7 +17,6 @@ public class UsageStorageTests
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
 
-    private const string Sid = "S-1-5-21-1-1-1-1001";
     private const int UniqueViolation = 2067;
 
     [SetUp]
@@ -36,8 +38,8 @@ public class UsageStorageTests
     {
         // Arrange
         var start = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
-        var open = new UsageInterval(Sid, start, TimeSpan.FromSeconds(5.25));
-        var closed = new UsageInterval(Sid, start, TimeSpan.FromSeconds(5));
+        var open = new UsageInterval(SidA, start, TimeSpan.FromSeconds(5.25));
+        var closed = new UsageInterval(SidA, start, TimeSpan.FromSeconds(5));
         closed.Close();
         await Save(open, closed);
 
@@ -49,17 +51,32 @@ public class UsageStorageTests
         // Assert
         var stored = intervals.ShouldHaveSingleItem();
         stored.Id.ShouldBe(open.Id);
-        stored.Sid.ShouldBe(Sid);
+        stored.Sid.ShouldBe(SidA);
         stored.StartedAt.ShouldBe(start);
         stored.Duration.ShouldBe(TimeSpan.FromSeconds(5.25));
         stored.IsClosed.ShouldBeFalse();
     }
 
     [Test]
+    public async Task List_SearchesTheOpenIntervalIndex_WhenOpenIntervalsAreRead()
+    {
+        // Arrange
+        await using var scope = _database.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var query = SpecificationEvaluator.Default.GetQuery(context.Set<UsageInterval>(), new OpenUsageIntervals());
+
+        // Act
+        var plan = await _database.QueryPlan(query.ToQueryString(), Token);
+
+        // Assert
+        plan.ShouldContain("ix_usage_intervals_is_closed");
+    }
+
+    [Test]
     public async Task List_ReturnsAccount_WhenItIsControlled()
     {
         // Arrange
-        await Save(new ControlledAccount(Sid));
+        await Save(new ControlledAccount(SidA));
 
         // Act
         await using var scope = _database.CreateScope();
@@ -67,17 +84,17 @@ public class UsageStorageTests
         var accounts = await repository.List(new ControlledAccounts(), Token);
 
         // Assert
-        accounts.ShouldHaveSingleItem().Sid.ShouldBe(Sid);
+        accounts.ShouldHaveSingleItem().Sid.ShouldBe(SidA);
     }
 
     [Test]
     public async Task SaveChanges_Throws_WhenSidIsControlledTwice()
     {
         // Arrange
-        await Save(new ControlledAccount(Sid));
+        await Save(new ControlledAccount(SidA));
 
         // Act
-        var exception = await Should.ThrowAsync<DbUpdateException>(() => Save(new ControlledAccount(Sid)));
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => Save(new ControlledAccount(SidA)));
 
         // Assert
         exception.InnerException.ShouldBeOfType<SqliteException>().SqliteExtendedErrorCode.ShouldBe(UniqueViolation);

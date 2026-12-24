@@ -8,14 +8,16 @@ namespace GameOver.Windows.Service.Hosting;
 internal sealed class UsageMonitor : BackgroundService
 {
     private static readonly TimeSpan _period = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _warningInterval = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILocalDatabaseGuard _database;
     private readonly ISessionTracker _tracker;
+    private readonly TimeProvider _time;
     private readonly ILogger<UsageMonitor> _logger;
     private readonly PeriodicTimer _timer;
     private readonly SemaphoreSlim _gate = new(1);
-    private readonly HashSet<LocalDatabaseError> _reportedErrors = [];
+    private readonly Dictionary<LocalDatabaseError, long> _reportedErrors = [];
     private bool _closeFirst;
 
     // The timer is created here: ExecuteAsync runs on another thread, after StartAsync has returned.
@@ -30,6 +32,7 @@ internal sealed class UsageMonitor : BackgroundService
         _scopes = scopes;
         _database = database;
         _tracker = tracker;
+        _time = time;
         _logger = logger;
         _timer = new PeriodicTimer(_period, time);
     }
@@ -145,12 +148,14 @@ internal sealed class UsageMonitor : BackgroundService
         _logger.LogInformation("Saving screen time works again.");
     }
 
-    // Each error once until a write succeeds: a full disk can give several codes in turn.
+    // Each error once an hour until a write succeeds: a full disk can give several codes in turn.
     private void ReportFailure(LocalDatabaseError error)
     {
         _closeFirst = true;
-        if (!_reportedErrors.Add(error))
+        if (_reportedErrors.TryGetValue(error, out var reported) && _time.GetElapsedTime(reported) < _warningInterval)
             return;
+
+        _reportedErrors[error] = _time.GetTimestamp();
 
         _logger.LogWarning(
             "Saving screen time failed with SQLite error {SqliteErrorCode}. No time is counted until saving works.",

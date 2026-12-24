@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using GameOver.Windows.Application.Accounting;
+using GameOver.Windows.Application.Time;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Sessions;

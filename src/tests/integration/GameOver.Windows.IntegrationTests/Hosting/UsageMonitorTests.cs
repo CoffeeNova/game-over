@@ -1,4 +1,5 @@
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
@@ -184,6 +185,26 @@ public class UsageMonitorTests
     }
 
     [Test]
+    public async Task ExecuteAsync_LogsAnotherWarning_WhenSameErrorReturnsAnHourLater()
+    {
+        // Arrange
+        await _host.Start(Token);
+        await _host.RefuseReads(Token);
+        await _host.Step(Token, saves: 0);
+        await WaitForAccountingLogs(1);
+        await _host.AllowReads(Token);
+        await _host.Step(Token, saves: 2);
+        await _host.RefuseReads(Token);
+
+        // Act
+        _host.Advance(TimeSpan.FromHours(1));
+        await WaitForAccountingLogs(2);
+
+        // Assert
+        AccountingLogs.Select(record => record.GetStructuredStateValue("SqliteErrorCode")).ShouldBe(["1", "1"]);
+    }
+
+    [Test]
     public async Task ExecuteAsync_LogsRecovery_WhenSavingWorksAgain()
     {
         // Arrange
@@ -280,7 +301,7 @@ public class UsageMonitorTests
         ];
 
     private static UsageInterval Leftover() =>
-        new(UsageTestHost.ChildSid, new DateTimeOffset(1999, 1, 1, 0, 0, 0, TimeSpan.Zero), _step);
+        new(TestSids.SidA, new DateTimeOffset(1999, 1, 1, 0, 0, 0, TimeSpan.Zero), _step);
 
     private async Task WaitForAccountingLogs(int count)
     {

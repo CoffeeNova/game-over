@@ -9,6 +9,6 @@ public union LocalDatabaseResult(ChangesSaved, LocalDatabaseError);
 
 public interface ILocalDatabaseGuard
 {
-    /// <summary>Runs an operation that returns the number of rows it wrote. Other failures are thrown.</summary>
+    /// <summary>The operation returns the number of rows it wrote.</summary>
     Task<LocalDatabaseResult> Run(Func<CancellationToken, Task<int>> operation, CancellationToken cancellationToken);
 }

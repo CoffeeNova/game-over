@@ -1,4 +1,4 @@
-namespace GameOver.Windows.Application.Accounting;
+namespace GameOver.Windows.Application.Time;
 
 public interface IUnbiasedClock
 {

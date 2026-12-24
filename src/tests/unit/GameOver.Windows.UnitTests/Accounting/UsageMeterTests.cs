@@ -24,7 +24,7 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
 
     [Test]
@@ -38,7 +38,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidA, _step));
+        reading.ShouldBe(new Counting(SidA, _step));
     }
 
     [Test]
@@ -52,7 +52,7 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(Counting(SidA, TimeSpan.Zero));
+        reading.ShouldBe(new Counting(SidA, TimeSpan.Zero));
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidB, null));
+        reading.ShouldBe(new Counting(SidB, null));
     }
 
     [Test]
@@ -112,7 +112,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(TimeSpan.FromSeconds(30));
 
         // Assert
-        reading.ShouldBe(Counting(SidA, TimeSpan.FromSeconds(30)));
+        reading.ShouldBe(new Counting(SidA, TimeSpan.FromSeconds(30)));
     }
 
     [Test]
@@ -126,7 +126,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(TimeSpan.FromSeconds(31));
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
 
     [Test]
@@ -139,7 +139,7 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(new UsageReading(AccountingStatus.SessionsUnknown, null, null));
+        reading.ShouldBe(new SessionsUnknown());
     }
 
     [Test]
@@ -153,7 +153,7 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
 
     [Test]
@@ -167,7 +167,7 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(new UsageReading(AccountingStatus.SessionsUnknown, null, null));
+        reading.ShouldBe(new SessionsUnknown());
     }
 
     [Test]
@@ -184,7 +184,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
 
     [Test]
@@ -198,7 +198,7 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidA, _step));
+        reading.ShouldBe(new Counting(SidA, _step));
     }
 
     [Test]
@@ -213,10 +213,8 @@ public class UsageMeterTests
         var reading = _fixture.MeasureAfter(_step);
 
         // Assert
-        reading.ShouldBe(Counting(SidA, null));
+        reading.ShouldBe(new Counting(SidA, null));
     }
-
-    private static UsageReading Counting(string sid, TimeSpan? gap) => new(AccountingStatus.Counting, sid, gap);
 
     private void AssertNotCounting(params UserSession[] sessions)
     {
@@ -227,6 +225,6 @@ public class UsageMeterTests
         var reading = _fixture.Measure();
 
         // Assert
-        reading.ShouldBe(new UsageReading(AccountingStatus.NotCounting, null, null));
+        reading.ShouldBe(new NotCounting());
     }
 }

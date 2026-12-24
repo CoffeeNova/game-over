@@ -1,15 +1,15 @@
-using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Sessions;
+using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
 using GameOver.Windows.Service.Bootstrap;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Hosting;
 
@@ -26,7 +26,6 @@ internal sealed class UsageTestHost : IAsyncDisposable
     private readonly IHost _host;
     private TimeSpan _elapsed = TimeSpan.FromHours(1);
 
-    public const string ChildSid = "S-1-5-21-1-1-1-1001";
     private const int SessionId = 1;
 
     // Closing leftovers at start, then the first step.
@@ -39,7 +38,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
         _clock.Elapsed.Returns(_ => _elapsed);
         _windows.ReadSessionIds().Returns(new SessionIds([SessionId]));
         _windows.ReadActiveConsoleId().Returns(SessionId);
-        _windows.ReadUser(SessionId).Returns(new SignedInUser(ChildSid));
+        _windows.ReadUser(SessionId).Returns(new SignedInUser(SidA));
         _windows.ReadLockState(SessionId).Returns(SessionLockState.Unlocked);
         _host = BuildHost();
     }
@@ -56,7 +55,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
         var folders = new ServiceHostFolders();
         var database = await LocalDatabase.Migrate(folders.Paths.DataRoot, cancellationToken);
         var host = new UsageTestHost(folders, database);
-        await host.Store(new ControlledAccount(ChildSid), cancellationToken);
+        await host.Store(new ControlledAccount(SidA), cancellationToken);
         return host;
     }
 
@@ -75,6 +74,9 @@ internal sealed class UsageTestHost : IAsyncDisposable
         _time.Advance(TimeSpan.FromSeconds(5));
         await _saves.WaitForSaves(saves, cancellationToken);
     }
+
+    // The timer can fire during the advance, so only use it while no step saves.
+    public void Advance(TimeSpan by) => _time.Advance(by);
 
     public async Task Lock(CancellationToken cancellationToken)
     {
@@ -102,22 +104,11 @@ internal sealed class UsageTestHost : IAsyncDisposable
     public Task AllowReads(CancellationToken cancellationToken) =>
         _database.Execute("ALTER TABLE refused_accounts RENAME TO controlled_accounts", cancellationToken);
 
-    public async Task Store(object aggregate, CancellationToken cancellationToken)
-    {
-        await using var scope = _database.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-        context.Add(aggregate);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+    public Task Store(object aggregate, CancellationToken cancellationToken) =>
+        _database.Store([aggregate], cancellationToken);
 
-    // Oldest first: the IDs are ordered by time.
-    public async Task<IReadOnlyList<UsageInterval>> Intervals(CancellationToken cancellationToken)
-    {
-        await using var scope = _database.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-        var intervals = await context.Set<UsageInterval>().AsNoTracking().ToListAsync(cancellationToken);
-        return [.. intervals.OrderBy(interval => interval.Id)];
-    }
+    public Task<IReadOnlyList<UsageInterval>> Intervals(CancellationToken cancellationToken) =>
+        _database.Intervals(cancellationToken);
 
     public async ValueTask DisposeAsync()
     {
@@ -129,7 +120,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
 
     private static string Refuse(string operation) => $"""
         CREATE TRIGGER refuse_{operation} BEFORE {operation} ON usage_intervals
-        BEGIN SELECT RAISE(ABORT, 'refused for {ChildSid}'); END
+        BEGIN SELECT RAISE(ABORT, 'refused for {SidA}'); END
         """;
 
     private IHost BuildHost()

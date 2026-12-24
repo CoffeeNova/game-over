@@ -1,6 +1,6 @@
-using GameOver.Windows.Infrastructure.Accounting;
+using GameOver.Windows.Infrastructure.Time;
 
-namespace GameOver.Windows.IntegrationTests.Accounting;
+namespace GameOver.Windows.IntegrationTests.Time;
 
 public class WindowsUnbiasedClockTests
 {

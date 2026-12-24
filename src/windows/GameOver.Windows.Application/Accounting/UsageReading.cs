@@ -1,11 +1,10 @@
 namespace GameOver.Windows.Application.Accounting;
 
-public enum AccountingStatus
-{
-    Counting,
-    NotCounting,
-    SessionsUnknown,
-}
+internal closed record UsageReading;
 
-// Sid is the counting account. Gap is the time to add, null when this step does not continue the previous one.
-internal sealed record UsageReading(AccountingStatus Status, string? Sid, TimeSpan? Gap);
+// A null gap means that this step does not continue the previous one.
+internal sealed record Counting(string Sid, TimeSpan? Gap) : UsageReading;
+
+internal sealed record NotCounting : UsageReading;
+
+internal sealed record SessionsUnknown : UsageReading;

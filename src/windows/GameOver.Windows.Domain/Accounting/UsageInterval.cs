@@ -20,8 +20,6 @@ public sealed class UsageInterval : AggregateRoot
 
     public bool IsClosed { get; private set; }
 
-    public DateTimeOffset EndedAt => StartedAt + Duration;
-
     public void Extend(TimeSpan by)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(by, TimeSpan.Zero);

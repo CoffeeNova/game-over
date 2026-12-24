@@ -15,7 +15,7 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223231340_AddUsageAccounting";
+    public override string LastMigrationId => "20261224005126_AddUsageAccounting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,6 +68,10 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_usage_intervals");
+
+                b.HasIndex("IsClosed")
+                    .HasDatabaseName("ix_usage_intervals_is_closed")
+                    .HasFilter("NOT is_closed");
 
                 b.ToTable("usage_intervals");
             });

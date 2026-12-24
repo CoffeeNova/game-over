@@ -1,12 +1,11 @@
 using GameOver.Windows.Domain.Accounting;
+using static GameOver.Windows.UnitTests.Sessions.TestSessions;
 
 namespace GameOver.Windows.UnitTests.Accounting;
 
 public class UsageIntervalTests
 {
     private static readonly DateTimeOffset _start = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
-
-    private const string Sid = "S-1-5-21-1-1-1-1001";
 
     [Test]
     public void Extend_ClosesInterval_WhenMaximumIsReached()
@@ -58,24 +57,11 @@ public class UsageIntervalTests
         Should.Throw<ArgumentOutOfRangeException>(() => interval.Extend(TimeSpan.FromSeconds(seconds)));
     }
 
-    [Test]
-    public void EndedAt_IsStartPlusDuration_WhenExtended()
-    {
-        // Arrange
-        var interval = Interval(TimeSpan.FromSeconds(5));
-
-        // Act
-        interval.Extend(TimeSpan.FromSeconds(7));
-
-        // Assert
-        interval.EndedAt.ShouldBe(_start.AddSeconds(12));
-    }
-
     [TestCase(0)]
     [TestCase(-1)]
     public void Constructor_Throws_WhenDurationIsNotPositive(int seconds) =>
         // Act and Assert
         Should.Throw<ArgumentOutOfRangeException>(() => Interval(TimeSpan.FromSeconds(seconds)));
 
-    private static UsageInterval Interval(TimeSpan duration) => new(Sid, _start, duration);
+    private static UsageInterval Interval(TimeSpan duration) => new(SidA, _start, duration);
 }

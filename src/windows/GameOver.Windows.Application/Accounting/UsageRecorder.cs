@@ -23,7 +23,7 @@ internal sealed class UsageRecorder : IUsageRecorder
         _time = time;
     }
 
-    public async Task<AccountingStatus> Record(CancellationToken cancellationToken)
+    public async Task Record(CancellationToken cancellationToken)
     {
         var accounts = await _accounts.List(new ControlledAccounts(), cancellationToken);
         var open = await _intervals.List(new OpenUsageIntervals(), cancellationToken);
@@ -31,10 +31,8 @@ internal sealed class UsageRecorder : IUsageRecorder
         foreach (var interval in open.Where(interval => !Continues(interval, reading)))
             interval.Close();
 
-        if (reading is { Sid: { } sid, Gap: { } gap } && gap > TimeSpan.Zero)
-            AddTime(open.FirstOrDefault(interval => !interval.IsClosed), sid, gap);
-
-        return reading.Status;
+        if (reading is Counting { Gap: { } gap } counting && gap > TimeSpan.Zero)
+            AddTime(open.FirstOrDefault(interval => !interval.IsClosed), counting.Sid, gap);
     }
 
     public async Task CloseOpen(CancellationToken cancellationToken)
@@ -45,7 +43,8 @@ internal sealed class UsageRecorder : IUsageRecorder
     }
 
     private static bool Continues(UsageInterval interval, UsageReading reading) =>
-        reading.Gap is not null && string.Equals(interval.Sid, reading.Sid, StringComparison.Ordinal);
+        reading is Counting { Gap: not null } counting
+        && string.Equals(interval.Sid, counting.Sid, StringComparison.Ordinal);
 
     private void AddTime(UsageInterval? open, string sid, TimeSpan gap)
     {

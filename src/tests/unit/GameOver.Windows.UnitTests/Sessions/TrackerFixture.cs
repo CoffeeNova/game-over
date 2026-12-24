@@ -1,5 +1,5 @@
 using GameOver.Windows.Application.Sessions;
-using GameOver.Windows.UnitTests.Accounting;
+using GameOver.Windows.UnitTests.Time;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute.Extensions;
 

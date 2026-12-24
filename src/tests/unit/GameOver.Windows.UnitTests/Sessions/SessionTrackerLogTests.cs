@@ -166,13 +166,10 @@ public class SessionTrackerLogTests
 
         // Assert
         Records.ShouldNotBeEmpty();
-        Records.SelectMany(Texts).ShouldNotContain(text => text.Contains("S-1-", StringComparison.Ordinal));
+        Records.SelectMany(LogTexts.Of).ShouldNotContain(text => text.Contains("S-1-", StringComparison.Ordinal));
     }
 
     private IReadOnlyList<FakeLogRecord> Records => _fixture.Logger.Collector.GetSnapshot();
 
     private IReadOnlyList<FakeLogRecord> Warnings => [.. Records.Where(record => record.Level == LogLevel.Warning)];
-
-    private static IEnumerable<string> Texts(FakeLogRecord record) =>
-        [record.Message, .. record.StructuredState?.Select(value => value.Value ?? string.Empty) ?? []];
 }

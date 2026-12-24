@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GameOver.Windows.Infrastructure.Data.Migrations;
 
 [DbContext(typeof(LocalDbContext))]
-[Migration("20261223231340_AddUsageAccounting")]
-partial class _20261223231340_AddUsageAccounting
+[Migration("20261224005126_AddUsageAccounting")]
+partial class _20261224005126_AddUsageAccounting
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -66,6 +66,10 @@ partial class _20261223231340_AddUsageAccounting
 
                 b.HasKey("Id")
                     .HasName("pk_usage_intervals");
+
+                b.HasIndex("IsClosed")
+                    .HasDatabaseName("ix_usage_intervals_is_closed")
+                    .HasFilter("NOT is_closed");
 
                 b.ToTable("usage_intervals");
             });

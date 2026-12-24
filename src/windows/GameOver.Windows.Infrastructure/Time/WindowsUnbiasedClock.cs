@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using GameOver.Windows.Application.Accounting;
+using GameOver.Windows.Application.Time;
 
-namespace GameOver.Windows.Infrastructure.Accounting;
+namespace GameOver.Windows.Infrastructure.Time;
 
 internal sealed partial class WindowsUnbiasedClock : IUnbiasedClock
 {

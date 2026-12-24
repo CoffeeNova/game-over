@@ -1,6 +1,6 @@
-using GameOver.Windows.Application.Accounting;
+using GameOver.Windows.Application.Time;
 
-namespace GameOver.Windows.UnitTests.Accounting;
+namespace GameOver.Windows.UnitTests.Time;
 
 internal sealed class FakeUnbiasedClock : IUnbiasedClock
 {

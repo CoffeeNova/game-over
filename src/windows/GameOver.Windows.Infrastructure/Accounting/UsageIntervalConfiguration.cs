@@ -10,6 +10,6 @@ internal sealed class UsageIntervalConfiguration : IEntityTypeConfiguration<Usag
     {
         builder.ToTable("usage_intervals");
         builder.Property(interval => interval.Id).ValueGeneratedNever();
-        builder.Ignore(interval => interval.EndedAt);
+        builder.HasIndex(interval => interval.IsClosed).HasFilter("NOT is_closed");
     }
 }

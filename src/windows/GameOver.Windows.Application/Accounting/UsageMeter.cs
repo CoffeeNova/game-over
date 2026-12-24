@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Sessions;
+using GameOver.Windows.Application.Time;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Accounting;
@@ -25,15 +26,15 @@ internal sealed class UsageMeter : IUsageMeter
         {
             ReportUnknown();
             Reset();
-            return new UsageReading(AccountingStatus.SessionsUnknown, null, null);
+            return new SessionsUnknown();
         }
 
         ReportKnown();
         if (FindCountingSid(controlledSids) is { } sid)
-            return new UsageReading(AccountingStatus.Counting, sid, NextGap(sid));
+            return new Counting(sid, NextGap(sid));
 
         Reset();
-        return new UsageReading(AccountingStatus.NotCounting, null, null);
+        return new NotCounting();
     }
 
     public void Reset() => _previousSid = null;

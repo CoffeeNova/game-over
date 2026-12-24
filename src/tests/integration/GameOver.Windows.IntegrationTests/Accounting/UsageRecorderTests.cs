@@ -1,11 +1,10 @@
 using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Domain.Accounting;
-using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Accounting;
 
@@ -19,9 +18,6 @@ public class UsageRecorderTests
     private FakeUsageMeter _meter = null!;
     private FakeTimeProvider _time = null!;
 
-    private const string SidA = "S-1-5-21-1-1-1-1001";
-    private const string SidB = "S-1-5-21-1-1-1-1002";
-
     [SetUp]
     public async Task SetUp()
     {
@@ -29,7 +25,7 @@ public class UsageRecorderTests
         _database = await LocalDatabase.Migrate(_folder.Path, Token);
         _meter = new FakeUsageMeter();
         _time = new FakeTimeProvider(_now);
-        await Store(new ControlledAccount(SidA), new ControlledAccount(SidB));
+        await _database.Store([new ControlledAccount(SidA), new ControlledAccount(SidB)], Token);
     }
 
     [TearDown]
@@ -43,11 +39,10 @@ public class UsageRecorderTests
     public async Task Record_CreatesNoInterval_WhenAccountStartsCounting()
     {
         // Act
-        var status = await Record(Counting(SidA, null));
+        await Record(new Counting(SidA, null));
 
         // Assert
-        status.ShouldBe(AccountingStatus.Counting);
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.ShouldBeEmpty();
     }
 
@@ -55,10 +50,10 @@ public class UsageRecorderTests
     public async Task Record_CreatesInterval_WhenFirstGapIsCounted()
     {
         // Act
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Assert
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         var interval = intervals.ShouldHaveSingleItem();
         interval.Sid.ShouldBe(SidA);
         interval.StartedAt.ShouldBe(_now - _step);
@@ -70,10 +65,10 @@ public class UsageRecorderTests
     public async Task Record_ExtendsOpenInterval_WhenAccountStillCounts()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Assert
         await AssertSingle(_step * 2, isClosed: false);
@@ -83,10 +78,10 @@ public class UsageRecorderTests
     public async Task Record_KeepsIntervalOpen_WhenGapIsZero()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        await Record(Counting(SidA, TimeSpan.Zero));
+        await Record(new Counting(SidA, TimeSpan.Zero));
 
         // Assert
         await AssertSingle(_step, isClosed: false);
@@ -96,10 +91,10 @@ public class UsageRecorderTests
     public async Task Record_CreatesNoInterval_WhenGapIsZero()
     {
         // Act
-        await Record(Counting(SidA, TimeSpan.Zero));
+        await Record(new Counting(SidA, TimeSpan.Zero));
 
         // Assert
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.ShouldBeEmpty();
     }
 
@@ -107,13 +102,12 @@ public class UsageRecorderTests
     public async Task Record_ClosesInterval_WhenAccountStopsCounting()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        var status = await Record(new UsageReading(AccountingStatus.NotCounting, null, null));
+        await Record(new NotCounting());
 
         // Assert
-        status.ShouldBe(AccountingStatus.NotCounting);
         await AssertSingle(_step, isClosed: true);
     }
 
@@ -121,10 +115,10 @@ public class UsageRecorderTests
     public async Task Record_ClosesInterval_WhenGapWasDropped()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        await Record(Counting(SidA, null));
+        await Record(new Counting(SidA, null));
 
         // Assert
         await AssertSingle(_step, isClosed: true);
@@ -134,11 +128,11 @@ public class UsageRecorderTests
     public async Task Record_ClosesInterval_WhenAccountIsNoLongerControlled()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
         await _database.Execute("DELETE FROM controlled_accounts", Token);
 
         // Act
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Assert
         await AssertSingle(_step, isClosed: true);
@@ -148,13 +142,12 @@ public class UsageRecorderTests
     public async Task Record_ClosesInterval_WhenStateIsUnknown()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        var status = await Record(new UsageReading(AccountingStatus.SessionsUnknown, null, null));
+        await Record(new SessionsUnknown());
 
         // Assert
-        status.ShouldBe(AccountingStatus.SessionsUnknown);
         await AssertSingle(_step, isClosed: true);
     }
 
@@ -162,13 +155,13 @@ public class UsageRecorderTests
     public async Task Record_ClosesIntervalOfOtherAccount_WhenAnotherAccountCounts()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Act
-        await Record(Counting(SidB, _step));
+        await Record(new Counting(SidB, _step));
 
         // Assert
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.Single(interval => interval.Sid == SidA).IsClosed.ShouldBeTrue();
         intervals.Single(interval => interval.Sid == SidB).IsClosed.ShouldBeFalse();
     }
@@ -177,14 +170,14 @@ public class UsageRecorderTests
     public async Task Record_StartsNewInterval_WhenOpenOneReachedFiveMinutes()
     {
         // Arrange
-        await Store(new UsageInterval(SidA, _now, TimeSpan.FromSeconds(295)));
-        await Record(Counting(SidA, _step));
+        await _database.Store([new UsageInterval(SidA, _now, TimeSpan.FromSeconds(295))], Token);
+        await Record(new Counting(SidA, _step));
 
         // Act
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Assert
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.Single(interval => interval.IsClosed).Duration.ShouldBe(TimeSpan.FromMinutes(5));
         intervals.Single(interval => !interval.IsClosed).Duration.ShouldBe(_step);
     }
@@ -193,15 +186,15 @@ public class UsageRecorderTests
     public async Task Record_KeepsDuration_WhenWallClockJumpsBack()
     {
         // Arrange
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
         _time.AdjustTime(_now.AddHours(-3));
 
         // Act
-        await Record(Counting(SidA, _step));
+        await Record(new Counting(SidA, _step));
 
         // Assert
         await AssertSingle(_step * 2, isClosed: false);
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.Single().StartedAt.ShouldBe(_now - _step);
     }
 
@@ -209,13 +202,13 @@ public class UsageRecorderTests
     public async Task CloseOpen_ClosesEveryOpenInterval_WhenSeveralAreOpen()
     {
         // Arrange
-        await Store(new UsageInterval(SidA, _now, _step), new UsageInterval(SidB, _now, _step));
+        await _database.Store([new UsageInterval(SidA, _now, _step), new UsageInterval(SidB, _now, _step)], Token);
 
         // Act
         await Run(recorder => recorder.CloseOpen(Token));
 
         // Assert
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         intervals.Count.ShouldBe(2);
         intervals.ShouldAllBe(interval => interval.IsClosed && interval.Duration == _step);
     }
@@ -232,14 +225,10 @@ public class UsageRecorderTests
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
-    private static UsageReading Counting(string sid, TimeSpan? gap) => new(AccountingStatus.Counting, sid, gap);
-
-    private async Task<AccountingStatus> Record(UsageReading reading)
+    private Task Record(UsageReading reading)
     {
         _meter.Next = reading;
-        AccountingStatus status = default;
-        await Run(async recorder => status = await recorder.Record(Token));
-        return status;
+        return Run(recorder => recorder.Record(Token));
     }
 
     // One operation, as the service runs it: a scope of its own, saved at the end.
@@ -258,24 +247,9 @@ public class UsageRecorderTests
         await services.GetRequiredService<IUnitOfWork>().SaveChanges(Token);
     }
 
-    private async Task Store(params object[] aggregates)
-    {
-        await using var scope = _database.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-        context.AddRange(aggregates);
-        await context.SaveChangesAsync(Token);
-    }
-
-    private async Task<IReadOnlyList<UsageInterval>> Intervals()
-    {
-        await using var scope = _database.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-        return await context.Set<UsageInterval>().AsNoTracking().ToListAsync(Token);
-    }
-
     private async Task AssertSingle(TimeSpan duration, bool isClosed)
     {
-        var intervals = await Intervals();
+        var intervals = await _database.Intervals(Token);
         var interval = intervals.ShouldHaveSingleItem();
         interval.Duration.ShouldBe(duration);
         interval.IsClosed.ShouldBe(isClosed);
