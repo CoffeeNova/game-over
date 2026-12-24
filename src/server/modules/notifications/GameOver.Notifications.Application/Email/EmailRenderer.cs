@@ -127,6 +127,7 @@ internal static partial class EmailRenderer
         new()
         {
             ["lang"] = _html.Encode(locale.Tag),
+            ["table"] = TableReset,
             ["font"] = FontStyle,
             ["subject"] = _html.Encode(parts.Subject),
             ["greeting"] = _html.Encode(parts.Greeting),
