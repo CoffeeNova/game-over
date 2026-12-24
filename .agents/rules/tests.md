@@ -51,7 +51,7 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 
 ## E2E tests (`e2e/GameOver.Server.E2ETests/`)
 
-- `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, API client, and pacing setup; `Require` skips a test without a stack, or fails it when `GITHUB_ACTIONS` is `true` (decided by `StackRequirement`).
+- `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, API client, and pacing setup; `Require` skips a test without `E2E_RUN=true` or without a stack, or fails it when `GITHUB_ACTIONS` is `true` (decided by `StackRequirement`).
 - `StackProbe`: checks required settings and the reachability of the provider, Mailpit, and the API before browser setup.
 - `FamilyApiTest` (an `ApiTest` with one family, `Owner`) and `TwoFamiliesApiTest` (adds `OtherOwner`): bases of the fixtures that share families; `Get`, `Post`, `Put`, and `Delete` of `ApiTest` send with a parent's token.
 - `ApiTest`: base of the API scenarios; creates and disposes callers: `NewParent` (signed up, no Game Over account), `NewParentAccount`, `NewOwner` (with a family), `NewPc`, `Pair` (a paired PC of an owner). A sign-up costs a password step, so share a parent within a fixture when its tests do not change it.

@@ -44,7 +44,9 @@ internal sealed class E2EStack
     {
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var configuration = E2ESettings.LoadConfiguration();
-        _unavailableReason = await StackProbe.FindUnavailableReason(configuration, _http, cancellationToken);
+        _unavailableReason = StackRequirement.FindMissingOptIn(
+            Environment.GetEnvironmentVariable(StackRequirement.OptInVariable)
+        ) ?? await StackProbe.FindUnavailableReason(configuration, _http, cancellationToken);
         if (_unavailableReason is not null)
             return;
         _settings = E2ESettings.Read(configuration);

@@ -79,6 +79,8 @@ jobs:
       # Tests ignore exit code 8 (no tests ran), so the minimum fails a run that finds no test.
       - name: Server e2e tests
         timeout-minutes: 45
+        env:
+          E2E_RUN: "true"
         run: dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj --no-build --minimum-expected-tests 1
 
       # Service logs only: the resolved compose configuration, .env, and User Secrets hold credentials.

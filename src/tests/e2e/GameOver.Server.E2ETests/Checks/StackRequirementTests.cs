@@ -22,4 +22,27 @@ public sealed class StackRequirementTests
         // Assert
         decision.ToString().ShouldBe(expected);
     }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("false")]
+    public void FindMissingOptIn_NamesVariable_WhenRunIsNotRequested(string? value)
+    {
+        // Act
+        var reason = StackRequirement.FindMissingOptIn(value);
+
+        // Assert
+        reason.ShouldNotBeNull();
+        reason.ShouldContain("E2E_RUN=true");
+    }
+
+    [Test]
+    public void FindMissingOptIn_ReturnsNull_WhenRunIsRequested()
+    {
+        // Act
+        var reason = StackRequirement.FindMissingOptIn("true");
+
+        // Assert
+        reason.ShouldBeNull();
+    }
 }
