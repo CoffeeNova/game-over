@@ -171,6 +171,15 @@ internal static class ServiceControl
         return result.ExitCode == NotInstalledExitCode ? ServiceState.NotInstalled : ParseState(result.Output);
     }
 
+    // Between two recovery restarts the service is Stopped. Disabled, Windows cannot start it while its files change.
+    public static async Task Disable(CancellationToken cancellationToken)
+    {
+        if (await Query(cancellationToken) == ServiceState.NotInstalled)
+            return;
+
+        await Commands.RunChecked(Sc, ["config", Installation.ServiceName, "start=", "disabled"], cancellationToken);
+    }
+
     public static async Task StopIfRunning(CancellationToken cancellationToken)
     {
         if (await Query(cancellationToken) is ServiceState.NotInstalled or ServiceState.Stopped)
@@ -405,6 +414,7 @@ internal static class Installer
         await Dotnet(["build", ServiceProject, "-c", "Release"], cancellationToken);
         await Dotnet(["build", AgentProject, "-c", "Release"], cancellationToken);
         EnsureDataRoot();
+        await ServiceControl.Disable(cancellationToken);
         await ServiceControl.StopIfRunning(cancellationToken);
         await Publish(ServiceProject, Installation.ServiceFolder, cancellationToken);
         await Publish(AgentProject, Installation.AgentFolder, cancellationToken);
