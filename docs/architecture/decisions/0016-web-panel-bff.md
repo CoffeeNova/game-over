@@ -35,7 +35,8 @@ The sections below were decided with the owner on 2026-12-23 (E09-F11-S01).
 - `503` on `/auth/user`, `/api`, and `/hubs`: the access token has expired and the provider cannot be reached. The panel shows an error and does not start a sign-in.
 - `401` and `503` are never redirects. Error bodies are problem details without internals.
 - `/auth/*` answers carry `Cache-Control: no-store`.
-- Every endpoint of the host declares its CSRF check; a test fails for one that does not.
+- Every endpoint of the host declares its CSRF check. A request that reaches an endpoint without a declaration answers `403`, and a test fails for such an endpoint.
+- Every answer carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: frame-ancestors 'none'`. HTTPS answers outside loopback also carry `Strict-Transport-Security`. The panel's full Content Security Policy depends on its markup and is added with the panel (E09-F01-S01).
 
 Why some requests do not use the header:
 
@@ -70,6 +71,8 @@ The host renews tokens, not the panel: this is the usual BFF design ([OAuth 2.0 
 | `200` without a new refresh token (the host requires a provider that rotates them) | unavailable, logged as Error | 10 seconds |
 | other errors, for example `invalid_client` | unavailable, logged as Error | 10 seconds |
 
+The provider may sign a renewed ID token with a key that the cached discovery document does not have yet. The host then loads the document again and validates once more before it refuses, because the used refresh token cannot be sent again.
+
 The host calls the provider's token and revocation endpoints with its own named `HttpClient`, outside the `ApiClient` of [ADR-0025](0025-outbound-http-api-client.md), because the host references no server project. These calls are never retried: a repeated renewal would send a refresh token that the provider may already have replaced.
 
 ### Sign-out
@@ -84,6 +87,8 @@ The host calls the provider's token and revocation endpoints with its own named 
 - The mark of an ended session is lost on a host restart and unknown to other instances, and a failed revocation leaves the refresh token valid. Both are residual risks in [security and privacy](../security-and-privacy.md) section 4.
 - The host keeps the discovery document once it is loaded. When the provider fails after that, `/auth/login` and `/auth/logout` still redirect the browser to it, and the browser shows its own error instead of `/?signIn=failed` or `/?signOut=incomplete`. A sign-out has already ended the session at the host by then.
 - With more than one instance, two instances can renew the same token at once, and the loser is refused. The MVP runs one instance.
+- The session is checked when a request starts, so a WebSocket that was opened before the sign-out stays open until one side closes it, also after its access token expired. The API has no hub yet. The work that adds the first hub (E11-F01) must end such connections.
+- A sign-in while a session exists replaces the cookie without ending the old session: its refresh token is not revoked, and a request of the old session that renewed during the sign-in can write the old cookie over the new one. The panel starts a sign-in only without a session, and ending the old session in `/auth/login` would sign the parent out when the new sign-in is cancelled.
 
 ## Panel files
 

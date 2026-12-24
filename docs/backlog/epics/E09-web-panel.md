@@ -48,6 +48,7 @@ Acceptance criteria:
 - `deploy/docker/web.Dockerfile` builds a non-root image for `linux/amd64` and `linux/arm64` from pinned base images; the images workflow builds, scans, and (on `main`) pushes it like the API image.
 - Dev compose runs `web` next to `api`; the panel works end to end through it.
 - The Data Protection key ring survives container restarts and deploys; where it is stored and how it is protected is recorded in ADR-0016.
+- Behind the ingress, the host sends the API the parent's address, not the ingress's: it accepts `X-Forwarded-For` only from configured trusted networks, like the API host's `Proxy` setting.
 - [Local development](../../operations/local-development.md) documents the frontend loop: API from dev compose, panel host with hot reload against it, no backend build needed.
 
 ### E09-F01-S01 Panel shell and sign-in
@@ -66,6 +67,7 @@ Notes (from E09-F11-S01, contract in [ADR-0016](../../architecture/decisions/001
 - Sign-out is a plain HTML form post to `/auth/logout`, not a script call.
 - Call `POST /api/v1/parents` after a sign-in; the host does not.
 - The CSP needs the provider's origin in `form-action`, because the sign-out form is redirected there. Do not use `Referrer-Policy: no-referrer`: it would turn the `Origin` of the form post into `null`, and the host would refuse the sign-out. Verify both.
+- The host already sends `Content-Security-Policy: frame-ancestors 'none'`. Extend that header with the panel's policy instead of adding a second one.
 - The .NET SignalR client in the browser cannot set headers on a WebSocket; the host checks `Origin` there. Its negotiate request needs the CSRF header.
 
 ### E09-F07-S01 Family setup screens
