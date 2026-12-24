@@ -1,8 +1,10 @@
+using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Domain.Credentials;
+using GameOver.Windows.Infrastructure.Agents;
 using GameOver.Windows.Infrastructure.Credentials;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.Infrastructure.Http;
@@ -30,6 +32,9 @@ public static class WindowsInfrastructureBootstrap
             );
             services.AddHostedService<LocalDatabaseMigration>();
             services.AddSingleton<IWindowsSessions, WindowsSessions>();
+            services.AddSingleton<IAgentProcesses, WindowsAgentProcesses>();
+            services.AddSingleton<IRunningProcesses, WindowsRunningProcesses>();
+            services.AddSingleton<IExecutablePaths, WindowsExecutablePaths>();
             services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
             services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
             services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();
