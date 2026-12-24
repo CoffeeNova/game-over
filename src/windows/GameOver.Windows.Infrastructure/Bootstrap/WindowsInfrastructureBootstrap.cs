@@ -33,6 +33,8 @@ public static class WindowsInfrastructureBootstrap
             services.AddHostedService<LocalDatabaseMigration>();
             services.AddSingleton<IWindowsSessions, WindowsSessions>();
             services.AddSingleton<IAgentProcesses, WindowsAgentProcesses>();
+            services.AddSingleton<IRunningProcesses, WindowsRunningProcesses>();
+            services.AddSingleton<IExecutablePaths, WindowsExecutablePaths>();
             services.AddSingleton<IUserDataProtection, DpapiUserDataProtection>();
             services.AddSingleton<IThreadIdentity, WindowsThreadIdentity>();
             services.AddScoped<IUnitOfWork, UnitOfWork<LocalDbContext>>();

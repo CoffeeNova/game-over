@@ -14,7 +14,14 @@ internal sealed class SupervisorFixture : IAsyncDisposable
 
     public SupervisorFixture()
     {
-        _supervisor = new AgentSupervisor(Sessions.Tracker, Processes, new AgentExecutable(Executable), Time, Logger);
+        var agents = new SessionAgentFactory(
+            Processes,
+            new AgentExecutable(Executable),
+            new RestartBackoff(),
+            Time,
+            Logger
+        );
+        _supervisor = new AgentSupervisor(Sessions.Tracker, Processes, agents);
     }
 
     public TrackerFixture Sessions { get; } = new();
@@ -23,7 +30,7 @@ internal sealed class SupervisorFixture : IAsyncDisposable
 
     public RecordingTimeProvider Time { get; } = new();
 
-    public FakeLogger<AgentSupervisor> Logger { get; } = new();
+    public FakeLogger<SessionAgent> Logger { get; } = new();
 
     public Task Running { get; private set; } = Task.CompletedTask;
 

@@ -154,6 +154,27 @@ public class AgentSupervisorTests
     }
 
     [Test]
+    public async Task Run_StartsDelaysFromOneSecond_WhenAnotherSessionHasLongerDelays()
+    {
+        // Arrange
+        _fixture.Processes.Fail(1, new SessionWithoutUser());
+        _fixture.Processes.Fail(2, new SessionWithoutUser());
+        _fixture.Sessions.Read(ChildA());
+        _fixture.Start();
+        await _fixture.PassDelay();
+        await _fixture.PassDelay();
+        var longer = await _fixture.Time.WaitForDelay(Token);
+
+        // Act
+        _fixture.Sessions.Read(ChildA(), ChildB());
+        var delay = await _fixture.Time.WaitForDelay(Token);
+
+        // Assert
+        longer.ShouldBe(TimeSpan.FromSeconds(5));
+        delay.ShouldBe(TimeSpan.FromSeconds(1));
+    }
+
+    [Test]
     public async Task Run_RetriesStart_WhenSessionHasNoUser()
     {
         // Arrange

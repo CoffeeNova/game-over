@@ -1,60 +1,31 @@
 using GameOver.Windows.Application.Sessions;
-using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Agents;
 
 internal sealed class AgentSupervisor : IAgentSupervisor
 {
     private readonly ISessionTracker _sessions;
-    private readonly IAgentProcesses _processes;
-    private readonly AgentExecutable _executable;
-    private readonly TimeProvider _time;
-    private readonly ILogger<AgentSupervisor> _logger;
+    private readonly ILeftoverAgents _leftovers;
+    private readonly ISessionAgentFactory _agents;
 
-    public AgentSupervisor(
-        ISessionTracker sessions,
-        IAgentProcesses processes,
-        AgentExecutable executable,
-        TimeProvider time,
-        ILogger<AgentSupervisor> logger
-    )
+    public AgentSupervisor(ISessionTracker sessions, ILeftoverAgents leftovers, ISessionAgentFactory agents)
     {
         _sessions = sessions;
-        _processes = processes;
-        _executable = executable;
-        _time = time;
-        _logger = logger;
+        _leftovers = leftovers;
+        _agents = agents;
     }
 
     public async Task Run(CancellationToken cancellationToken)
     {
         try
         {
-            await EndLeftovers(cancellationToken);
+            await _leftovers.EndAll(cancellationToken);
             await FollowSessions(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // A requested stop. FollowSessions has ended its agents before the exception gets here.
         }
-    }
-
-    private async Task EndLeftovers(CancellationToken cancellationToken)
-    {
-        var leftovers = await _processes.EndAll(_executable.Path, cancellationToken);
-        if (leftovers.Ended > 0)
-            _logger.LogInformation("Ended {Count} agents of an earlier service run.", leftovers.Ended);
-
-        foreach (var error in leftovers.Failures)
-            LogLeftoverFailure(error);
-    }
-
-    private void LogLeftoverFailure(int? error)
-    {
-        if (error is null)
-            _logger.LogWarning("An ended agent of an earlier service run is still running.");
-        else
-            _logger.LogWarning("An agent of an earlier service run could not be ended, error {Win32Error}.", error);
     }
 
     // The source also stops the loop when one supervision fails; awaiting the supervisions then rethrows that failure.
@@ -136,7 +107,7 @@ internal sealed class AgentSupervisor : IAgentSupervisor
         try
         {
             await earlier;
-            await new SessionAgent(sessionId, _processes, _executable, _time, _logger).Run(cancellationToken);
+            await _agents.Create(sessionId).Run(cancellationToken);
         }
         catch
         {

@@ -102,34 +102,6 @@ public class AgentSupervisorLogTests
     }
 
     [Test]
-    public async Task Run_LogsLeftovers_WhenSomeWereEnded()
-    {
-        // Arrange
-        _fixture.Processes.Leftovers = new EndedAgents(2, [5, null]);
-
-        // Act
-        _fixture.Start();
-        await _fixture.Stop();
-
-        // Assert
-        Records.Select(record => record.Level).ShouldBe([LogLevel.Information, LogLevel.Warning, LogLevel.Warning]);
-        Records[0].GetStructuredStateValue("Count").ShouldBe("2");
-        Records[1].GetStructuredStateValue("Win32Error").ShouldBe("5");
-        Records[2].Message.ShouldContain("still running");
-    }
-
-    [Test]
-    public async Task Run_LogsNoLeftovers_WhenNoneWereFound()
-    {
-        // Act
-        _fixture.Start();
-        await _fixture.Stop();
-
-        // Assert
-        Records.ShouldBeEmpty();
-    }
-
-    [Test]
     public async Task Run_LogsNoSid_WhenAgentStartsFailsAndEnds()
     {
         // Arrange

@@ -3,28 +3,31 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Windows.Application.Agents;
 
-internal sealed class SessionAgent
+internal sealed class SessionAgent : ISessionAgent
 {
     private static readonly TimeSpan _exitLimit = TimeSpan.FromSeconds(5);
     private readonly int _sessionId;
     private readonly IAgentProcesses _processes;
     private readonly AgentExecutable _executable;
+    private readonly IRestartBackoff _backoff;
     private readonly TimeProvider _time;
-    private readonly ILogger _logger;
-    private readonly RestartBackoff _backoff = new();
+    private readonly ILogger<SessionAgent> _logger;
+    private RestartDelay? _lastDelay;
     private AgentStartFailedError? _reportedFailure;
 
     public SessionAgent(
         int sessionId,
         IAgentProcesses processes,
         AgentExecutable executable,
+        IRestartBackoff backoff,
         TimeProvider time,
-        ILogger logger
+        ILogger<SessionAgent> logger
     )
     {
         _sessionId = sessionId;
         _processes = processes;
         _executable = executable;
+        _backoff = backoff;
         _time = time;
         _logger = logger;
     }
@@ -61,7 +64,7 @@ internal sealed class SessionAgent
         using (process)
             await WaitForExit(process, cancellationToken);
 
-        var delay = _backoff.Next(_time.GetElapsedTime(startedAt));
+        var delay = NextDelay(_time.GetElapsedTime(startedAt));
         var pause = Task.Delay(delay, _time, cancellationToken);
         _logger.LogInformation(
             "Agent exited in session {SessionId}, next start in {DelaySeconds} seconds.",
@@ -88,7 +91,13 @@ internal sealed class SessionAgent
     }
 
     private Task Pause(CancellationToken cancellationToken) =>
-        Task.Delay(_backoff.Next(TimeSpan.Zero), _time, cancellationToken);
+        Task.Delay(NextDelay(TimeSpan.Zero), _time, cancellationToken);
+
+    private TimeSpan NextDelay(TimeSpan runTime)
+    {
+        _lastDelay = _backoff.Next(_lastDelay, runTime);
+        return _lastDelay.Duration;
+    }
 
     private async Task WaitForExit(IAgentProcess process, CancellationToken cancellationToken)
     {

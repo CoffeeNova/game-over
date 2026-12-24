@@ -4,7 +4,7 @@ using GameOver.Windows.Application.Agents;
 
 namespace GameOver.Windows.UnitTests.Agents;
 
-internal sealed class FakeAgentProcesses : IAgentProcesses
+internal sealed class FakeAgentProcesses : IAgentProcesses, ILeftoverAgents
 {
     private static readonly TimeSpan _waitLimit = TimeSpan.FromSeconds(5);
     private readonly ConcurrentQueue<string> _calls = new();
@@ -12,8 +12,6 @@ internal sealed class FakeAgentProcesses : IAgentProcesses
     private readonly ConcurrentQueue<string> _executables = new();
     private readonly ConcurrentDictionary<int, Func<StartAgentResult>> _scripts = new();
     private readonly ConcurrentDictionary<int, Channel<FakeAgentProcess>> _started = new();
-
-    public EndedAgents Leftovers { get; set; } = new(0, []);
 
     // "EndAll", "Start <session>", and "Terminate <session>" in order.
     public IReadOnlyList<string> Calls => [.. _calls];
@@ -44,11 +42,10 @@ internal sealed class FakeAgentProcesses : IAgentProcesses
         return new AgentStarted(process);
     }
 
-    public Task<EndedAgents> EndAll(string executable, CancellationToken cancellationToken)
+    public Task EndAll(CancellationToken cancellationToken)
     {
-        _executables.Enqueue(executable);
         _calls.Enqueue("EndAll");
-        return Task.FromResult(Leftovers);
+        return Task.CompletedTask;
     }
 
     private Channel<FakeAgentProcess> StartedIn(int sessionId) =>
