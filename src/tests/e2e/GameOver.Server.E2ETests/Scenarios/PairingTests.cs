@@ -7,24 +7,10 @@ using GameOver.Server.E2ETests.Devices;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed partial class PairingTests : ApiTest
+public sealed partial class PairingTests : TwoFamiliesApiTest
 {
     private static readonly TimeSpan _clockTolerance = TimeSpan.FromMinutes(1);
-
-    private FamilyOwner? _owner;
-    private FamilyOwner? _otherOwner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-    private FamilyOwner OtherOwner =>
-        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamilies()
-    {
-        var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        _owner = await NewOwner(cancellationToken);
-        _otherOwner = await NewOwner(cancellationToken);
-    }
+    private const int ExpiryTimeoutMilliseconds = 900_000;
 
     [Test]
     public async Task SRV_PAIR_01_PostPairingRequests_ReturnsCodeAndExpiry_WhenKeyIsValid()
@@ -66,7 +52,7 @@ public sealed partial class PairingTests : ApiTest
     }
 
     [Test]
-    [CancelAfter(900_000)]
+    [CancelAfter(ExpiryTimeoutMilliseconds)]
     public async Task SRV_PAIR_02_GetPairingRequest_ReturnsExpired_WhenTenMinutesPassed()
     {
         // Arrange
@@ -97,14 +83,7 @@ public sealed partial class PairingTests : ApiTest
         reply.Status.ShouldBe(HttpStatusCode.OK);
         reply.Read<PairingStatusResponse>().Status.ShouldBe("paired");
         reply.FieldNames.ShouldBe(["status", "identity"], ignoreOrder: true);
-        var fields = reply.Json.GetProperty("identity").EnumerateObject().ToArray();
-        fields
-            .Select(field => field.Name)
-            .ShouldBe(
-                ["deviceId", "subject", "keyId", "tokenEndpoint", "assertionAudience", "scopes"],
-                ignoreOrder: true
-            );
-        fields.Where(field => IsEmpty(field.Value)).Select(field => field.Name).ShouldBeEmpty();
+        AssertCompleteIdentity(reply);
     }
 
     [Test]
@@ -161,7 +140,7 @@ public sealed partial class PairingTests : ApiTest
         preview.OsVersion.ShouldBe("Windows 11");
         preview.ClientVersion.ShouldBe("1.2.3");
         preview.StartedAt.ShouldBe(DateTimeOffset.UtcNow, _clockTolerance);
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("pending");
     }
 
@@ -191,14 +170,8 @@ public sealed partial class PairingTests : ApiTest
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.Created);
-        var device = reply.Read<DeviceResponse>();
-        device.Id.ShouldNotBe(Guid.Empty);
-        device.Name.ShouldBe("Laptop");
-        device.Platform.ShouldBe("Windows");
-        device.OsVersion.ShouldBe("Windows 11");
-        device.ClientVersion.ShouldBe("1.2.3");
-        device.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, _clockTolerance);
-        var status = await PollStatus(pc, cancellationToken);
+        AssertNewDevice(reply.Read<DeviceResponse>());
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("paired");
     }
 
@@ -236,12 +209,12 @@ public sealed partial class PairingTests : ApiTest
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NotFound);
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("pending");
     }
 
     [Test]
-    [CancelAfter(900_000)]
+    [CancelAfter(ExpiryTimeoutMilliseconds)]
     public async Task SRV_PAIR_08_PostPairings_ReturnsSameError_WhenCodeIsUnusable()
     {
         // Arrange
@@ -261,6 +234,28 @@ public sealed partial class PairingTests : ApiTest
         // Assert
         replies.ForEach(AssertCodeError);
         replies.Select(WithoutTraceId).Distinct().ShouldHaveSingleItem();
+    }
+
+    private static void AssertCompleteIdentity(ApiReply reply)
+    {
+        var fields = reply.Json.GetProperty("identity").EnumerateObject().ToArray();
+        fields
+            .Select(field => field.Name)
+            .ShouldBe(
+                ["deviceId", "subject", "keyId", "tokenEndpoint", "assertionAudience", "scopes"],
+                ignoreOrder: true
+            );
+        fields.Where(field => IsEmpty(field.Value)).Select(field => field.Name).ShouldBeEmpty();
+    }
+
+    private static void AssertNewDevice(DeviceResponse device)
+    {
+        device.Id.ShouldNotBe(Guid.Empty);
+        device.Name.ShouldBe("Laptop");
+        device.Platform.ShouldBe("Windows");
+        device.OsVersion.ShouldBe("Windows 11");
+        device.ClientVersion.ShouldBe("1.2.3");
+        device.CreatedAt.ShouldBe(DateTimeOffset.UtcNow, _clockTolerance);
     }
 
     [GeneratedRegex($"^[{UserCodes.Alphabet}]{{4}}-[{UserCodes.Alphabet}]{{4}}$")]

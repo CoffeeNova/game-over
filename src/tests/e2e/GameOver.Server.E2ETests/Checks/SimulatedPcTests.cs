@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using GameOver.Server.E2ETests.Api;
+using GameOver.Server.E2ETests.Api.Models;
 using GameOver.Server.E2ETests.Devices;
 
 namespace GameOver.Server.E2ETests.Checks;
@@ -18,10 +19,8 @@ public sealed class SimulatedPcTests
         using var http = new HttpClient(new StartHandler(HttpStatusCode.TooManyRequests));
         using var pc = new SimulatedPc(Api(http), http);
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<InvalidOperationException>(() => pc.Start(CancellationToken.None));
-
-        // Assert
         error.Message.ShouldContain("docker-compose.e2e.yml");
     }
 
@@ -47,7 +46,42 @@ public sealed class SimulatedPcTests
         );
     }
 
+    [Test]
+    public async Task RequestToken_ReturnsStatus_WhenAnswerIsNotJson()
+    {
+        // Arrange
+        using var http = new HttpClient(new GatewayErrorHandler());
+        using var pc = new SimulatedPc(Api(http), http);
+        var identity = new PairingIdentityResponse(
+            Guid.NewGuid(),
+            "subject",
+            "key",
+            new Uri("http://localhost:8080/oauth/v2/token"),
+            "http://localhost:8080",
+            ["openid"]
+        );
+
+        // Act
+        var reply = await pc.RequestToken(identity, pc.Key, CancellationToken.None);
+
+        // Assert
+        reply.Status.ShouldBe(HttpStatusCode.BadGateway);
+        reply.FieldNames.ShouldBeEmpty();
+        reply.AccessToken.ShouldBeNull();
+    }
+
     private static ApiClient Api(HttpClient http) => new(http, new Uri("http://localhost:5081"));
+
+    private sealed class GatewayErrorHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("Bad Gateway") }
+            );
+    }
 
     private sealed class StartHandler : HttpMessageHandler
     {

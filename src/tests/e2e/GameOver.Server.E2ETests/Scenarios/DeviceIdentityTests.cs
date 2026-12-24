@@ -6,18 +6,8 @@ using GameOver.Server.E2ETests.Devices;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class DeviceIdentityTests : ApiTest
+public sealed class DeviceIdentityTests : FamilyApiTest
 {
-    private FamilyOwner? _owner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamily()
-    {
-        _owner = await NewOwner(TestContext.CurrentContext.CancellationToken);
-    }
-
     [Test]
     public async Task SRV_DID_01_PostToken_ReturnsDeviceToken_WhenAssertionIsSignedByPairedKey()
     {
@@ -32,13 +22,7 @@ public sealed class DeviceIdentityTests : ApiTest
         reply.Status.ShouldBe(HttpStatusCode.OK);
         reply.FieldNames.ShouldContain("access_token");
         reply.FieldNames.ShouldNotContain("refresh_token");
-        var claims = AccessTokenClaims.Read(reply.AccessToken!);
-        claims.GetProperty("sub").GetString().ShouldBe(paired.Identity.Subject);
-        AccessTokenClaims.ReadAudiences(reply.AccessToken!).ShouldContain(E2EStack.Settings.ProjectId);
-        var metadata = claims.GetProperty("urn:zitadel:iam:user:metadata");
-        metadata.ValueKind.ShouldBe(JsonValueKind.Object);
-        var familyId = Convert.ToBase64String(Encoding.UTF8.GetBytes(Owner.FamilyId.ToString()));
-        metadata.GetProperty("family_id").GetString().ShouldBe(familyId);
+        AssertDeviceClaims(reply.AccessToken!, paired);
     }
 
     [Test]
@@ -57,5 +41,16 @@ public sealed class DeviceIdentityTests : ApiTest
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.BadRequest);
         reply.FieldNames.ShouldNotContain("access_token");
+    }
+
+    private void AssertDeviceClaims(string accessToken, PairedPc paired)
+    {
+        var claims = AccessTokenClaims.Read(accessToken);
+        claims.GetProperty("sub").GetString().ShouldBe(paired.Identity.Subject);
+        AccessTokenClaims.ReadAudiences(accessToken).ShouldContain(E2EStack.Settings.ProjectId);
+        var metadata = claims.GetProperty("urn:zitadel:iam:user:metadata");
+        metadata.ValueKind.ShouldBe(JsonValueKind.Object);
+        var familyId = Convert.ToBase64String(Encoding.UTF8.GetBytes(Owner.FamilyId.ToString()));
+        metadata.GetProperty("family_id").GetString().ShouldBe(familyId);
     }
 }

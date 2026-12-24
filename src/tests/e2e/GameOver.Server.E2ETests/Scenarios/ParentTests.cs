@@ -101,11 +101,11 @@ public sealed class ParentTests : ApiTest
 
         // Act
         var reply = await Post(parent, ApiPaths.Parents, null, cancellationToken);
+        var token = await parent.AccessToken(cancellationToken);
+        var familyId = await FamilySetup.CreateFamily(Api, token, cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.Created);
-        var token = await parent.AccessToken(cancellationToken);
-        var familyId = await FamilySetup.CreateFamily(Api, token, cancellationToken);
         var email = await ReadMemberEmail(parent, familyId, cancellationToken);
         (email == parent.Email).ShouldBeTrue("the family shows the parent's email");
     }
@@ -189,7 +189,7 @@ public sealed class ParentTests : ApiTest
 
     private static OidcClientCredentials PanelClient => new(E2EStack.Settings.ClientId, E2EStack.Settings.ClientSecret);
 
-    private static async Task<OtherClient> NewOtherClient(CancellationToken cancellationToken)
+    private static async Task<SecondOidcApp> NewOtherClient(CancellationToken cancellationToken)
     {
         var admin = await E2EStack.Admin(cancellationToken);
         return await admin.CreateClient(E2EStack.Settings.ProjectId, cancellationToken);
@@ -197,7 +197,7 @@ public sealed class ParentTests : ApiTest
 
     // The project audience is checked here: without it the API would refuse the token for another reason.
     private static async Task<string> NewTokenOf(
-        OtherClient client,
+        SecondOidcApp client,
         ParentSession parent,
         CancellationToken cancellationToken
     )

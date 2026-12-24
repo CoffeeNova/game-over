@@ -1,9 +1,8 @@
-using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using GameOver.Server.E2ETests.Oidc;
-using GameOver.Server.E2ETests.Scenarios;
 using GameOver.Server.E2ETests.Settings;
+using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Provider;
 
@@ -16,12 +15,14 @@ internal sealed class ZitadelAdmin
     private readonly HttpClient _http;
     private readonly Uri _authority;
     private readonly string _token;
+    private readonly OidcClient _oidc;
 
-    public ZitadelAdmin(HttpClient http, Uri authority, string token)
+    public ZitadelAdmin(HttpClient http, Uri authority, string token, OidcClient oidc)
     {
         _http = http;
         _authority = authority;
         _token = token;
+        _oidc = oidc;
     }
 
     public Task SetEmail(string userId, string email, EmailState state, CancellationToken cancellationToken) =>
@@ -45,12 +46,12 @@ internal sealed class ZitadelAdmin
             cancellationToken
         );
 
-    public async Task<OtherClient> CreateClient(string projectId, CancellationToken cancellationToken)
+    public async Task<SecondOidcApp> CreateClient(string projectId, CancellationToken cancellationToken)
     {
         var path = $"/management/v1/projects/{projectId}/apps/oidc";
         var created = await Send(HttpMethod.Post, path, NewClient(), cancellationToken);
         var credentials = new OidcClientCredentials(Text(created, "clientId"), Text(created, "clientSecret"));
-        var client = new OtherClient(this, projectId, Text(created, "appId"), credentials);
+        var client = new SecondOidcApp(this, projectId, Text(created, "appId"), credentials);
         try
         {
             await WaitUntilUsable(credentials, cancellationToken);
@@ -114,19 +115,23 @@ internal sealed class ZitadelAdmin
     }
 
     // The provider can refuse the authorization of a client it has just created.
-    private static async Task WaitUntilUsable(OidcClientCredentials client, CancellationToken cancellationToken)
+    private async Task WaitUntilUsable(OidcClientCredentials client, CancellationToken cancellationToken)
     {
-        var url = E2EStack.Oidc.CreateAuthorization(client, OidcClient.DefaultScopes).Url;
-        var elapsed = Stopwatch.StartNew();
-        while (true)
-        {
-            using var response = await _withoutRedirects.GetAsync(url, cancellationToken);
-            if (response.Headers.Location is not null)
-                return;
-            if (elapsed.Elapsed >= _clientTimeout)
-                throw new TimeoutException("The provider does not accept its new client.");
-            await Task.Delay(_clientPollInterval, cancellationToken);
-        }
+        var url = _oidc.CreateAuthorization(client, OidcClient.DefaultScopes).Url;
+        var isAccepted = await Polling.Until(
+            token => IsRedirected(url, token),
+            _clientTimeout,
+            _clientPollInterval,
+            cancellationToken
+        );
+        if (!isAccepted)
+            throw new TimeoutException("The provider does not accept its new client.");
+    }
+
+    private static async Task<bool> IsRedirected(Uri url, CancellationToken cancellationToken)
+    {
+        using var response = await _withoutRedirects.GetAsync(url, cancellationToken);
+        return response.Headers.Location is not null;
     }
 
     private async Task<JsonElement> Send(

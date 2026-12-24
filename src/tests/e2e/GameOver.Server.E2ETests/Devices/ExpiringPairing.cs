@@ -1,5 +1,5 @@
-using System.Net;
 using GameOver.Server.E2ETests.Api.Models;
+using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Devices;
 
@@ -13,20 +13,16 @@ internal sealed record ExpiringPairing(SimulatedPc Pc, PairingRequestResponse Pa
         var remaining = Pairing.ExpiresAt - DateTimeOffset.UtcNow;
         if (remaining > TimeSpan.Zero)
             await Task.Delay(remaining, cancellationToken);
-        while (await IsPending(cancellationToken))
-        {
-            if (DateTimeOffset.UtcNow >= Pairing.ExpiresAt + _maxDelay)
-                throw new TimeoutException("The pairing is still pending after its expiry.");
-            await Task.Delay(_pollInterval, cancellationToken);
-        }
+        if (!await Polling.Until(IsNotPending, _maxDelay, _pollInterval, cancellationToken))
+            throw new TimeoutException("The pairing is still pending after its expiry.");
     }
 
     // The pairing holds an active code.
     public override string ToString() => nameof(ExpiringPairing);
 
-    private async Task<bool> IsPending(CancellationToken cancellationToken)
+    private async Task<bool> IsNotPending(CancellationToken cancellationToken)
     {
-        var reply = await Pc.Poll(cancellationToken);
-        return reply.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>().Status == "pending";
+        var status = await Pc.PollStatus(cancellationToken);
+        return status.Status != "pending";
     }
 }

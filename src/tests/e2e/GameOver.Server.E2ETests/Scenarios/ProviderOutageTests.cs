@@ -5,19 +5,9 @@ using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class ProviderOutageTests : ApiTest
+public sealed class ProviderOutageTests : FamilyApiTest
 {
     private const int TimeoutMilliseconds = 420_000;
-
-    private FamilyOwner? _owner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamily()
-    {
-        _owner = await NewOwner(TestContext.CurrentContext.CancellationToken);
-    }
 
     [Test]
     [CancelAfter(TimeoutMilliseconds)]
@@ -34,7 +24,7 @@ public sealed class ProviderOutageTests : ApiTest
 
         // Assert
         AssertUnavailable(reply, 2);
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("pending");
     }
 
@@ -55,7 +45,7 @@ public sealed class ProviderOutageTests : ApiTest
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.Created);
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("paired");
     }
 
@@ -75,7 +65,7 @@ public sealed class ProviderOutageTests : ApiTest
 
         // Assert
         AssertUnavailable(reply, 0);
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("expired");
     }
 
@@ -110,7 +100,7 @@ public sealed class ProviderOutageTests : ApiTest
         var token = await Owner.Parent.RenewAccessToken(cancellationToken);
         var reply = await Api.Get(ApiPaths.Families, token, cancellationToken);
         reply.Require(HttpStatusCode.OK, "Reading the families");
-        return await E2EStack.StopProvider(cancellationToken);
+        return await E2EStack.StopProvider();
     }
 
     private async Task FailConfirmations(string userCode, int[] remainingAttempts, CancellationToken cancellationToken)

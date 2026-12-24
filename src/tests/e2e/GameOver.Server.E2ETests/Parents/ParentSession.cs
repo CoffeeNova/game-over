@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Text.Json;
 using GameOver.Server.E2ETests.Login;
 using GameOver.Server.E2ETests.Oidc;
 using GameOver.Server.E2ETests.Provider;
 using GameOver.Server.E2ETests.Scenarios;
+using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Parents;
 
@@ -80,13 +80,14 @@ internal sealed class ParentSession : IAsyncDisposable
     private async Task WaitForUserInfo(Func<JsonElement, bool> isExpected, CancellationToken cancellationToken)
     {
         var token = await AccessToken(cancellationToken);
-        var elapsed = Stopwatch.StartNew();
-        while (!isExpected(await E2EStack.Oidc.GetUserInfo(token, cancellationToken)))
-        {
-            if (elapsed.Elapsed >= _changeTimeout)
-                throw new TimeoutException("The provider's userinfo did not show the change of the parent.");
-            await Task.Delay(_changePollInterval, cancellationToken);
-        }
+        var isShown = await Polling.Until(
+            async pollToken => isExpected(await E2EStack.Oidc.GetUserInfo(token, pollToken)),
+            _changeTimeout,
+            _changePollInterval,
+            cancellationToken
+        );
+        if (!isShown)
+            throw new TimeoutException("The provider's userinfo did not show the change of the parent.");
     }
 
     private static bool HasEmail(JsonElement info, string email, EmailState state) =>

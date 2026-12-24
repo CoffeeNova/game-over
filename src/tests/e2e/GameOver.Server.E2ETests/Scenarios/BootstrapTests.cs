@@ -18,10 +18,19 @@ public sealed class BootstrapTests : ApiTest
         // Assert
         output.ShouldNotBeNullOrWhiteSpace();
         BootstrapOutput.FindChanges(output).ShouldBeEmpty();
+        await AssertOneOfEachObject(cancellationToken);
+        AssertSecretsKept(before, UserSecretsSnapshot.Read());
+    }
+
+    private static async Task AssertOneOfEachObject(CancellationToken cancellationToken)
+    {
         var admin = await E2EStack.Admin(cancellationToken);
         var objects = await admin.CountBootstrapObjects(cancellationToken);
         objects.ShouldBe(new ProviderObjects(1, 1, 1, 1, 1));
-        var after = UserSecretsSnapshot.Read();
+    }
+
+    private static void AssertSecretsKept(UserSecretsSnapshot before, UserSecretsSnapshot after)
+    {
         before.FindChangedKeys(after).ShouldBeEmpty();
         var isSameClient = after.Get("IdentityProvider:ParentClientId") == after.Get("Oidc:ClientId");
         isSameClient.ShouldBeTrue("the API and the web panel use the same client");

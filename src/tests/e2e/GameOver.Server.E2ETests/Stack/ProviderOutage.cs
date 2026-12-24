@@ -3,7 +3,7 @@ namespace GameOver.Server.E2ETests.Stack;
 // Always starts the provider again: also after a failed assertion, a timeout, or a failed stop.
 internal sealed class ProviderOutage : IAsyncDisposable
 {
-    private static readonly TimeSpan _startTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan _commandTimeout = TimeSpan.FromMinutes(2);
 
     private readonly Func<CancellationToken, Task> _start;
     private bool _ended;
@@ -15,14 +15,13 @@ internal sealed class ProviderOutage : IAsyncDisposable
 
     public static async Task<ProviderOutage> Begin(
         Func<CancellationToken, Task> stop,
-        Func<CancellationToken, Task> start,
-        CancellationToken cancellationToken
+        Func<CancellationToken, Task> start
     )
     {
         var outage = new ProviderOutage(start);
         try
         {
-            await stop(cancellationToken);
+            await Run(stop);
             return outage;
         }
         catch
@@ -32,15 +31,21 @@ internal sealed class ProviderOutage : IAsyncDisposable
         }
     }
 
-    // Has its own time limit: the test's token can already be cancelled.
     public async Task End()
     {
         if (_ended)
             return;
-        using var timeout = new CancellationTokenSource(_startTimeout);
-        await _start(timeout.Token);
+        await Run(_start);
         _ended = true;
     }
 
     public async ValueTask DisposeAsync() => await End();
+
+    // Never the test's token. It can be cancelled before the start, and a stop that is cancelled halfway can still
+    // finish in the Docker daemon after the start that should undo it.
+    private static async Task Run(Func<CancellationToken, Task> command)
+    {
+        using var timeout = new CancellationTokenSource(_commandTimeout);
+        await command(timeout.Token);
+    }
 }

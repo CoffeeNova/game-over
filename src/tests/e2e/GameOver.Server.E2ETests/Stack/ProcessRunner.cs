@@ -19,7 +19,7 @@ internal static class ProcessRunner
         return process.ExitCode == 0 ? await output : throw Failed(fileName, process.ExitCode, errorText.Length);
     }
 
-    // A cancelled command must not finish later: a late compose stop would undo the start that follows it.
+    // A cancelled command must not keep running. Work the Docker daemon has already accepted still finishes.
     private static async Task WaitForExit(Process process, CancellationToken cancellationToken)
     {
         try

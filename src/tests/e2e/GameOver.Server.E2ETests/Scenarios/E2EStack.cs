@@ -26,19 +26,18 @@ internal sealed class E2EStack
     private static ExpiringPairing? _unconfirmedPairing;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
+    private const string Unavailable = "E2E stack is unavailable.";
 
     internal static HttpClient Http => _http;
     internal static PasswordPacer Pacer => _pacer;
-    internal static E2ESettings Settings =>
-        _settings ?? throw new InvalidOperationException("E2E stack is unavailable.");
-    internal static OidcClient Oidc => _oidc ?? throw new InvalidOperationException("E2E stack is unavailable.");
-    internal static Mailpit Mail => _mail ?? throw new InvalidOperationException("E2E stack is unavailable.");
-    internal static ApiClient Api => _api ?? throw new InvalidOperationException("E2E stack is unavailable.");
-    internal static IBrowser Browser => _browser ?? throw new InvalidOperationException("E2E stack is unavailable.");
+    internal static E2ESettings Settings => Required(_settings);
+    internal static OidcClient Oidc => Required(_oidc);
+    internal static Mailpit Mail => Required(_mail);
+    internal static ApiClient Api => Required(_api);
+    internal static IBrowser Browser => Required(_browser);
 
     // Started with the run, so the real expiry of 10 minutes passes while other scenarios run. Never confirm it.
-    internal static ExpiringPairing UnconfirmedPairing =>
-        _unconfirmedPairing ?? throw new InvalidOperationException("E2E stack is unavailable.");
+    internal static ExpiringPairing UnconfirmedPairing => Required(_unconfirmedPairing);
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -86,11 +85,14 @@ internal sealed class E2EStack
         if (_admin is not null)
             return _admin;
         var token = await ComposeStack.ReadFile("zitadel", "/zitadel/admin/admin.pat", cancellationToken);
-        return _admin = new ZitadelAdmin(_http, Settings.Authority, token.Trim());
+        return _admin = new ZitadelAdmin(_http, Settings.Authority, token.Trim(), Oidc);
     }
 
-    internal static Task<ProviderOutage> StopProvider(CancellationToken cancellationToken) =>
-        ProviderOutage.Begin(token => ComposeStack.Stop("zitadel", token), StartProvider, cancellationToken);
+    internal static Task<ProviderOutage> StopProvider() =>
+        ProviderOutage.Begin(token => ComposeStack.Stop("zitadel", token), StartProvider);
+
+    private static T Required<T>(T? value)
+        where T : class => value ?? throw new InvalidOperationException(Unavailable);
 
     private static async Task StartProvider(CancellationToken cancellationToken)
     {

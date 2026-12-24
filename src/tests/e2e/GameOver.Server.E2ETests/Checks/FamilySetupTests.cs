@@ -13,12 +13,10 @@ public sealed class FamilySetupTests
         using var http = new HttpClient(new RefusingHandler());
         var api = new ApiClient(http, new Uri("http://localhost:5081"));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<InvalidOperationException>(() =>
             FamilySetup.CreateParentAccount(api, "secret-token", CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("apply");
         error.Message.ShouldContain("api");
         error.Message.ShouldNotContain("secret-token");

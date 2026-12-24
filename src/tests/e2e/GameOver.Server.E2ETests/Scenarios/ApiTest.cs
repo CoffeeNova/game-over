@@ -75,20 +75,32 @@ public abstract class ApiTest
         return await Api.Post(path, token, body, cancellationToken);
     }
 
+    private protected static async Task<ApiReply> Put(
+        ParentSession parent,
+        string path,
+        object body,
+        CancellationToken cancellationToken
+    )
+    {
+        var token = await parent.AccessToken(cancellationToken);
+        return await Api.Put(path, token, body, cancellationToken);
+    }
+
+    private protected static async Task<ApiReply> Delete(
+        ParentSession parent,
+        string path,
+        CancellationToken cancellationToken
+    )
+    {
+        var token = await parent.AccessToken(cancellationToken);
+        return await Api.Delete(path, token, cancellationToken);
+    }
+
     private protected SimulatedPc NewPc(string clientVersion = "1.0")
     {
         var pc = new SimulatedPc(Api, E2EStack.Http, clientVersion: clientVersion);
         _pcs.Add(pc);
         return pc;
-    }
-
-    private protected static async Task<PairingStatusResponse> PollStatus(
-        SimulatedPc pc,
-        CancellationToken cancellationToken
-    )
-    {
-        var reply = await pc.Poll(cancellationToken);
-        return reply.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
     }
 
     private protected static void AssertCodeError(ApiReply reply)
@@ -110,8 +122,7 @@ public abstract class ApiTest
         var pairing = await pc.Start(cancellationToken);
         var confirmed = await FamilySetup.Confirm(Api, owner, pairing.UserCode, name, cancellationToken);
         var device = confirmed.Require(HttpStatusCode.Created, "Confirming a pairing").Read<DeviceResponse>();
-        var status = await PollStatus(pc, cancellationToken);
-        var identity = status.Identity ?? throw new InvalidOperationException($"The pairing is {status.Status}.");
+        var identity = await pc.ReadIdentity(cancellationToken);
         return new PairedPc(device.Id, identity, pc);
     }
 }

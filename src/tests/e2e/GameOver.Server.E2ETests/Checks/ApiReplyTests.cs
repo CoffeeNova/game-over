@@ -13,10 +13,8 @@ public sealed class ApiReplyTests
         // Arrange
         var reply = Reply("""{"parentId":"0193e0a0-0000-7000-8000-000000000001","login":"Pat"}""");
 
-        // Act
+        // Act and Assert
         var error = Should.Throw<JsonException>(() => reply.Read<ParentResponse>());
-
-        // Assert
         error.Message.ShouldContain("emailVerified");
     }
 
@@ -55,10 +53,8 @@ public sealed class ApiReplyTests
         // Arrange
         var reply = new ApiReply(HttpStatusCode.BadRequest, null, false, """{"code":"secret-code"}""");
 
-        // Act
+        // Act and Assert
         var error = Should.Throw<InvalidOperationException>(() => reply.Require(HttpStatusCode.Created, "Confirm"));
-
-        // Assert
         error.Message.ShouldContain("400");
         error.Message.ShouldNotContain("secret-code");
         reply.ToString().ShouldNotContain("secret-code");

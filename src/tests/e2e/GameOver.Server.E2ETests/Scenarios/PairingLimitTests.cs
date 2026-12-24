@@ -9,11 +9,6 @@ public sealed class PairingLimitTests : ApiTest
     private FamilyOwner? _limitedOwner;
     private FamilyOwner? _otherOwner;
 
-    private FamilyOwner LimitedOwner =>
-        _limitedOwner ?? throw new InvalidOperationException("The limited family is not set up.");
-    private FamilyOwner OtherOwner =>
-        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
-
     [OneTimeSetUp]
     public async Task UseUpAttempts()
     {
@@ -62,7 +57,7 @@ public sealed class PairingLimitTests : ApiTest
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         reply.HasRetryAfter.ShouldBeTrue();
-        var status = await PollStatus(pc, cancellationToken);
+        var status = await pc.PollStatus(cancellationToken);
         status.Status.ShouldBe("pending");
     }
 
@@ -80,4 +75,9 @@ public sealed class PairingLimitTests : ApiTest
         reply.Status.ShouldBe(HttpStatusCode.OK);
         reply.Read<PairingPreviewResponse>().ClientVersion.ShouldBe("1.2.3");
     }
+
+    private FamilyOwner LimitedOwner =>
+        _limitedOwner ?? throw new InvalidOperationException("The limited family is not set up.");
+    private FamilyOwner OtherOwner =>
+        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
 }

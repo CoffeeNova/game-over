@@ -4,18 +4,8 @@ using GameOver.Server.E2ETests.Api.Models;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class DeviceTests : ApiTest
+public sealed class DeviceTests : FamilyApiTest
 {
-    private FamilyOwner? _owner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamily()
-    {
-        _owner = await NewOwner(TestContext.CurrentContext.CancellationToken);
-    }
-
     [Test]
     public async Task SRV_DEV_01_GetDevicesMe_ReturnsOwnRecord_WhenFamilyHasTwoDevices()
     {
@@ -77,10 +67,9 @@ public sealed class DeviceTests : ApiTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var token = await Owner.Parent.AccessToken(cancellationToken);
 
         // Act
-        var reply = await Api.Get(ApiPaths.CurrentDevice, token, cancellationToken);
+        var reply = await Get(Owner.Parent, ApiPaths.CurrentDevice, cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.Unauthorized);
@@ -92,11 +81,10 @@ public sealed class DeviceTests : ApiTest
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var paired = await Pair(Owner, "Laptop", cancellationToken);
-        var token = await Owner.Parent.AccessToken(cancellationToken);
         var body = Versions("Windows 11", "2.0");
 
         // Act
-        var reply = await Api.Put(ApiPaths.CurrentDeviceClient, token, body, cancellationToken);
+        var reply = await Put(Owner.Parent, ApiPaths.CurrentDeviceClient, body, cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.Unauthorized);

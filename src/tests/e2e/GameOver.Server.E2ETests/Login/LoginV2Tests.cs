@@ -160,10 +160,8 @@ public sealed class LoginV2Tests
             .Returns(Task.FromException(new TimeoutException("timeout")));
         var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<TimeoutException>(() => login.WaitForCodePage(CancellationToken.None));
-
-        // Assert
         error.Message.ShouldContain("/ui/v2/login/register/password");
         error.Message.ShouldNotContain("test@example.com");
     }
@@ -177,12 +175,10 @@ public sealed class LoginV2Tests
             .Returns(_ => Task.FromException<IResponse?>(Interrupted("http://localhost:8080/ui/v2/login")));
         var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<PlaywrightException>(() =>
             login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("interrupted");
     }
 

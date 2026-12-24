@@ -6,23 +6,8 @@ using GameOver.Server.E2ETests.Provider;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class FamilyTests : ApiTest
+public sealed class FamilyTests : TwoFamiliesApiTest
 {
-    private FamilyOwner? _owner;
-    private FamilyOwner? _otherOwner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-    private FamilyOwner OtherOwner =>
-        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamilies()
-    {
-        var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        _owner = await NewOwner(cancellationToken);
-        _otherOwner = await NewOwner(cancellationToken);
-    }
-
     [Test]
     public async Task SRV_FAM_01_PostFamilies_ReturnsFamilyWithOwner_WhenParentIsVerified()
     {
@@ -218,7 +203,7 @@ public sealed class FamilyTests : ApiTest
         (member.Email == parent.Email).ShouldBeTrue("member email");
     }
 
-    // The email changes before the first API call: the API keeps the userinfo answer for the lifetime of a token.
+    // Before the first API call, which caches the userinfo.
     private async Task<ParentSession> NewUnverifiedParent(CancellationToken cancellationToken)
     {
         var parent = await NewParent(cancellationToken);
@@ -242,14 +227,10 @@ public sealed class FamilyTests : ApiTest
         CancellationToken cancellationToken
     )
     {
-        var token = await caller.AccessToken(cancellationToken);
         var body = new { displayName, avatar = (string?)null };
-        return await Api.Put(ApiPaths.Child(Owner.FamilyId, childId), token, body, cancellationToken);
+        return await Put(caller, ApiPaths.Child(Owner.FamilyId, childId), body, cancellationToken);
     }
 
-    private async Task<ApiReply> DeleteChild(ParentSession caller, Guid childId, CancellationToken cancellationToken)
-    {
-        var token = await caller.AccessToken(cancellationToken);
-        return await Api.Delete(ApiPaths.Child(Owner.FamilyId, childId), token, cancellationToken);
-    }
+    private Task<ApiReply> DeleteChild(ParentSession caller, Guid childId, CancellationToken cancellationToken) =>
+        Delete(caller, ApiPaths.Child(Owner.FamilyId, childId), cancellationToken);
 }

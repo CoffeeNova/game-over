@@ -40,4 +40,7 @@ internal sealed record E2ESettings(
             configuration["Oidc:Audience"]!
         );
     }
+
+    // Holds the client secret.
+    public override string ToString() => nameof(E2ESettings);
 }

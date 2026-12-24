@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
+using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Devices;
 
@@ -66,6 +66,18 @@ internal sealed class SimulatedPc : IDisposable
         return _api.Send(request, cancellationToken);
     }
 
+    public async Task<PairingStatusResponse> PollStatus(CancellationToken cancellationToken)
+    {
+        var reply = await Poll(cancellationToken);
+        return reply.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
+    }
+
+    public async Task<PairingIdentityResponse> ReadIdentity(CancellationToken cancellationToken)
+    {
+        var status = await PollStatus(cancellationToken);
+        return status.Identity ?? throw new InvalidOperationException($"The pairing is {status.Status}.");
+    }
+
     public async Task<ProviderReply> RequestToken(
         PairingIdentityResponse identity,
         RSA key,
@@ -81,7 +93,7 @@ internal sealed class SimulatedPc : IDisposable
             }
         );
         using var response = await _http.PostAsync(identity.TokenEndpoint, content, cancellationToken);
-        return ToReply(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+        return await ToReply(response, cancellationToken);
     }
 
     // A new key can take a moment to become usable at the provider.
@@ -90,14 +102,18 @@ internal sealed class SimulatedPc : IDisposable
         CancellationToken cancellationToken
     )
     {
-        var elapsed = Stopwatch.StartNew();
-        while (true)
-        {
-            var reply = await RequestToken(identity, Key, cancellationToken);
-            if (reply.Status == HttpStatusCode.OK || elapsed.Elapsed >= _tokenTimeout)
-                return reply;
-            await Task.Delay(_tokenRetryInterval, cancellationToken);
-        }
+        ProviderReply? reply = null;
+        await Polling.Until(
+            async token =>
+            {
+                reply = await RequestToken(identity, Key, token);
+                return reply.Status == HttpStatusCode.OK;
+            },
+            _tokenTimeout,
+            _tokenRetryInterval,
+            cancellationToken
+        );
+        return reply!;
     }
 
     public async Task<string> AccessToken(CancellationToken cancellationToken) =>
@@ -110,9 +126,7 @@ internal sealed class SimulatedPc : IDisposable
 
     private async Task<string> RequestAccessToken(CancellationToken cancellationToken)
     {
-        var poll = await Poll(cancellationToken);
-        var status = poll.Require(HttpStatusCode.OK, "Polling a pairing").Read<PairingStatusResponse>();
-        var identity = status.Identity ?? throw new InvalidOperationException($"The pairing is {status.Status}.");
+        var identity = await ReadIdentity(cancellationToken);
         var reply = await RequestTokenWhenReady(identity, cancellationToken);
         return reply.AccessToken
             ?? throw new InvalidOperationException($"The provider gave no device token ({reply}).");
@@ -121,9 +135,13 @@ internal sealed class SimulatedPc : IDisposable
     private static InvalidOperationException StartLimited() =>
         new("The API limited a pairing start of a new address. Start the api service with docker-compose.e2e.yml.");
 
-    private static ProviderReply ToReply(HttpStatusCode status, string content)
+    // While the provider is down, the proxy in front of it answers without JSON.
+    private static async Task<ProviderReply> ToReply(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var json = JsonElement.Parse(content);
+        var status = response.StatusCode;
+        if (response.Content.Headers.ContentType?.MediaType != "application/json")
+            return new ProviderReply(status, [], null);
+        var json = JsonElement.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         var token = json.TryGetProperty("access_token", out var value) ? value.GetString() : null;
         return new ProviderReply(status, [.. json.EnumerateObject().Select(property => property.Name)], token);
     }

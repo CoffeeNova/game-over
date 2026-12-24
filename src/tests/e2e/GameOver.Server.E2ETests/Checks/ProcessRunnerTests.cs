@@ -12,12 +12,10 @@ public sealed class ProcessRunnerTests
         var script = $"Start-Sleep -Seconds 2; Set-Content -LiteralPath '{file}' -Value late";
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1));
 
-        // Act
+        // Act and Assert
         await Should.ThrowAsync<OperationCanceledException>(() =>
             ProcessRunner.Run("pwsh", ["-NoProfile", "-Command", script], AppContext.BaseDirectory, cancellation.Token)
         );
-
-        // Assert
         await Task.Delay(TimeSpan.FromSeconds(5));
         var isWritten = File.Exists(file);
         File.Delete(file);
@@ -30,12 +28,10 @@ public sealed class ProcessRunnerTests
         // Arrange
         const string Argument = "no-such-command-secret";
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<InvalidOperationException>(() =>
             ProcessRunner.Run("dotnet", [Argument], AppContext.BaseDirectory, CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("dotnet");
         error.Message.ShouldContain("exited with 1");
         error.Message.ShouldNotContain(Argument);

@@ -1,28 +1,14 @@
-using System.Diagnostics;
 using System.Net;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
+using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class DeviceAccountTests : ApiTest
+public sealed class DeviceAccountTests : TwoFamiliesApiTest
 {
     private static readonly object _masha = Account("S-1-5-21-1-2-3-1001", "Masha");
     private static readonly object _petya = Account("S-1-5-21-1-2-3-1002", "Petya");
-    private FamilyOwner? _owner;
-    private FamilyOwner? _otherOwner;
-
-    private FamilyOwner Owner => _owner ?? throw new InvalidOperationException("The family is not set up.");
-    private FamilyOwner OtherOwner =>
-        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
-
-    [OneTimeSetUp]
-    public async Task SetUpFamilies()
-    {
-        var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        _owner = await NewOwner(cancellationToken);
-        _otherOwner = await NewOwner(cancellationToken);
-    }
 
     [Test]
     public async Task SRV_ACC_01_PutDevicesMeAccounts_ListsAccountWithoutSid_WhenDeviceReports()
@@ -36,18 +22,10 @@ public sealed class DeviceAccountTests : ApiTest
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NoContent);
-        var devices = await Get(Owner, ApiPaths.FamilyDevices(Owner.FamilyId), cancellationToken);
+        var devices = await GetRequired(Owner, ApiPaths.FamilyDevices(Owner.FamilyId), cancellationToken);
         devices.Read<DeviceResponse[]>().ShouldContain(device => device.Id == paired.DeviceId);
-        var list = await Get(Owner, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
-        list.Content.ShouldNotContain("S-1-5");
-        var item = list.Json.EnumerateArray().ShouldHaveSingleItem();
-        item.EnumerateObject()
-            .Select(property => property.Name)
-            .ShouldBe(["id", "displayName", "isAdmin", "childId"], ignoreOrder: true);
-        var account = list.Read<DeviceAccountResponse[]>().ShouldHaveSingleItem();
-        account.DisplayName.ShouldBe("Masha");
-        account.IsAdmin.ShouldBeFalse();
-        account.ChildId.ShouldBeNull();
+        var list = await GetRequired(Owner, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
+        AssertUnmappedWithoutSid(list);
     }
 
     [Test]
@@ -130,11 +108,10 @@ public sealed class DeviceAccountTests : ApiTest
         var paired = await PairWithAccounts(Owner, [_masha, _petya], cancellationToken);
         var first = await MapToNewChild(paired, "Masha", cancellationToken);
         var second = await MapToNewChild(paired, "Petya", cancellationToken);
-        var token = await Owner.Parent.AccessToken(cancellationToken);
         var child = ApiPaths.Child(Owner.FamilyId, first.ChildId!.Value);
 
         // Act
-        var reply = await Api.Delete(child, token, cancellationToken);
+        var reply = await Delete(Owner.Parent, child, cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NoContent);
@@ -149,10 +126,9 @@ public sealed class DeviceAccountTests : ApiTest
     {
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        var token = await OtherOwner.Parent.AccessToken(cancellationToken);
 
         // Act
-        var reply = await Api.Get(ApiPaths.FamilyDevices(Owner.FamilyId), token, cancellationToken);
+        var reply = await Get(OtherOwner.Parent, ApiPaths.FamilyDevices(Owner.FamilyId), cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -164,10 +140,9 @@ public sealed class DeviceAccountTests : ApiTest
         // Arrange
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var paired = await PairWithAccounts(Owner, [_masha], cancellationToken);
-        var token = await OtherOwner.Parent.AccessToken(cancellationToken);
 
         // Act
-        var reply = await Api.Get(ApiPaths.DeviceAccounts(paired.DeviceId), token, cancellationToken);
+        var reply = await Get(OtherOwner.Parent, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -216,6 +191,19 @@ public sealed class DeviceAccountTests : ApiTest
             isAdmin = false,
         };
 
+    private static void AssertUnmappedWithoutSid(ApiReply list)
+    {
+        list.Content.ShouldNotContain("S-1-5");
+        var item = list.Json.EnumerateArray().ShouldHaveSingleItem();
+        item.EnumerateObject()
+            .Select(property => property.Name)
+            .ShouldBe(["id", "displayName", "isAdmin", "childId"], ignoreOrder: true);
+        var account = list.Read<DeviceAccountResponse[]>().ShouldHaveSingleItem();
+        account.DisplayName.ShouldBe("Masha");
+        account.IsAdmin.ShouldBeFalse();
+        account.ChildId.ShouldBeNull();
+    }
+
     private static async Task<ApiReply> Report(PairedPc paired, object[] accounts, CancellationToken cancellationToken)
     {
         var token = await paired.Pc.AccessToken(cancellationToken);
@@ -230,15 +218,17 @@ public sealed class DeviceAccountTests : ApiTest
         CancellationToken cancellationToken
     )
     {
-        var token = await caller.Parent.AccessToken(cancellationToken);
         var path = ApiPaths.DeviceAccount(paired.DeviceId, accountId);
-        return await Api.Put(path, token, new { childId }, cancellationToken);
+        return await Put(caller.Parent, path, new { childId }, cancellationToken);
     }
 
-    private static async Task<ApiReply> Get(FamilyOwner caller, string path, CancellationToken cancellationToken)
+    private static async Task<ApiReply> GetRequired(
+        FamilyOwner caller,
+        string path,
+        CancellationToken cancellationToken
+    )
     {
-        var token = await caller.Parent.AccessToken(cancellationToken);
-        var reply = await Api.Get(path, token, cancellationToken);
+        var reply = await Get(caller.Parent, path, cancellationToken);
         return reply.Require(HttpStatusCode.OK, $"GET {path}");
     }
 
@@ -256,7 +246,7 @@ public sealed class DeviceAccountTests : ApiTest
 
     private async Task<DeviceAccountResponse[]> ListAccounts(PairedPc paired, CancellationToken cancellationToken)
     {
-        var reply = await Get(Owner, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
+        var reply = await GetRequired(Owner, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
         return reply.Read<DeviceAccountResponse[]>();
     }
 
@@ -284,16 +274,17 @@ public sealed class DeviceAccountTests : ApiTest
     }
 
     // An integration event unmaps the account after the child's removal is committed.
-    private async Task<bool> BecomesUnmapped(PairedPc paired, string displayName, CancellationToken cancellationToken)
+    private Task<bool> BecomesUnmapped(PairedPc paired, string displayName, CancellationToken cancellationToken)
     {
-        var elapsed = Stopwatch.StartNew();
-        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
-        {
-            var account = await FindAccount(paired, displayName, cancellationToken);
-            if (account.ChildId is null)
-                return true;
-            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
-        }
-        return false;
+        return Polling.Until(
+            async token =>
+            {
+                var account = await FindAccount(paired, displayName, token);
+                return account.ChildId is null;
+            },
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromMilliseconds(500),
+            cancellationToken
+        );
     }
 }

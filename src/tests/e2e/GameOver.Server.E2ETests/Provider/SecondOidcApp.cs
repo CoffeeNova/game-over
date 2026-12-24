@@ -2,14 +2,13 @@ using GameOver.Server.E2ETests.Oidc;
 
 namespace GameOver.Server.E2ETests.Provider;
 
-// A second OIDC client in the project of the web panel. Disposing deletes it at the provider.
-internal sealed class OtherClient : IAsyncDisposable
+internal sealed class SecondOidcApp : IAsyncDisposable
 {
     private readonly ZitadelAdmin _admin;
     private readonly string _projectId;
     private readonly string _appId;
 
-    public OtherClient(ZitadelAdmin admin, string projectId, string appId, OidcClientCredentials credentials)
+    public SecondOidcApp(ZitadelAdmin admin, string projectId, string appId, OidcClientCredentials credentials)
     {
         _admin = admin;
         _projectId = projectId;
