@@ -12,11 +12,6 @@ namespace GameOver.Web.Host.IntegrationTests;
 // The running panel host on Kestrel. Its log records are captured at every level.
 internal sealed class PanelHostFactory : WebApplicationFactory<Program>
 {
-    public const string PanelOrigin = "https://panel.test";
-
-    // WebApplicationFactory defaults to Development, where the host reads the developer's user secrets (ADR-0019).
-    private const string EnvironmentName = "Testing";
-
     private static readonly Dictionary<string, string?> _defaultSettings = new()
     {
         ["Oidc:Authority"] = "https://issuer.test",
@@ -31,6 +26,11 @@ internal sealed class PanelHostFactory : WebApplicationFactory<Program>
     private readonly IEnumerable<KeyValuePair<string, string?>> _defaults;
     private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly Action<IServiceCollection>? _configureServices;
+
+    public const string PanelOrigin = "https://panel.test";
+
+    // WebApplicationFactory defaults to Development, where the host reads the developer's user secrets (ADR-0019).
+    private const string EnvironmentName = "Testing";
 
     public PanelHostFactory(
         IReadOnlyDictionary<string, string?>? settings = null,

@@ -8,10 +8,10 @@ public sealed class UserEndpointTests
 
     private const string UserPath = "/auth/user";
 
-    [SetUp]
+    [OneTimeSetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();
 
-    [TearDown]
+    [OneTimeTearDown]
     public async Task StopHost() => await _host.DisposeAsync();
 
     [Test]

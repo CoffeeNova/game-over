@@ -7,12 +7,12 @@ namespace GameOver.Web.Host.Sessions;
 
 internal sealed class SessionCookieEvents : CookieAuthenticationEvents
 {
-    private readonly ISessionTokens _tokens;
+    private readonly ISessionTokenStore _sessions;
     private readonly IProblemDetailsService _problemDetails;
 
-    public SessionCookieEvents(ISessionTokens tokens, IProblemDetailsService problemDetails)
+    public SessionCookieEvents(ISessionTokenStore sessions, IProblemDetailsService problemDetails)
     {
-        _tokens = tokens;
+        _sessions = sessions;
         _problemDetails = problemDetails;
     }
 
@@ -28,7 +28,7 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
         if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutRenewalMetadata>() is not null)
             return;
 
-        var result = await _tokens.GetCurrent(session, context.HttpContext.RequestAborted);
+        var result = await _sessions.GetCurrent(session, context.HttpContext.RequestAborted);
         Action apply = result switch
         {
             SessionTokens tokens => () => Use(context, session, tokens),

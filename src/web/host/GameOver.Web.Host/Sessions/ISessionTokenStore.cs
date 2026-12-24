@@ -1,6 +1,6 @@
 namespace GameOver.Web.Host.Sessions;
 
-internal interface ISessionTokens
+internal interface ISessionTokenStore
 {
     Task<CurrentTokensResult> GetCurrent(PanelSession session, CancellationToken cancellationToken);
 

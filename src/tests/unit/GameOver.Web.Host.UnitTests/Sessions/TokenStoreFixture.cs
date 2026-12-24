@@ -14,7 +14,7 @@ internal sealed class TokenStoreFixture : IDisposable
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero));
 
-    public IProviderTokens Provider { get; } = Substitute.For<IProviderTokens>();
+    public IProviderTokenClient Provider { get; } = Substitute.For<IProviderTokenClient>();
 
     public FakeLogCollector Logs { get; } = new();
 

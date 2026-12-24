@@ -4,9 +4,8 @@ using System.Text;
 
 namespace GameOver.Web.Host.Sessions;
 
-// Shares one token renewal between all requests that carry the same cookie: the provider accepts a refresh token only
-// once. Holds tokens in memory only, for at most about the life of an access token.
-internal sealed class SessionTokenStore : ISessionTokens, IDisposable
+// ADR-0016, Token renewal.
+internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
 {
     private static readonly TimeSpan _renewBefore = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _refusalRetention = TimeSpan.FromMinutes(15);
@@ -18,7 +17,7 @@ internal sealed class SessionTokenStore : ISessionTokens, IDisposable
 
     private static readonly TimeSpan _cleanupInterval = TimeSpan.FromMinutes(1);
 
-    private readonly IProviderTokens _provider;
+    private readonly IProviderTokenClient _provider;
     private readonly TimeProvider _time;
     private readonly ILogger<SessionTokenStore> _logger;
 
@@ -30,7 +29,7 @@ internal sealed class SessionTokenStore : ISessionTokens, IDisposable
     private readonly Dictionary<string, Renewal> _renewals = [];
     private readonly Dictionary<string, DateTimeOffset> _endedSessions = [];
 
-    public SessionTokenStore(IProviderTokens provider, TimeProvider time, ILogger<SessionTokenStore> logger)
+    public SessionTokenStore(IProviderTokenClient provider, TimeProvider time, ILogger<SessionTokenStore> logger)
     {
         _provider = provider;
         _time = time;

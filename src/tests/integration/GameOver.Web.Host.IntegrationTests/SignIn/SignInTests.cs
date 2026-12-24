@@ -10,10 +10,10 @@ public sealed class SignInTests
 {
     private PanelTestHost _host;
 
-    [SetUp]
+    [OneTimeSetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();
 
-    [TearDown]
+    [OneTimeTearDown]
     public async Task StopHost() => await _host.DisposeAsync();
 
     [Test]
@@ -103,7 +103,7 @@ public sealed class SignInTests
 
         // Assert
         repeated.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/?signIn=failed");
-        await AssertSignedIn(browser);
+        await browser.AssertSignedIn();
     }
 
     [Test]
@@ -156,13 +156,7 @@ public sealed class SignInTests
 
         // Assert
         PanelBrowser.SetCookies(response).ShouldBeEmpty();
-        await AssertSignedIn(browser);
-    }
-
-    private static async Task AssertSignedIn(PanelBrowser browser)
-    {
-        using var user = await browser.Get("/auth/user");
-        user.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await browser.AssertSignedIn();
     }
 
     private static void AssertSessionCookie(SetCookieHeaderValue cookie)

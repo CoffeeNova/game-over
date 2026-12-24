@@ -1,14 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace GameOver.Web.Host.Sessions;
 
-// The body of a token endpoint answer: tokens on success, an error code otherwise.
 internal sealed record TokenAnswer(
-    [property: JsonPropertyName("access_token")] string? AccessToken,
-    [property: JsonPropertyName("refresh_token")] string? RefreshToken,
-    [property: JsonPropertyName("id_token")] string? IdToken,
-    [property: JsonPropertyName("expires_in")] int? ExpiresIn,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.AccessToken)] string? AccessToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.RefreshToken)] string? RefreshToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.IdToken)] string? IdToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.ExpiresIn)] int? ExpiresIn,
     [property: JsonPropertyName("error")] string? Error
 )
 {

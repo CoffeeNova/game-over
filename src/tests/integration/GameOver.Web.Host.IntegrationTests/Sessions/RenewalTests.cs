@@ -1,17 +1,23 @@
 using System.Net;
 using GameOver.Web.Host.IntegrationTests.Provider;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Web.Host.IntegrationTests.Sessions;
 
 public sealed class RenewalTests
 {
     private PanelTestHost _host;
+    private FakeTimeProvider _clock;
 
     private const string UserPath = "/auth/user";
 
     [SetUp]
-    public async Task StartHost() => _host = await PanelTestHost.Start();
+    public async Task StartHost()
+    {
+        _clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        _host = await PanelTestHost.Start(clock: _clock);
+    }
 
     [TearDown]
     public async Task StopHost() => await _host.DisposeAsync();
@@ -99,7 +105,7 @@ public sealed class RenewalTests
         // Arrange
         var browser = await _host.SignedInBrowser(TimeSpan.FromSeconds(1));
         _host.Provider.Failure = Enum.Parse<ProviderFailure>(failure);
-        await Task.Delay(TimeSpan.FromSeconds(1.2));
+        _clock.Advance(TimeSpan.FromSeconds(2));
 
         // Act
         using var response = await browser.Get(UserPath);
@@ -135,7 +141,7 @@ public sealed class RenewalTests
         var anna = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
         _host.Provider.GivenName = "Boris";
         var boris = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
-        string[] subjects = [SubjectOf(anna), SubjectOf(boris)];
+        string[] subjects = [SessionTickets.Subject(_host, anna), SessionTickets.Subject(_host, boris)];
 
         // Act
         var names = await Task.WhenAll(ReadName(anna), ReadName(boris));
@@ -144,8 +150,12 @@ public sealed class RenewalTests
         names.ShouldBe(["""{"name":"Anna"}""", """{"name":"Boris"}"""]);
         _host.Provider.Renewals.Count.ShouldBe(2);
         subjects[0].ShouldNotBe(subjects[1]);
-        new[] { SubjectOf(anna), SubjectOf(boris) }.ShouldBe(subjects);
-        new[] { TokenSubjectOf(anna), TokenSubjectOf(boris) }.ShouldBe(subjects);
+        new[] { SessionTickets.Subject(_host, anna), SessionTickets.Subject(_host, boris) }.ShouldBe(subjects);
+        new[]
+        {
+            _host.Provider.SubjectOf(SessionTickets.Token(_host, anna, "access_token")),
+            _host.Provider.SubjectOf(SessionTickets.Token(_host, boris, "access_token")),
+        }.ShouldBe(subjects);
     }
 
     [Test]
@@ -214,12 +224,4 @@ public sealed class RenewalTests
         using var response = await browser.Get(UserPath);
         return await response.Content.ReadAsStringAsync();
     }
-
-    private string SubjectOf(PanelBrowser browser) =>
-        SessionTickets.Read(_host, browser).Principal.FindFirst("sub").ShouldNotBeNull().Value;
-
-    private string TokenSubjectOf(PanelBrowser browser) =>
-        _host.Provider.SubjectOf(
-            SessionTickets.Read(_host, browser).Properties.GetTokenValue("access_token").ShouldNotBeNull()
-        );
 }

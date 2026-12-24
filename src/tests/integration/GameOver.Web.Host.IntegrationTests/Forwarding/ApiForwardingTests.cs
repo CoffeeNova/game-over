@@ -2,20 +2,25 @@ using System.Net;
 using System.Text;
 using GameOver.Web.Host.IntegrationTests.Provider;
 using GameOver.Web.Host.IntegrationTests.Sessions;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Web.Host.IntegrationTests.Forwarding;
 
 public sealed class ApiForwardingTests
 {
     private PanelTestHost _host;
+    private FakeTimeProvider _clock;
 
     private const string ApiPath = "/api/v1/families";
     private const string ProblemJson = "application/problem+json";
 
     [SetUp]
-    public async Task StartHost() => _host = await PanelTestHost.Start();
+    public async Task StartHost()
+    {
+        _clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        _host = await PanelTestHost.Start(clock: _clock);
+    }
 
     [TearDown]
     public async Task StopHost() => await _host.DisposeAsync();
@@ -38,7 +43,7 @@ public sealed class ApiForwardingTests
         received.PathAndQuery.ShouldBe($"{ApiPath}?x=1&y=%20a");
         received.Body.ShouldBe("""{"name":"Home"}""");
         received.Header("Content-Type").ShouldStartWith("application/json");
-        received.Header("Authorization").ShouldBe($"Bearer {AccessTokenOf(browser)}");
+        received.Header("Authorization").ShouldBe($"Bearer {SessionTickets.Token(_host, browser, "access_token")}");
         received.Header("Host").ShouldBe(new Uri(_host.Api.Address).Authority);
         received.Headers.ShouldNotContainKey("Cookie");
         received.Headers.ShouldNotContainKey("X-CSRF");
@@ -49,18 +54,7 @@ public sealed class ApiForwardingTests
     {
         // Arrange
         var browser = await _host.SignedInBrowser();
-        using var request = new HttpRequestMessage(HttpMethod.Get, ApiPath);
-        string[] names =
-        [
-            "Forwarded",
-            "X-Forwarded-For",
-            "X-Forwarded-Host",
-            "X-Forwarded-Proto",
-            "X-Forwarded-Prefix",
-        ];
-        foreach (var name in names)
-            request.Headers.TryAddWithoutValidation(name, "for=evil.test");
-        request.Headers.TryAddWithoutValidation("Authorization", "Bearer evil.test");
+        using var request = ForgedRequest();
 
         // Act
         using var response = await browser.Send(request);
@@ -68,7 +62,7 @@ public sealed class ApiForwardingTests
         // Assert
         var received = _host.Api.Requests.ShouldHaveSingleItem();
         received.Headers.Values.ShouldNotContain(value => value.ToString().Contains("evil.test"));
-        received.Header("Authorization").ShouldBe($"Bearer {AccessTokenOf(browser)}");
+        received.Header("Authorization").ShouldBe($"Bearer {SessionTickets.Token(_host, browser, "access_token")}");
         received.Header("X-Forwarded-For").ShouldBeOneOf("127.0.0.1", "::1");
     }
 
@@ -121,13 +115,13 @@ public sealed class ApiForwardingTests
     {
         // Arrange
         var browser = await _host.SignedInBrowser(TimeSpan.FromMinutes(4));
-        var oldToken = AccessTokenOf(browser);
+        var oldToken = SessionTickets.Token(_host, browser, "access_token");
 
         // Act
         using var response = await browser.Get(ApiPath);
 
         // Assert
-        var newToken = AccessTokenOf(browser);
+        var newToken = SessionTickets.Token(_host, browser, "access_token");
         newToken.ShouldNotBe(oldToken);
         _host.Api.Requests.ShouldHaveSingleItem().Header("Authorization").ShouldBe($"Bearer {newToken}");
     }
@@ -147,9 +141,9 @@ public sealed class ApiForwardingTests
             response.Dispose();
 
         _host.Provider.Renewals.Count.ShouldBe(2);
-        SubjectAtApi("/api/first").ShouldBe(SubjectOf(first));
-        SubjectAtApi("/api/second").ShouldBe(SubjectOf(second));
-        SubjectOf(first).ShouldNotBe(SubjectOf(second));
+        SubjectAtApi("/api/first").ShouldBe(SessionTickets.Subject(_host, first));
+        SubjectAtApi("/api/second").ShouldBe(SessionTickets.Subject(_host, second));
+        SessionTickets.Subject(_host, first).ShouldNotBe(SessionTickets.Subject(_host, second));
     }
 
     [TestCase("/api/v1/x")]
@@ -188,7 +182,7 @@ public sealed class ApiForwardingTests
         // Arrange
         var browser = await _host.SignedInBrowser(TimeSpan.FromSeconds(1));
         _host.Provider.Failure = ProviderFailure.Unavailable;
-        await Task.Delay(TimeSpan.FromSeconds(1.2));
+        _clock.Advance(TimeSpan.FromSeconds(2));
 
         // Act
         using var response = await browser.Get(ApiPath);
@@ -231,15 +225,28 @@ public sealed class ApiForwardingTests
         _host.AssertLogsArePrivate(browser);
     }
 
+    // Claims to speak for another client and another caller.
+    private static HttpRequestMessage ForgedRequest()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, ApiPath);
+        string[] names =
+        [
+            "Forwarded",
+            "X-Forwarded-For",
+            "X-Forwarded-Host",
+            "X-Forwarded-Proto",
+            "X-Forwarded-Prefix",
+        ];
+        foreach (var name in names)
+            request.Headers.TryAddWithoutValidation(name, "for=evil.test");
+
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer evil.test");
+        return request;
+    }
+
     private string SubjectAtApi(string path)
     {
         var request = _host.Api.Requests.Single(request => request.PathAndQuery == path);
         return _host.Provider.SubjectOf(request.Header("Authorization")["Bearer ".Length..]);
     }
-
-    private string SubjectOf(PanelBrowser browser) =>
-        SessionTickets.Read(_host, browser).Principal.FindFirst("sub").ShouldNotBeNull().Value;
-
-    private string AccessTokenOf(PanelBrowser browser) =>
-        SessionTickets.Read(_host, browser).Properties.GetTokenValue("access_token").ShouldNotBeNull();
 }

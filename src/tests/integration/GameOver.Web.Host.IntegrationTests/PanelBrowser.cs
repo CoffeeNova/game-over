@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.WebSockets;
 using Microsoft.Net.Http.Headers;
 
@@ -57,6 +58,12 @@ internal sealed class PanelBrowser : IDisposable
     {
         var callback = await StartSignIn(returnUrl);
         return await Navigate(callback);
+    }
+
+    public async Task AssertSignedIn()
+    {
+        using var user = await Get("/auth/user");
+        user.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     // Posts the sign-out form, as a page with this origin does.

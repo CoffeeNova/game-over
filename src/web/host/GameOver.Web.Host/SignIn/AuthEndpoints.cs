@@ -17,12 +17,9 @@ internal static class AuthEndpoints
         {
             var auth = endpoints.MapGroup(PathPrefix);
 
-            // A navigation cannot send the header. Another site can only start a sign-in, not finish it.
             auth.MapGet("/login", SignIn).RequireCsrf(CsrfCheck.None);
             auth.MapGet("/user", GetUser).RequireCsrf(CsrfCheck.Header).RequireAuthorization(SessionPolicy.Name);
 
-            // A form post: the browser follows the redirect itself, so its address, which holds the ID token, never
-            // reaches a script.
             auth.MapPost("/logout", SignOutEndpoint.SignOut)
                 .RequireCsrf(CsrfCheck.Origin)
                 .WithMetadata(new WithoutRenewalMetadata());

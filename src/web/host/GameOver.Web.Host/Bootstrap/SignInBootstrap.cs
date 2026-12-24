@@ -21,16 +21,31 @@ internal static class SignInBootstrap
 
     extension(IServiceCollection services)
     {
-        // No default scheme: only endpoints with the session policy read the cookie, so a request for a file never
-        // starts a token renewal.
+        // No default scheme on purpose (ADR-0016, Session).
         public void AddSignIn()
+        {
+            services.AddProviderClient();
+            services.AddSessions();
+            services.AddSchemes();
+            services.AddSessionPolicy();
+        }
+
+        private void AddProviderClient()
         {
             services.AddHttpClient(ProviderHttpClient, client => client.Timeout = _providerTimeout);
             services.AddSingleton<IProviderDiscovery, ProviderDiscovery>();
+        }
+
+        private void AddSessions()
+        {
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton<IProviderTokens, ProviderTokens>();
-            services.AddSingleton<ISessionTokens, SessionTokenStore>();
+            services.AddSingleton<IProviderTokenClient, ProviderTokenClient>();
+            services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
             services.AddScoped<SessionCookieEvents>();
+        }
+
+        private void AddSchemes()
+        {
             services.AddScoped<SignInEvents>();
             services
                 .AddAuthentication()
@@ -38,12 +53,16 @@ internal static class SignInBootstrap
                 .AddOpenIdConnect(AuthenticationSchemes.OpenIdConnect, ConfigureOpenIdConnect);
             services
                 .AddOptions<CookieAuthenticationOptions>(AuthenticationSchemes.Cookie)
-                .Configure<ISessionTokens>(
-                    (options, tokens) => options.CookieManager = new SessionCookieManager(tokens)
+                .Configure<ISessionTokenStore>(
+                    (options, sessions) => options.CookieManager = new SessionCookieManager(sessions)
                 );
             services
                 .AddOptions<OpenIdConnectOptions>(AuthenticationSchemes.OpenIdConnect)
                 .Configure<IOptions<OidcOptions>, IHttpClientFactory>(ConfigureProvider);
+        }
+
+        private void AddSessionPolicy()
+        {
             services
                 .AddAuthorizationBuilder()
                 .AddPolicy(SessionPolicy.Name, policy =>
@@ -61,8 +80,7 @@ internal static class SignInBootstrap
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.ExpireTimeSpan = _sessionLifetime;
 
-        // Sliding expiration rewrites the cookie from late requests too, which would put an old refresh token over a
-        // newer one. A token renewal restarts the lifetime instead.
+        // Would put an old refresh token over a newer one (ADR-0016, Session).
         options.SlidingExpiration = false;
         options.EventsType = typeof(SessionCookieEvents);
     }
@@ -82,11 +100,15 @@ internal static class SignInBootstrap
         // The handler would delete the session cookie for a plain GET from any site.
         options.RemoteSignOutPath = PathString.Empty;
 
-        // The provider returns with a cross-site navigation, which does not send Strict cookies.
-        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.NonceCookie.SameSite = SameSiteMode.Lax;
-        options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+        SendOnReturnFromProvider(options.CorrelationCookie);
+        SendOnReturnFromProvider(options.NonceCookie);
+    }
+
+    // The provider returns with a cross-site navigation, which does not send Strict cookies.
+    private static void SendOnReturnFromProvider(CookieBuilder cookie)
+    {
+        cookie.SameSite = SameSiteMode.Lax;
+        cookie.SecurePolicy = CookieSecurePolicy.Always;
     }
 
     private static void ConfigureProvider(

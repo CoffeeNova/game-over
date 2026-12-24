@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using GameOver.Web.Host.IntegrationTests.Sessions;
-using Microsoft.AspNetCore.Authentication;
 
 namespace GameOver.Web.Host.IntegrationTests.Forwarding;
 
@@ -31,7 +30,7 @@ public sealed class HubForwardingTests
 
         // Assert
         echo.ShouldBe("hello");
-        var token = SessionTickets.Read(_host, browser).Properties.GetTokenValue("access_token");
+        var token = SessionTickets.Token(_host, browser, "access_token");
         var received = _host.Api.Requests.ShouldHaveSingleItem();
         received.Header("Authorization").ShouldBe($"Bearer {token}");
         received.Headers.ShouldNotContainKey("Cookie");

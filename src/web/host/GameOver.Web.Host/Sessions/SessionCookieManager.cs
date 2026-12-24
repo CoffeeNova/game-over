@@ -7,18 +7,18 @@ namespace GameOver.Web.Host.Sessions;
 internal sealed class SessionCookieManager : ICookieManager
 {
     private readonly ChunkingCookieManager _cookies = new();
-    private readonly ISessionTokens _tokens;
+    private readonly ISessionTokenStore _sessions;
 
-    public SessionCookieManager(ISessionTokens tokens)
+    public SessionCookieManager(ISessionTokenStore sessions)
     {
-        _tokens = tokens;
+        _sessions = sessions;
     }
 
     public string? GetRequestCookie(HttpContext context, string key) => _cookies.GetRequestCookie(context, key);
 
     public void AppendResponseCookie(HttpContext context, string key, string? value, CookieOptions options)
     {
-        if (context.Features.Get<RenewedSession>() is { } renewed && _tokens.IsEnded(renewed.Id))
+        if (context.Features.Get<RenewedSession>() is { } renewed && _sessions.IsEnded(renewed.Id))
             return;
 
         _cookies.AppendResponseCookie(context, key, value, options);

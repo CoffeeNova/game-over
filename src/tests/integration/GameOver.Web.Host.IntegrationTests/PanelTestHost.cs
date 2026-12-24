@@ -30,7 +30,8 @@ internal sealed class PanelTestHost : IAsyncDisposable
     // Two hosts with the same keys accept each other's session cookies.
     public static async Task<PanelTestHost> Start(
         IReadOnlyDictionary<string, string?>? settings = null,
-        IDataProtectionProvider? keys = null
+        IDataProtectionProvider? keys = null,
+        TimeProvider? clock = null
     )
     {
         var provider = await FakeProvider.Start();
@@ -40,7 +41,9 @@ internal sealed class PanelTestHost : IAsyncDisposable
             all[setting.Key] = setting.Value;
 
         var sessionKeys = keys ?? new EphemeralDataProtectionProvider();
-        var factory = new PanelHostFactory(all, services => services.AddSingleton(sessionKeys));
+        var factory = new PanelHostFactory(all, services =>
+            services.AddSingleton(sessionKeys).AddSingleton(clock ?? TimeProvider.System)
+        );
         factory.StartServer();
         return new PanelTestHost(provider, api, factory);
     }

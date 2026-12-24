@@ -16,7 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;
 
-// ProviderTokens over an HTTP handler with a scripted answer and a clock that the test moves.
+// ProviderTokenClient over an HTTP handler with a scripted answer and a clock that the test moves.
 internal sealed class ScriptedProvider : IDisposable
 {
     private readonly RSA _key = RSA.Create(2048);
@@ -38,14 +38,14 @@ internal sealed class ScriptedProvider : IDisposable
         _client = new HttpClient(_handler);
         var options = Substitute.For<IOptionsMonitor<OpenIdConnectOptions>>();
         options.Get("OpenIdConnect").Returns(Options(rotatesKeys));
-        Tokens = new ProviderTokens(options, Clock, new FakeLogger<ProviderTokens>(Logs));
+        Tokens = new ProviderTokenClient(options, Clock, new FakeLogger<ProviderTokenClient>(Logs));
     }
 
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
     public FakeLogCollector Logs { get; } = new();
 
-    public ProviderTokens Tokens { get; }
+    public ProviderTokenClient Tokens { get; }
 
     public SessionTokens Old { get; } =
         new("old-access-token", "old-refresh-token", "old-id-token", DateTimeOffset.UtcNow.AddMinutes(4));
@@ -125,13 +125,7 @@ internal sealed class ScriptedProvider : IDisposable
             ClientSecret = ClientSecret,
             Backchannel = _client,
             MetadataAddress = MetadataAddress,
-            ConfigurationManager = rotatesKeys
-                ? new ConfigurationManager<OpenIdConnectConfiguration>(
-                    MetadataAddress,
-                    new OpenIdConnectConfigurationRetriever(),
-                    new HttpDocumentRetriever(_client)
-                )
-                : new StaticConfigurationManager<OpenIdConnectConfiguration>(Configuration()),
+            ConfigurationManager = Manager(rotatesKeys),
         };
         // Sets the audience, as it does in the host.
         new OpenIdConnectPostConfigureOptions(new EphemeralDataProtectionProvider()).PostConfigure(
@@ -140,6 +134,15 @@ internal sealed class ScriptedProvider : IDisposable
         );
         return options;
     }
+
+    private IConfigurationManager<OpenIdConnectConfiguration> Manager(bool rotatesKeys) =>
+        rotatesKeys
+            ? new ConfigurationManager<OpenIdConnectConfiguration>(
+                MetadataAddress,
+                new OpenIdConnectConfigurationRetriever(),
+                new HttpDocumentRetriever(_client)
+            )
+            : new StaticConfigurationManager<OpenIdConnectConfiguration>(Configuration());
 
     private OpenIdConnectConfiguration Configuration()
     {

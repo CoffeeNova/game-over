@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 
 namespace GameOver.Web.Host.ErrorHandling;
 
@@ -8,8 +7,6 @@ namespace GameOver.Web.Host.ErrorHandling;
 // IExceptionHandler returns true (default of ExceptionHandlerOptions.SuppressDiagnosticsCallback).
 internal sealed class UnhandledExceptionHandler : IExceptionHandler
 {
-    private const string TraceIdExtension = "traceId";
-
     private readonly ILogger<UnhandledExceptionHandler> _logger;
     private readonly IProblemDetailsService _problemDetails;
 
@@ -33,7 +30,7 @@ internal sealed class UnhandledExceptionHandler : IExceptionHandler
             RouteOf(httpContext),
             traceId
         );
-        await WriteProblem(httpContext, traceId);
+        await _problemDetails.WriteStatus(httpContext, StatusCodes.Status500InternalServerError);
         return true;
     }
 
@@ -41,21 +38,4 @@ internal sealed class UnhandledExceptionHandler : IExceptionHandler
     // pattern, unlike the raw path and query string, cannot carry personal data.
     private static string? RouteOf(HttpContext httpContext) =>
         (httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint as RouteEndpoint)?.RoutePattern.RawText;
-
-    // An Accept header without JSON makes the writer decline; the response stays an empty 500.
-    private async Task WriteProblem(HttpContext httpContext, string traceId)
-    {
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await _problemDetails.TryWriteAsync(
-            new ProblemDetailsContext
-            {
-                HttpContext = httpContext,
-                ProblemDetails = new ProblemDetails
-                {
-                    Status = StatusCodes.Status500InternalServerError,
-                    Extensions = { [TraceIdExtension] = traceId },
-                },
-            }
-        );
-    }
 }

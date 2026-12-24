@@ -1,11 +1,10 @@
 namespace GameOver.Web.Host.Csrf;
 
+// ADR-0016, HTTP contract.
 internal enum CsrfCheck
 {
     None,
     Header,
     Origin,
-
-    // The browser API cannot send custom headers with a WebSocket, but it always sends the origin.
     HeaderOrWebSocketOrigin,
 }

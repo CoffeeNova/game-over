@@ -5,16 +5,14 @@ using Microsoft.Extensions.Options;
 
 namespace GameOver.Web.Host.Csrf;
 
-// Runs before authentication, so a refused request never reads the session or starts a token renewal.
+// Runs before authentication (ADR-0016, HTTP contract).
 internal sealed class CsrfMiddleware
 {
-    private const string HeaderName = "X-CSRF";
-    private const string HeaderValue = "1";
-    private const string WebSocketProtocol = "websocket";
-
     private readonly RequestDelegate _next;
     private readonly string _panelOrigin;
     private readonly IProblemDetailsService _problemDetails;
+
+    private const string WebSocketProtocol = "websocket";
 
     public CsrfMiddleware(RequestDelegate next, IOptions<PanelOptions> options, IProblemDetailsService problemDetails)
     {
@@ -41,7 +39,7 @@ internal sealed class CsrfMiddleware
             _ => false,
         };
 
-    private static bool HasHeader(HttpRequest request) => request.Headers[HeaderName] is [HeaderValue];
+    private static bool HasHeader(HttpRequest request) => request.Headers[CsrfHeader.Name] is [CsrfHeader.Value];
 
     private bool HasPanelOrigin(HttpRequest request) =>
         request.Headers.Origin is [{ } origin] && string.Equals(origin, _panelOrigin, StringComparison.Ordinal);

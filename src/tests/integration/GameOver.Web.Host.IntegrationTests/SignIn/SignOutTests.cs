@@ -2,7 +2,6 @@ using System.Net;
 using GameOver.Web.Host.IntegrationTests.Provider;
 using GameOver.Web.Host.IntegrationTests.Sessions;
 using GameOver.Web.Host.Sessions;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +31,7 @@ public sealed class SignOutTests
         var renewed = await _host.SignedInBrowser(_expiring);
         var browser = _host.NewBrowser(renewed.Cookies);
         using var renewal = await renewed.Get(UserPath);
-        var newestIdToken = SessionTickets.Read(_host, renewed).Properties.GetTokenValue("id_token");
+        var newestIdToken = SessionTickets.Token(_host, renewed, "id_token");
 
         // Act
         using var response = await browser.SignOut();
@@ -109,10 +108,7 @@ public sealed class SignOutTests
         // Arrange
         var browser = await _host.SignedInBrowser(_expiring);
         var signingOut = _host.NewBrowser(browser.Cookies);
-        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _host.Provider.HoldRenewals = hold;
-        var heldRequest = browser.Get(UserPath);
-        await WaitUntil(() => Task.FromResult(_host.Provider.Renewals.Count == 1));
+        var (hold, heldRequest) = await StartHeldRenewal(browser);
         var signOut = signingOut.SignOut();
         await WaitUntil(() => IsEnded(browser));
 
@@ -226,7 +222,7 @@ public sealed class SignOutTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         _host.Provider.BackchannelCalls.ShouldBe(calls);
-        await AssertSignedIn(browser);
+        await browser.AssertSignedIn();
     }
 
     [TestCase("1")]
@@ -243,7 +239,7 @@ public sealed class SignOutTests
         using var response = await browser.SendAsIs(request);
 
         // Assert
-        await AssertSignedIn(browser);
+        await browser.AssertSignedIn();
     }
 
     [Test]
@@ -260,10 +256,14 @@ public sealed class SignOutTests
         _host.AssertLogsArePrivate(before);
     }
 
-    private static async Task AssertSignedIn(PanelBrowser browser)
+    // Returns once the provider has the renewal, which waits until the source completes.
+    private async Task<(TaskCompletionSource, Task<HttpResponseMessage>)> StartHeldRenewal(PanelBrowser browser)
     {
-        using var user = await browser.Get(UserPath);
-        user.StatusCode.ShouldBe(HttpStatusCode.OK);
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _host.Provider.HoldRenewals = hold;
+        var request = browser.Get(UserPath);
+        await WaitUntil(() => Task.FromResult(_host.Provider.Renewals.Count == 1));
+        return (hold, request);
     }
 
     // Asks with a fresh access token, so the question neither waits for a renewal nor starts one.
@@ -272,7 +272,7 @@ public sealed class SignOutTests
         var ticket = SessionTickets.Read(_host, browser);
         var session = PanelSession.Read(ticket.Principal, ticket.Properties).ShouldNotBeNull();
         var fresh = session with { Tokens = session.Tokens with { ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) } };
-        var store = _host.Factory.Services.GetRequiredService<ISessionTokens>();
+        var store = _host.Factory.Services.GetRequiredService<ISessionTokenStore>();
         var result = await store.GetCurrent(fresh, CancellationToken.None);
         return result.Value is SessionRefusedError;
     }

@@ -7,6 +7,7 @@ public sealed class ReturnAddressTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase("family")]
+    [TestCase("~/family")]
     [TestCase("https://evil.test")]
     [TestCase("//evil.test")]
     [TestCase("/\\evil.test")]

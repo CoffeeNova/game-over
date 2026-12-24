@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;
 
-public sealed class ProviderTokensTests
+public sealed class ProviderTokenClientTests
 {
     private ScriptedProvider _provider;
 

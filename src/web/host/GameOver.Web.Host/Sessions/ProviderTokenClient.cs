@@ -8,21 +8,20 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Web.Host.Sessions;
 
-// Calls the provider's token and revocation endpoints with the settings of the OpenIdConnect handler. Never retries:
-// a repeated renewal would send a refresh token that the provider may already have replaced.
-internal sealed class ProviderTokens : IProviderTokens
+// Never retries (ADR-0016, Token renewal).
+internal sealed class ProviderTokenClient : IProviderTokenClient
 {
     private static readonly TimeSpan _renewalTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _revocationTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IOptionsMonitor<OpenIdConnectOptions> _options;
     private readonly TimeProvider _time;
-    private readonly ILogger<ProviderTokens> _logger;
+    private readonly ILogger<ProviderTokenClient> _logger;
 
-    public ProviderTokens(
+    public ProviderTokenClient(
         IOptionsMonitor<OpenIdConnectOptions> options,
         TimeProvider time,
-        ILogger<ProviderTokens> logger
+        ILogger<ProviderTokenClient> logger
     )
     {
         _options = options;
@@ -30,14 +29,12 @@ internal sealed class ProviderTokens : IProviderTokens
         _logger = logger;
     }
 
-    private OpenIdConnectOptions Options => _options.Get(AuthenticationSchemes.OpenIdConnect);
-
     public async Task<RenewalResult> Renew(SessionTokens tokens, string subject)
     {
         Dictionary<string, string> form = new()
         {
-            ["grant_type"] = "refresh_token",
-            ["refresh_token"] = tokens.RefreshToken,
+            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.RefreshToken,
+            [OpenIdConnectParameterNames.RefreshToken] = tokens.RefreshToken,
         };
         var answer = await Send(form, configuration => configuration.TokenEndpoint, _renewalTimeout);
         return answer switch
@@ -53,7 +50,11 @@ internal sealed class ProviderTokens : IProviderTokens
 
     public async Task<RevocationResult> Revoke(string refreshToken)
     {
-        Dictionary<string, string> form = new() { ["token"] = refreshToken, ["token_type_hint"] = "refresh_token" };
+        Dictionary<string, string> form = new()
+        {
+            ["token"] = refreshToken,
+            ["token_type_hint"] = OpenIdConnectParameterNames.RefreshToken,
+        };
         var answer = await Send(form, configuration => configuration.RevocationEndpoint, _revocationTimeout);
         if (answer?.Status == HttpStatusCode.OK)
             return new TokenRevoked();
@@ -61,6 +62,8 @@ internal sealed class ProviderTokens : IProviderTokens
         _logger.LogWarning("The refresh token of an ended session was not revoked, status {Status}", answer?.Status);
         return new ProviderUnavailableError();
     }
+
+    private OpenIdConnectOptions Options => _options.Get(AuthenticationSchemes.OpenIdConnect);
 
     // Null when the provider did not answer.
     private async Task<ProviderAnswer?> Send(
@@ -70,15 +73,12 @@ internal sealed class ProviderTokens : IProviderTokens
     )
     {
         var options = Options;
-        form["client_id"] = options.ClientId!;
-        form["client_secret"] = options.ClientSecret!;
+        form[OpenIdConnectParameterNames.ClientId] = options.ClientId!;
+        form[OpenIdConnectParameterNames.ClientSecret] = options.ClientSecret!;
         using var timeout = new CancellationTokenSource(limit, _time);
         try
         {
-            var configuration = await options.ConfigurationManager!.GetConfigurationAsync(timeout.Token);
-            using var content = new FormUrlEncodedContent(form);
-            using var response = await options.Backchannel.PostAsync(endpoint(configuration), content, timeout.Token);
-            return new ProviderAnswer(response.StatusCode, await response.Content.ReadAsStringAsync(timeout.Token));
+            return await Post(options, form, endpoint, timeout.Token);
         }
         // InvalidOperationException: the discovery document is not available, or it has no such endpoint.
         catch (Exception exception)
@@ -87,6 +87,19 @@ internal sealed class ProviderTokens : IProviderTokens
             _logger.LogDebug(exception, "The identity provider did not answer.");
             return null;
         }
+    }
+
+    private static async Task<ProviderAnswer> Post(
+        OpenIdConnectOptions options,
+        Dictionary<string, string> form,
+        Func<OpenIdConnectConfiguration, string> endpoint,
+        CancellationToken cancellationToken
+    )
+    {
+        var configuration = await options.ConfigurationManager!.GetConfigurationAsync(cancellationToken);
+        using var content = new FormUrlEncodedContent(form);
+        using var response = await options.Backchannel.PostAsync(endpoint(configuration), content, cancellationToken);
+        return new ProviderAnswer(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     private async Task<RenewalResult> ReadTokens(TokenAnswer? answer, SessionTokens old, string subject)
