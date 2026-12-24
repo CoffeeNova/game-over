@@ -32,6 +32,36 @@ internal sealed class EmailRendererTests
         email.HtmlBody.ShouldNotContain("{");
     }
 
+    [TestCaseSource(nameof(KindsAndLocales))]
+    public void Render_BuildsPageFromTables_ForEveryKindAndLocale(EmailKind kind, Locale locale)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, locale, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain("""<body style="margin:0;">""");
+        email.HtmlBody.ShouldContain(
+            """<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f4f4f5">"""
+        );
+        email.HtmlBody.ShouldContain(
+            """<td width="432" align="left" style="padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;">"""
+        );
+        email.HtmlBody.ShouldNotContain("<div");
+    }
+
+    [TestCaseSource(nameof(KindsAndLocales))]
+    public void Render_UsesNoPoorlySupportedCss_ForEveryKindAndLocale(EmailKind kind, Locale locale)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, locale, _link);
+
+        // Assert
+        email.HtmlBody.ShouldNotContain("max-width");
+        email.HtmlBody.ShouldNotContain("word-break");
+        email.HtmlBody.ShouldNotContain("display:inline-block");
+        email.HtmlBody.ShouldNotContain("<style");
+    }
+
     [Test]
     public void Render_PutsLinkInHrefAndText_WhenVerification()
     {
@@ -182,6 +212,8 @@ internal sealed class EmailRendererTests
         // Assert
         email.TextBody.ShouldNotContain("http");
         email.HtmlBody.ShouldNotContain("href");
+        email.HtmlBody.ShouldNotContain("table-layout:fixed");
+        email.HtmlBody.ShouldNotContain("#2563eb");
     }
 
     [Test]

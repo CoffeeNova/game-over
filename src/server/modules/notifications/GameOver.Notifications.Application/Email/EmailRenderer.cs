@@ -70,24 +70,30 @@ internal static partial class EmailRenderer
         <p style="margin:0 0 16px;">{_html.Encode(expiry)}</p>
         """;
 
-    private static string ButtonHtml(string url, string text) => $"""
-        <table {TableReset}>
-        <tr><td bgcolor="{AccentColor}" style="padding:12px 24px;border-radius:6px;{FontStyle}"><a href="{_html.Encode(
-            url
-        )}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{_html.Encode(text)}</a></td></tr>
-        <tr><td height="24"></td></tr>
-        </table>
-        """;
+    private static string ButtonHtml(string url, string text)
+    {
+        var href = _html.Encode(url);
+        var label = _html.Encode(text);
+        return $"""
+            <table {TableReset}>
+            <tr><td bgcolor="{AccentColor}" style="padding:12px 24px;border-radius:6px;{FontStyle}"><a href="{href}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{label}</a></td></tr>
+            <tr><td height="24"></td></tr>
+            </table>
+            """;
+    }
 
     // Some clients drop <wbr>. Without table-layout:fixed a long URL would then stretch the card past a phone screen.
-    private static string LinkHtml(string url) => $"""
-        <table {TableReset} width="100%" style="table-layout:fixed;">
-        <tr><td style="word-wrap:break-word;{FontStyle}"><a href="{_html.Encode(
-            url
-        )}" style="color:{AccentColor};">{BreakableHtml(url)}</a></td></tr>
-        <tr><td height="16"></td></tr>
-        </table>
-        """;
+    private static string LinkHtml(string url)
+    {
+        var href = _html.Encode(url);
+        var visibleUrl = BreakableHtml(url);
+        return $"""
+            <table {TableReset} width="100%" style="table-layout:fixed;">
+            <tr><td style="word-wrap:break-word;{FontStyle}"><a href="{href}" style="color:{AccentColor};">{visibleUrl}</a></td></tr>
+            <tr><td height="16"></td></tr>
+            </table>
+            """;
+    }
 
     // Encoded after the split, so that no break lands inside an entity such as &amp;.
     private static string BreakableHtml(string url) =>
@@ -121,6 +127,7 @@ internal static partial class EmailRenderer
         new()
         {
             ["lang"] = _html.Encode(locale.Tag),
+            ["font"] = FontStyle,
             ["subject"] = _html.Encode(parts.Subject),
             ["greeting"] = _html.Encode(parts.Greeting),
             ["intro"] = _html.Encode(parts.Intro),
