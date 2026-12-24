@@ -86,6 +86,9 @@ internal static class WebHostBootstrap
         {
             app.UseExceptionHandler();
             app.UseMiddleware<PanelOriginMiddleware>();
+            // After the panel's origin is set: it decides whether the request counts as HTTPS.
+            app.UseHsts();
+            app.Use(AddSecurityHeaders);
             app.Use(PreventAuthCaching);
             app.UseRouting();
             app.UseMiddleware<CsrfMiddleware>();
@@ -101,6 +104,18 @@ internal static class WebHostBootstrap
             app.MapPanelFiles();
             return app;
         }
+    }
+
+    // Set when the answer starts, because the exception handler clears the headers of a failed request.
+    private static Task AddSecurityHeaders(HttpContext context, RequestDelegate next)
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            context.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+            return Task.CompletedTask;
+        });
+        return next(context);
     }
 
     private static Task PreventAuthCaching(HttpContext context, RequestDelegate next)

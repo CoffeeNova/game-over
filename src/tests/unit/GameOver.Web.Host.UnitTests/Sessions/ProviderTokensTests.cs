@@ -120,6 +120,20 @@ public sealed class ProviderTokensTests
     }
 
     [Test]
+    public async Task Renew_ReturnsNewTokens_WhenSigningKeyWasRotated()
+    {
+        // Arrange
+        using var provider = new ScriptedProvider(rotatesKeys: true);
+        provider.Answers(Answer(provider.IdToken(IdTokenDefect.RotatedKey)));
+
+        // Act
+        var result = await provider.Renew();
+
+        // Assert
+        result.Value.ShouldBeOfType<SessionTokens>();
+    }
+
+    [Test]
     public async Task Renew_ReturnsRefused_WhenIdTokenIsNotAToken()
     {
         // Arrange

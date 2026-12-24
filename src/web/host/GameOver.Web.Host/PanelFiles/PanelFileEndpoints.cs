@@ -1,3 +1,4 @@
+using GameOver.Web.Host.Csrf;
 using Microsoft.Net.Http.Headers;
 
 namespace GameOver.Web.Host.PanelFiles;
@@ -14,8 +15,10 @@ internal static class PanelFileEndpoints
     {
         public void MapPanelFiles()
         {
-            endpoints.MapStaticAssets();
-            endpoints.MapFallbackToFile(IndexFile, NoCache()).WithOrder(FallbackOrder);
+            // On a group, so that the check also reaches the endpoint that a development build adds for new files.
+            var files = endpoints.MapGroup(string.Empty).RequireCsrf(CsrfCheck.None);
+            files.MapStaticAssets();
+            files.MapFallbackToFile(IndexFile, NoCache()).WithOrder(FallbackOrder);
         }
     }
 

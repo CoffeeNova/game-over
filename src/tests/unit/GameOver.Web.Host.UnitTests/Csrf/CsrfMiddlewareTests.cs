@@ -119,13 +119,28 @@ public sealed class CsrfMiddlewareTests
     }
 
     [Test]
-    public async Task InvokeAsync_CallsNext_WhenEndpointDeclaresNothing()
+    public async Task InvokeAsync_ReturnsForbidden_WhenEndpointDeclaresNothing()
     {
         // Act
-        var result = await Invoke(check: null, Request());
+        var result = await Invoke(check: null, Request(header: "1", origin: PanelOrigin));
 
         // Assert
-        AssertPassed(result);
+        AssertForbidden(result);
+    }
+
+    [Test]
+    public async Task InvokeAsync_CallsNext_WhenNoEndpointMatches()
+    {
+        // Arrange
+        var context = Request();
+        var nextRan = false;
+        var middleware = Middleware(() => nextRan = true);
+
+        // Act
+        await middleware.InvokeAsync(context);
+
+        // Assert
+        nextRan.ShouldBeTrue();
     }
 
     private static void AssertPassed(CsrfResult result)
@@ -145,19 +160,21 @@ public sealed class CsrfMiddlewareTests
         var nextRan = false;
         var metadata = check is { } value ? new EndpointMetadataCollection(new CsrfMetadata(value)) : null;
         context.SetEndpoint(new Endpoint(null, metadata, "test"));
-        var middleware = new CsrfMiddleware(
+
+        await Middleware(() => nextRan = true).InvokeAsync(context);
+        return new CsrfResult(nextRan, context.Response.StatusCode);
+    }
+
+    private static CsrfMiddleware Middleware(Action next) =>
+        new(
             _ =>
             {
-                nextRan = true;
+                next();
                 return Task.CompletedTask;
             },
             Options.Create(new PanelOptions { Origin = PanelOrigin }),
             Substitute.For<IProblemDetailsService>()
         );
-
-        await middleware.InvokeAsync(context);
-        return new CsrfResult(nextRan, context.Response.StatusCode);
-    }
 
     private static DefaultHttpContext Request(string? header = null, string? origin = null)
     {

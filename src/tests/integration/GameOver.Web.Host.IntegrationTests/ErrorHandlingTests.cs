@@ -1,4 +1,5 @@
 using System.Net;
+using GameOver.Web.Host.Csrf;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -27,6 +28,7 @@ public sealed class ErrorHandlingTests
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
         var body = await response.Content.ReadAsStringAsync();
         body.ShouldNotContain(Sentinel);
+        body.ShouldContain("\"traceId\"");
         body.ShouldNotContain(nameof(InvalidOperationException));
         var error = factory.Logs().Where(record => record.Level >= LogLevel.Error).ShouldHaveSingleItem();
         error.Category.ShouldBe("GameOver.Web.Host.ErrorHandling.UnhandledExceptionHandler");
@@ -34,7 +36,9 @@ public sealed class ErrorHandlingTests
     }
 
     private static void AddThrowingProbe(IServiceCollection services) =>
-        services.AddSingleton<IStartupFilter>(new ProbeStartupFilter(endpoints => endpoints.MapGet(Probe, Throw)));
+        services.AddSingleton<IStartupFilter>(
+            new ProbeStartupFilter(endpoints => endpoints.MapGet(Probe, Throw).RequireCsrf(CsrfCheck.None))
+        );
 
     private static Task Throw(HttpContext context) => throw new InvalidOperationException(Sentinel);
 }

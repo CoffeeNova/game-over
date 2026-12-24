@@ -25,13 +25,13 @@ internal sealed class CsrfMiddleware
 
     public Task InvokeAsync(HttpContext context)
     {
-        var check = context.GetEndpoint()?.Metadata.GetMetadata<CsrfMetadata>()?.Check ?? CsrfCheck.None;
-        return Passes(context.Request, check)
+        var endpoint = context.GetEndpoint();
+        return endpoint is null || Passes(context.Request, endpoint.Metadata.GetMetadata<CsrfMetadata>()?.Check)
             ? _next(context)
             : _problemDetails.WriteStatus(context, StatusCodes.Status403Forbidden);
     }
 
-    private bool Passes(HttpRequest request, CsrfCheck check) =>
+    private bool Passes(HttpRequest request, CsrfCheck? check) =>
         check switch
         {
             CsrfCheck.None => true,

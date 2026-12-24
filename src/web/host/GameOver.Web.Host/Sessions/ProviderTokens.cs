@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
@@ -129,7 +130,35 @@ internal sealed class ProviderTokens : IProviderTokens
         var parameters = options.TokenValidationParameters.Clone();
         parameters.ConfigurationManager = (BaseConfigurationManager)options.ConfigurationManager!;
         var result = await options.TokenHandler.ValidateTokenAsync(idToken, parameters);
+        if (result.Exception is SecurityTokenSignatureKeyNotFoundException)
+            result = await ValidateWithNewKeys(idToken, parameters);
+
         return result is { IsValid: true, SecurityToken: JsonWebToken token } && token.Subject == subject;
+    }
+
+    // The handler's configuration manager refreshes in the background, so it can still answer with the old keys. The
+    // refresh token is used up by now, so this renewal must not fail for that.
+    private async Task<TokenValidationResult> ValidateWithNewKeys(string idToken, TokenValidationParameters parameters)
+    {
+        var options = Options;
+        using var timeout = new CancellationTokenSource(_renewalTimeout, _time);
+        var retriever = new HttpDocumentRetriever(options.Backchannel) { RequireHttps = options.RequireHttpsMetadata };
+        try
+        {
+            var configuration = await OpenIdConnectConfigurationRetriever.GetAsync(
+                options.MetadataAddress,
+                retriever,
+                timeout.Token
+            );
+            parameters.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+        }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException)
+        {
+            // The token is then validated with the old keys again and refused.
+            _logger.LogDebug(exception, "The new signing keys of the identity provider could not be loaded.");
+        }
+
+        return await options.TokenHandler.ValidateTokenAsync(idToken, parameters);
     }
 
     private ProviderUnavailableError Unavailable(RenewalFailureKind kind)

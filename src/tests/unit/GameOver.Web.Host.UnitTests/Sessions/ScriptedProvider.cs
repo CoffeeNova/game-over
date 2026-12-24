@@ -23,18 +23,21 @@ internal sealed class ScriptedProvider : IDisposable
     private readonly RSA _otherKey = RSA.Create(2048);
     private readonly ScriptedHandler _handler = new();
     private readonly HttpClient _client;
+    private int _keyRequests;
 
     public const string Issuer = "https://issuer.test";
+    private const string MetadataAddress = $"{Issuer}/.well-known/openid-configuration";
     public const string ClientId = "web-panel-test";
     public const string ClientSecret = "client-secret-55d0";
     public const string Subject = "subject-1c7e";
     public const string ErrorDescription = "private-description-91c4";
 
-    public ScriptedProvider()
+    public ScriptedProvider(bool rotatesKeys = false)
     {
+        _handler.Document = Document;
         _client = new HttpClient(_handler);
         var options = Substitute.For<IOptionsMonitor<OpenIdConnectOptions>>();
-        options.Get("OpenIdConnect").Returns(Options());
+        options.Get("OpenIdConnect").Returns(Options(rotatesKeys));
         Tokens = new ProviderTokens(options, Clock, new FakeLogger<ProviderTokens>(Logs));
     }
 
@@ -84,7 +87,10 @@ internal sealed class ScriptedProvider : IDisposable
     public string IdToken(IdTokenDefect defect = IdTokenDefect.None)
     {
         var expires = DateTime.UtcNow.AddHours(defect == IdTokenDefect.Expired ? -1 : 1);
-        var key = new RsaSecurityKey(defect == IdTokenDefect.Key ? _otherKey : _key) { KeyId = "key-1" };
+        var key =
+            defect == IdTokenDefect.RotatedKey
+                ? new RsaSecurityKey(_otherKey) { KeyId = "key-2" }
+                : new RsaSecurityKey(defect == IdTokenDefect.Key ? _otherKey : _key) { KeyId = "key-1" };
         return new JsonWebTokenHandler().CreateToken(
             new SecurityTokenDescriptor
             {
@@ -110,22 +116,22 @@ internal sealed class ScriptedProvider : IDisposable
         _otherKey.Dispose();
     }
 
-    private OpenIdConnectOptions Options()
+    private OpenIdConnectOptions Options(bool rotatesKeys)
     {
-        var configuration = new OpenIdConnectConfiguration
-        {
-            Issuer = Issuer,
-            TokenEndpoint = $"{Issuer}/token",
-            RevocationEndpoint = $"{Issuer}/revoke",
-        };
-        configuration.SigningKeys.Add(new RsaSecurityKey(_key) { KeyId = "key-1" });
         var options = new OpenIdConnectOptions
         {
             Authority = Issuer,
             ClientId = ClientId,
             ClientSecret = ClientSecret,
             Backchannel = _client,
-            ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration),
+            MetadataAddress = MetadataAddress,
+            ConfigurationManager = rotatesKeys
+                ? new ConfigurationManager<OpenIdConnectConfiguration>(
+                    MetadataAddress,
+                    new OpenIdConnectConfigurationRetriever(),
+                    new HttpDocumentRetriever(_client)
+                )
+                : new StaticConfigurationManager<OpenIdConnectConfiguration>(Configuration()),
         };
         // Sets the audience, as it does in the host.
         new OpenIdConnectPostConfigureOptions(new EphemeralDataProtectionProvider()).PostConfigure(
@@ -135,10 +141,54 @@ internal sealed class ScriptedProvider : IDisposable
         return options;
     }
 
+    private OpenIdConnectConfiguration Configuration()
+    {
+        var configuration = new OpenIdConnectConfiguration
+        {
+            Issuer = Issuer,
+            TokenEndpoint = $"{Issuer}/token",
+            RevocationEndpoint = $"{Issuer}/revoke",
+        };
+        configuration.SigningKeys.Add(new RsaSecurityKey(_key) { KeyId = "key-1" });
+        return configuration;
+    }
+
+    // Null for a path that is not a discovery document.
+    private string? Document(string path) =>
+        path switch
+        {
+            "/.well-known/openid-configuration" => JsonSerializer.Serialize(
+                new
+                {
+                    issuer = Issuer,
+                    token_endpoint = $"{Issuer}/token",
+                    jwks_uri = $"{Issuer}/keys",
+                }
+            ),
+            "/keys" => Interlocked.Increment(ref _keyRequests) == 1 ? Keys(_key, "key-1") : Keys(_otherKey, "key-2"),
+            _ => null,
+        };
+
+    private static string Keys(RSA key, string id)
+    {
+        var parameters = key.ExportParameters(includePrivateParameters: false);
+        var jwk = new
+        {
+            kty = "RSA",
+            use = "sig",
+            kid = id,
+            n = Base64UrlEncoder.Encode(parameters.Modulus),
+            e = Base64UrlEncoder.Encode(parameters.Exponent),
+        };
+        return JsonSerializer.Serialize(new { keys = new[] { jwk } });
+    }
+
     private sealed class ScriptedHandler : HttpMessageHandler
     {
         public Func<CancellationToken, Task<HttpResponseMessage>> Answer { get; set; } =
             _ => throw new InvalidOperationException("No answer was scripted.");
+
+        public Func<string, string?> Document { get; set; } = _ => null;
 
         public string? Path { get; private set; }
 
@@ -149,7 +199,10 @@ internal sealed class ScriptedProvider : IDisposable
             CancellationToken cancellationToken
         )
         {
-            Path = request.RequestUri?.AbsolutePath;
+            if (Document(request.RequestUri!.AbsolutePath) is { } document)
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(document) };
+
+            Path = request.RequestUri.AbsolutePath;
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             return await Answer(cancellationToken);
         }
@@ -165,4 +218,7 @@ public enum IdTokenDefect
     Key,
     Expired,
     NoSignature,
+
+    // Not a defect of the token: the provider signs with its next key.
+    RotatedKey,
 }

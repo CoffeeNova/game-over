@@ -9,7 +9,7 @@ namespace GameOver.Web.Host.IntegrationTests.Csrf;
 public sealed class CsrfEndpointTests
 {
     // The panel's page, and the files a development build serves without an entry in the asset manifest.
-    private static readonly string[] _panelFileRoutes = ["{*path:nonfile}", "{**path:file}"];
+    private static readonly string[] _panelFileRoutes = ["/{*path:nonfile}", "/{**path:file}"];
 
     private PanelHostFactory _factory;
     private HttpClient _client;
@@ -35,9 +35,10 @@ public sealed class CsrfEndpointTests
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;
 
         // Assert
-        var checkedEndpoints = endpoints.OfType<RouteEndpoint>().Where(endpoint => !IsPanelFile(endpoint)).ToList();
+        var routes = endpoints.OfType<RouteEndpoint>().ToList();
+        var checkedEndpoints = routes.Where(endpoint => !IsPanelFile(endpoint)).ToList();
         checkedEndpoints.ShouldNotBeEmpty();
-        checkedEndpoints
+        routes
             .Where(endpoint => endpoint.Metadata.GetMetadata<CsrfMetadata>() is null)
             .Select(endpoint => endpoint.RoutePattern.RawText)
             .ShouldBeEmpty();
