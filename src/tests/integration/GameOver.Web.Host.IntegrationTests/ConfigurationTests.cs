@@ -13,7 +13,7 @@ public sealed class ConfigurationTests
         // Arrange
         await using var factory = new PanelHostFactory(omit: ClientSecret);
 
-        // Act
+        // Act and Assert
         var exception = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
 
         // Assert
@@ -34,7 +34,7 @@ public sealed class ConfigurationTests
                 builder.UseContentRoot(folder.FullName)
             );
 
-            // Act
+            // Act and Assert
             var exception = Should.Throw<OptionsValidationException>(() => hostInFolder.CreateClient());
 
             // Assert

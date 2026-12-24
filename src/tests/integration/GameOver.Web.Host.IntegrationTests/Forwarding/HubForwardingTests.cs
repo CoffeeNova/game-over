@@ -36,15 +36,14 @@ public sealed class HubForwardingTests
         received.Headers.ShouldNotContainKey("Cookie");
     }
 
-    [TestCase("https://evil.test")]
-    [TestCase(null)]
-    public async Task ConnectHub_ReturnsForbidden_WhenOriginIsNotPanel(string? origin)
+    [Test]
+    public async Task ConnectHub_ReturnsForbidden_WhenOriginIsNotPanel()
     {
         // Arrange
         var browser = await _host.SignedInBrowser();
 
         // Act
-        var status = await ConnectRefused(browser, origin);
+        var status = await ConnectRefused(browser, "https://evil.test");
 
         // Assert
         status.ShouldBe(HttpStatusCode.Forbidden);

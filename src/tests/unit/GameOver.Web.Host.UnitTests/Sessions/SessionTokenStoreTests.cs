@@ -138,11 +138,11 @@ public sealed class SessionTokenStoreTests
 
         // Act
         await leaves.CancelAsync();
-        await Should.ThrowAsync<OperationCanceledException>(cancelled);
         renewal.SetResult(renewed);
         var result = await other;
 
         // Assert
+        await Should.ThrowAsync<OperationCanceledException>(cancelled);
         result.Value.ShouldBe(renewed);
         _fixture.Renewals.ShouldBe(1);
     }
@@ -271,7 +271,7 @@ public sealed class SessionTokenStoreTests
         // Arrange
         _fixture.HoldsRenewal("A").SetException(new InvalidOperationException("private-text"));
 
-        // Act
+        // Act and Assert
         await Should.ThrowAsync<InvalidOperationException>(_fixture.GetCurrent(_fixture.Session("A", _expiring)));
 
         // Assert

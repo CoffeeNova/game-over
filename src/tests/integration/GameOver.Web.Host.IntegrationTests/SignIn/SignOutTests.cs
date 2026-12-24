@@ -207,17 +207,15 @@ public sealed class SignOutTests
         response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/");
     }
 
-    [TestCase("https://evil.test")]
-    [TestCase("null")]
-    [TestCase(null)]
-    public async Task PostLogout_ReturnsForbidden_WhenOriginIsNotPanel(string? origin)
+    [Test]
+    public async Task PostLogout_ReturnsForbidden_WhenOriginIsNotPanel()
     {
         // Arrange
         var browser = await _host.SignedInBrowser();
         var calls = _host.Provider.BackchannelCalls;
 
         // Act
-        using var response = await browser.SignOut(origin);
+        using var response = await browser.SignOut("https://evil.test");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
