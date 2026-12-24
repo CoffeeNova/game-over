@@ -27,10 +27,8 @@ public sealed class MailpitTests
     [Test]
     public void ExtractCode_Throws_WhenTextHasNoCode()
     {
-        // Act
+        // Act and Assert
         var error = Should.Throw<InvalidOperationException>(() => Mailpit.ExtractCode("No verification link."));
-
-        // Assert
         error.Message.ShouldNotBeNullOrWhiteSpace();
     }
 
@@ -61,12 +59,10 @@ public sealed class MailpitTests
             TimeSpan.FromMilliseconds(30)
         );
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<TimeoutException>(() =>
             mail.WaitForMessage("test@example.com", CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldNotContain("test@example.com");
     }
 
@@ -93,12 +89,10 @@ public sealed class MailpitTests
             TimeSpan.FromMilliseconds(30)
         );
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<TimeoutException>(() =>
             mail.WaitForNewMessage("test@example.com", 2, CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldNotContain("test@example.com");
     }
 
@@ -108,12 +102,10 @@ public sealed class MailpitTests
         // Arrange
         var mail = new Mailpit(new HttpClient(new MailHandler(TwoMessages)), new Uri("http://localhost:8025"));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<ArgumentOutOfRangeException>(() =>
             mail.WaitForNewMessage("test@example.com", -1, CancellationToken.None)
         );
-
-        // Assert
         error.ParamName.ShouldBe("knownCount");
     }
 

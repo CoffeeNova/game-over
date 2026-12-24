@@ -5,6 +5,8 @@ namespace GameOver.Server.E2ETests.Checks;
 
 public sealed class ProcessRunnerTests
 {
+    private const string PowerShell = "pwsh";
+
     [Test]
     public async Task Run_StopsProcess_WhenCancelled()
     {
@@ -15,31 +17,11 @@ public sealed class ProcessRunnerTests
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1));
 
         // Act and Assert
-        await Should.ThrowAsync<OperationCanceledException>(() =>
-            ProcessRunner.Run("pwsh", ["-NoProfile", "-Command", script], AppContext.BaseDirectory, cancellation.Token)
-        );
+        await Should.ThrowAsync<OperationCanceledException>(() => RunPowerShell(script, cancellation.Token));
         await Task.Delay(TimeSpan.FromSeconds(5));
         var isWritten = File.Exists(file);
         File.Delete(file);
         isWritten.ShouldBeFalse();
-    }
-
-    // Windows ships only Windows PowerShell, and helper tests must pass on a machine with the SDK alone.
-    private static async Task RequirePowerShell()
-    {
-        try
-        {
-            await ProcessRunner.Run(
-                "pwsh",
-                ["-NoProfile", "-Command", "exit 0"],
-                AppContext.BaseDirectory,
-                CancellationToken.None
-            );
-        }
-        catch (Win32Exception)
-        {
-            Assert.Inconclusive("PowerShell 7 (pwsh) is not installed.");
-        }
     }
 
     [Test]
@@ -56,4 +38,20 @@ public sealed class ProcessRunnerTests
         error.Message.ShouldContain("exited with 1");
         error.Message.ShouldNotContain(Argument);
     }
+
+    // Windows ships only Windows PowerShell, and helper tests must pass on a machine with the SDK alone.
+    private static async Task RequirePowerShell()
+    {
+        try
+        {
+            await RunPowerShell("exit 0", CancellationToken.None);
+        }
+        catch (Win32Exception)
+        {
+            Assert.Inconclusive($"PowerShell 7 ({PowerShell}) is not installed.");
+        }
+    }
+
+    private static Task<string> RunPowerShell(string script, CancellationToken cancellationToken) =>
+        ProcessRunner.Run(PowerShell, ["-NoProfile", "-Command", script], AppContext.BaseDirectory, cancellationToken);
 }

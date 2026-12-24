@@ -93,12 +93,10 @@ public sealed class RedirectCaptureTests
         using var capture = NewCapture();
         capture.Record(new Uri("http://localhost:5090/signin-oidc?error=access_denied&state=s"));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<InvalidOperationException>(() =>
             capture.WaitForCode("s", TimeSpan.FromSeconds(1), CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("access_denied");
     }
 
@@ -139,10 +137,8 @@ public sealed class RedirectCaptureTests
             "http://localhost:5090/signin-oidc?error=access_denied&error_description=not+allowed&state=expected"
         );
 
-        // Act
+        // Act and Assert
         var error = Should.Throw<InvalidOperationException>(() => RedirectCapture.ReadCode(uri, "expected"));
-
-        // Assert
         error.Message.ShouldContain("access_denied");
         error.Message.ShouldContain("not allowed");
     }
@@ -153,10 +149,8 @@ public sealed class RedirectCaptureTests
         // Arrange
         var uri = new Uri("http://localhost:5090/signin-oidc?code=example-code&state=wrong");
 
-        // Act
+        // Act and Assert
         var error = Should.Throw<InvalidOperationException>(() => RedirectCapture.ReadCode(uri, "expected"));
-
-        // Assert
         error.Message.ShouldContain("state");
     }
 

@@ -27,12 +27,10 @@ public sealed class LoginV2Tests
         var page = PageFailingAt("http://localhost:8080/oauth/v2/authorize");
         var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<PlaywrightException>(() =>
             login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("ERR_CONNECTION_REFUSED");
     }
 
@@ -43,12 +41,10 @@ public sealed class LoginV2Tests
         var page = PageFailingAt("http://localhost:5090/signin-oidc", "http://localhost:8080/oauth/v2/authorize");
         var login = new LoginV2(page, new PasswordPacer(TimeProvider.System));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<PlaywrightException>(() =>
             login.Navigate(new Uri("http://localhost:8080/oauth/v2/authorize"), CancellationToken.None)
         );
-
-        // Assert
         error.Message.ShouldContain("ERR_CONNECTION_REFUSED");
     }
 
@@ -223,13 +219,11 @@ public sealed class LoginV2Tests
         var page = PasswordResetPage(clock, posts: 1);
         var login = new LoginV2(page, pacer, TimeSpan.FromMilliseconds(50));
 
-        // Act
+        // Act and Assert
         var error = await Should.ThrowAsync<TimeoutException>(() =>
             login.SetNewPassword("A1b2C3", "Maple7tree", CancellationToken.None)
         );
         var next = pacer.WaitTurn(CancellationToken.None);
-
-        // Assert
         error.Message.ShouldContain("sign-in post");
         clock.Advance(TimeSpan.FromSeconds(10));
         next.IsCompleted.ShouldBeFalse();

@@ -23,7 +23,7 @@ Steps:
 - Then the response is `200 OK` with an `access_token` and no `refresh_token`
 - And the access token's `sub` is the subject, its `aud` contains the project ID, and its `urn:zitadel:iam:user:metadata` claim has `family_id` with the base64 of the family ID
 
-Observation: HTTP responses of the API and the provider, and the decoded access token. This scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). If the shape changed, the API refuses every device token and logs a distinct warning for the family claim; update the adapter and its version-pinned fixtures.
+Observation: HTTP responses of the API and the provider, and the decoded access token. This scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). A single-entry array fails only this scenario, because the adapter accepts it. A change the adapter cannot read (several entries, no `family_id`, or another encoding) makes the API refuse every device token and log a distinct warning for the family claim. In both cases update the version-pinned fixtures, and the adapter where needed.
 
 ### SRV-DID-02 A key of another PC is rejected
 

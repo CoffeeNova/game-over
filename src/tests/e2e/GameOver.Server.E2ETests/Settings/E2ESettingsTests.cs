@@ -67,10 +67,8 @@ public sealed class E2ESettingsTests
         values.Remove("Oidc:ClientId");
         var configuration = Configuration(values);
 
-        // Act
+        // Act and Assert
         var error = Should.Throw<InvalidOperationException>(() => E2ESettings.Read(configuration));
-
-        // Assert
         error.Message.ShouldContain("Oidc:ClientId");
     }
 
