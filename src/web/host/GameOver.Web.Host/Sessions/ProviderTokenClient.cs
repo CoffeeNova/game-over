@@ -37,23 +37,9 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
             [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.RefreshToken,
             [OpenIdConnectParameterNames.RefreshToken] = tokens.RefreshToken,
         };
-        // Covers the whole renewal, also loading new signing keys.
         using var timeout = new CancellationTokenSource(_renewalTimeout, _time);
         var answer = await Send(form, configuration => configuration.TokenEndpoint, timeout.Token);
-        return answer switch
-        {
-            null => Unavailable(RenewalFailureKind.Unavailable),
-            { Status: HttpStatusCode.OK } => await ReadTokens(
-                TokenAnswer.Parse(answer.Body),
-                tokens,
-                subject,
-                timeout.Token
-            ),
-            { Status: HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError } => Unavailable(
-                RenewalFailureKind.Unavailable
-            ),
-            _ => ReadError(answer.Status, TokenAnswer.Parse(answer.Body)?.Error),
-        };
+        return await ReadAnswer(answer, tokens, subject, timeout.Token);
     }
 
     public async Task<RevocationResult> Revoke(string refreshToken)
@@ -104,7 +90,7 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         CancellationToken cancellationToken
     )
     {
-        // The first load does not pass the token to its requests either.
+        // The manager does not pass the token to its first load, so the wait ends by itself.
         var configuration = await options
             .ConfigurationManager!.GetConfigurationAsync(cancellationToken)
             .WaitAsync(cancellationToken);
@@ -112,6 +98,27 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         using var response = await options.Backchannel.PostAsync(endpoint(configuration), content, cancellationToken);
         return new ProviderAnswer(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
     }
+
+    private async Task<RenewalResult> ReadAnswer(
+        ProviderAnswer? answer,
+        SessionTokens old,
+        string subject,
+        CancellationToken cancellationToken
+    ) =>
+        answer switch
+        {
+            null => Unavailable(RenewalFailureKind.Unavailable),
+            { Status: HttpStatusCode.OK } => await ReadTokens(
+                TokenAnswer.Parse(answer.Body),
+                old,
+                subject,
+                cancellationToken
+            ),
+            { Status: HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError } => Unavailable(
+                RenewalFailureKind.Unavailable
+            ),
+            _ => ReadError(answer.Status, TokenAnswer.Parse(answer.Body)?.Error),
+        };
 
     private async Task<RenewalResult> ReadTokens(
         TokenAnswer? answer,

@@ -71,7 +71,7 @@ The host renews tokens, not the panel: this is the usual BFF design ([OAuth 2.0 
 | `200` without a new refresh token (the host requires a provider that rotates them) | unavailable, logged as Error | 10 seconds |
 | other errors, for example `invalid_client` | unavailable, logged as Error | 10 seconds |
 
-The provider may sign a renewed ID token with a key that the cached discovery document does not have yet. The host then loads the document again and validates once more before it refuses, because the used refresh token cannot be sent again.
+The provider may sign a renewed ID token with a key that the cached discovery document does not have yet. The host then loads the document again and validates once more before it refuses, because the used refresh token cannot be sent again. When the new keys cannot be read or do not arrive within the time limit, the renewal is refused.
 
 The host calls the provider's token and revocation endpoints with its own named `HttpClient`, outside the `ApiClient` of [ADR-0025](0025-outbound-http-api-client.md), because the host references no server project. These calls are never retried: a repeated renewal would send a refresh token that the provider may already have replaced.
 

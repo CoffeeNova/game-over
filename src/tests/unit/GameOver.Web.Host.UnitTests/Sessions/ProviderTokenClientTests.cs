@@ -161,7 +161,7 @@ public sealed class ProviderTokenClientTests
     {
         // Arrange
         // Without rotating keys no background refresh asks for the same document.
-        var arrived = _provider.ReloadNeverArrives("/keys");
+        var arrived = _provider.DocumentNeverArrives("/keys");
         _provider.AnswersAfter(TimeSpan.FromSeconds(6), Answer(_provider.IdTokenSignedWithNextKey()));
         var renewal = _provider.Renew();
         await arrived;

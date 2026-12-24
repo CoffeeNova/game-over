@@ -25,9 +25,12 @@ internal sealed class ScriptedProvider : IDisposable
     private readonly ScriptedHandler _handler = new();
     private readonly HttpClient _client;
     private readonly bool _rotatesKeys;
-    private bool _firstLoadFails;
-    private readonly ConcurrentDictionary<string, bool> _loaded = [];
-    private readonly ConcurrentDictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _reloads = [];
+    private bool _scriptsFirstLoad;
+    private readonly ConcurrentDictionary<string, bool> _requestedPaths = [];
+    private readonly ConcurrentDictionary<
+        string,
+        Func<CancellationToken, Task<HttpResponseMessage>>
+    > _documentAnswers = [];
 
     public const string Issuer = "https://issuer.test";
     private const string MetadataAddress = $"{Issuer}/.well-known/openid-configuration";
@@ -83,25 +86,20 @@ internal sealed class ScriptedProvider : IDisposable
 
     // With rotating keys it applies from the second request of a discovery path, so that the first load succeeds.
     public void ReloadAnswers(string path, HttpStatusCode status, string body) =>
-        _reloads[path] = _ => Task.FromResult(Response(status, body));
+        _documentAnswers[path] = _ => Task.FromResult(Response(status, body));
 
-    // The task completes when the reload arrived.
-    public Task ReloadNeverArrives(string path)
+    // The task completes when the request arrived.
+    public Task DocumentNeverArrives(string path)
     {
         TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _reloads[path] = async cancellationToken =>
-        {
-            arrived.TrySetResult();
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            throw new UnreachableException();
-        };
+        _documentAnswers[path] = Hang(arrived);
         return arrived.Task;
     }
 
     public Task FirstLoadNeverArrives(string path)
     {
-        _firstLoadFails = true;
-        return ReloadNeverArrives(path);
+        _scriptsFirstLoad = true;
+        return DocumentNeverArrives(path);
     }
 
     public void Throws(Exception exception) => _handler.Answer = _ => throw exception;
@@ -110,12 +108,7 @@ internal sealed class ScriptedProvider : IDisposable
     public Task NeverAnswers()
     {
         TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _handler.Answer = async cancellationToken =>
-        {
-            arrived.SetResult();
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            throw new UnreachableException();
-        };
+        _handler.Answer = Hang(arrived);
         return arrived.Task;
     }
 
@@ -196,12 +189,20 @@ internal sealed class ScriptedProvider : IDisposable
         return configuration;
     }
 
+    private static Func<CancellationToken, Task<HttpResponseMessage>> Hang(TaskCompletionSource arrived) =>
+        async cancellationToken =>
+        {
+            arrived.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new UnreachableException();
+        };
+
     // Null for a path that is not a discovery document.
     private Task<HttpResponseMessage>? Document(string path, CancellationToken cancellationToken)
     {
-        var isReload = !_loaded.TryAdd(path, true);
-        if ((isReload || !_rotatesKeys || _firstLoadFails) && _reloads.TryGetValue(path, out var reload))
-            return reload(cancellationToken);
+        var isReload = !_requestedPaths.TryAdd(path, true);
+        if ((isReload || !_rotatesKeys || _scriptsFirstLoad) && _documentAnswers.TryGetValue(path, out var answer))
+            return answer(cancellationToken);
 
         return DocumentBody(path, isReload) is { } body ? Task.FromResult(Response(HttpStatusCode.OK, body)) : null;
     }
