@@ -6,7 +6,7 @@ These scenarios use pairing confirmation (E04-F01-S02) to create devices and obt
 
 ### SRV-ACC-01 A PC reports its accounts and a parent maps them
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_ACC_01_PutDevicesMeAccounts_ListsAccountWithoutSid_WhenDeviceReports, SRV_ACC_01_PutAccount_MapsAccount_WhenChildIsOfFamily, SRV_ACC_01_PutAccount_UnmapsAccount_WhenChildIdIsNull
 Source: E04-F02-S01
 
 Preconditions:
@@ -28,7 +28,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-ACC-02 An account that disappears and returns keeps its mapping
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_ACC_02_PutDevicesMeAccounts_HidesAccount_WhenReportOmitsIt, SRV_ACC_02_PutDevicesMeAccounts_KeepsIdAndChild_WhenAccountReturns
 Source: E04-F02-S01
 
 Preconditions:
@@ -44,7 +44,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-ACC-03 Removing a child unmaps its accounts
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_ACC_03_DeleteChild_UnmapsOnlyItsAccount_WhenTwoChildrenAreMapped
 Source: E04-F02-S01
 
 Preconditions:
@@ -60,7 +60,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-ACC-04 Another family finds nothing
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_ACC_04_GetFamilyDevices_ReturnsNotFound_WhenParentIsOfOtherFamily, SRV_ACC_04_GetDeviceAccounts_ReturnsNotFound_WhenParentIsOfOtherFamily, SRV_ACC_04_PutAccount_ReturnsNotFound_WhenParentIsOfOtherFamily, SRV_ACC_04_PutAccount_ReturnsNotFound_WhenChildIsOfOtherFamily
 Source: E04-F02-S01
 
 Preconditions:

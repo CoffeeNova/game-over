@@ -1,6 +1,6 @@
 # End-to-end scenarios
 
-Human-readable scenarios for the server and the parent web panel, run against the built Docker images. Automation is planned in [E15](../../../backlog/epics/E15-e2e-scenarios.md). The Windows client is not covered here: its steps stay in the manual checklists (E01-F03-S05, `windows-sessions.md` and `windows-service-host.md` from E06).
+Human-readable scenarios for the server and the parent web panel, run against the built Docker images. The server scenarios are automated in `src/tests/e2e/GameOver.Server.E2ETests`; the web scenarios follow with [E15-F03](../../../backlog/epics/E15-e2e-scenarios.md). The Windows client is not covered here: its steps stay in the manual checklists (E01-F03-S05, `windows-sessions.md` and `windows-service-host.md` from E06).
 
 ## Layout
 
@@ -34,7 +34,7 @@ Observation: how the result is checked, and any database read with its reason.
 ```
 
 - ID: `SRV-<AREA>-NN` for server scenarios, `WEB-<AREA>-NN` for web scenarios. `AREA` is a short journey code (`PAR` for parent accounts). IDs are never reused or renumbered.
-- Status: `Manual` (run by hand only), `Planned: <story ID>` (automation story exists), `Automated: <test name>`, or `Retired` (kept for history, no longer valid).
+- Status: `Manual` (run by hand only), `Planned: <story ID>` (that story automates it; a feature ID while the feature has no story yet), `Automated: <test names>` (one or several, separated by commas), or `Retired` (kept for history, no longer valid).
 - Source: the story that defined the behavior.
 - Steps are plain Given / When / Then lines, not executable Gherkin. Name inputs and expected values exactly; do not assert text the API contract does not promise (for example built-in validation messages).
 
@@ -44,4 +44,4 @@ Check results through what a real client sees: API responses, the mail catcher, 
 
 ## Environment
 
-The automated run starts the built images with PostgreSQL and the mail catcher (Mailpit) on a GitHub Linux runner. Run by hand, the same scenarios work against the local compose stack ([local development](../../local-development.md)).
+The scenarios run against the dev compose stack with the overlay `docker-compose.e2e.yml`: the built API image, the migration job, PostgreSQL, the mail catcher (Mailpit), and Zitadel with the bootstrap applied. A GitHub workflow runs the server suite every night on a Linux runner. Locally, start the same stack as described in [local development](../../local-development.md#run-the-server-e2e-tests).

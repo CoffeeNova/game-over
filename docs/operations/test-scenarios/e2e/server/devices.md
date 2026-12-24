@@ -6,7 +6,7 @@ These scenarios use pairing confirmation (E04-F01-S02) to create devices and obt
 
 ### SRV-DEV-01 A device reads and reports its own versions
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_DEV_01_GetDevicesMe_ReturnsOwnRecord_WhenFamilyHasTwoDevices, SRV_DEV_01_PutDevicesMeClient_ChangesOnlyOwnVersions_WhenFamilyHasTwoDevices
 Source: E04-F01-S01
 
 Preconditions:
@@ -25,7 +25,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-DEV-02 Invalid reports and unauthorized callers are refused
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_DEV_02_PutDevicesMeClient_ReturnsBadRequest_WhenOsVersionIsBlank, SRV_DEV_02_GetDevicesMe_ReturnsUnauthorized_WhenCallerIsParent, SRV_DEV_02_PutDevicesMeClient_ReturnsUnauthorized_WhenCallerIsParent
 Source: E04-F01-S01
 
 Preconditions:
@@ -45,7 +45,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-DEV-03 Client reports are limited per device
 
-Status: Planned: E15-F02-S01
+Status: Automated: SRV_DEV_03_PutDevicesMeClient_ReturnsTooManyRequests_WhenReportIsSeventhInMinute, SRV_DEV_03_PutDevicesMeClient_ReturnsNoContent_WhenAnotherDeviceIsLimited
 Source: E04-F01-S01
 
 Preconditions:

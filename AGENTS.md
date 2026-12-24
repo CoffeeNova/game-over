@@ -75,7 +75,7 @@ Test (integration tests need Docker):
 dotnet test --solution server.slnf
 dotnet test --solution linux.slnf
 dotnet test --solution windows.slnf    # Windows only
-dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj    # needs the dev compose with Zitadel, see local development
+dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj -e E2E_RUN=true    # needs the dev stack for itself, see local development
 dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj
 dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj    # inspection gate, one to two minutes
 ```

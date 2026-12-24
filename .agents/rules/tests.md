@@ -49,16 +49,30 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - `Families/StoredOutbox`: direct SQL on `families.outbox_messages`, by family: `Add` stores a `ChildProfileRemoved` that was never delivered (a simulated crash), `Count`, `FailedAttempts`, and `MakeOlder` (so `CleanupJobs.Run(services, "families-outbox")` picks the row up).
 - `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. `CreateChild(host, owner, familyId)` adds a child profile through the API, `PostChild` builds that request. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
 
-## E2E tests (`e2e/GameOver.IdentityProvider.E2ETests/`)
+## E2E tests (`e2e/GameOver.Server.E2ETests/`)
 
-- `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, and pacing setup.
-- `StackProbe`: checks required settings and service reachability before browser setup.
+- `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, API client, and pacing setup; `Require` skips a test without `E2E_RUN=true` or without a stack, or fails it when `GITHUB_ACTIONS` is `true` (decided by `StackRequirement`).
+- `StackProbe`: checks required settings and the reachability of the provider, Mailpit, and the API before browser setup.
+- `FamilyApiTest` (an `ApiTest` with one family, `Owner`) and `TwoFamiliesApiTest` (adds `OtherOwner`): bases of the fixtures that share families; `Get`, `Post`, `Put`, and `Delete` of `ApiTest` send with a parent's token.
+- `ApiTest`: base of the API scenarios; creates and disposes callers: `NewParent` (signed up, no Game Over account), `NewParentAccount`, `NewOwner` (with a family), `NewPc`, `Pair` (a paired PC of an owner). A sign-up costs a password step, so share a parent within a fixture when its tests do not change it.
+- `FamilySetup`: arrange steps through the API (`CreateParentAccount`, `CreateFamily`, `AddChild`) and the pairing calls `Confirm` and `Preview`, which return the reply. Never repeat a failed confirmation: each failure uses one of three attempts.
+- `Api/ApiClient`, `ApiRequest`, `ApiReply`, `ApiPaths`: one HTTP exchange with the API; `ApiReply.Read<T>` fails on a missing field, `Require` throws on another status without printing the body. `Api/Models` repeats only the response fields the tests read, because the project references no product project.
+- `Parents/ParentSession`: a signed-up parent with its open browser session; `AccessToken` renews an old token, `RenewAccessToken` and `NewAccessToken` (another client or scopes) sign in without a password step.
+- `ParentSession.ChangeEmail` and `ChangeFirstName` change the user at the provider and wait until its userinfo shows it. The API caches userinfo for the lifetime of a token, so change the user before the first API call or renew the token after it.
+- `Provider/ZitadelAdmin` (from `E2EStack.Admin`): management calls with the bootstrap token, which passes through a temporary file that is deleted at once. `Stack/ComposeStack`: stops, starts, and reads files of a compose service. `Stack/ProcessRunner`: runs a tool and never reports its arguments or error output.
+- `Devices/SimulatedPc`: key pair and own network address of a PC; starts and polls a pairing (`PollStatus`, `ReadIdentity`), requests provider tokens (`RequestTokenWhenReady` waits for a new key), and keeps its device token. `DeviceAssertion` builds the assertion, `AccessTokenClaims` decodes a token and its audiences, `UserCodes` makes a code that no PC started.
+- `E2EStack.UnconfirmedPairing` (an `ExpiringPairing`): started with the run, so its real 10 minutes pass while other tests run; `WaitUntilExpired` waits for the rest. Never confirm it, and give a test that waits `[CancelAfter(900_000)]`.
+- `E2EStack.StopProvider`: returns a `ProviderOutage` that starts Zitadel again on `End` or dispose, also after a failed test. Renew the parent token and call the API once with it before the stop, because neither works without the provider.
+- `ZitadelAdmin.CreateClient`: a `SecondOidcApp` in the project, deleted on dispose. `CountBootstrapObjects`, `Bootstrap`, `BootstrapOutput`, and `UserSecretsSnapshot` serve the bootstrap scenario; a snapshot reports changed keys, never values.
+- `Stack/Polling.Until`: repeats a check until it passes or the time is up. `Scenarios/Cleanup.DisposeAll` disposes every item and reports all failures together. `Stack/RepositoryPaths`: the repository root and the `src/` folder.
+- A record that holds a secret or an email overrides `ToString`.
+- Never print a token, pairing code, key, or email: compare such values as Booleans with a neutral message.
 - `IdentityProviderTest`: `SetUp` opens a default `BrowserSession` behind `Login` and `Redirects`; `NewSession` creates extra `BrowserSession` instances, and every session is disposed at teardown.
 - `BrowserSession`: one browser context with its `RedirectCapture` and `LoginV2`; `StartSignIn` opens an authorization and enters the login name; `CompleteSignIn` submits the account password and returns the authorization code; `AssertNoAuthorizationCode` and `AssertSignInStopped` check that a sign-in did not complete.
 - `RedirectCapture`: records browser and server-side redirects once, matches repeated authorizations by state, and captures post-logout redirects; `CodeTimeout` is the wait for the authorization code.
-- `LoginV2`: drives registration, sign-in, password reset, account selection, page snapshots, the emailed-code page wait, the refused-password check, and navigation to the client origin.
-- `Accounts`: creates verified parents and registers unverified parents through Login V2 and Mailpit; `Password` is the shared account password.
-- `OidcClient`: discovers endpoints, builds PKCE requests, exchanges codes, and calls userinfo.
+- `LoginV2`: drives registration, sign-in, password reset, account selection, page snapshots, the emailed-code page wait (a timeout names the shown page), `TryRegister` for a registration that may end in an error, the refused-password check, and navigation to the client origin.
+- `Accounts`: signs up verified parents (`SignUp` also returns an access token) and registers unverified parents through Login V2 and Mailpit; when Login V2 creates the user but fails to open a session, it signs in instead; `Password` is the shared account password.
+- `OidcClient`: discovers endpoints, builds PKCE requests (also for another client and other scopes), exchanges codes, and calls userinfo.
 - `Mailpit`: polls for recipient-specific messages, waits for messages beyond a known count, and extracts emailed codes.
 - `PasswordPacer`: spaces password submissions across the run.
 - `E2ESettings`: reads required client settings and endpoint overrides; `IsClientUrl` tells whether a URL is on the client origin.

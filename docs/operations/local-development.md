@@ -236,20 +236,40 @@ Remove-Item Env:ZITADEL_MASTERKEY, Env:ZITADEL_ADMIN_PASSWORD, Env:ZITADEL_LOGIN
 
 Then run `init`, start the stack, and run `apply` as in [Set up](#set-up). Deploying new code never needs this: `up -d --wait --build` keeps the volumes.
 
-## Run the identity provider e2e tests
+## Run the server e2e tests
 
-Start the dev compose and apply the identity provider bootstrap as described in [Set up](#set-up). From `src/`:
+The suite runs the [server scenarios](test-scenarios/e2e/README.md) against the built API image, PostgreSQL, Mailpit, and the real Zitadel. It needs the stack for itself, so the scenarios run only with the environment variable `E2E_RUN=true`:
 
-```powershell
-dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj
+- It writes test users and families into the dev database.
+- The `SRV-PAIR-09` tests stop Zitadel and start it again, once per test. Nobody else can sign in meanwhile.
+- One pairing waits for its real expiry, up to 10 minutes. The whole suite takes about 23 minutes.
+- Run only one e2e suite on the stack at a time, also from other worktrees. The proxy limits password steps per address, and each run paces only its own.
+
+Start the stack with the overlay [`docker-compose.e2e.yml`](../../deploy/compose/docker-compose.e2e.yml). It lets the API trust `X-Forwarded-For`, so each simulated PC has its own network address; without it the API limits the tests after 20 pairings. Run the block from `src/`:
+
+```
+dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml up -d --wait --build
+dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml --profile api up -d --wait --build
+dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj -e E2E_RUN=true
 ```
 
-Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about eight minutes; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.
+`init` and `apply` keep what exists, so the order is the same for a new and an existing stack. Add `--filter "Name~SRV_DEV"` to run one area. `dotnet test --solution linux.slnf` runs only the helper tests of the project; `server.slnf` leaves the project out.
+
+Scenario tests are inconclusive when `E2E_RUN` is not `true`, when required settings are missing, or when the provider, Mailpit, or the API is unreachable, and the message names the reason; helper tests still run. In GitHub Actions the same state fails them. The first run downloads Chromium if necessary. Password steps are paced to respect the proxy rate limit. Other setup failures fail the run.
+
+A run that was killed during an outage test can leave Zitadel stopped. Start it again:
+
+```
+docker compose -f deploy/compose/docker-compose.dev.yml start zitadel
+```
 
 Environment variables override the `gameover-web-host` User Secrets written by the bootstrap:
 
 | Setting | Default or source |
 |---|---|
+| `E2E__Api__BaseUrl` | `http://localhost:5081` |
 | `E2E__IdentityProvider__Authority` | `http://localhost:8080` |
 | `E2E__Mailpit__BaseUrl` | `http://localhost:8025` |
 | `Oidc:ClientId` | `gameover-web-host` User Secrets |
@@ -257,6 +277,12 @@ Environment variables override the `gameover-web-host` User Secrets written by t
 | `Oidc:Audience` | `gameover-web-host` User Secrets, the project ID |
 
 Use `Oidc__ClientId`, `Oidc__ClientSecret`, and `Oidc__Audience` to override the corresponding secret keys through environment variables.
+
+### Nightly run
+
+The workflow [`e2e.yml`](../../.github/workflows/e2e.yml) builds the images from the commit under test and runs the suite every night at 02:17 UTC. It does not run on pull requests and is not a required check. Start it by hand in GitHub under Actions, `Server e2e`, `Run workflow`, or with `gh workflow run e2e.yml`. A failed test names its scenario ID; a failed run keeps the service logs for 7 days as the artifact `service-logs`.
+
+GitHub sends the failure mail of a scheduled run to [whoever last changed its cron line](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), and [disables a schedule in a public repository after 60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule); enable it again on the workflow's page.
 
 ## Local secrets
 

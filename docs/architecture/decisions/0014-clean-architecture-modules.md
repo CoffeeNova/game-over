@@ -86,7 +86,7 @@ src/tests/
 
 - Folder names follow [ADR-0021](0021-repository-layout.md): a module folder is the kebab-case of the module name (`GameOver.AuditLog.*` lives in `modules/audit-log/`); test projects sit flat in their category folder.
 - One `.slnx` whose solution folders mirror the directories, so each module collapses into one folder in the IDE.
-- Solution filters: `server.slnf` (server and shared projects, the fast backend loop), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; built by the Windows CI jobs, which run only the test projects that cannot run on Linux). Per-module filters are optional.
+- Solution filters: `server.slnf` (server and shared projects, the fast backend loop; it leaves out `GameOver.Server.E2ETests`, while `linux.slnf` keeps the project, so CI compiles it; its scenarios write into the dev database and stop the shared Zitadel, so they run only with the environment variable `E2E_RUN=true`, never because a stack is up), `linux.slnf` (every project that builds on Linux: server, shared, web panel, and the `net11.0` Windows client layers; used by the Ubuntu CI job), and `windows.slnf` (shared and all Windows client projects; built by the Windows CI jobs, which run only the test projects that cannot run on Linux). Per-module filters are optional.
 - Two test projects per module, not one per layer.
 - Tests that need the running host (`GameOverFactory`) live in `GameOver.Host.IntegrationTests/<Module>/`; all other module integration tests live in `GameOver.<Module>.IntegrationTests`.
 

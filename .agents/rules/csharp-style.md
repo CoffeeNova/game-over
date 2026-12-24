@@ -131,6 +131,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - One test has one act. The Assert section only reads state: a call that changes state after the first assertion belongs in a second test.
 - When one call both acts and asserts (`Should.Throw`, the `CrossFamily` helpers), mark it `// Act and Assert`. Every other test keeps separate markers.
+- `Should.Throw` and `Should.ThrowAsync` always stand under `// Act and Assert`, also when the returned exception is kept. Further assertions on the exception follow in the same section, without a second marker.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.

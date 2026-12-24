@@ -16,6 +16,8 @@ Architecture: [overview](../../architecture/overview.md) sections 6.1 and 7.
 
 E03-F07 must remove child data from other modules and unmap devices as part of family deletion. The Families database cascades deletion to its own child profiles without publishing `ChildProfileRemoved`, so family deletion cannot rely on the per-child event for that cleanup.
 
+E03-F03 automates the waiting scenario `SRV-PAIR-11` ([catalog](../../operations/test-scenarios/e2e/server/device-pairing.md)): a second parent of the family gets the code error for a pairing the first one confirmed.
+
 ## Stories
 
 ### E03-F01-S01 Create a family
