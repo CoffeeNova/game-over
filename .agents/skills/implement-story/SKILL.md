@@ -48,7 +48,7 @@ Run the definition of done from `AGENTS.md` and `.agents/workflow.md` from `src/
 
 ## 5. Commit
 
-Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Never push the story branch, never touch PRs, remote branches, or tags. The only pushes are the messages of `story-comm.sh`.
+Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Do not push the story branch or open its PR on your own: do both only when the owner asks for it, with the PR title from step 6. Never touch other PRs, other remote branches, or tags. Without that request, the only pushes are the messages of `story-comm.sh`.
 
 Invoking this skill is also the owner's standing permission to run `story-comm.sh send` and `wait` whenever this skill calls for them, including the pushes to `comm/<story-id>` they make. Do not ask the owner before sending a message or starting to listen; the owner carries nothing and approves nothing on the channel.
 
