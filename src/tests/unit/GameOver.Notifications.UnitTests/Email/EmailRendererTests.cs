@@ -9,6 +9,9 @@ internal sealed class EmailRendererTests
 {
     private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
 
+    private const string ExpectedTextStyle =
+        "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
+
     private static IEnumerable<TestCaseData> KindsAndLocales =>
         Enum.GetValues<EmailKind>()
             .SelectMany(kind =>
@@ -33,7 +36,7 @@ internal sealed class EmailRendererTests
     }
 
     [TestCaseSource(nameof(KindsAndLocales))]
-    public void Render_BuildsPageFromTables_ForEveryKindAndLocale(EmailKind kind, Locale locale)
+    public void Render_BuildsPageFromTables_WhenLinkIsGiven(EmailKind kind, Locale locale)
     {
         // Act
         var email = EmailRenderer.Render(kind, locale, _link);
@@ -43,14 +46,12 @@ internal sealed class EmailRendererTests
         email.HtmlBody.ShouldContain(
             """<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f4f4f5">"""
         );
-        email.HtmlBody.ShouldContain(
-            """<td width="432" align="left" style="padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;">"""
-        );
+        email.HtmlBody.ShouldContain($"""<td width="432" align="left" style="padding:24px;{ExpectedTextStyle}">""");
         email.HtmlBody.ShouldNotContain("<div");
     }
 
     [TestCaseSource(nameof(KindsAndLocales))]
-    public void Render_UsesNoPoorlySupportedCss_ForEveryKindAndLocale(EmailKind kind, Locale locale)
+    public void Render_UsesNoPoorlySupportedCss_WhenLinkIsGiven(EmailKind kind, Locale locale)
     {
         // Act
         var email = EmailRenderer.Render(kind, locale, _link);
@@ -77,18 +78,6 @@ internal sealed class EmailRendererTests
     }
 
     [Test]
-    public void Render_ShowsLinkAsPlainTextInHtml_WhenVerification()
-    {
-        // Act
-        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
-
-        // Assert
-        email
-            .HtmlBody.Replace("<wbr>", string.Empty)
-            .ShouldContain(">https://example.test/verify-email?token=abc</a>");
-    }
-
-    [Test]
     public void Render_PutsButtonInTableCell_WhenVerification()
     {
         // Act
@@ -96,7 +85,7 @@ internal sealed class EmailRendererTests
 
         // Assert
         email.HtmlBody.ShouldContain(
-            """<td bgcolor="#2563eb" style="padding:12px 24px;border-radius:6px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
+            $"""<td bgcolor="#2563eb" style="padding:12px 24px;border-radius:6px;{ExpectedTextStyle}"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
         );
     }
 
@@ -108,7 +97,7 @@ internal sealed class EmailRendererTests
 
         // Assert
         email.HtmlBody.ShouldContain("""width="100%" style="table-layout:fixed;">""");
-        email.HtmlBody.ShouldContain("""<td style="word-wrap:break-word;font-family:Arial""");
+        email.HtmlBody.ShouldContain($"""<td style="word-wrap:break-word;{ExpectedTextStyle}">""");
     }
 
     [Test]

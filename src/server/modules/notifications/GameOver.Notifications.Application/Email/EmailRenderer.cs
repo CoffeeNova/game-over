@@ -22,10 +22,11 @@ internal static partial class EmailRenderer
 
     private const string TemplateNamespace = "GameOver.Notifications.Application.Email.Templates";
     private const string AccentColor = "#2563eb";
-    private const string TableReset = "role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
+    private const string LayoutTableAttributes =
+        "role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
 
     // Set on every text cell: some email clients do not pass font styles down into nested tables.
-    private const string FontStyle =
+    private const string TextStyle =
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
     private const int UrlPieceLength = 10;
@@ -75,8 +76,8 @@ internal static partial class EmailRenderer
         var href = _html.Encode(url);
         var label = _html.Encode(text);
         return $"""
-            <table {TableReset}>
-            <tr><td bgcolor="{AccentColor}" style="padding:12px 24px;border-radius:6px;{FontStyle}"><a href="{href}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{label}</a></td></tr>
+            <table {LayoutTableAttributes}>
+            <tr><td bgcolor="{AccentColor}" style="padding:12px 24px;border-radius:6px;{TextStyle}"><a href="{href}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{label}</a></td></tr>
             <tr><td height="24"></td></tr>
             </table>
             """;
@@ -88,8 +89,8 @@ internal static partial class EmailRenderer
         var href = _html.Encode(url);
         var visibleUrl = BreakableHtml(url);
         return $"""
-            <table {TableReset} width="100%" style="table-layout:fixed;">
-            <tr><td style="word-wrap:break-word;{FontStyle}"><a href="{href}" style="color:{AccentColor};">{visibleUrl}</a></td></tr>
+            <table {LayoutTableAttributes} width="100%" style="table-layout:fixed;">
+            <tr><td style="word-wrap:break-word;{TextStyle}"><a href="{href}" style="color:{AccentColor};">{visibleUrl}</a></td></tr>
             <tr><td height="16"></td></tr>
             </table>
             """;
@@ -127,8 +128,8 @@ internal static partial class EmailRenderer
         new()
         {
             ["lang"] = _html.Encode(locale.Tag),
-            ["table"] = TableReset,
-            ["font"] = FontStyle,
+            ["tableattributes"] = LayoutTableAttributes,
+            ["textstyle"] = TextStyle,
             ["subject"] = _html.Encode(parts.Subject),
             ["greeting"] = _html.Encode(parts.Greeting),
             ["intro"] = _html.Encode(parts.Intro),

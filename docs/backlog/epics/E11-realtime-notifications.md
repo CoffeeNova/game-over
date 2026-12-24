@@ -34,6 +34,7 @@ Notes: findings come from the Mailpit HTML Check of a verification email on 2026
 - This story changes the shared layout used by all current and future emails (reset, invitation, tamper alert, time request), so do it before those templates are added.
 - HTML Check score of a rendered verification email, measured on 2026-12-24 with Mailpit v1.34.1: before 70.8% supported, 26.7% partial, 2.5% unsupported; after 92.2% supported, 6.9% partial, 0.8% unsupported.
 - Owner decision of 2026-12-24: the fixed width sits on the card's cell, not on the table. A browser treats a cell width as preferred, so the card shrinks on a phone; with the width on the table, the card is 497 px wide on a 360 px screen and scrolls sideways.
+- The button padding sits on the `<td>`, as the acceptance criteria ask, so only the label text is clickable, not the whole colored area.
 - The visible URL sits in a nested `table-layout:fixed` table, with `<wbr>` after every 10 characters and `word-wrap:break-word`. Both are needed: the Gmail app does not support `<wbr>` reliably ([caniemail](https://www.caniemail.com/features/html-wbr/)), and Outlook for Android does not support `word-wrap` ([caniemail](https://www.caniemail.com/features/css-word-wrap/)). The fixed table keeps the URL from stretching the card.
 - The visible URL stays, because it helps when the button does not work or the link is opened on another device.
 - `border-radius` stays on the card and the button: a client that ignores it only shows square corners.
