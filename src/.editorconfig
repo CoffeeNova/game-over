@@ -89,6 +89,10 @@ generated_code = true
 # Same for the Windows client's local database.
 generated_code = true
 
+[server/modules/notifications/GameOver.Notifications.Application/Email/Templates/*.html]
+# Email clients need obsolete attributes such as bgcolor and align, and a suppression comment would be sent with the email (ADR-0015).
+resharper_html_obsolete_highlighting = none
+
 [shared/**.cs]
 # Shared is a Visual Basic keyword (CA1716); the GameOver.Shared.* names are fixed by ADR-0014 (owner decision).
 dotnet_diagnostic.CA1716.severity = none

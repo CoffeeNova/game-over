@@ -65,6 +65,16 @@ internal sealed class EmailRendererTests
         email.HtmlBody.ShouldNotContain("<style");
     }
 
+    [TestCaseSource(nameof(Kinds))]
+    public void Render_SendsNoComments_WhenLinkIsGiven(EmailKind kind)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldNotContain("<!--");
+    }
+
     [Test]
     public void Render_PutsLinkInHrefAndText_WhenVerification()
     {

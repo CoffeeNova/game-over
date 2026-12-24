@@ -40,6 +40,6 @@ Notes: findings come from the Mailpit HTML Check of a verification email on 2026
 - `border-radius` stays on the card and the button: a client that ignores it only shows square corners.
 - `margin:0` stays on `<body>`: without it the browser draws a white 8 px frame around the page. It costs one point of HTML Check.
 - The card is now 480 px wide including its padding. Before, it was really 528 px, because `max-width` did not include the padding.
-- The layout keeps obsolete HTML attributes (`bgcolor`, `align`, `cellpadding`, `cellspacing`, `border`) on purpose, because email clients need them. `Html.Obsolete` is suppressed per line in `layout.html`; the comments are sent with the email and are invisible.
+- The layout keeps obsolete HTML attributes (`bgcolor`, `align`, `cellpadding`, `cellspacing`, `border`) on purpose, because email clients need them. `Html.Obsolete` is off for the email templates in `.editorconfig` (ADR-0015), because templates are sent as written, comments included.
 - Phone width was checked with a headless Edge screenshot of the rendered email in a 360 px wide `iframe`, not in Mailpit's preview: no sideways scrolling, the whole URL readable on several lines, the button intact, also with every `<wbr>` removed.
 - Follow-up: check the emails in real Gmail and Outlook once E11-F02 has chosen an email provider.
