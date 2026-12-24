@@ -52,8 +52,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
 
     public async Task<long> Scalar(string sql, CancellationToken cancellationToken)
     {
-        await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await Open(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
@@ -62,8 +61,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
     // The details of EXPLAIN QUERY PLAN, one line per step.
     public async Task<string> QueryPlan(string sql, CancellationToken cancellationToken)
     {
-        await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await Open(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = $"EXPLAIN QUERY PLAN {sql}";
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -76,8 +74,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
 
     public async Task Execute(string sql, CancellationToken cancellationToken)
     {
-        await using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await Open(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync(cancellationToken);
@@ -87,5 +84,12 @@ internal sealed class LocalDatabase : IAsyncDisposable
     {
         await _provider.DisposeAsync();
         SqliteConnection.ClearAllPools();
+    }
+
+    private async Task<SqliteConnection> Open(CancellationToken cancellationToken)
+    {
+        var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
+        await connection.OpenAsync(cancellationToken);
+        return connection;
     }
 }
