@@ -36,7 +36,8 @@ public sealed class RegistrationTests : IdentityProviderTest
         var tokens = await E2EStack.Oidc.ExchangeCode(code, request, cancellationToken);
         tokens.AccessToken.ShouldNotBeNullOrWhiteSpace();
         var info = await E2EStack.Oidc.GetUserInfo(tokens.AccessToken, cancellationToken);
-        info.GetProperty("email").GetString().ShouldBe(email);
+        var isSameEmail = info.GetProperty("email").GetString() == email;
+        isSameEmail.ShouldBeTrue("The userinfo must hold the registered email.");
         info.GetProperty("email_verified").GetBoolean().ShouldBeTrue();
     }
 }

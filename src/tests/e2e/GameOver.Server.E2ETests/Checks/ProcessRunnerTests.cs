@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using GameOver.Server.E2ETests.Stack;
 
 namespace GameOver.Server.E2ETests.Checks;
@@ -8,6 +9,7 @@ public sealed class ProcessRunnerTests
     public async Task Run_StopsProcess_WhenCancelled()
     {
         // Arrange
+        await RequirePowerShell();
         var file = Path.Combine(Path.GetTempPath(), $"e2e-{Guid.NewGuid():N}");
         var script = $"Start-Sleep -Seconds 2; Set-Content -LiteralPath '{file}' -Value late";
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1));
@@ -20,6 +22,24 @@ public sealed class ProcessRunnerTests
         var isWritten = File.Exists(file);
         File.Delete(file);
         isWritten.ShouldBeFalse();
+    }
+
+    // Windows ships only Windows PowerShell, and helper tests must pass on a machine with the SDK alone.
+    private static async Task RequirePowerShell()
+    {
+        try
+        {
+            await ProcessRunner.Run(
+                "pwsh",
+                ["-NoProfile", "-Command", "exit 0"],
+                AppContext.BaseDirectory,
+                CancellationToken.None
+            );
+        }
+        catch (Win32Exception)
+        {
+            Assert.Inconclusive("PowerShell 7 (pwsh) is not installed.");
+        }
     }
 
     [Test]

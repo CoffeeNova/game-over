@@ -44,7 +44,7 @@ internal sealed class Mailpit
         catch (OperationCanceledException)
             when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
         {
-            throw new TimeoutException($"No message arrived for {address} within {_timeout}.");
+            throw new TimeoutException($"No message arrived within {_timeout}.");
         }
     }
 

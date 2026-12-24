@@ -23,7 +23,7 @@ Steps:
 - Then the response is `200 OK` with an `access_token` and no `refresh_token`
 - And the access token's `sub` is the subject, its `aud` contains the project ID, and its `urn:zitadel:iam:user:metadata` claim has `family_id` with the base64 of the family ID
 
-Observation: HTTP responses of the API and the provider, and the decoded access token.
+Observation: HTTP responses of the API and the provider, and the decoded access token. This scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). If the shape changed, the API refuses every device token and logs a distinct warning for the family claim; update the adapter and its version-pinned fixtures.
 
 ### SRV-DID-02 A key of another PC is rejected
 
@@ -71,4 +71,4 @@ Steps:
 - When the parent unpairs the device (E04-F04), and the client calls the same endpoint again with the same, still unexpired token
 - Then the response is `401` with `WWW-Authenticate: Bearer error="invalid_token"` and an empty body
 
-Observation: HTTP responses of the API, and the decoded access token. Also decode the token and check its metadata claim: this scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). If the shape changed, the API refuses every device token and logs a distinct warning for the family claim; update the adapter and its version-pinned fixtures.
+Observation: HTTP responses of the API, and the decoded access token.

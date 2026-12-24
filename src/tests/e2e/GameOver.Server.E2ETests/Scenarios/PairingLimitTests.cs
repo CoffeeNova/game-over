@@ -4,21 +4,16 @@ using GameOver.Server.E2ETests.Devices;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
-public sealed class PairingLimitTests : ApiTest
+public sealed class PairingLimitTests : TwoFamiliesApiTest
 {
-    private FamilyOwner? _limitedOwner;
-    private FamilyOwner? _otherOwner;
-
     [OneTimeSetUp]
     public async Task UseUpAttempts()
     {
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
-        _limitedOwner = await NewOwner(cancellationToken);
-        _otherOwner = await NewOwner(cancellationToken);
         for (var attempt = 0; attempt < 10; attempt++)
         {
             var code = UserCodes.NewUnknown();
-            var reply = await FamilySetup.Confirm(Api, LimitedOwner, code, "Laptop", cancellationToken);
+            var reply = await FamilySetup.Confirm(Api, Owner, code, "Laptop", cancellationToken);
             reply.Status.ShouldBe(HttpStatusCode.BadRequest);
         }
     }
@@ -52,7 +47,7 @@ public sealed class PairingLimitTests : ApiTest
         var pairing = await pc.Start(cancellationToken);
 
         // Act
-        var reply = await FamilySetup.Confirm(Api, LimitedOwner, pairing.UserCode, "Laptop", cancellationToken);
+        var reply = await FamilySetup.Confirm(Api, Owner, pairing.UserCode, "Laptop", cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.TooManyRequests);
@@ -75,9 +70,4 @@ public sealed class PairingLimitTests : ApiTest
         reply.Status.ShouldBe(HttpStatusCode.OK);
         reply.Read<PairingPreviewResponse>().ClientVersion.ShouldBe("1.2.3");
     }
-
-    private FamilyOwner LimitedOwner =>
-        _limitedOwner ?? throw new InvalidOperationException("The limited family is not set up.");
-    private FamilyOwner OtherOwner =>
-        _otherOwner ?? throw new InvalidOperationException("The other family is not set up.");
 }

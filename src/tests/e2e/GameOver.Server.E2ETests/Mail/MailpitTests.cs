@@ -67,7 +67,7 @@ public sealed class MailpitTests
         );
 
         // Assert
-        error.Message.ShouldContain("test@example.com");
+        error.Message.ShouldNotContain("test@example.com");
     }
 
     [Test]
@@ -99,7 +99,7 @@ public sealed class MailpitTests
         );
 
         // Assert
-        error.Message.ShouldContain("test@example.com");
+        error.Message.ShouldNotContain("test@example.com");
     }
 
     [Test]

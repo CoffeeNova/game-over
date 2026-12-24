@@ -79,7 +79,7 @@ internal sealed class E2EStack
             Assert.Inconclusive(_unavailableReason!);
     }
 
-    // The bootstrap's token of the instance owner, read as zitadel-bootstrap.cs does and kept in memory only.
+    // The bootstrap's token of the instance owner, read as zitadel-bootstrap.cs does. It passes through a temporary file that is deleted at once.
     internal static async Task<ZitadelAdmin> Admin(CancellationToken cancellationToken)
     {
         if (_admin is not null)
