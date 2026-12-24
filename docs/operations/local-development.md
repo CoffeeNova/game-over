@@ -19,7 +19,7 @@ Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architectur
 | `zitadel-login` | through the proxy, [http://localhost:8080/ui/v2/login](http://localhost:8080/ui/v2/login) | Zitadel's Login V2: sign-in and registration pages |
 | `zitadel-bootstrap-volume` | none | One-shot: hands the token volumes to the Zitadel user, then exits |
 
-Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file):
+Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file). The file lives in the main checkout, also when you run the script from a worktree, so `docker compose` commands run in a worktree need `--env-file <main checkout>/deploy/compose/.env`:
 
 ```
 dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
@@ -133,6 +133,35 @@ Optional settings:
 Emails are queued in memory (capacity 1000; a full queue drops the message and logs a warning) and sent by a background worker with the `Notifications__Smtp__Timeout` SMTP timeout and up to 3 attempts (waits of 1 s and 5 s). Logs carry only the email kind, a message ID, and the SMTP status code.
 
 Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
+
+## Test environment
+
+For testing the server by hand without touching your development data: a separate, empty database `gameover_test`, the API of the current checkout, verified parents, and simulated PCs. It needs the [identity provider set up](#set-up) once and Node.js for the Bruno CLI. Agents use it through the skill [manual-test](../../.agents/skills/manual-test/SKILL.md). From `src/`, also in a worktree:
+
+```
+dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
+```
+
+| Command | What it does |
+|---|---|
+| `up` | Starts what is missing of the dev stack, creates `gameover_test`, builds the API from the current checkout, applies the migrations, and starts the API on `http://localhost:5080`. Run it again to rebuild and restart the API; the data stays |
+| `parent [--no-family]` | Creates a parent with a verified email, an account, and a family, without a browser or an email |
+| `fake-device [--parent <n>]` | Pairs a simulated PC with the family of a parent. To the server a PC is a key and a device record; no Windows runs |
+| `fake-device --start-only` | Only starts a pairing and prints its ID and the code that a PC would show. The parent who confirms it decides the family |
+| `fake-device --finish <n>` | Gets the token of a PC whose pairing was confirmed |
+| `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself. `baseUrl` and `identityProviderUrl` cannot be changed, so the tokens stay on this machine |
+| `cleanup` | Runs the [cleanup job](#run-the-cleanup-job) against `gameover_test` |
+| `status` | Shows the environment, its parents, and its PCs |
+| `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started. It keeps the user of a PC that the database `gameover` knows too, in case a copy of it was loaded into `gameover_test` |
+
+`<n>` counts from 1 in the order of creation; the default is the last one created. Exit codes: 0 success, 1 failure, 2 wrong usage; `bru` and `cleanup` return the code of the program they run.
+
+- One environment per machine: the containers, ports, and database are shared by all worktrees, so `up` from another checkout is refused until `down`. Port 5080 is also the port of the `GameOver.Host` launch profile: stop that API first.
+- The state, the published API, and `api.log` are in `.scratch/dev-test/` of the main checkout. `state.json` holds tokens and private keys of the test users: never print or share it.
+- `down` stops the services that did not run before the first `up`. If you started using the dev stack after that, start it again.
+- If the state folder is lost, `down` still removes the users of the PCs and drops the database, but the parents stay. In the [console](#use), delete the users named `dev-test-...`.
+
+Security: `parent` signs in with the token of `login-client`, the service account of Login V2, which can sign in as any user of this local Zitadel without a password. The token must never exist outside a development machine.
 
 ## Read emails in Mailpit
 

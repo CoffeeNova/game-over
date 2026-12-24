@@ -10,6 +10,9 @@ Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 Caddyfile text eol=lf
 
+# C# scripts that start with #!: with CRLF the first line does not work on Linux.
+deploy/compose/scripts/*.cs text eol=lf
+
 # Themes, the theme schema, and snapshot files are compared byte for byte by tests (docs/architecture/theming.md).
 src/shared/theming/themes/*.json text eol=lf
 src/tests/unit/GameOver.Shared.Theming.UnitTests/Snapshots/* text eol=lf
