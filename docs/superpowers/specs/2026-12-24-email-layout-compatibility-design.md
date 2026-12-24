@@ -65,6 +65,10 @@ The font style is needed in the layout and in both fragments, because some clien
 
 `font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;`
 
+The table attributes `role="presentation" cellpadding="0" cellspacing="0" border="0"` are also one constant, which the fragments use directly and the layout gets as the slot `{table}`.
+
+The inspection gate reports `Html.Obsolete` for the attributes that stay in the layout (`bgcolor`, `align`). They are deliberate for email clients, so each of the four lines has a `ReSharper disable once` comment with the reason. The comments are sent with the email; they are invisible, and removing them at load is not worth the code. The rule itself stays on (answer to Q1).
+
 Final markup of `layout.html`:
 
 ```html
@@ -76,11 +80,15 @@ Final markup of `layout.html`:
 <title>{subject}</title>
 </head>
 <body style="margin:0;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f4f4f5">
+<!-- ReSharper disable once Html.Obsolete : email clients need this attribute -->
+<table {table} width="100%" bgcolor="#f4f4f5">
 <tr>
+<!-- ReSharper disable once Html.Obsolete : email clients need this attribute -->
 <td align="center" style="padding:24px;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="border-radius:8px;">
+<!-- ReSharper disable once Html.Obsolete : email clients need this attribute -->
+<table {table} bgcolor="#ffffff" style="border-radius:8px;">
 <tr>
+<!-- ReSharper disable once Html.Obsolete : email clients need this attribute -->
 <td width="432" align="left" style="padding:24px;{font}">
 <p style="margin:0 0 16px;">{greeting}</p>
 <p style="margin:0 0 16px;">{intro}</p>
