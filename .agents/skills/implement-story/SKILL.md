@@ -64,7 +64,7 @@ Do not send `done` to the designer: the designer session is idle for more than a
 - Branch and commit list.
 - One line: `Designer notification skipped, run bash .agents/scripts/story-comm.sh send <story-id> developer done to send`.
 
-Next steps for the owner: push, open the PR, then `review-loop <PR>` in a new session.
+Next steps for the owner: push and open the PR unless you already did, then `review-loop <PR>` in a new session.
 
 PR title: `<story-id>: <headline>`, with the uppercase story ID in place of the Conventional Commits type, for example `E09-F11-S01: Add the panel host with sign-in through the identity provider`. This applies to whoever opens the PR, including you when the owner asks you to, and overrides the user-level commit format for PR titles only. Include the suggested title in the report.
 
