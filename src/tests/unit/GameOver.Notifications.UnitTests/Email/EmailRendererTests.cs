@@ -9,6 +9,8 @@ internal sealed class EmailRendererTests
 {
     private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
 
+    private const string ExpectedAccentColor = "#2563eb";
+
     private const string ExpectedTextStyle =
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
@@ -85,7 +87,7 @@ internal sealed class EmailRendererTests
 
         // Assert
         email.HtmlBody.ShouldContain(
-            $"""<td bgcolor="#2563eb" style="padding:12px 24px;border-radius:6px;{ExpectedTextStyle}"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
+            $"""<td bgcolor="{ExpectedAccentColor}" style="padding:12px 24px;border-radius:6px;{ExpectedTextStyle}"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
         );
     }
 
@@ -202,7 +204,7 @@ internal sealed class EmailRendererTests
         email.TextBody.ShouldNotContain("http");
         email.HtmlBody.ShouldNotContain("href");
         email.HtmlBody.ShouldNotContain("table-layout:fixed");
-        email.HtmlBody.ShouldNotContain("#2563eb");
+        email.HtmlBody.ShouldNotContain(ExpectedAccentColor);
     }
 
     [Test]
@@ -228,7 +230,7 @@ internal sealed class EmailRendererTests
 
     private static string VisibleLink(string html)
     {
-        const string LinkStart = "style=\"color:#2563eb;\">";
+        const string LinkStart = $"style=\"color:{ExpectedAccentColor};\">";
         var start = html.IndexOf(LinkStart, StringComparison.Ordinal);
         start.ShouldBeGreaterThanOrEqualTo(0);
         start += LinkStart.Length;
