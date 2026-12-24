@@ -26,7 +26,9 @@ internal sealed class ServiceHostFolders : IDisposable
     // A loopback port that was free a moment ago, so the startup check cannot reach anything.
     public static Uri UnreachableServer { get; } = new($"https://127.0.0.1:{FreePort()}");
 
-    public ServiceHostPaths Paths => new(DataRoot, ContentRoot);
+    // The agent does not exist, so a host test never starts or ends an agent installed on this PC.
+    public ServiceHostPaths Paths =>
+        new(DataRoot, ContentRoot, Path.Combine(_root, "agent", "GameOver.Windows.Agent.exe"));
 
     public string LogsFolder => Path.Combine(DataRoot, "logs");
 

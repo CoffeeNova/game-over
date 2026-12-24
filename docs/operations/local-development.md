@@ -315,6 +315,8 @@ Arguments after `--` replace the `commandLineArgs` of the profile, so `dotnet ru
 
 `Sessions:RefreshInterval` sets how often the service reads the Windows sessions besides reading them on each session notification: 30 seconds as a service, 5 seconds in console mode, which gets no notifications. A configured value wins in both modes; it must be from `00:00:01` to `00:05:00`.
 
+Console mode starts no agent: run `GameOver.Windows.Agent` from the IDE.
+
 Logs go to the console and to `%ProgramFiles%\GameOver\data\logs\`. Environment variables are not read.
 
 ### Install as a service
@@ -326,7 +328,7 @@ dotnet run ../deploy/windows/dev-install.cs -- install
 dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 ```
 
-`install` builds both projects first (a compile error leaves the installed service running), creates or checks the data root `%ProgramFiles%\GameOver\data\` (a failure here leaves the installed service running too), disables an installed service so that no recovery restart happens during the publish, stops it if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place. If it fails after the service was disabled, the service stays disabled until an `install` succeeds.
+`install` builds both projects first (a compile error leaves the installed service running), creates or checks the data root `%ProgramFiles%\GameOver\data\` (a failure here leaves the installed service running too), disables an installed service so that no recovery restart happens during the publish, stops it if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The service starts the agent in every signed-in session. Running `install` again updates the installation in place. If it fails after the service was disabled, the service stays disabled until an `install` succeeds.
 
 `install` can print that the service is running although it fails right after: Windows shows it as running before it is ready, and restarts it after a failure. The reason is in the Application event log: `Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'GameOver.Windows.Service' } -MaxEvents 5 | ForEach-Object { $_.TimeCreated; $_.Properties.Value }` (`Message` can be empty).
 

@@ -13,3 +13,5 @@ Architecture: [security](../../architecture/security-and-privacy.md) section 3.
 | E08-F05 | Device silent alert | Alert parents when a paired device has not synced for a configurable period | MVP | Should | E04-F03 |
 | E08-F06 | Binary hardening | Obfuscation or Native AOT for release builds, no embedded secrets | MVP | Should | E06-F01 |
 | E08-F07 | Bypass test suite | Checklist of bypass attempts from the security doc, scripted where possible on Windows VMs, run before each release | MVP | Must | E06-F04, E08-F01 |
+
+Notes on E08-F01: the agent runs with the unfiltered environment of its user, so a child can change its behavior, for example through `DOTNET_` variables. A valid path and signature of the agent do not prove that its behavior is unmodified ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)).

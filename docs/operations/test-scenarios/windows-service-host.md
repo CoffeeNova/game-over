@@ -70,3 +70,4 @@ Read the text from `Properties`, not `Message`: `Message` is empty when the even
 | 2026-12-23 | 26300.9457 | 044f3b8 | 6 | Pass. Five failures, each about a minute after a start |
 | 2026-12-23 | 26300.9457 | 044f3b8 | 7 | Pass |
 | 2026-12-23 | 26300.9457 | 044f3b8 | 8 | Pass, searched in `Properties` |
+| 2026-12-24 | 26300.9457 | 38aa89e | 6 | Pass with a variant: the agent supervision threw after an agent exit. Four failures, exit code 1, all agents ended, each followed by a restart after 30 seconds (the failure count was already above 2) |

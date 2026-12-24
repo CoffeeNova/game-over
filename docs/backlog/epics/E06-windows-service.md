@@ -13,7 +13,7 @@ Architecture: [ADR-0005](../../architecture/decisions/0005-windows-client-servic
 | E06-F05 | Protected local storage | SQLite with SYSTEM-only ACL, DPAPI for credentials, HMAC over state | MVP | Must | E06-F01 |
 | E06-F06 | Sync client | Sync endpoint client, periodic and nudge-triggered sync, offline queue with idempotent uploads of usage and events | MVP | Must | E06-F05, E02-F05 |
 | E06-F07 | Realtime client | SignalR connection with device token, reconnect with backoff, nudge handling | MVP | Must | E06-F06, E11-F01 |
-| E06-F08 | Agent launch and supervision | Start the agent in each interactive session with the user's token, restart on exit, heartbeat | MVP | Must | E06-F02 |
+| E06-F08 | Agent launch and supervision | Start the agent in each interactive session with the user's token, restart on exit | MVP | Must | E06-F02 |
 | E06-F09 | Local PIN unlock | Verify PIN against synced hashes, shared backoff, create local grant with PIN ID | MVP | Must | E06-F05, E03-F05 |
 
 ## Stories
@@ -110,12 +110,15 @@ Notes:
 - The [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM except case 10 (sleep and wake): the VM has no sleep states. The owner accepted running it later on a real PC.
 
 ### E06-F08-S01 Agent launch and supervision
-Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
+Milestone: M1 | Status: In progress | Depends on: E06-F02-S01
 
 Acceptance criteria:
 - For every interactive session the service starts the agent with the session user's token (`WTSQueryUserToken`, `CreateProcessAsUser`) from the install folder.
 - If the agent exits, it is restarted with backoff (1, 2, 5, 10 seconds, then every 10 seconds).
-- The service tracks agent heartbeat per session (from E07-F01-S01).
+
+Notes:
+- Behavior and rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md). The heartbeat is part of E07-F01-S01.
+- The agent cases of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM, and Windows restarts the service when the supervision throws ([service host checklist](../../operations/test-scenarios/windows-service-host.md), case 6).
 
 ### E06-F03-S01 Time accounting
 Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01

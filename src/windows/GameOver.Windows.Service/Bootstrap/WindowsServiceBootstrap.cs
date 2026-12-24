@@ -1,3 +1,4 @@
+using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
@@ -62,7 +63,11 @@ internal static class WindowsServiceBootstrap
             builder
                 .Services.AddWindowsApplication(builder.Configuration, policy)
                 .AddWindowsInfrastructure(paths.DataRoot);
+            builder.Services.AddSingleton(new AgentExecutable(paths.AgentExecutable));
             builder.Services.AddHostedService<SessionMonitor>();
+            if (runMode == ServiceRunMode.Service)
+                builder.Services.AddHostedService<AgentSupervision>();
+
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
