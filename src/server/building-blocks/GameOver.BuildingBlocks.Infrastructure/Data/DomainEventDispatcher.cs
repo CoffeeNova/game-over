@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-// Mediator does not support generic notifications, so domain events use this dispatcher instead (ADR-0014).
 internal sealed class DomainEventDispatcher
 {
     private readonly IServiceProvider _serviceProvider;
