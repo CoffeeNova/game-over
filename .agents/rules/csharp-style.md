@@ -13,6 +13,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 - Model an expected failure (not found, invalid input, conflict, forbidden, expired) as a return value. Never throw and catch exceptions for it. Do not use `OneOf` or other result libraries: use `union`.
 - Shared error records live in `GameOver.BuildingBlocks.Contracts`, namespace `GameOver.BuildingBlocks.Contracts.Errors` (`src/server/building-blocks`), so module `Contracts` interfaces can return them: `NotFoundError`, `ValidationError(IReadOnlyList<string> Errors)`, `ConflictError`, `ForbiddenError`. Add operation-specific errors as `sealed record` next to the operation. Every error type implements the `IError` marker interface and ends with `Error`, which also avoids clashes with `Microsoft.AspNetCore.Http.HttpResults.NotFound` and `Conflict`.
+- Exception: error records of the panel host (`GameOver.Web.Host`) do not implement `IError`, because the host references no server project (ADR-0013, ADR-0016). They still end with `Error` and are listed in a union.
 - One `union` per operation, listing exactly the success type and the errors it can return. The union has the same accessibility as the interface that returns it:
   ```csharp
   public union PairDeviceResult(DeviceModel, NotFoundError, CodeExpiredError, FamilyFullError);
@@ -62,6 +63,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 ## Methods
 
 - Size: aim for 10 lines between the braces of a method (after CSharpier), usually no more than 15. A small overrun (a few lines, rarely more) is acceptable when splitting would hurt readability (owner decision). Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
+- Bootstrap methods and test helpers count too: once one passes 15 lines, move each group of registrations or settings into a private method named after the feature.
 - Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
 - Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
 - Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
@@ -135,6 +137,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.
+- The same holds for a host without a database (`PanelTestHost`): share it with `[OneTimeSetUp]` unless a test changes the fake provider or API, or counts their requests.
 - A test does not need empty tables when it can read its own rows by a fresh ID or subject: write the test helper to filter by them instead of asserting a single row in the table.
 - Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 

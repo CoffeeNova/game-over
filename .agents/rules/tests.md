@@ -12,6 +12,8 @@ Prefer unit tests. Integration tests start the host, need Docker, and point less
 
 Before writing an integration test, ask whether a unit test can observe the same behavior: domain invariants and normalization, handler branches, every variant of a validation, mapping, logic that can be called directly with substitutes. If it can, write the unit test. Do not repeat at the integration level a variant that a unit test already covers, unless the wiring differs for it.
 
+A check with its own unit tests (CSRF, options validation, return addresses) gets one refused case per endpoint at the integration level, which proves the wiring. All other refused values stay in the unit test.
+
 Never skip the integration minimum. Every endpoint or feature has integration tests for:
 
 - at least one success scenario through HTTP and the real database;
