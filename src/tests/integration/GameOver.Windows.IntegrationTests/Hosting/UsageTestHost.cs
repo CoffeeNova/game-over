@@ -2,7 +2,6 @@ using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
-using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
 using GameOver.Windows.Service.Bootstrap;
@@ -123,8 +122,6 @@ internal sealed class UsageTestHost : IAsyncDisposable
     // What an earlier run left behind.
     public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken) =>
         _database.StoreClockState(lastKnownAt, timeZoneId, cancellationToken);
-
-    public Task<ClockState> ClockState(CancellationToken cancellationToken) => _database.ClockState(cancellationToken);
 
     public Task RefuseClockReads(CancellationToken cancellationToken) =>
         _database.Execute("ALTER TABLE clock_state RENAME TO refused_clock_state", cancellationToken);

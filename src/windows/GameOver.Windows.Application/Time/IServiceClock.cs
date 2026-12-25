@@ -4,7 +4,7 @@ internal interface IServiceClock
 {
     ClockReading Read();
 
-    // No effect once the time is verified.
+    // Once the time is verified, it only supplies a missing time zone.
     void Restore(DateTimeOffset? lastKnownAt, string? timeZoneId);
 
     void Synchronize(DateTimeOffset serverTime, string timeZoneId);

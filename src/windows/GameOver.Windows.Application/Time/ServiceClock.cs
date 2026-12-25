@@ -37,10 +37,10 @@ internal sealed class ServiceClock : IServiceClock
     {
         lock (_gate)
         {
+            _timeZoneId ??= timeZoneId;
             if (_correction is not null)
                 return;
 
-            _timeZoneId = timeZoneId;
             if (lastKnownAt is { } known && known > Now)
                 ContinueFrom(known);
         }

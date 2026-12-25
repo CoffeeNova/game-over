@@ -103,6 +103,19 @@ public class ServiceClockTests
         reading.TimeZoneId.ShouldBe(Zone);
     }
 
+    [Test]
+    public void Restore_TakesStoredTimeZone_WhenTimeIsVerifiedWithoutOne()
+    {
+        // Arrange
+        _clock.Synchronize(_device, "Not/AZone");
+
+        // Act
+        _clock.Restore(null, Zone);
+
+        // Assert
+        _clock.Read().TimeZoneId.ShouldBe(Zone);
+    }
+
     [TestCase(1, -1)]
     [TestCase(-1, 1)]
     public void Synchronize_UsesServerTime_WhenDeviceClockIsWrong(int deviceDaysOff, int correctionDays)
