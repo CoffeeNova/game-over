@@ -362,12 +362,26 @@ public class UsageMonitorTests
 
         // Assert
         await WaitForAccountingLogs(1);
+        _host.IsStopping.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task ExecuteAsync_ContinuesFromStoredMoment_WhenClockStateCanBeReadAgain()
+    {
+        // Arrange
+        await _host.StoreClockState(_serverTime, Zone, Token);
+        await _host.RefuseClockReads(Token);
+        await _host.Start(saves: 0, Token);
+        await WaitForAccountingLogs(1);
         await _host.AllowClockReads(Token);
         await _host.Step(Token, saves: 2);
-        _host.IsStopping.ShouldBeFalse();
-        var state = await _host.ClockState(Token);
-        state.TimeZoneId.ShouldBe(Zone);
-        state.LastKnownAt.ShouldBe(_serverTime);
+
+        // Act
+        await _host.Step(Token);
+
+        // Assert
+        var intervals = await _host.Intervals(Token);
+        intervals.ShouldHaveSingleItem().StartedAt.ShouldBe(_serverTime);
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
