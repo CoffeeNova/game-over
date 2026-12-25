@@ -13,11 +13,8 @@ internal sealed class ChildProfiles : IChildProfiles
         _children = children;
     }
 
-    public async Task<bool> Exists(Guid familyId, Guid childId, CancellationToken cancellationToken)
-    {
-        var child = await _children.GetById(childId, cancellationToken);
-        return child is not null && child.BelongsTo(familyId);
-    }
+    public Task<bool> Exists(Guid familyId, Guid childId, CancellationToken cancellationToken) =>
+        _children.Any(new ChildOfFamily(familyId, childId), cancellationToken);
 
     public async Task<Guid?> FindFamily(Guid childId, CancellationToken cancellationToken)
     {

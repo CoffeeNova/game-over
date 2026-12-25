@@ -17,8 +17,8 @@ public sealed class GetChildHandler : IQueryHandler<GetChildQuery, GetChildResul
     public async ValueTask<GetChildResult> Handle(GetChildQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var child = await _children.GetById(query.ChildId, cancellationToken);
-        if (child is null || !child.BelongsTo(query.FamilyId))
+        var child = await _children.FirstOrDefault(new ChildOfFamily(query.FamilyId, query.ChildId), cancellationToken);
+        if (child is null)
             return new NotFoundError();
 
         return ChildProfileMapper.ToModel(child);
