@@ -6,8 +6,9 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using AuthenticationSchemes = GameOver.Web.Host.Configuration.AuthenticationSchemes;
 
-namespace GameOver.Web.Host.Sessions;
+namespace GameOver.Web.Host.Provider;
 
 // Never retries (ADR-0016, Token renewal).
 internal sealed class ProviderTokenClient : IProviderTokenClient

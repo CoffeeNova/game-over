@@ -1,6 +1,7 @@
 using System.Net;
 using GameOver.Web.Host.IntegrationTests.Provider;
 using GameOver.Web.Host.IntegrationTests.Sessions;
+using GameOver.Web.Host.Provider;
 using GameOver.Web.Host.Sessions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;

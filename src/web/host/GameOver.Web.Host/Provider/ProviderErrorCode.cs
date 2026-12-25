@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace GameOver.Web.Host.Sessions;
+namespace GameOver.Web.Host.Provider;
 
 internal static partial class ProviderErrorCode
 {

@@ -1,6 +1,6 @@
-namespace GameOver.Web.Host.Csrf;
+namespace GameOver.Shared.Contracts.Panel;
 
-internal static class CsrfHeader
+public static class CsrfHeader
 {
     public const string Name = "X-CSRF";
     public const string Value = "1";

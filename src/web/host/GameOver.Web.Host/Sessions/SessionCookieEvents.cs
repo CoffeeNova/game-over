@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GameOver.Web.Host.ErrorHandling;
+using GameOver.Web.Host.Provider;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 

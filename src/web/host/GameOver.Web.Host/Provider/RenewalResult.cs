@@ -1,3 +1,3 @@
-namespace GameOver.Web.Host.Sessions;
+namespace GameOver.Web.Host.Provider;
 
 internal union RenewalResult(SessionTokens, SessionRefusedError, ProviderUnavailableError);

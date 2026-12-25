@@ -1,4 +1,4 @@
-namespace GameOver.Web.Host.SignIn;
+namespace GameOver.Web.Host.Provider;
 
 internal interface IProviderDiscovery
 {

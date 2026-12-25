@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
-using GameOver.Web.Host.Csrf;
+using GameOver.Shared.Contracts.Panel;
+using GameOver.Web.Host.Configuration;
 using GameOver.Web.Host.Sessions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;

@@ -1,3 +1,4 @@
+using GameOver.Shared.Contracts.Panel;
 using GameOver.Web.Host.Configuration;
 using GameOver.Web.Host.ErrorHandling;
 using Microsoft.AspNetCore.Http.Features;

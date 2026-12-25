@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using GameOver.Web.Host.Sessions;
+using GameOver.Web.Host.Provider;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
@@ -15,7 +15,7 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
-namespace GameOver.Web.Host.UnitTests.Sessions;
+namespace GameOver.Web.Host.UnitTests.Provider;
 
 // ProviderTokenClient over an HTTP handler with a scripted answer and a clock that the test moves.
 internal sealed class ScriptedProvider : IDisposable

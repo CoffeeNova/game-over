@@ -1,8 +1,8 @@
 using System.Net;
-using GameOver.Web.Host.Sessions;
+using GameOver.Web.Host.Provider;
 using Microsoft.Extensions.Logging;
 
-namespace GameOver.Web.Host.UnitTests.Sessions;
+namespace GameOver.Web.Host.UnitTests.Provider;
 
 public sealed class ProviderTokenClientTests
 {

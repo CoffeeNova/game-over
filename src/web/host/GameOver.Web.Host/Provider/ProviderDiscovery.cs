@@ -1,8 +1,8 @@
-using GameOver.Web.Host.Sessions;
+using GameOver.Web.Host.Configuration;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 
-namespace GameOver.Web.Host.SignIn;
+namespace GameOver.Web.Host.Provider;
 
 // The OpenIdConnect handler throws when it needs the provider's addresses and cannot load them. Loading them through
 // its own configuration manager first turns that into an expected outcome.

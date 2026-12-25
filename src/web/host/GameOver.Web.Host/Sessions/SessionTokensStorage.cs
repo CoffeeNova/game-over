@@ -1,4 +1,5 @@
 using System.Globalization;
+using GameOver.Web.Host.Provider;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 

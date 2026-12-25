@@ -1,3 +1,4 @@
+using GameOver.Web.Host.Provider;
 using GameOver.Web.Host.Sessions;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;

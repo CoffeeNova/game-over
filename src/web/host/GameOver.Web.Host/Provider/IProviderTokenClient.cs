@@ -1,4 +1,4 @@
-namespace GameOver.Web.Host.Sessions;
+namespace GameOver.Web.Host.Provider;
 
 // No cancellation tokens: several requests can share one call, so it must not end with the request that started it.
 internal interface IProviderTokenClient

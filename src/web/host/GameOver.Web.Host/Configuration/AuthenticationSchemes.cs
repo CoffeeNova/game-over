@@ -1,4 +1,4 @@
-namespace GameOver.Web.Host.Sessions;
+namespace GameOver.Web.Host.Configuration;
 
 internal static class AuthenticationSchemes
 {

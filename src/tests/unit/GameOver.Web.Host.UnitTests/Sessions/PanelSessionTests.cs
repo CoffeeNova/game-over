@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using GameOver.Web.Host.Provider;
 using GameOver.Web.Host.Sessions;
 using Microsoft.AspNetCore.Authentication;
 
