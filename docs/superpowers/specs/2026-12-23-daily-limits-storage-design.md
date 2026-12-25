@@ -1,7 +1,7 @@
 # Store and edit daily limits: design
 
 Story: E05-F02-S01
-Communication: comm/e05-f02-s01, file `communication.md`. The channel is local to this PC: run `.scratch/story-comm.sh` (git-ignored, in the story worktree) with the same arguments instead of `.agents/scripts/story-comm.sh`.
+Communication: branch `comm/e05-f02-s01` (local, not pushed), file `communication.md`, script `.agents/scripts/story-comm.sh`
 
 ## Intent
 
@@ -15,7 +15,7 @@ Anti-goals: a limit that disappears without a parent's action; a parent's change
 
 ## Prerequisite
 
-E01-F01-S09 (transactional outbox) must be merged into `main` first, and this branch updated from `main`. This design uses `AddIntegrationEvent`, `AddOutbox()`, `IIntegrationEvent.FamilyId`, and `SystemCaller` from it. The designer compares the plan with the merged code before the developer starts.
+E01-F01-S09 (transactional outbox) is merged into `main`, and this branch was updated from `main` on 2026-12-25. This design uses `AddIntegrationEvent`, `AddOutbox()`, `IIntegrationEvent.FamilyId`, and `SystemCaller` from it. The plan was compared with the merged code.
 
 ## Terms
 
@@ -183,7 +183,7 @@ Unmapping the child's accounts in Devices also raises `ChildAccountUnmapped`; it
 | Cross-family | `GET` and `PUT` through `CrossFamily`; a parent of two families gets the child's own family in the stored rows | Integration |
 | New child and new PC are unlimited | `GET` before any save; `GET` after mapping a PC lists it as unlimited | Integration |
 | Unlinking resets | Unmap and map again through the API: unlimited, a version with `DeviceUnlinked` | Integration |
-| | Mapping the account to a sibling resets the first child's limit | Integration |
+| | Mapping the account to a sibling raises the event for the first child, whose limit the handler resets (same wiring as unmapping) | Unit |
 | | A second account of the child keeps the limit; a still linked PC, no policy, and no limit change nothing; retry after a conflict; throws after 3 conflicts | Unit |
 | | The domain event is raised for unmap and for another child, and not for the same child, a first mapping, or an account removed from the PC | Unit |
 | | An account that disappears from a report keeps the limit | Integration |
@@ -191,13 +191,14 @@ Unmapping the child's accounts in Devices also raises `ChildAccountUnmapped`; it
 | Linked PCs | `IChildDevices` returns distinct IDs, includes accounts marked removed, excludes other families and children | Integration |
 | Architecture | Allowed and forbidden references to `Policy` per layer; a planted package, framework, or project reference of `GameOver.Shared.Policy` is reported; `NodaTime` is allowed | Fitness |
 | No limits in logs | `PUT` logs IDs and version only | Integration |
+| User flows | `SRV-POL-01` to `SRV-POL-04` against the built image | E2E |
 
 ## Documentation
 
 - ADR-0014: the reference rule and the purity rule (decision 10). ADR-0027: a consequence line on the reset after unlinking.
 - `overview.md` section 7: the Policy row and a row for its versions; section 8.2 step 1: the version itself records who changed the policy and when, and the general audit log (E03-F06) is separate. `security-and-privacy.md` section 7.
 - `backend.md`: `ETag` and `If-Match`, and the module reference to `GameOver.Shared.Policy`. `tests.md` for new helpers.
-- OpenAPI document with `If-Match`, `412`, and `428`; Bruno requests in a new folder `bruno/Policies/`; a new scenario file `docs/operations/test-scenarios/e2e/server/policies.md`.
+- OpenAPI document with `If-Match`, `412`, and `428`; Bruno requests in a new folder `bruno/Policies/`; a new scenario file `docs/operations/test-scenarios/e2e/server/policies.md`, automated in `GameOver.Server.E2ETests` by this story, because the server harness (E15-F02-S01) exists.
 - Backlog: status and notes of this story; its dependency on E01-F01-S09, and that story before this one in the order in `docs/backlog/README.md`; note in E09-F03-S01 (send `If-Match`, on `412` load again and tell the parent that the data changed); note in E13-F04 (delete version rows older than 1 year by the time the next version replaced them; the current policy is another table).
 
 No new dependency and no hosting cost. Nothing needs further approval.
