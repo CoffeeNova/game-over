@@ -10,5 +10,5 @@ internal sealed class UnitOfWork<TContext> : IUnitOfWork
 
     public UnitOfWork(TContext context) => _context = context;
 
-    public Task SaveChanges(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+    public Task<int> SaveChanges(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
 }

@@ -5,5 +5,9 @@ namespace GameOver.Windows.UnitTests.Support;
 internal static class LogTexts
 {
     public static IEnumerable<string> Of(FakeLogRecord record) =>
-        [record.Message, .. record.StructuredState?.Select(value => value.Value ?? string.Empty) ?? []];
+        [
+            record.Message,
+            record.Exception?.ToString() ?? string.Empty,
+            .. record.StructuredState?.Select(value => value.Value ?? string.Empty) ?? [],
+        ];
 }

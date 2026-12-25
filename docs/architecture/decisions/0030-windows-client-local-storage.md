@@ -57,3 +57,10 @@ Owner decisions of 2026-12-21 and 2026-12-22 (data root location and rule, repos
 - A second instance fails with "Another GameOver service instance is running."
 - The MSI (E12) uses the same data root code and must keep `data` on upgrade and uninstall. That a Windows feature update keeps the folder is not verified yet; E12 checks it.
 - Windows client packages added: `Microsoft.EntityFrameworkCore.Sqlite`, `EFCore.NamingConventions`, `Microsoft.EntityFrameworkCore.Design`, `System.Security.Cryptography.ProtectedData` ([ADR-0011](0011-license-agpl.md)).
+
+## Update 2026-12-24: time accounting
+
+- Specifications were added to the client: `IRepository<T>.List(specification)` with `Ardalis.Specification` in `Application` and `Ardalis.Specification.EntityFrameworkCore` in `Infrastructure` (MIT, the versions of the server). `IUnitOfWork.SaveChanges` returns the number of written rows.
+- Time accounting writes every 5 seconds, so a disk filled by a child could end the service at any time and keep it in a restart loop. The owner decided that a failure of the local database does not end the service. Accounting runs its reads and writes through `ILocalDatabaseGuard`, which turns `SqliteException` and `DbUpdateException` into an error value ([ADR-0013](0013-expected-errors-as-unions.md)). The time of a failed step is lost, in the child's favour; the next step closes the open intervals before it counts again. One warning per SQLite error code is logged, repeated when the same code occurs an hour or more later, and one information entry when a write succeeds again. The repeat is needed because a step without rows does not show that saving works, so a later outage with a code already reported would otherwise be silent. Any other exception still ends the host, and a failed migration at start does too (Consequences).
+- Rejected: keeping the unsaved time in memory and saving it later (state for a rare case that a crash loses anyway), and ending the host (the restart loop above).
+- EF Core's own failure events are turned off for `LocalDbContext`: they log the exception, whose message can contain a SID, at every retry.

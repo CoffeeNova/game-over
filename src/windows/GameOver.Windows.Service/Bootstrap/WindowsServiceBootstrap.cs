@@ -7,6 +7,7 @@ using GameOver.Windows.Service.Hosting;
 using Microsoft.Extensions.Logging.EventLog;
 using Serilog;
 using Serilog.Core;
+using Serilog.Extensions.Logging;
 using Serilog.Formatting.Compact;
 
 namespace GameOver.Windows.Service.Bootstrap;
@@ -65,6 +66,7 @@ internal static class WindowsServiceBootstrap
                 .AddWindowsInfrastructure(paths.DataRoot);
             builder.Services.AddSingleton(new AgentExecutable(paths.AgentExecutable));
             builder.Services.AddHostedService<SessionMonitor>();
+            builder.Services.AddHostedService<UsageMonitor>();
             if (runMode == ServiceRunMode.Service)
                 builder.Services.AddHostedService<AgentSupervision>();
 
@@ -99,7 +101,11 @@ internal static class WindowsServiceBootstrap
         {
             builder.Logging.AddFilter<EventLogLoggerProvider>(level => level >= LogLevel.Warning);
             builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
-            builder.Logging.AddSerilog(CreateFileLogger(paths), dispose: true);
+            // Not AddSerilog: it also adds a rule that lets every level through, whatever the configuration says.
+            builder.Services.AddSingleton<ILoggerProvider>(_ => new SerilogLoggerProvider(
+                CreateFileLogger(paths),
+                dispose: true
+            ));
             if (runMode == ServiceRunMode.Console)
                 builder.Logging.AddConsole();
 

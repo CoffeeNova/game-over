@@ -364,7 +364,7 @@ An unreachable server never stops the service. The check runs once, so restart t
 
 Arguments after `--` replace the `commandLineArgs` of the profile, so `dotnet run ... --launch-profile GameOver.Windows.Service -- --console` runs in `Production` and fails with the `Server:BaseUrl` message. Repeat all arguments you need (`--console --environment Development`).
 
-`Sessions:RefreshInterval` sets how often the service reads the Windows sessions besides reading them on each session notification: 30 seconds as a service, 5 seconds in console mode, which gets no notifications. A configured value wins in both modes; it must be from `00:00:01` to `00:05:00`.
+`Sessions:RefreshInterval` sets how often the service reads the Windows sessions besides reading them on each session notification: 30 seconds as a service, 5 seconds in console mode, which gets no notifications. A configured value wins in both modes; it must be from `00:00:01` to `00:01:00`.
 
 Console mode starts no agent: run `GameOver.Windows.Agent` from the IDE.
 

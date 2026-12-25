@@ -5,6 +5,8 @@ namespace GameOver.Windows.IntegrationTests.Agents;
 // A copy of cmd.exe that waits for input, so it runs until it is ended.
 internal sealed class TestAgent : IDisposable
 {
+    private static readonly TimeSpan _unlockLimit = TimeSpan.FromSeconds(5);
+
     public const string FileName = "GameOver.TestAgent.exe";
 
     private TestAgent(string path, Process process)
@@ -37,11 +39,29 @@ internal sealed class TestAgent : IDisposable
         return new TestAgent(path, Process.Start(startInfo)!);
     }
 
-    // Waits, because the file stays locked until the process has exited.
     public void Dispose()
     {
         Process.Kill();
         Process.WaitForExit();
         Process.Dispose();
+        DeleteFile();
+    }
+
+    // Under load Windows can keep the file locked for some milliseconds after the process has exited.
+    private void DeleteFile()
+    {
+        var waiting = Stopwatch.StartNew();
+        while (File.Exists(Path))
+        {
+            try
+            {
+                File.Delete(Path);
+            }
+            catch (UnauthorizedAccessException) when (waiting.Elapsed < _unlockLimit)
+            {
+                // Nothing is lost: the next pass tries again, and after the limit the exception fails the test.
+                Thread.Sleep(10);
+            }
+        }
     }
 }

@@ -30,10 +30,10 @@ Several children may share one PC with separate Windows accounts, possibly logge
 - Rejected: building the state from the events (a reordered or lost event leaves a wrong state, and `--console` gets no events), and a timer alone (late reaction).
 - The SID comes from the session's user token (`WTSQueryUserToken`). Only when Windows refuses it for lack of the privilege (error 1314, `--console`), the session's account name is translated instead. `WTSUserSid` failed on the test VM with error 87 for an unknown reason.
 - A remote desktop session is never the active console session, so its time is not counted. Accepted: a parent must have allowed remote sign-in, and the device the child connects from is the one to control.
-- An unknown lock state counts as unlocked and logs a warning, so that failure never gives the child free time.
-- A failed read keeps the last known state, logs one warning, and is tried again at the next notification or timer tick. Consumers cannot tell yet that the state is old; E06-F03-S01 (time accounting) resolves this.
+- An unknown lock state counts as unlocked and logs a warning, so that failure never gives the child free time. Replaced on 2026-12-24, see below.
+- A failed read keeps the last known state, logs one warning, and is tried again at the next notification or timer tick. Consumers read the age of the state from `ISessionTracker.StateAge` (added on 2026-12-24, see below).
 - When only the user of one session cannot be read, the others are still followed. That session keeps its last known user, takes the console and lock state from the current read, and logs one warning. A session never read before is not tracked.
-- Accepted gap, to be decided with time accounting: a session that is not tracked for this reason looks to consumers like no session. After a service restart, a signed-in child whose user cannot be read is missing from the state, so nothing would be counted while the error lasts. Only the warning in the log shows it.
+- Accepted gap: a session that is not tracked for this reason looks to consumers like no session. After a service restart, a signed-in child whose user cannot be read is missing from the state, so nothing would be counted while the error lasts. Only the warning in the log shows it.
 
 Measured under LocalSystem on Windows 11 Enterprise 26300.9457:
 
@@ -65,3 +65,23 @@ The flag does not lag, so one read per notification is enough.
 | End agents when the service stops, end leftovers when it starts, start new ones | The service follows only processes it started. The agent disappears for some seconds when the service restarts | Chosen |
 | Adopt an agent that still runs | No gap, but the service must tell its own agent from one the child started, and installers must end agents themselves | Rejected |
 | Job object that ends agents with the service | [All processes in a job must run in the session of the job](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject), and the service runs in session 0. Not tried | Rejected |
+
+## Update 2026-12-24: time accounting
+
+Owner decisions. Principle: the child must not lose time because of a fault of Game Over, and a fault stays visible in the logs.
+
+- Only accounts mapped to a child are counted. Their SIDs are in the local table `controlled_accounts`, which sync fills. Other accounts, adults included, are neither counted nor stored, and time before the mapping is never counted.
+- One accounting step runs every 5 seconds and after every session change; steps never overlap. An account counts when its session is the active console session and not locked. The time since the previous step is added only when the same account counted at both steps and at most 30 seconds passed. Otherwise it is dropped, so a switch, lock, or unlock loses at most one step, in the child's favour.
+- Time is measured only with `QueryUnbiasedInterruptTime`. The start of an interval is the UTC clock of the device minus the first gap, so a clock change can make intervals overlap or shift, but never changes a duration.
+- One open interval per account is extended in place and saved at every step. It is closed when the account stops counting, when time is dropped, after 5 minutes, and when the service stops. An interval left open by a crash is closed at the next start with the saved duration. Sync uploads closed intervals only, so the parent sees time at most 5 minutes late.
+- Stale state: while the sessions cannot be read, the last known state counts for 2 minutes, then counting stops with the status "sessions unknown" and one warning. A state that was never read has the same status, not "nobody is signed in". `Sessions:RefreshInterval` is at most 1 minute, so a healthy service is never stale.
+- Unknown lock state (replaces the rule of 2026-12-22): the session keeps its last known lock state for 2 minutes. After that, or when it was never known for this sign-in, it counts as locked. The change takes effect at a read, so up to one refresh interval later. When whole reads start to fail while the lock state is already unknown, both limits add up: the last known state can count for about 4 minutes.
+- The gap of 2026-12-22 stays: a session whose user cannot be read and was never read is not tracked and not counted. The warning in the log shows it.
+
+Alternatives:
+
+| Approach | Trade-off | Outcome |
+|---|---|---|
+| Timer step, woken early by session changes, one open interval closed after 5 minutes | Repairs a missed notification, one mechanism for counting and staleness, about 12 rows per hour | Chosen |
+| The same step, a new closed row every 30 seconds | Rows never change, but about 120 rows per hour on the PC and the server | Rejected |
+| Events only, a timer only for saving | Less idle work, but `Watch` may skip states and staleness needs its own timer anyway | Rejected |

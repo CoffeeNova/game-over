@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Ardalis.Specification" />
     <PackageReference Include="Mediator.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference
@@ -14,6 +15,7 @@
     />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Windows.IntegrationTests" />
     <InternalsVisibleTo Include="GameOver.Windows.UnitTests" />
     <InternalsVisibleTo Include="GameOver.Windows.IntegrationTests" />
   </ItemGroup>
