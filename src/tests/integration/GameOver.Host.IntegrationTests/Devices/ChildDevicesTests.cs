@@ -52,18 +52,18 @@ public sealed class ChildDevicesTests
         var foreign = await RegisteredDevices.CreateAndSave(Services, Guid.NewGuid());
         await Save(laptop, "S-1-5-21-1-2-3-1001", childId);
         await Save(laptop, "S-1-5-21-1-2-3-1002", childId);
-        await Save(desktop, "S-1-5-21-1-2-3-1003", childId, removed: true);
+        await Save(desktop, "S-1-5-21-1-2-3-1003", childId, removedAt: DateTimeOffset.UtcNow);
         await Save(siblings, "S-1-5-21-1-2-3-1004", Guid.NewGuid());
         await Save(foreign, "S-1-5-21-1-2-3-1005", childId);
         return new[] { laptop.Id, desktop.Id }.Order();
     }
 
-    private async Task Save(Device device, string sid, Guid childId, bool removed = false)
+    private async Task Save(Device device, string sid, Guid childId, DateTimeOffset? removedAt = null)
     {
         var account = StoredAccounts.Create(device, sid);
         account.MapTo(childId);
-        if (removed)
-            account.MarkRemoved(DateTimeOffset.UtcNow);
+        if (removedAt is { } time)
+            account.MarkRemoved(time);
         await StoredAccounts.Save(Services, account);
     }
 

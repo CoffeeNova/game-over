@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Net.Http.Headers;
 using Microsoft.OpenApi;
 
 namespace GameOver.Policies.Api.Limits;
@@ -22,7 +23,6 @@ internal static class PolicyOpenApi
                 (operation, _, _) =>
                 {
                     RequireIfMatch(operation);
-                    AddETag(operation);
                     return Task.CompletedTask;
                 }
             );
@@ -41,7 +41,7 @@ internal static class PolicyOpenApi
     {
         var response = (OpenApiResponse)operation.Responses!["200"];
         response.Headers ??= new Dictionary<string, IOpenApiHeader>();
-        response.Headers["ETag"] = new OpenApiHeader
+        response.Headers[HeaderNames.ETag] = new OpenApiHeader
         {
             Description = $"The strong entity tag to send in {IfMatchHeader.Name} with the next save.",
             Schema = new OpenApiSchema { Type = JsonSchemaType.String },

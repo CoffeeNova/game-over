@@ -1,6 +1,6 @@
 namespace GameOver.Policies.Application.Limits;
 
-// For changes made by an event: the attempt reads again each time. After the last conflict the event is delivered later.
+// The attempt reads again each time. After the last conflict it throws, so that an event is delivered again.
 internal static class CommitAttempts
 {
     private const int Max = 3;

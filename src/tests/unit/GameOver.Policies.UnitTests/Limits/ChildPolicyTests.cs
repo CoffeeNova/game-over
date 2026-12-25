@@ -1,5 +1,6 @@
 using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
@@ -164,7 +165,4 @@ public sealed class ChildPolicyTests
         result.Value.ShouldBeOfType<PolicyUnchanged>();
         _policy.Version.ShouldBe(1);
     }
-
-    private static DailyLimits EveryDay(int minutes) =>
-        DailyLimits.Create(minutes, minutes, minutes, minutes, minutes, minutes, minutes);
 }

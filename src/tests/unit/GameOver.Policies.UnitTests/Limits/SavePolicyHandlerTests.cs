@@ -11,13 +11,14 @@ using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
 public sealed class SavePolicyHandlerTests
 {
     private static readonly DateTimeOffset _now = new(2026, 1, 5, 10, 0, 0, TimeSpan.Zero);
-    private static readonly DailyLimits _hour = DailyLimits.Create(60, 60, 60, 60, 60, 60, 60);
+    private static readonly DailyLimits _hour = EveryDay(60);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _childId = Guid.NewGuid();
     private readonly Guid _deviceId = Guid.NewGuid();
@@ -43,19 +44,7 @@ public sealed class SavePolicyHandlerTests
         _commits.Commit(Cancellation).Returns(new PolicyCommitted());
         _savedCheck = Substitute.For<ISavedPolicyCheck>();
         _savedCheck.Run(Arg.Any<ChildPolicy>(), CancellationToken.None).Returns(new SavedPolicyKept());
-        var caller = Substitute.For<ICallerContext>();
-        caller.Caller.Returns(new ParentCaller(_parentId));
-        _handler = new SavePolicyHandler(
-            _children,
-            _devices,
-            _policies,
-            _versions,
-            _commits,
-            _savedCheck,
-            caller,
-            new FakeTimeProvider(_now),
-            new FakeLogger<SavePolicyHandler>()
-        );
+        _handler = CreateHandler();
     }
 
     [Test]
@@ -218,6 +207,23 @@ public sealed class SavePolicyHandlerTests
     }
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private SavePolicyHandler CreateHandler()
+    {
+        var caller = Substitute.For<ICallerContext>();
+        caller.Caller.Returns(new ParentCaller(_parentId));
+        return new SavePolicyHandler(
+            _children,
+            _devices,
+            _policies,
+            _versions,
+            _commits,
+            _savedCheck,
+            caller,
+            new FakeTimeProvider(_now),
+            new FakeLogger<SavePolicyHandler>()
+        );
+    }
 
     private string CurrentTag() => PolicyTag.For(0, [_deviceId]);
 

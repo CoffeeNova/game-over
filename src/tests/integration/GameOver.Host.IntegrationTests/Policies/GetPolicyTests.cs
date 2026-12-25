@@ -24,8 +24,9 @@ public sealed class GetPolicyTests
     public async Task GetPolicy_ReturnsUnlimited_WhenNothingIsStored()
     {
         // Arrange
-        var (owner, familyId, childId) = await CreateChild();
-        var deviceId = await LinkDevice(familyId, childId);
+        var child = await CreateChild();
+        var (owner, familyId, childId) = child;
+        var deviceId = await PolicyApi.LinkDevice(_host, child);
 
         // Act
         using var response = await _host.Send(PolicyApi.Get(childId), owner.Token);
@@ -118,13 +119,4 @@ public sealed class GetPolicyTests
     }
 
     private Task<PolicyChild> CreateChild() => PolicyApi.CreateChild(_host);
-
-    private async Task<Guid> LinkDevice(Guid familyId, Guid childId)
-    {
-        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
-        var account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
-        account.MapTo(childId);
-        await StoredAccounts.Save(_host.Factory.Services, account);
-        return device.Id;
-    }
 }

@@ -57,13 +57,7 @@ public sealed class ChildPolicyPersistenceTests
         policy.Version.ShouldBe(1);
         policy.Shared.ShouldBe(_mixed);
         policy.Devices.ShouldBe([new(deviceId, _mixed)]);
-        var versions = await StoredPolicies.Versions(Services, _familyId, _childId);
-        var version = versions.ShouldHaveSingleItem();
-        version.Shared.ShouldBe(_mixed);
-        version.Devices.ShouldBe([new(deviceId, _mixed)]);
-        version.ChangedAt.ShouldBe(_now);
-        version.ChangedBy.ShouldBe(parentId);
-        version.Reason.ShouldBe(PolicyChangeReason.ParentEdit);
+        await AssertStoredVersion(deviceId, parentId);
     }
 
     [Test]
@@ -153,6 +147,17 @@ public sealed class ChildPolicyPersistenceTests
 
     private static DailyLimits EveryDay(int minutes) =>
         DailyLimits.Create(minutes, minutes, minutes, minutes, minutes, minutes, minutes);
+
+    private async Task AssertStoredVersion(Guid deviceId, Guid parentId)
+    {
+        var versions = await StoredPolicies.Versions(Services, _familyId, _childId);
+        var version = versions.ShouldHaveSingleItem();
+        version.Shared.ShouldBe(_mixed);
+        version.Devices.ShouldBe([new(deviceId, _mixed)]);
+        version.ChangedAt.ShouldBe(_now);
+        version.ChangedBy.ShouldBe(parentId);
+        version.Reason.ShouldBe(PolicyChangeReason.ParentEdit);
+    }
 
     private async Task Store(DailyLimits shared, IReadOnlyList<DeviceLimits> devices, Guid? parentId = null)
     {

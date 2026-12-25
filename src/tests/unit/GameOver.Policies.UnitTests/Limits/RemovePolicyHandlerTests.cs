@@ -4,8 +4,8 @@ using GameOver.Families.Contracts.Children;
 using GameOver.Policies.Application.Limits;
 using GameOver.Policies.Application.Limits.RemovePolicy;
 using GameOver.Policies.Domain.Limits;
-using GameOver.Shared.Policy.Limits;
 using Microsoft.Extensions.Logging.Testing;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
@@ -73,7 +73,7 @@ public sealed class RemovePolicyHandlerTests
     private (ChildPolicy Policy, ChildPolicyVersion Version) Stored()
     {
         var policy = ChildPolicy.Create(_event.FamilyId, _event.ChildId);
-        var limits = DailyLimits.Create(60, 60, 60, 60, 60, 60, 60);
+        var limits = EveryDay(60);
         var change = policy.Replace(limits, [], Guid.NewGuid(), DateTimeOffset.UtcNow);
         var version = change.Value.ShouldBeOfType<ChildPolicyVersion>();
         _policies.FirstOrDefault(Arg.Any<ISpecification<ChildPolicy>>(), Cancellation).Returns(policy);

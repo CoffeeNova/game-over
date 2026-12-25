@@ -6,12 +6,13 @@ using GameOver.Policies.Application.Limits.ResetUnlinkedDevice;
 using GameOver.Policies.Application.Limits.SavePolicy;
 using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
 public sealed class SavedPolicyCheckTests
 {
-    private static readonly DailyLimits _hour = DailyLimits.Create(60, 60, 60, 60, 60, 60, 60);
+    private static readonly DailyLimits _hour = EveryDay(60);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _childId = Guid.NewGuid();
     private readonly Guid _linked = Guid.NewGuid();

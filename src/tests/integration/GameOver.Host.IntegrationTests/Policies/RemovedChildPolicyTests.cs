@@ -27,10 +27,9 @@ public sealed class RemovedChildPolicyTests
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var childId = await CreateChildWithPolicy(owner, familyId);
         var siblingId = await CreateChildWithPolicy(owner, familyId);
-        var path = $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}";
 
         // Act
-        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), owner.Token);
+        using var response = await FamilyApi.DeleteChild(_host, owner, familyId, childId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);

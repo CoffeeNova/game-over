@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 
@@ -35,6 +36,15 @@ internal static class PolicyApi
         var (owner, familyId) = await FamilyApi.CreateFamily(host);
         var child = await FamilyApi.CreateChild(host, owner, familyId);
         return new PolicyChild(owner, familyId, child.Id);
+    }
+
+    public static async Task<Guid> LinkDevice(TokenTestHost host, PolicyChild child)
+    {
+        var device = await RegisteredDevices.CreateAndSave(host.Factory.Services, child.FamilyId);
+        var account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
+        account.MapTo(child.ChildId);
+        await StoredAccounts.Save(host.Factory.Services, account);
+        return device.Id;
     }
 
     public static async Task<string> ReadTag(TokenTestHost host, TestParent owner, Guid childId)

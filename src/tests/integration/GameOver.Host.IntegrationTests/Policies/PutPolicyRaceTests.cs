@@ -89,8 +89,7 @@ public sealed class PutPolicyRaceTests
 
     private async Task RemoveChild(PolicyChild child)
     {
-        var path = $"{FamilyApi.FamiliesPath}/{child.FamilyId}/children/{child.ChildId}";
-        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), child.Owner.Token);
+        using var response = await FamilyApi.DeleteChild(_host, child.Owner, child.FamilyId, child.ChildId);
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 

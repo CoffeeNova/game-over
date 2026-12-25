@@ -8,6 +8,7 @@ using GameOver.Policies.Application.Limits.GetPolicy;
 using GameOver.Policies.Application.Limits.Models;
 using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
@@ -66,7 +67,7 @@ public sealed class GetPolicyHandlerTests
         // Arrange
         var unlinked = Guid.NewGuid();
         var policy = ChildPolicy.Create(_familyId, _childId);
-        var hour = DailyLimits.Create(60, 60, 60, 60, 60, 60, 60);
+        var hour = EveryDay(60);
         policy.Replace(hour, [new(unlinked, hour)], Guid.NewGuid(), DateTimeOffset.UtcNow);
         _policies.FirstOrDefault(Arg.Any<ISpecification<ChildPolicy>>(), Cancellation).Returns(policy);
         _devices.List(_familyId, _childId, Cancellation).Returns([_deviceId]);

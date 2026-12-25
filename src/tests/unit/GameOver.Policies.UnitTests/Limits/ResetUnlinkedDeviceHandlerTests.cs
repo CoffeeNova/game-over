@@ -7,13 +7,14 @@ using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using static GameOver.Policies.UnitTests.Limits.TestLimits;
 
 namespace GameOver.Policies.UnitTests.Limits;
 
 public sealed class ResetUnlinkedDeviceHandlerTests
 {
     private static readonly DateTimeOffset _now = new(2026, 1, 5, 10, 0, 0, TimeSpan.Zero);
-    private static readonly DailyLimits _hour = DailyLimits.Create(60, 60, 60, 60, 60, 60, 60);
+    private static readonly DailyLimits _hour = EveryDay(60);
     private readonly ChildAccountUnmapped _event = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
     private IRepository<ChildPolicy> _policies = null!;
     private IRepository<ChildPolicyVersion> _versions = null!;

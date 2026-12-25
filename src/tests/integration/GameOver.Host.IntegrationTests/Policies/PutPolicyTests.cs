@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using GameOver.Devices.Domain.Accounts;
 using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity.Devices;
@@ -28,7 +27,7 @@ public sealed class PutPolicyTests
     {
         // Arrange
         var child = await CreateChild();
-        var deviceId = await LinkDevice(child);
+        var deviceId = await PolicyApi.LinkDevice(_host, child);
         var body = PolicyApi.Body(120, (deviceId, 60));
         var before = await ReadTag(child);
 
@@ -85,7 +84,7 @@ public sealed class PutPolicyTests
         // Arrange
         var child = await CreateChild();
         var tag = await ReadTag(child);
-        await LinkDevice(child);
+        await PolicyApi.LinkDevice(_host, child);
 
         // Act
         using var response = await Put(child, tag, PolicyApi.Body(45));
@@ -131,7 +130,7 @@ public sealed class PutPolicyTests
     {
         // Arrange
         var child = await CreateChild();
-        var deviceId = await LinkDevice(child);
+        var deviceId = await PolicyApi.LinkDevice(_host, child);
         var body = Broken(PolicyApi.Body(45, (deviceId, 60)), defect);
 
         // Act
@@ -275,17 +274,6 @@ public sealed class PutPolicyTests
         JsonNode.DeepEquals(actual, expected).ShouldBeTrue(actual.ToJsonString());
 
     private Task<PolicyChild> CreateChild() => PolicyApi.CreateChild(_host);
-
-    private async Task<Guid> LinkDevice(PolicyChild child)
-    {
-        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, child.FamilyId);
-        DeviceAccount account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
-        await StoredAccounts.Save(_host.Factory.Services, account);
-        var request = AccountApi.MapRequest(account, child.ChildId);
-        using var response = await _host.Send(request, child.Owner.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        return device.Id;
-    }
 
     private Task<string> ReadTag(PolicyChild child) => PolicyApi.ReadTag(_host, child.Owner, child.ChildId);
 

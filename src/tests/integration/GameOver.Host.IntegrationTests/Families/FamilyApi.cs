@@ -30,6 +30,17 @@ internal static class FamilyApi
         return await Read<ChildProfileResponse>(response);
     }
 
+    public static Task<HttpResponseMessage> DeleteChild(
+        TokenTestHost host,
+        TestParent owner,
+        Guid familyId,
+        Guid childId
+    ) =>
+        host.Send(
+            new HttpRequestMessage(HttpMethod.Delete, $"{FamiliesPath}/{familyId}/children/{childId}"),
+            owner.Token
+        );
+
     public static Task<HttpResponseMessage> PostFamily(
         TokenTestHost host,
         TestParent parent,

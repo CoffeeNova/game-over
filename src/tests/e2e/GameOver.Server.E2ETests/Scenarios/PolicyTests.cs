@@ -1,7 +1,7 @@
 using System.Net;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
-using GameOver.Server.E2ETests.Stack;
+using GameOver.Server.E2ETests.Parents;
 using static GameOver.Server.E2ETests.Scenarios.DeviceAccountSteps;
 
 namespace GameOver.Server.E2ETests.Scenarios;
@@ -38,7 +38,7 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         var tag = await ReadTag(childId, cancellationToken);
 
         // Act
-        var reply = await Save(childId, tag, Body(120), cancellationToken);
+        var reply = await Save(Owner.Parent, childId, tag, Body(120), cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.OK);
@@ -55,11 +55,11 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var childId = await NewChild(cancellationToken);
         var stale = await ReadTag(childId, cancellationToken);
-        var first = await Save(childId, stale, Body(120), cancellationToken);
+        var first = await Save(Owner.Parent, childId, stale, Body(120), cancellationToken);
         first.Require(HttpStatusCode.OK, "Saving a policy");
 
         // Act
-        var reply = await Save(childId, stale, Body(90), cancellationToken);
+        var reply = await Save(Owner.Parent, childId, stale, Body(90), cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.PreconditionFailed);
@@ -84,8 +84,9 @@ public sealed class PolicyTests : TwoFamiliesApiTest
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NoContent);
-        var isReset = await BecomesUnlimited(childId, cancellationToken);
-        isReset.ShouldBeTrue();
+        var read = await Get(Owner.Parent, ApiPaths.Policy(childId), cancellationToken);
+        var device = read.Read<ChildPolicyResponse>().Devices.Single();
+        device.Limits.Values.ShouldAllBe(minutes => minutes == null);
     }
 
     [Test]
@@ -109,16 +110,9 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         var cancellationToken = TestContext.CurrentContext.CancellationToken;
         var childId = await NewChild(cancellationToken);
         var tag = await ReadTag(childId, cancellationToken);
-        var token = await OtherOwner.Parent.AccessToken(cancellationToken);
-        var request = new ApiRequest(HttpMethod.Put, ApiPaths.Policy(childId))
-        {
-            AccessToken = token,
-            IfMatch = tag,
-            Body = Body(10),
-        };
 
         // Act
-        var reply = await Api.Send(request, cancellationToken);
+        var reply = await Save(OtherOwner.Parent, childId, tag, Body(10), cancellationToken);
 
         // Assert
         reply.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -147,11 +141,17 @@ public sealed class PolicyTests : TwoFamiliesApiTest
             ?? throw new InvalidOperationException("The policy has no ETag.");
     }
 
-    private async Task<ApiReply> Save(Guid childId, string tag, object body, CancellationToken cancellationToken)
+    private static async Task<ApiReply> Save(
+        ParentSession parent,
+        Guid childId,
+        string tag,
+        object body,
+        CancellationToken cancellationToken
+    )
     {
         var request = new ApiRequest(HttpMethod.Put, ApiPaths.Policy(childId))
         {
-            AccessToken = await Owner.Parent.AccessToken(cancellationToken),
+            AccessToken = await parent.AccessToken(cancellationToken),
             IfMatch = tag,
             Body = body,
         };
@@ -161,7 +161,7 @@ public sealed class PolicyTests : TwoFamiliesApiTest
     private async Task LimitDevice(Guid childId, Guid deviceId, CancellationToken cancellationToken)
     {
         var tag = await ReadTag(childId, cancellationToken);
-        var reply = await Save(childId, tag, Body(120, (deviceId, 60)), cancellationToken);
+        var reply = await Save(Owner.Parent, childId, tag, Body(120, (deviceId, 60)), cancellationToken);
         reply.Require(HttpStatusCode.OK, "Saving a device limit");
     }
 
@@ -178,18 +178,4 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         var reply = await Map(Owner, paired, accountId, childId, cancellationToken);
         reply.Require(HttpStatusCode.NoContent, "Mapping an account");
     }
-
-    // An integration event resets the limit after the account is unmapped.
-    private Task<bool> BecomesUnlimited(Guid childId, CancellationToken cancellationToken) =>
-        Polling.Until(
-            async token =>
-            {
-                var reply = await Get(Owner.Parent, ApiPaths.Policy(childId), token);
-                var devices = reply.Require(HttpStatusCode.OK, "Reading a policy").Read<ChildPolicyResponse>().Devices;
-                return devices.Single().Limits.Values.All(minutes => minutes is null);
-            },
-            TimeSpan.FromSeconds(15),
-            TimeSpan.FromMilliseconds(500),
-            cancellationToken
-        );
 }

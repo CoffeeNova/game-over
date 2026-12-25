@@ -26,6 +26,7 @@ internal static class PolicyEndpoints
         {
             AddMetadata(group.MapGet(PolicyRoute, Get)).DescribeETag();
             AddMetadata(group.MapPut(PolicyRoute, Save))
+                .DescribeETag()
                 .DescribeIfMatch()
                 .ProducesProblem(StatusCodes.Status412PreconditionFailed)
                 .ProducesProblem(StatusCodes.Status428PreconditionRequired);

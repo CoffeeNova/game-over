@@ -50,9 +50,9 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - Family scope: `Families/FamilyScopeTestHost` (token host with a scoped test `DbContext` and probe endpoints behind the family scope middleware) and `Families/CrossFamily` (request helpers that call an endpoint as a member of another family and as a device of another family and assert `404`). `CrossFamily.CreateMemberParent(familyId)` creates a parent that is a member of that family. Every family-scoped endpoint test uses `CrossFamily`.
 - `Families/FamilyScopes.CreateForParent(services, familyId)`: a service scope that acts as a parent of one family, for reading and writing through a module's data layer.
 - `Families/StoredOutbox`: direct SQL on `families.outbox_messages`, by family: `Add` stores a `ChildProfileRemoved` that was never delivered (a simulated crash), `Count` (of a given module schema), `FailedAttempts`, and `MakeOlder` (so `CleanupJobs.Run(services, "families-outbox")` picks the row up).
-- `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. `CreateChild(host, owner, familyId)` adds a child profile through the API, `PostChild` builds that request. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
+- `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. `CreateChild(host, owner, familyId)` adds a child profile through the API, `PostChild` builds that request, `DeleteChild(host, owner, familyId, childId)` removes a child profile. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
 
-- `Policies/PolicyApi`: path and requests of the child policy endpoints, their JSON bodies (`Weekdays`, `Body`), `CreateChild(host)` (a `PolicyChild` of a new owner and family), and `ReadTag(host, owner, childId)`. `Policies/StoredPolicies`: a policy and its versions read through the Policies data layer (`Find`, `Versions`).
+- `Policies/PolicyApi`: path and requests of the child policy endpoints, their JSON bodies (`Weekdays`, `Body`), `CreateChild(host)` (a `PolicyChild` of a new owner and family), `LinkDevice(host, child)` (a PC with an account mapped to the child, stored through the Devices data layer), and `ReadTag(host, owner, childId)`. `Policies/StoredPolicies`: a policy and its versions read through the Policies data layer (`Find`, `Versions`).
 
 ## Panel host tests
 
@@ -114,6 +114,7 @@ In `unit/GameOver.Web.Host.UnitTests/`: `Sessions/TokenStoreFixture` (a `Session
 - `unit/GameOver.BuildingBlocks.UnitTests/Outbox/UnreachableOutbox`: modules over a database that refuses connections (`Services()`, `NoteDbContext` with an outbox, `NoOutboxDbContext` without one), for tests that need a module context without a database.
 - `unit/GameOver.BuildingBlocks.UnitTests/Http/StubHandler`: scripted `HttpMessageHandler` (respond, throw, custom behavior) that records requests.
 - `unit/GameOver.Identity.UnitTests/Devices/`: `FakeMachineIdentities` (fails once before a chosen step, for retry tests), `InMemoryDeviceIdentities` (rows visible after `Commit`), `TestKeys` (RSA PEM keys).
+- `unit/GameOver.Policies.UnitTests/Limits/TestLimits`: `EveryDay(minutes)`, the same daily limit for all seven days.
 - `unit/GameOver.Shared.Policy.UnitTests/Limits/DailyLimitInputBuilder`: builds a `DailyLimitInput` (defaults in the class comment) and evaluates it; `Laptop` and `Desktop` are fixed PC IDs.
 - `unit/GameOver.Shared.Theming.UnitTests/`: `SourcePaths`, `Themes/RepositoryThemes`, `Themes/ThemeJsonBuilder`.
 
