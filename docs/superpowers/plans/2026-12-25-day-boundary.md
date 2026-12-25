@@ -107,10 +107,10 @@ Communication: comm/e06-f03-s02, file `communication.md`, script `.agents/script
 
   Unit, `IRepository<ClockState>.GetById` substituted with one `ClockState`:
   - `RememberNow_WritesMoment_WhenItDiffersByOneMinute`; `RememberNow_WritesNothing_WhenItDiffersByLess` (59 s); `RememberNow_WritesMoment_WhenNothingWasStored`
-  - `RememberNow_MovesMomentBack_WhenServerTimeIsBehind`
+  - `RememberNow_MovesMomentBack_WhenServerTimeIsBehind`; `RememberNow_KeepsMoment_WhenUnverifiedTimeIsBehind` (state not restored, device clock a year behind)
   - `RememberNow_KeepsTimeZone_WhenStateWasNotRestored`
   - `Synchronize_KeepsStoredTimeZone_WhenIdIsUnknown` (cases: state restored; state not restored, so the clock has no time zone)
-- [ ] **Step 2: Implement** the types. Table `clock_state`, ID `ValueGeneratedNever()`, one seeded row (`HasData`) with the fixed ID and nulls. `Synchronize` updates the clock first, then stores `Now` of its reading, and `TimeZoneId` only when it is not null, so it never erases a stored one. A missing row is a broken invariant and throws.
+- [ ] **Step 2: Implement** the types. Table `clock_state`, ID `ValueGeneratedNever()`, one seeded row (`HasData`) with the fixed ID and nulls. `Synchronize` updates the clock first, then stores `Now` of its reading, and `TimeZoneId` only when it is not null, so it never erases a stored one. `RememberNow` moves the moment back only when the reading is verified. A missing row is a broken invariant and throws.
 - [ ] **Step 3:** Continue with Task 4 before running: both share the migration.
 
 ### Task 4: Provisional intervals and migration
