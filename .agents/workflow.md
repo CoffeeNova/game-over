@@ -35,6 +35,6 @@
 
 - Create a branch with `git switch -c <name> --no-track origin/main`. "Branch from main" means the start point, never tracking `origin/main`.
 - A local branch's upstream is always the remote branch with the same name. First push: `git push -u origin <name>`. If a branch tracks a differently named branch, run `git branch --unset-upstream` before any push.
-- Never push to `main` directly; changes reach `main` through pull requests. The story skills push only the story branch (`start-story`, `security-design-audit`, `review-loop`, `security-audit`, and `implement-story` only when the owner asks) and the channel branch `comm/<story-id>` (`story-comm.sh`).
+- Never push to `main` directly; changes reach `main` through pull requests. The story skills push only the story branch (`start-story`, `security-design-audit`, `review-loop`, `security-audit`, and `implement-story` only when the owner asks) and the channel branch `comm/<story-id>` (`story-comm.sh`). `start-story` also opens the PR when the owner asks it to do the whole story in one session.
 - Do not commit unless the owner asks or you work in a dedicated worktree.
 - Message format: Conventional Commits subject in imperative mood, optional body of past-tense bullets. No test counts or "tests pass" statements.
