@@ -200,6 +200,21 @@ Notes:
 - Keep the replica timeout at 30 minutes: a longer one only delays the detection of a hung run.
 - Do this before the `cleanup` job runs in production (E01-F05).
 
+### E01-F01-S11 Architecture test for the member order
+Milestone: M1 | Status: Todo | Depends on: E09-F11-S01
+
+The member order in [csharp-style.md](../../../.agents/rules/csharp-style.md) (Types and members) is clear, but nothing checks it, so reviews keep finding the same violations.
+
+Acceptance criteria:
+- An architecture test fails when a type under `src/`, test projects included, breaks the member order of the rule, and names the file, line, and member. Generated code is exempt.
+- Fixtures that break the order on purpose prove each part of the rule: fields, constants, constructors, public members, private members, nested types, and P/Invoke declarations.
+- Existing violations are fixed by moving members only, without a change in behavior.
+- `csharp-style.md` says that the order is checked by this test, and the ADR-0014 Enforcement section lists it.
+
+Notes:
+- Proposed in the review of pull request #67 and approved by the owner on 2026-12-25.
+- Moving members touches many files, so do it when few other branches are open.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
