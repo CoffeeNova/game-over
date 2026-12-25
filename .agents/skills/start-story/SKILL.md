@@ -1,6 +1,6 @@
 ---
 name: start-story
-description: Use when the owner starts a backlog story of this repository by its ID (for example E06-F01-S01) and wants to design it. After the design it publishes the branch and stays in the session to answer the developer's questions through the story channel branch.
+description: Use when the owner starts a backlog story of this repository by its ID (for example E06-F01-S01) and wants to design it. After the design it publishes the branch and stays in the session to answer the developer's questions through the story channel branch. Also when the owner asks to do the whole story in this session: design, implement, push, and open the PR.
 disable-model-invocation: true
 ---
 
@@ -99,7 +99,7 @@ Answering one message:
 
 ## 8. One-session mode
 
-Only when the owner asks to implement the story in this session, without a developer. Sections 1 to 5 apply, with these changes: the `Communication:` lines of the spec and plan say `none`, there is no channel branch, and steps 6 and 7 are skipped.
+Only when the owner asks to implement the story in this session, without a developer. Sections 1 to 5 apply, with these changes: the `Communication:` lines of the spec and plan say `none`, there is no channel branch, the ban on execution skills in section 4 does not apply, and sections 6 and 7 are skipped.
 
 1. After the owner approves the spec, and the plan check is done, commit the spec and plan and implement the plan with the superpowers executing-plans skill. Commit per logical change.
 2. Run the definition of done from `.agents/workflow.md` yourself and read the output. If a check fails, fix the cause. If you cannot, stop and tell the owner; do not push.

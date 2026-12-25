@@ -5,7 +5,7 @@
 - Hierarchy: Epic (`E01`) > Feature (`E01-F01`) > Story (`E01-F01-S01`). Files live in `docs/backlog/`.
 - Release tags on features: `MVP`, `Post-MVP`. Priority inside MVP: `Must`, `Should`, `Could`.
 - Pick a story whose dependencies are done. If a story is unclear or conflicts with the architecture, stop and ask the owner instead of guessing.
-- Story flow, one session each: `next-story`, `start-story` (design, no code), `implement-story`, `review-loop`. Stories that need extra security care also get `security-design-audit` in the `start-story` session, before coding, and `security-audit` in the `review-loop` session. Skills are in `.agents/skills/`; the two sessions talk through the branch `comm/<story-id>` with `.agents/scripts/story-comm.sh` and wait for each other without the owner; the owner is asked only for decisions, never to carry text.
+- Story flow, one session each: `next-story`, `start-story` (design, no code, unless the owner asks for the whole story in one session), `implement-story`, `review-loop`. Stories that need extra security care also get `security-design-audit` in the `start-story` session, before coding, and `security-audit` in the `review-loop` session. Skills are in `.agents/skills/`; the two sessions talk through the branch `comm/<story-id>` with `.agents/scripts/story-comm.sh` and wait for each other without the owner; the owner is asked only for decisions, never to carry text.
 
 ## Before coding
 
