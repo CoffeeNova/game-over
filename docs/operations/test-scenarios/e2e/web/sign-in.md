@@ -1,6 +1,6 @@
 # Sign-in through the panel host (web)
 
-A parent signs in at the identity provider through the panel host and uses the API without the browser's scripts seeing a token ([ADR-0016](../../../../architecture/decisions/0016-web-panel-bff.md)). Source story: [E09-F11-S01](../../../../backlog/epics/E09-web-panel.md). Format: [catalog README](../README.md). Setup: the dev compose, the bootstrap, the API, and the panel host ([local development](../../../local-development.md#run-the-panel-host)).
+A parent signs in at the identity provider through the panel host and uses the API without the browser's scripts seeing a token ([ADR-0016](../../../../architecture/decisions/0016-web-panel-bff.md)). Source story: [E09-F11-S01](../../../../backlog/epics/E09-web-panel.md). Format: [catalog README](../README.md). Setup: the dev compose, the bootstrap, the API, and the panel host ([local development](../../../server-development.md#run-the-panel-host)).
 
 The panel has no sign-in or sign-out button until E09-F01-S01. Until then open the addresses below directly, and send requests from the browser's developer console on a page of the panel, for example `await fetch('/auth/user', { headers: { 'X-CSRF': '1' } })`.
 

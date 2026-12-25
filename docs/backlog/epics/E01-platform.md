@@ -251,7 +251,7 @@ Milestone: M0 | Status: Done | Depends on: E01-F01-S02
 Acceptance criteria:
 - `deploy/compose/docker-compose.dev.yml` starts PostgreSQL, a local mail catcher (OSI-licensed, for example Mailpit), and optionally the API and Caddy.
 - One documented command starts the stack; the API connects to the database; emails sent in dev appear in the mail catcher UI.
-- The compose command replaces the interim dev database `docker run` command in [Local development](../../operations/local-development.md) (E01-F01-S05).
+- The compose command replaces the interim dev database `docker run` command in [Local development](../../operations/server-development.md) (E01-F01-S05).
 - Windows machine setup is documented for both Linux engine options: Docker Desktop, and Docker Engine in WSL2 with `DOCKER_HOST` set so that Testcontainers and the `docker` CLI on Windows reach the engine in WSL2. Integration tests run from Windows (`dotnet test` in PowerShell) pass with each option.
 
 Notes:
@@ -267,7 +267,7 @@ Milestone: M0 | Status: Done | Depends on: E01-F03-S01
 Acceptance criteria:
 - The API binary supports a `migrate` command that applies migrations of all modules and exits; running it twice is a no-op.
 - The API never applies migrations at startup (test).
-- Developers apply migrations with the documented `migrate` command ([Local development](../../operations/local-development.md)). The compose one-shot service moved to E01-F04-S05 (owner decision), because the API is not in dev compose and has no image yet.
+- Developers apply migrations with the documented `migrate` command ([Local development](../../operations/server-development.md)). The compose one-shot service moved to E01-F04-S05 (owner decision), because the API is not in dev compose and has no image yet.
 
 Notes:
 - `AddModuleDbContext` registers an `IModuleMigrator` per module; `migrate` validates options (`IAsyncStartupValidator`, since the web host is not started), runs the migrators in registration order, and exits without starting the web server. Exit codes: 0 success, non-zero on any failure, 2 for an unknown first argument (arguments starting with `-` pass through for `WebApplicationFactory` and `dotnet ef`).
@@ -282,7 +282,7 @@ Notes:
 Milestone: M1 | Status: Done | Depends on: E06-F01-S01
 
 Acceptance criteria:
-- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API and logs whether the API is reachable; documented in [local development](../../operations/local-development.md).
+- The service runs in console mode (`--console`, delivered by E06-F01-S01) with a dev config pointing to the local API and logs whether the API is reachable; documented in [local development](../../operations/windows-service.md).
 
 Notes: the dev config comes through `--environment Development` and `appsettings.Development.json`, or through the machine file, because environment variables are not read. Owner decisions: a reachability check on `/health/live` instead of a setting only, 30-second timeout, no value in the production `appsettings.json`, [ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md), documentation in `local-development.md` instead of `AGENTS.md`, Polly rule moved to E01-F01-S08. Manual results: `appsettings.Development.json` is in the build output and not in the publish output; the launch profile logged "reachable" against a local stub answering 200 on `/health/live` and "unreachable" with nothing listening on port 5080, and the service kept running; arguments after `--` replace the profile's `commandLineArgs` (documented). The run against the real API with the dev compose stack was not done. Owner decision in review: the story is the skeleton for client HTTP calls, so adapters go through one generic `IApiClient` per host (the server now, the identity provider later) that returns transport failures as a union instead of each adapter handling `HttpClient` itself (ADR-0029, decision 1).
 
@@ -301,7 +301,7 @@ Acceptance criteria:
 - Committed launch profiles `GameOver.Host` and `migrate` start the API and the migration from Rider, Visual Studio, and `dotnet run` with no environment setup.
 - The host reads .NET User Secrets only in `Development`, and environment variables override them (tests).
 - Integration tests do not run the host in `Development` (test).
-- [Local development](../../operations/local-development.md) documents the profiles and local secrets.
+- [Local development](../../operations/server-development.md) documents the profiles and local secrets.
 
 Notes:
 - Design: [ADR-0019](../../architecture/decisions/0019-local-development-configuration.md).
@@ -346,12 +346,17 @@ Notes:
 - Not checked: Linux; stopping real containers in `down`, because the shared stack was in use (which services it stops was checked with a stand-in for `docker`); `up` from a real second checkout (checked by changing the path in the state). On Linux a step of the system clock could make a running API look stopped, because the start time of a process is derived from the clock there.
 
 ### E01-F03-S09 Split the local development guide
-Milestone: M1 | Status: Todo | Depends on: E01-F03-S08
+Milestone: M1 | Status: Done | Depends on: E01-F03-S08
 
 Acceptance criteria:
 - The server, the Windows service, and the Windows test VM have a guide each, so that a reader opens only the one they need.
 - Every link to the old sections works, checked by searching the repository for them.
 - The skill `manual-test` points to the new guides.
+
+Notes:
+- Owner decisions: `local-development.md` became the overview of the guides, and the server guide stays one file. The alternative, keeping `local-development.md` as the server guide, was rejected.
+- The license check and the Docker setup on Windows stay in `local-development.md`, because several guides need them. The web panel host is in the server guide: it needs the same stack and bootstrap.
+- Removed: the steps for outdated local databases and User Secrets (interim database container, PascalCase tables, the old Identity schema, missing `Oidc:AudienceScope`), the second copy of the environment variables for `migrate`, and the reason why `mailpit` waits for `migrate`, which is a comment in the compose file.
 
 ### E01-F04-S01 Pull request build
 Milestone: M0 | Status: Done | Depends on: E01-F01-S03

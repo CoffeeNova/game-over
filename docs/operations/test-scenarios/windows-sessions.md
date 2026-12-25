@@ -1,6 +1,6 @@
 # Windows sessions manual checklist
 
-Manual checks of the installed Windows service on the [Windows test VM](../local-development.md#windows-test-vm). Every story that touches sessions or enforcement adds its cases here and records a run in the results table.
+Manual checks of the installed Windows service on the [Windows test VM](../windows-test-vm.md). Every story that touches sessions or enforcement adds its cases here and records a run in the results table.
 
 ## Preconditions
 

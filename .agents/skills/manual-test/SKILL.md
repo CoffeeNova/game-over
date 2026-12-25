@@ -47,14 +47,14 @@ dotnet run $t -- down                     # always at the end
 
 | Task | Document |
 |---|---|
-| All commands and options of the script | [Test environment](../../../docs/operations/local-development.md#test-environment) |
-| Stack does not start, `.env` or User Secrets are missing | [Identity provider](../../../docs/operations/local-development.md#identity-provider) |
-| Emails | [Read emails in Mailpit](../../../docs/operations/local-development.md#read-emails-in-mailpit) |
+| All commands and options of the script | [Test environment](../../../docs/operations/server-development.md#test-environment) |
+| Stack does not start, `.env` or User Secrets are missing | [Identity provider](../../../docs/operations/server-development.md#identity-provider) |
+| Emails | [Read emails in Mailpit](../../../docs/operations/server-development.md#read-emails-in-mailpit) |
 | Bruno collection | [API requests](../../../docs/operations/api-requests.md) |
 | Known scenarios with expected results | [e2e server scenarios](../../../docs/operations/test-scenarios/e2e/server/), one file per area |
-| Windows service and sessions | [Windows test VM](../../../docs/operations/local-development.md#windows-test-vm), [Windows sessions](../../../docs/operations/test-scenarios/windows-sessions.md) |
+| Windows service and sessions | [Windows service](../../../docs/operations/windows-service.md), [Windows test VM](../../../docs/operations/windows-test-vm.md), [Windows sessions](../../../docs/operations/test-scenarios/windows-sessions.md) |
 | Web panel | [e2e web scenarios](../../../docs/operations/test-scenarios/e2e/web/README.md) |
-| Automated server scenarios | [Run the server e2e tests](../../../docs/operations/local-development.md#run-the-server-e2e-tests) |
+| Automated server scenarios | [Run the server e2e tests](../../../docs/operations/server-development.md#run-the-server-e2e-tests) |
 | Writing a full test plan first | [manual-test-plan](../manual-test-plan/SKILL.md); the owner starts it |
 
 ## 5. Rules

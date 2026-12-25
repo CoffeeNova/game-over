@@ -5,7 +5,7 @@
 # the api service only with --profile api.
 # Zitadel's masterkey, admin password, and Login V2 cookie secret come from the untracked deploy/compose/.env,
 # created by the bootstrap's init command.
-# Usage: docs/operations/local-development.md
+# Usage: docs/operations/server-development.md
 name: gameover-dev
 
 x-api-image: &api-image
@@ -137,7 +137,7 @@ services:
     image: ghcr.io/zitadel/zitadel:v4.22.0@sha256:03f2e7d52ca60eee277cc8938b2fe65c4d72c19fe86fa9bfc43710e92939d322
     command: ["start-from-init", "--masterkeyFromEnv", "--tlsMode", "disabled"]
     environment:
-      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?run the bootstrap init command first, see docs/operations/local-development.md}
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?run the bootstrap init command first, see docs/operations/server-development.md}
       ZITADEL_EXTERNALDOMAIN: localhost
       ZITADEL_EXTERNALPORT: "8080"
       ZITADEL_EXTERNALSECURE: "false"
@@ -151,7 +151,7 @@ services:
       ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
       ZITADEL_FIRSTINSTANCE_ORG_NAME: GameOver
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
-      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:?run the bootstrap init command first, see docs/operations/local-development.md}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:?run the bootstrap init command first, see docs/operations/server-development.md}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
       # Instance owner used only by the bootstrap's apply command.
       ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: bootstrap
@@ -189,7 +189,7 @@ services:
       NEXT_PUBLIC_BASE_PATH: /ui/v2/login
       ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
       CUSTOM_REQUEST_HEADERS: Host:localhost,X-Forwarded-Proto:http
-      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_LOGIN_COOKIE_SECRET:?run the bootstrap init command first, see docs/operations/local-development.md}
+      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_LOGIN_COOKIE_SECRET:?run the bootstrap init command first, see docs/operations/server-development.md}
       # Not documented (found in the Login V2 bundle): without it a new user signs in before verifying the email.
       EMAIL_VERIFICATION: "true"
     volumes:

@@ -49,7 +49,7 @@ Acceptance criteria:
 - Dev compose runs `web` next to `api`; the panel works end to end through it.
 - The Data Protection key ring survives container restarts and deploys; where it is stored and how it is protected is recorded in ADR-0016.
 - Behind the ingress, the host sends the API the parent's address, not the ingress's: it accepts `X-Forwarded-For` only from configured trusted networks, like the API host's `Proxy` setting.
-- [Local development](../../operations/local-development.md) documents the frontend loop: API from dev compose, panel host with hot reload against it, no backend build needed.
+- [Local development](../../operations/server-development.md) documents the frontend loop: API from dev compose, panel host with hot reload against it, no backend build needed.
 
 ### E09-F01-S01 Panel shell and sign-in
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E10-F01-S01

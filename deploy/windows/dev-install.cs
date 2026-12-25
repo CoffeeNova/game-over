@@ -1,5 +1,5 @@
 // Installs the Windows service and agent from the working tree as a Windows service, and removes them. Development only.
-// Usage and steps: docs/operations/local-development.md#run-the-windows-service
+// Usage and steps: docs/operations/windows-service.md
 #:property TargetFramework=net11.0-windows
 #:project ../../src/windows/GameOver.Windows.Infrastructure/GameOver.Windows.Infrastructure.csproj
 using System.ComponentModel;

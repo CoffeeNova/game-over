@@ -35,7 +35,7 @@ Acceptance criteria:
 - Every server scenario in the catalog when the story starts is automated, and its status changes to `Automated: <test name>`.
 - No scenario reads the database; the first one that needs it adds one read-only helper.
 - A CI workflow builds the images from the commit under test (not from the registry), runs the suite on a schedule and on manual dispatch (`workflow_dispatch`), not on pull requests, and names every job and step (`deploy.md`); actions are pinned by commit SHA. The workflow is not a required check for merging.
-- `docs/operations/local-development.md` explains how to run the suite locally.
+- `docs/operations/server-development.md` explains how to run the suite locally.
 
 Notes:
 - An overlay on the dev compose instead of a second stack: the identity provider, its bootstrap, and the settings exist once. The overlay only lets the API trust `X-Forwarded-For`, so each simulated PC has its own network address and rate limit. A local run writes into the dev database and stops the dev Zitadel for a short time.

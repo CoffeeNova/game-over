@@ -5,7 +5,7 @@ namespace GameOver.Server.E2ETests.Scenarios;
 
 internal static class StackProbe
 {
-    private const string Guide = "See docs/operations/local-development.md.";
+    private const string Guide = "See docs/operations/server-development.md.";
 
     public static async Task<string?> FindUnavailableReason(
         IConfiguration configuration,

@@ -34,7 +34,7 @@ Read code and docs at the PR's head: the worktree that has `headRefName` checked
 | The story in `docs/backlog/epics/`, the ADRs they link | Acceptance criteria, accepted risks, what later stories cover |
 | All changed production code, deploy files, and scripts, in full | Behavior, and where it can break |
 | The tests of the change: names, and what their fakes hide | What is already covered |
-| `docs/operations/local-development.md`, `docs/operations/test-scenarios/e2e/` for the area | Setup, existing scenarios |
+| `docs/operations/server-development.md`, `docs/operations/test-scenarios/e2e/` for the area | Setup, existing scenarios |
 | Read-only state of this machine: `docker ps`, key names of the User Secrets (never print values) | What the tester must fix first |
 
 ## 2. Find what to test

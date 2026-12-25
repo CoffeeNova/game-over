@@ -1,6 +1,6 @@
 # Device pairing (server)
 
-Source: [E04-F01-S01 and E04-F01-S02](../../../../backlog/epics/E04-devices.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md); requests: [API requests](../../../api-requests.md).
+Source: [E04-F01-S01 and E04-F01-S02](../../../../backlog/epics/E04-devices.md). Format: [catalog README](../README.md). Setup: [local development](../../../server-development.md); requests: [API requests](../../../api-requests.md).
 
 Start, pending, expired, and start-limit scenarios are runnable with the API and its database. Preview, confirmation, paired polling, and device endpoints need a verified Owner or Admin token (`parentAccessToken`) and the family ID. Use a test RSA 2048 to 4096-bit key pair, never a production key. Do not copy active codes into logs or reports.
 

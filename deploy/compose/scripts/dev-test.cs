@@ -1,6 +1,6 @@
 #!/usr/bin/env -S dotnet --
 // Runs a separate test environment of the server: API, empty database, parents, and simulated PCs. Development only.
-// Usage and steps: docs/operations/local-development.md#test-environment
+// Usage and steps: docs/operations/server-development.md#test-environment
 #:include shared/Command.cs
 #:include shared/ContainerFile.cs
 #:include shared/DevEnvironment.cs

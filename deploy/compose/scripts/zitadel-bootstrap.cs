@@ -1,6 +1,6 @@
 #!/usr/bin/env -S dotnet --
 // Configures the dev compose Zitadel to the ADR-0024 baseline and stores the generated credentials. Development only.
-// Usage and steps: docs/operations/local-development.md#identity-provider
+// Usage and steps: docs/operations/server-development.md#identity-provider
 #:include shared/Command.cs
 #:include shared/ContainerFile.cs
 #:include shared/DevEnvironment.cs
@@ -158,7 +158,7 @@ internal static class EnvFile
         Not written: {string.Join(", ", missing.Select(setting => setting.Key))} missing in {path},
         but the Docker volume {ZitadelTokenVolume} shows that Zitadel already ran.
         A new value does not fit its data. Restore the old file, or delete the Zitadel data and run init again:
-        docs/operations/local-development.md#when-env-is-lost
+        docs/operations/server-development.md#when-env-is-lost
         """;
 
     private sealed record GeneratedSetting(string Key, Func<string> Generate, bool BoundToData);
