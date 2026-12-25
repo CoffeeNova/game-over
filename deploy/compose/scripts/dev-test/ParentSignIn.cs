@@ -146,7 +146,7 @@ internal static class ParentSignIn
         );
 
     private static string Scope(PanelClient client) =>
-        $"openid profile email offline_access urn:zitadel:iam:org:project:id:{client.ProjectId}:aud";
+        $"openid profile email offline_access {DevEnvironment.AudienceScope(client.ProjectId)}";
 
     private static string RandomText() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 

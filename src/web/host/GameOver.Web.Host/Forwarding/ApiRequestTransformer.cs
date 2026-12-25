@@ -51,7 +51,7 @@ internal sealed class ApiRequestTransformer : HttpTransformer
     // The authorization middleware's result has no tokens.
     private static async Task<string> ReadAccessToken(HttpContext context)
     {
-        var result = await context.AuthenticateAsync(AuthenticationSchemes.Cookie);
+        var result = await context.AuthenticateAsync(PanelSchemes.Cookie);
         return result.Properties?.ReadTokens()?.AccessToken
             ?? throw new InvalidOperationException("A request without a session must not reach the API.");
     }

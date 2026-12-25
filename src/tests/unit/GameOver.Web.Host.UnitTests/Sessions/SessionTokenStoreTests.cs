@@ -304,7 +304,7 @@ public sealed class SessionTokenStoreTests
     private static IEnumerable<RenewalFailure> Errors() =>
         [new(new SessionRefusedError()), new(new ProviderUnavailableError())];
 
-    // Every request has a thread of its own, and the barrier lets all of them into the store at the same moment.
+    // Calls from one thread would enter the store one after another, and a missing lock would go unnoticed.
     private async Task<Task<CurrentTokensResult>[]> StartTogether(PanelSession session)
     {
         using var start = new Barrier(ParallelRequests);

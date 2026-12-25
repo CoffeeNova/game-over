@@ -13,7 +13,7 @@ internal sealed class ApiForwarder : IApiForwarder, IDisposable
     private readonly IHttpForwarder _forwarder;
     private readonly IProblemDetailsService _problemDetails;
     private readonly string _apiAddress;
-    private readonly ApiRequestTransformer _transformer = new();
+    private readonly HttpTransformer _transformer;
 
     // One client for all parents, so it must not keep cookies.
     private readonly HttpMessageInvoker _client = new(
@@ -28,9 +28,15 @@ internal sealed class ApiForwarder : IApiForwarder, IDisposable
         }
     );
 
-    public ApiForwarder(IHttpForwarder forwarder, IOptions<ApiOptions> options, IProblemDetailsService problemDetails)
+    public ApiForwarder(
+        IHttpForwarder forwarder,
+        HttpTransformer transformer,
+        IOptions<ApiOptions> options,
+        IProblemDetailsService problemDetails
+    )
     {
         _forwarder = forwarder;
+        _transformer = transformer;
         _apiAddress = options.Value.BaseAddress;
         _problemDetails = problemDetails;
     }

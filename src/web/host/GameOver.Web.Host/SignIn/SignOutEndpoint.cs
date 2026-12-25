@@ -20,15 +20,16 @@ internal static class SignOutEndpoint
             return;
         }
 
+        // The session ends first, so no parallel request can renew the token that is revoked next.
         var newest = await sessionTokenStore.End(session);
         await tokenClient.Revoke(newest.RefreshToken);
-        await context.SignOutAsync(AuthenticationSchemes.Cookie);
+        await context.SignOutAsync(PanelSchemes.Cookie);
         await EndProviderSession(context, discovery, newest.IdToken);
     }
 
     private static async Task<PanelSession?> ReadSession(HttpContext context)
     {
-        var result = await context.AuthenticateAsync(AuthenticationSchemes.Cookie);
+        var result = await context.AuthenticateAsync(PanelSchemes.Cookie);
         return result.Ticket is { } ticket ? PanelSession.Read(ticket.Principal, ticket.Properties) : null;
     }
 
@@ -42,6 +43,6 @@ internal static class SignOutEndpoint
 
         var properties = new AuthenticationProperties { RedirectUri = PanelPages.Root };
         properties.SetParameter(SignInEvents.IdTokenHintParameter, idToken);
-        await context.SignOutAsync(AuthenticationSchemes.OpenIdConnect, properties);
+        await context.SignOutAsync(PanelSchemes.OpenIdConnect, properties);
     }
 }

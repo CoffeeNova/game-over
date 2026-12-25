@@ -65,7 +65,7 @@ internal sealed class SignInEvents : OpenIdConnectEvents
         if (account.FindFirstValue(SessionClaims.GivenName) is { Length: > 0 } givenName)
             claims.Add(new(SessionClaims.GivenName, givenName));
 
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, AuthenticationSchemes.OpenIdConnect));
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, PanelSchemes.OpenIdConnect));
     }
 
     // The exception text can hold the provider's error description, so only its kind is logged.

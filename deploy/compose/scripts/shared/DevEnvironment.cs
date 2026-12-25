@@ -8,6 +8,9 @@ internal static class DevEnvironment
     public const string PanelRedirectUri = $"{PanelHostUrl}/signin-oidc";
     public const string ApiSecretsId = "gameover-host";
     public const string PanelSecretsId = "gameover-web-host";
+
+    // Zitadel puts a project into the audience of an access token only when the client asks for this scope.
+    public static string AudienceScope(string projectId) => $"urn:zitadel:iam:org:project:id:{projectId}:aud";
 }
 
 internal static class SecretKeys

@@ -45,7 +45,7 @@ internal static class AuthEndpoints
         }
 
         var properties = new AuthenticationProperties { RedirectUri = ReturnAddress.Normalize(returnUrl) };
-        await context.ChallengeAsync(AuthenticationSchemes.OpenIdConnect, properties);
+        await context.ChallengeAsync(PanelSchemes.OpenIdConnect, properties);
     }
 
     private static Ok<SignedInParentResponse> GetUser(ClaimsPrincipal user) =>

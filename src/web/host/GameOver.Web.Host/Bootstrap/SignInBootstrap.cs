@@ -47,15 +47,15 @@ internal static class SignInBootstrap
             services.AddScoped<SignInEvents>();
             services
                 .AddAuthentication()
-                .AddCookie(AuthenticationSchemes.Cookie, ConfigureCookie)
-                .AddOpenIdConnect(AuthenticationSchemes.OpenIdConnect, ConfigureOpenIdConnect);
+                .AddCookie(PanelSchemes.Cookie, ConfigureCookie)
+                .AddOpenIdConnect(PanelSchemes.OpenIdConnect, ConfigureOpenIdConnect);
             services
-                .AddOptions<CookieAuthenticationOptions>(AuthenticationSchemes.Cookie)
+                .AddOptions<CookieAuthenticationOptions>(PanelSchemes.Cookie)
                 .Configure<ISessionTokenStore>(
                     (options, sessions) => options.CookieManager = new SessionCookieManager(sessions)
                 );
             services
-                .AddOptions<OpenIdConnectOptions>(AuthenticationSchemes.OpenIdConnect)
+                .AddOptions<OpenIdConnectOptions>(PanelSchemes.OpenIdConnect)
                 .Configure<IOptions<OidcOptions>, IHttpClientFactory>(ConfigureProvider);
         }
 
@@ -64,7 +64,7 @@ internal static class SignInBootstrap
             services
                 .AddAuthorizationBuilder()
                 .AddPolicy(SessionPolicy.Name, policy =>
-                    policy.AddAuthenticationSchemes(AuthenticationSchemes.Cookie).RequireAuthenticatedUser()
+                    policy.AddAuthenticationSchemes(PanelSchemes.Cookie).RequireAuthenticatedUser()
                 );
         }
     }
@@ -83,7 +83,7 @@ internal static class SignInBootstrap
 
     private static void ConfigureOpenIdConnect(OpenIdConnectOptions options)
     {
-        options.SignInScheme = AuthenticationSchemes.Cookie;
+        options.SignInScheme = PanelSchemes.Cookie;
         options.ResponseType = OpenIdConnectResponseType.Code;
         options.ResponseMode = OpenIdConnectResponseMode.Query;
         options.UsePkce = true;
