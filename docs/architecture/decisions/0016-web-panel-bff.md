@@ -90,7 +90,28 @@ The host calls the provider's token and revocation endpoints with its own named 
 - The session is checked when a request starts, so a WebSocket that was opened before the sign-out stays open until one side closes it, also after its access token expired. The API has no hub yet. The work that adds the first hub (E11-F01) must end such connections.
 - A sign-in while a session exists replaces the cookie without ending the old session: its refresh token is not revoked, and a request of the old session that renewed during the sign-in can write the old cookie over the new one. The panel starts a sign-in only without a session, and ending the old session in `/auth/login` would sign the parent out when the new sign-in is cancelled.
 
+## Host structure
+
+One project with a folder per capability, not the layer projects of [ADR-0014](0014-clean-architecture-modules.md): the host has no domain, and every part of it adapts a framework or the provider.
+
+| Folder | Contents | Uses |
+|---|---|---|
+| `Bootstrap` | Registration and the request pipeline | every folder |
+| `SignIn` | `/auth` endpoints and sign-in events | `Sessions`, `Provider`, `Csrf`, `Configuration` |
+| `Forwarding` | `/api` and `/hubs` | `Sessions`, `Csrf`, `Configuration`, `ErrorHandling` |
+| `PanelFiles` | The panel's files | `Csrf` |
+| `Sessions` | The cookie session and when its tokens are renewed | `Provider`, `ErrorHandling` |
+| `Provider` | Calls to the identity provider and their answers | `Configuration` |
+| `Csrf` | The CSRF check | `Configuration`, `ErrorHandling` |
+| `Configuration`, `ErrorHandling` | Options, scheme names, problem details | nothing |
+
+No two folders depend on each other. This is checked in review.
+
+What the host and the panel must both know (the answer of `/auth/user`, the CSRF header, the query values after a failed sign-in or sign-out) is in `GameOver.Shared.Contracts.Panel`. It is not part of the API's OpenAPI document.
+
 ## Panel files
+
+The panel runs only through its host, also in development: without it there is no `/auth`, `/api`, or `/hubs`. The panel project therefore has no launch profile, development server package, or page fallback of its own.
 
 The host serves the panel with `MapStaticAssets` and a fallback to `index.html`. The panel's `index.html` has no fingerprint placeholders (`#[.{fingerprint}]`), import map, or preload link: publishing a host that references the panel leaves the placeholders in the page and drops it from the static asset endpoints, so the published panel does not load (observed with SDK 11; the placeholder part is reported in [dotnet/runtime#121993](https://github.com/dotnet/runtime/issues/121993)).
 

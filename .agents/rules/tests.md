@@ -61,7 +61,7 @@ In `integration/GameOver.Web.Host.IntegrationTests/` (no Docker):
 - `Sessions/SessionTickets`: decrypts the browser's session cookie (`Read`, `Subject`, `Token`), or builds one from a ticket. `PanelBrowser.AssertSignedIn` asks the host for the parent.
 - `LogCapture` and `ProbeStartupFilter`: copies of the API host's helpers, because the web tests reference no server test code (ADR-0016).
 
-In `unit/GameOver.Web.Host.UnitTests/Sessions/`: `TokenStoreFixture` (a `SessionTokenStore` with a substituted provider and a clock) and `ScriptedProvider` (`ProviderTokenClient` over a scripted HTTP handler, with signed ID tokens and `IdTokenDefect`).
+In `unit/GameOver.Web.Host.UnitTests/`: `Sessions/TokenStoreFixture` (a `SessionTokenStore` with a substituted provider and a clock) and `Provider/ScriptedProvider` (`ProviderTokenClient` over a scripted HTTP handler, with signed ID tokens and `IdTokenDefect`).
 
 ## E2E tests (`e2e/GameOver.IdentityProvider.E2ETests/`)
 

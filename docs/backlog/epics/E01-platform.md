@@ -76,7 +76,7 @@ Acceptance criteria:
 
 Notes:
 - The structure mirrors server modules so that server and client code read the same way (owner decision, recorded in ADR-0014).
-- The .NET 11 `blazorwasm` template uses `Microsoft.AspNetCore.Components.Gateway` (MIT) instead of the dev server package. The panel skeleton has no CSS, sample pages, or `HttpClient` registration; E09 and E10 add them.
+- The .NET 11 `blazorwasm` template uses `Microsoft.AspNetCore.Components.Gateway` (MIT) instead of the dev server package; E09-F11-S01 removed it, because the panel host serves the panel. The panel skeleton has no CSS, sample pages, or `HttpClient` registration; E09 and E10 add them.
 - Agent and panel test projects use plain NUnit. bUnit or Avalonia headless testing is added with the first component (see ADR-0012 on `Avalonia.Headless.NUnit` and NUnit 5).
 - Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
