@@ -1,0 +1,40 @@
+info:
+  name: Save policy
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/children/{{childId}}/policy"
+  auth: inherit
+  headers:
+    - name: If-Match
+      value: "{{policyEtag}}"
+  body:
+    type: json
+    data: |-
+      {
+        "shared": {
+          "monday": 120,
+          "tuesday": 120,
+          "wednesday": 120,
+          "thursday": 120,
+          "friday": 180,
+          "saturday": null,
+          "sunday": null
+        },
+        "devices": []
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200)
+          bru.setVar("policyEtag", res.getHeader("etag"));
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Replaces the daily limits of a child. `devices` names exactly the PCs returned by `Get policy`, each with its limit per weekday; add them to the body. Send `Get policy` first: it sets `policyEtag`, sent as `If-Match`. Returns `200` with the stored policy and its new `ETag`, `400` for invalid input, `404` for an unknown child or a child of another family, `412` when the policy or the PCs changed since the read, or `428` without `If-Match`.

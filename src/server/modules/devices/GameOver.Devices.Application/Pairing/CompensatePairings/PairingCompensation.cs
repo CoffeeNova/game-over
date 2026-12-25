@@ -194,21 +194,21 @@ internal sealed class PairingCompensation : IPairingCompensation
             .ServiceProvider.GetRequiredService<IRepository<PairingRequest>>()
             .GetById(pairingId, cancellationToken);
 
-    private static IPairingCommits Commits(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<IPairingCommits>();
+    private static IModuleCommits Commits(AsyncServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredKeyedService<IModuleCommits>(DevicesModule.Key);
 
-    private void LogAbandoned(Guid pairingId, PairingCommitResult result) =>
+    private void LogAbandoned(Guid pairingId, CommitResult result) =>
         _logger.LogInformation(
             "Lapsed claim of pairing {PairingId} processed, committed {Committed}.",
             pairingId,
-            result.Value is PairingCommitted
+            result.Value is ChangesCommitted
         );
 
-    private void LogReleased(Guid pairingId, PairingCommitResult result) =>
+    private void LogReleased(Guid pairingId, CommitResult result) =>
         _logger.LogInformation(
             "Identity release of pairing {PairingId} processed, committed {Committed}.",
             pairingId,
-            result.Value is PairingCommitted
+            result.Value is ChangesCommitted
         );
 
     private void LogReleaseFailed(Guid pairingId, Guid deviceId) =>

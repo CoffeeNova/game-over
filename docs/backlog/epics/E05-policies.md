@@ -32,7 +32,7 @@ Acceptance criteria:
 Notes: allowed time windows are M2 (E05-F01-S02). Other PCs' usage totals reach the PC in M2 (E05-F04); until then callers pass only the current PC's usage. Implemented in `GameOver.Shared.Policy` (`FamilyCalendar.Day`, `DailyLimitEngine.Evaluate`).
 
 ### E05-F02-S01 Store and edit daily limits
-Milestone: M1 | Status: Todo | Depends on: E05-F01-S01, E03-F02-S01
+Milestone: M1 | Status: Done | Depends on: E05-F01-S01, E03-F02-S01, E01-F01-S09
 
 Acceptance criteria:
 - Each child has a policy with a version number; every change creates a new version (old versions kept for audit).
@@ -40,6 +40,12 @@ Acceptance criteria:
 - `GET` and `PUT /api/v1/children/{id}/policy` for Owners and Admins; validation: 0 to 1440 minutes per weekday or null for unlimited, for every limit.
 - New children and newly mapped PCs default to unlimited, so devices always receive a policy.
 - Cross-family tests.
+
+Notes:
+- A save needs the `ETag` of the read in `If-Match`, so two parents cannot silently overwrite each other. The tag covers the version and the linked PCs, and `PUT` names exactly those PCs.
+- A linked PC has an account mapped to the child, also one currently removed from the PC. A device limit ends only when a parent unlinks the PC ([ADR-0027](../../architecture/decisions/0027-device-and-shared-daily-limits.md)).
+- A save without a difference creates no version. Every version is kept with its time, reason, and parent ID.
+- Known limits, all on the strict side: an account that stays removed from a PC and is deleted ends the link without an event, so its hidden limit applies again if the PC is linked before the next save; a save checks after its commit that the child and its PCs are still there, so only a process that stops, a database error, or repeated conflicts between the two can leave a limit for an unlinked PC, or the policy of a child removed during that save; when the reset for an unlinked PC fails and the parent links the PC again before the retry, the PC keeps its old limit.
 
 ### E05-F02-S02 Child status for the panel
 Milestone: M1 | Status: Todo | Depends on: E05-F02-S01, E06-F06-S01

@@ -18,6 +18,7 @@ public sealed class ReferenceRulesTests
         "Module.Infrastructure",
         "Module.Api",
         "Shared.Contracts",
+        "Shared.Policy",
         "Web.Panel",
         "Web.Host",
         "Windows.Domain",
@@ -87,6 +88,13 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Shared.Policy", "GameOver.Windows.Contracts")]
     [TestCase("GameOver.Shared.Policy", "GameOver.Web.Panel")]
     [TestCase("GameOver.Shared.Policy", "GameOver.Devices.Domain")]
+    [TestCase("GameOver.Devices.Contracts", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Devices.Infrastructure", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Devices.Api", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Devices.Domain", "GameOver.Shared.Theming")]
+    [TestCase("GameOver.Devices.Application", "GameOver.Shared.Theming")]
+    [TestCase("GameOver.Shared.Policy", "GameOver.Shared.Contracts")]
+    [TestCase("GameOver.Shared.Policy", "GameOver.Shared.Theming")]
     [TestCase("GameOver.Windows.Agent", "GameOver.Windows.Domain")]
     [TestCase("GameOver.Windows.Agent", "GameOver.Shared.Policy")]
     [TestCase("GameOver.Windows.Domain", "GameOver.Windows.Infrastructure")]
@@ -143,6 +151,8 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Windows.Application", "GameOver.Shared.Policy")]
     [TestCase("GameOver.Host", "GameOver.Devices.Api")]
     [TestCase("GameOver.Devices.Domain", "GameOver.BuildingBlocks.Contracts")]
+    [TestCase("GameOver.Devices.Domain", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Devices.Application", "GameOver.Shared.Policy")]
     public void DisallowedReferences_ReturnsNone_WhenAllowedReferenceIsPlanted(string from, string to)
     {
         // Arrange

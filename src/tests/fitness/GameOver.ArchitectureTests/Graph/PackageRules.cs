@@ -5,8 +5,10 @@ public static class PackageRules
     private static readonly string[] _aspNetCorePackages = ["Microsoft.AspNetCore"];
     private static readonly string[] _dataAccessPackages = ["Microsoft.EntityFrameworkCore", "Npgsql"];
     private static readonly string[] _resiliencePackages = [ResiliencePackage];
+    private static readonly string[] _policyLibraryPackages = ["NodaTime"];
     internal const string ResiliencePackage = "Microsoft.Extensions.Http.Resilience";
     private const string AspNetCoreFramework = "Microsoft.AspNetCore.App";
+    private const string PolicyLibraryReason = "GameOver.Shared.Policy holds pure rules without external dependencies";
 
     public static IReadOnlyList<Violation> ForbiddenPackages(ProjectGraph graph)
     {
@@ -40,23 +42,33 @@ public static class PackageRules
                 case WindowsLayerKind { Layer: not "Infrastructure" }:
                     violations.AddRange(CheckPackages(project, _resiliencePackages));
                     break;
+                case SharedKind { Name: "Policy" }:
+                    violations.AddRange(AnyDependency(project, PolicyLibraryReason, _policyLibraryPackages));
+                    break;
             }
         }
 
         return violations;
     }
 
-    private static IEnumerable<Violation> AnyDependency(ProjectInfo project, string reason) =>
+    private static IEnumerable<Violation> AnyDependency(
+        ProjectInfo project,
+        string reason,
+        params ReadOnlySpan<string> allowedPackages
+    )
+    {
+        string[] allowed = [.. allowedPackages];
+        return
         [
-            .. project.PackageReferences.Select(package => new Violation(
-                project.Name,
-                $"references package {package}; {reason}."
-            )),
+            .. project
+                .PackageReferences.Except(allowed)
+                .Select(package => new Violation(project.Name, $"references package {package}; {reason}.")),
             .. project.FrameworkReferences.Select(framework => new Violation(
                 project.Name,
                 $"references framework {framework}; {reason}."
             )),
         ];
+    }
 
     private static IEnumerable<Violation> Check(ProjectInfo project, string[] forbiddenPrefixes)
     {

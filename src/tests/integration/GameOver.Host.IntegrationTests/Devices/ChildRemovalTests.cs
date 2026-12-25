@@ -40,7 +40,7 @@ public sealed class ChildRemovalTests
         _host.ClearLogs();
 
         // Act
-        using var response = await DeleteChild(owner, familyId, childId);
+        using var response = await FamilyApi.DeleteChild(_host, owner, familyId, childId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -49,7 +49,7 @@ public sealed class ChildRemovalTests
         onLaptop.ShouldHaveSingleItem().ChildId.ShouldBeNull();
         onDesktop.Single(account => account.Id == removed.Id).ChildId.ShouldBeNull();
         onDesktop.Single(account => account.Id == sibling.Id).ChildId.ShouldBe(siblingId);
-        var undelivered = await StoredOutbox.Count(_host.Database.ConnectionString, familyId);
+        var undelivered = await StoredOutbox.Count(_host.Database.ConnectionString, "families", familyId);
         undelivered.ShouldBe(0);
         _host.ShouldNotLogAny(["S-1-5-21-", Name]);
     }
@@ -84,16 +84,10 @@ public sealed class ChildRemovalTests
     )
     {
         await using var report = await StoredAccounts.Lock(_host.Factory.Services, familyId, account.DeviceId);
-        var deletion = DeleteChild(owner, familyId, childId);
+        var deletion = FamilyApi.DeleteChild(_host, owner, familyId, childId);
         await DatabaseInspector.WaitUntilBlocked(_host.Database.ConnectionString, 1, Cancellation);
         await StoredAccounts.Delete(report, account);
         return await deletion;
-    }
-
-    private Task<HttpResponseMessage> DeleteChild(TestParent owner, Guid familyId, Guid childId)
-    {
-        var path = $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}";
-        return _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), owner.Token);
     }
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;

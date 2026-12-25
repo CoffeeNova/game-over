@@ -105,7 +105,5 @@ internal static class AccountEndpoints
         new(account.Sid, account.DisplayName, account.IsAdmin);
 
     private static ValidationProblem NullAccount() =>
-        TypedResults.ValidationProblem(
-            new Dictionary<string, string[]> { ["accounts"] = ["An account must not be null."] }
-        );
+        TypedResults.ValidationProblem(ValidationProblems.Of("accounts", "An account must not be null."));
 }

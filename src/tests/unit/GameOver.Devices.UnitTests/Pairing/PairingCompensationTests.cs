@@ -1,7 +1,7 @@
 using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Contracts.Errors;
-using GameOver.Devices.Application.Pairing;
+using GameOver.Devices.Application;
 using GameOver.Devices.Application.Pairing.CompensatePairings;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
@@ -17,7 +17,7 @@ public sealed class PairingCompensationTests
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private IReadRepository<PairingRequest> _reader = null!;
     private IRepository<PairingRequest> _pairings = null!;
-    private IPairingCommits _commits = null!;
+    private IModuleCommits _commits = null!;
     private IDeviceIdentities _identities = null!;
     private IServiceScopeFactory _scopes = null!;
     private ServiceProvider _provider = null!;
@@ -34,15 +34,13 @@ public sealed class PairingCompensationTests
     {
         _reader = Substitute.For<IReadRepository<PairingRequest>>();
         _pairings = Substitute.For<IRepository<PairingRequest>>();
-        _commits = Substitute.For<IPairingCommits>();
-        _commits
-            .Commit(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PairingCommitResult>(new PairingCommitted()));
+        _commits = Substitute.For<IModuleCommits>();
+        _commits.Commit(Arg.Any<CancellationToken>()).Returns(Task.FromResult<CommitResult>(new ChangesCommitted()));
         _identities = Substitute.For<IDeviceIdentities>();
         _identities.Deactivate(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Deactivated());
         _provider = new ServiceCollection()
             .AddSingleton(_pairings)
-            .AddSingleton(_commits)
+            .AddKeyedSingleton(DevicesModule.Key, _commits)
             .AddSingleton(_identities)
             .BuildServiceProvider();
         _scopes = Substitute.For<IServiceScopeFactory>();
@@ -81,9 +79,7 @@ public sealed class PairingCompensationTests
         // Arrange
         var pairing = Claimed(_now - PairingRequest.CompletionWindow);
         Rows(pairing);
-        _commits
-            .Commit(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PairingCommitResult>(new PairingConflictError()));
+        _commits.Commit(Arg.Any<CancellationToken>()).Returns(Task.FromResult<CommitResult>(new ConflictError()));
 
         // Act
         var run = () => _compensation.Run(Cancellation);
@@ -103,8 +99,8 @@ public sealed class PairingCompensationTests
         _commits
             .Commit(Arg.Any<CancellationToken>())
             .Returns(
-                Task.FromResult<PairingCommitResult>(new PairingConflictError()),
-                Task.FromResult<PairingCommitResult>(new PairingCommitted())
+                Task.FromResult<CommitResult>(new ConflictError()),
+                Task.FromResult<CommitResult>(new ChangesCommitted())
             );
 
         // Act
@@ -257,9 +253,7 @@ public sealed class PairingCompensationTests
     {
         // Arrange
         Rows(Lapsed(), Abandoned());
-        _commits
-            .Commit(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PairingCommitResult>(new PairingConflictError()));
+        _commits.Commit(Arg.Any<CancellationToken>()).Returns(Task.FromResult<CommitResult>(new ConflictError()));
 
         // Act
         var result = await _compensation.Run(Cancellation);
@@ -510,8 +504,8 @@ public sealed class PairingCompensationTests
         _commits
             .Commit(Arg.Any<CancellationToken>())
             .Returns(
-                _ => Task.FromException<PairingCommitResult>(exception),
-                _ => Task.FromResult<PairingCommitResult>(new PairingCommitted())
+                _ => Task.FromException<CommitResult>(exception),
+                _ => Task.FromResult<CommitResult>(new ChangesCommitted())
             );
 
     private void FirstDeactivateThrows(Exception exception) =>
@@ -528,7 +522,7 @@ public sealed class PairingCompensationTests
             .Returns(_ =>
             {
                 _clock.Advance(TimeSpan.FromMinutes(1));
-                return Task.FromResult<PairingCommitResult>(new PairingCommitted());
+                return Task.FromResult<CommitResult>(new ChangesCommitted());
             });
 
     private void DeactivateTakesOneMinute(DeactivateDeviceIdentityResult result) =>

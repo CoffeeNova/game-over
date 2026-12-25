@@ -10,10 +10,6 @@ internal static class StoredOutbox
             jsonb_build_object('FamilyId', @family_id, 'ChildId', @child_id), @occurred_at, 0)
         """;
 
-    private const string CountOfFamily = """
-        SELECT count(*)::integer FROM families.outbox_messages WHERE family_id = @family_id
-        """;
-
     private const string AttemptsOfFamily = """
         SELECT failed_attempts FROM families.outbox_messages WHERE family_id = @family_id
         """;
@@ -32,8 +28,13 @@ internal static class StoredOutbox
         await command.ExecuteNonQueryAsync(Cancellation);
     }
 
-    public static Task<int> Count(string connectionString, Guid familyId) =>
-        Number(connectionString, CountOfFamily, familyId);
+    // The schema is a module's, written by the test, never input.
+    public static Task<int> Count(string connectionString, string schema, Guid familyId) =>
+        Number(
+            connectionString,
+            $"SELECT count(*)::integer FROM {schema}.outbox_messages WHERE family_id = @family_id",
+            familyId
+        );
 
     public static Task<int> FailedAttempts(string connectionString, Guid familyId) =>
         Number(connectionString, AttemptsOfFamily, familyId);

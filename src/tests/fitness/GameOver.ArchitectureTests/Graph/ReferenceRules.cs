@@ -125,6 +125,7 @@ public static class ReferenceRules
             HostKind => to.Kind is BuildingBlockKind or ModuleLayerKind or SharedKind,
             BuildingBlockKind buildingBlock => BuildingBlockMayReference(buildingBlock.Layer, to),
             ModuleLayerKind module => ModuleLayerMayReference(module, to),
+            SharedKind { Name: "Policy" } => false,
             SharedKind => to.Kind is SharedKind,
             WindowsLayerKind windows => WindowsLayerMayReference(windows.Layer, to),
             WebKind web => WebMayReference(web.Name, to),
@@ -151,11 +152,11 @@ public static class ReferenceRules
 
         return module.Layer switch
         {
-            "Domain" => buildingBlockAllowed,
+            "Domain" => buildingBlockAllowed || to.Kind is SharedKind { Name: "Policy" },
             "Contracts" => buildingBlockAllowed || to.Kind is SharedKind { Name: "Contracts" },
             "Application" => buildingBlockAllowed
                 || ownLayer is "Domain" or "Contracts"
-                || to.Kind is ModuleLayerKind { Layer: "Contracts" } or SharedKind { Name: "Contracts" },
+                || to.Kind is ModuleLayerKind { Layer: "Contracts" } or SharedKind { Name: "Contracts" or "Policy" },
             "Infrastructure" => buildingBlockAllowed || ownLayer is "Application" or "Domain",
             "Api" => buildingBlockAllowed
                 || ownLayer is "Application" or "Infrastructure"

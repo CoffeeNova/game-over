@@ -31,6 +31,7 @@ The first domain model gave each child one daily limit per weekday and a per-chi
 ## Consequences
 
 - No limit mode. The stored policy holds a device limit per PC of the child and a shared limit (E05-F02-S01).
+- A device limit ends when a parent unlinks the PC from the child (unmaps its accounts or maps them to another child), and a PC linked again starts unlimited, like a new one. The reset is a new policy version. An account that only disappears from the PC's report keeps the limit, because one incomplete report must not lift it. One exception is accepted: if the reset fails and the parent links the PC again before the retry, the old limit stays until the parent changes it.
 - Status for the panel is per PC of the child (E05-F02-S02).
 - Grants store their target PC or "all PCs".
 - Shared limit usage across PCs stays eventually consistent, as before ([ADR-0010](0010-offline-first-sync.md)): small overruns caused by sync delay are accepted.

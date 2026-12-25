@@ -48,7 +48,15 @@ public sealed class DeviceAccount : AggregateRoot, IFamilyOwned
 
     public void MarkRemoved(DateTimeOffset now) => RemovedAt ??= now;
 
-    public void MapTo(Guid childId) => ChildId = childId;
+    public void MapTo(Guid childId) => ChangeChild(childId);
 
-    public void Unmap() => ChildId = null;
+    public void Unmap() => ChangeChild(null);
+
+    private void ChangeChild(Guid? childId)
+    {
+        if (ChildId is { } previous && previous != childId)
+            RaiseDomainEvent(new AccountUnmappedDomainEvent(FamilyId, DeviceId, previous));
+
+        ChildId = childId;
+    }
 }

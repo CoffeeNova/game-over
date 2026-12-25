@@ -2,6 +2,7 @@ using System.Net;
 using GameOver.Server.E2ETests.Api;
 using GameOver.Server.E2ETests.Api.Models;
 using GameOver.Server.E2ETests.Stack;
+using static GameOver.Server.E2ETests.Scenarios.DeviceAccountSteps;
 
 namespace GameOver.Server.E2ETests.Scenarios;
 
@@ -183,14 +184,6 @@ public sealed class DeviceAccountTests : TwoFamiliesApiTest
         unchanged.ChildId.ShouldBeNull();
     }
 
-    private static object Account(string sid, string displayName) =>
-        new
-        {
-            sid,
-            displayName,
-            isAdmin = false,
-        };
-
     private static void AssertUnmappedWithoutSid(ApiReply list)
     {
         list.Content.ShouldNotContain("S-1-5");
@@ -202,24 +195,6 @@ public sealed class DeviceAccountTests : TwoFamiliesApiTest
         account.DisplayName.ShouldBe("Masha");
         account.IsAdmin.ShouldBeFalse();
         account.ChildId.ShouldBeNull();
-    }
-
-    private static async Task<ApiReply> Report(PairedPc paired, object[] accounts, CancellationToken cancellationToken)
-    {
-        var token = await paired.Pc.AccessToken(cancellationToken);
-        return await Api.Put(ApiPaths.CurrentDeviceAccounts, token, new { accounts }, cancellationToken);
-    }
-
-    private static async Task<ApiReply> Map(
-        FamilyOwner caller,
-        PairedPc paired,
-        Guid accountId,
-        Guid? childId,
-        CancellationToken cancellationToken
-    )
-    {
-        var path = ApiPaths.DeviceAccount(paired.DeviceId, accountId);
-        return await Put(caller.Parent, path, new { childId }, cancellationToken);
     }
 
     private static async Task<ApiReply> GetRequired(
@@ -244,11 +219,8 @@ public sealed class DeviceAccountTests : TwoFamiliesApiTest
         return paired;
     }
 
-    private async Task<DeviceAccountResponse[]> ListAccounts(PairedPc paired, CancellationToken cancellationToken)
-    {
-        var reply = await GetRequired(Owner, ApiPaths.DeviceAccounts(paired.DeviceId), cancellationToken);
-        return reply.Read<DeviceAccountResponse[]>();
-    }
+    private Task<DeviceAccountResponse[]> ListAccounts(PairedPc paired, CancellationToken cancellationToken) =>
+        DeviceAccountSteps.List(Owner, paired, cancellationToken);
 
     private async Task<DeviceAccountResponse> FindAccount(
         PairedPc paired,

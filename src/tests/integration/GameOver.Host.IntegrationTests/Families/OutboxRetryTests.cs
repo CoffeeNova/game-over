@@ -6,7 +6,6 @@ using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Families.Contracts.Children;
 using GameOver.Host.IntegrationTests.Devices;
-using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Parents;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,7 +44,7 @@ public sealed class OutboxRetryTests
         _switch.FailingFamilyId = familyId;
 
         // Act
-        using var response = await DeleteChild(owner, familyId, child.Id);
+        using var response = await FamilyApi.DeleteChild(_host, owner, familyId, child.Id);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -60,7 +59,7 @@ public sealed class OutboxRetryTests
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var child = await FamilyApi.CreateChild(_host, owner, familyId);
         _switch.FailingFamilyId = familyId;
-        using var response = await DeleteChild(owner, familyId, child.Id);
+        using var response = await FamilyApi.DeleteChild(_host, owner, familyId, child.Id);
         _switch.FailingFamilyId = null;
         await StoredOutbox.MakeOlder(ConnectionString, familyId, _retryAge);
 
@@ -131,12 +130,6 @@ public sealed class OutboxRetryTests
 
     private string ConnectionString => _host.Database.ConnectionString;
 
-    private Task<HttpResponseMessage> DeleteChild(TestParent owner, Guid familyId, Guid childId) =>
-        _host.Send(
-            new HttpRequestMessage(HttpMethod.Delete, $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}"),
-            owner.Token
-        );
-
     private Task<CleanupJobResult> RunRetry() => CleanupJobs.Run(_host.Factory.Services, "families-outbox");
 
     private Task StoreEvent(Guid familyId, Guid childId) =>
@@ -144,7 +137,7 @@ public sealed class OutboxRetryTests
 
     private async Task AssertDelivered(Guid familyId)
     {
-        var undelivered = await StoredOutbox.Count(ConnectionString, familyId);
+        var undelivered = await StoredOutbox.Count(ConnectionString, "families", familyId);
         undelivered.ShouldBe(0);
     }
 

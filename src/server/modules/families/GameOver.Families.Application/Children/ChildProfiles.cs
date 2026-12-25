@@ -18,4 +18,10 @@ internal sealed class ChildProfiles : IChildProfiles
         var child = await _children.GetById(childId, cancellationToken);
         return child is not null && child.BelongsTo(familyId);
     }
+
+    public async Task<Guid?> FindFamily(Guid childId, CancellationToken cancellationToken)
+    {
+        var child = await _children.GetById(childId, cancellationToken);
+        return child?.FamilyId;
+    }
 }

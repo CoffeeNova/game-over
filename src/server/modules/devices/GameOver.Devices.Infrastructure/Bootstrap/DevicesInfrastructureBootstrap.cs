@@ -32,7 +32,7 @@ public static class DevicesInfrastructureBootstrap
             services.AddScoped<IRepository<PairingRequest>, EfRepository<PairingRequest, DevicesDbContext>>();
             services.AddScoped<IReadRepository<PairingRequest>, EfReadRepository<PairingRequest, DevicesDbContext>>();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
-            services.AddScoped<IPairingCommits, PairingCommits>();
+            services.AddModuleCommits<DevicesDbContext>(DevicesModule.Key);
             services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
             services.AddScoped<ICleanupJob, RemovedAccountsCleanupJob>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();

@@ -1,7 +1,7 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Application;
-using GameOver.Devices.Application.Pairing;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Host.IntegrationTests.Migrations;
@@ -116,8 +116,8 @@ public sealed class PairingPersistenceTests
         var completed = await ReadColumns(pairing.Id);
 
         // Assert
-        first.Value.ShouldBeOfType<PairingCommitted>();
-        second.Value.ShouldBeOfType<PairingCommitted>();
+        first.Value.ShouldBeOfType<ChangesCommitted>();
+        second.Value.ShouldBeOfType<ChangesCommitted>();
         claimed.ShouldBe((familyId, "Misha's PC", parentId, 1, null));
         completed.ShouldBe((familyId, null, parentId, 1, _confirmedAt));
     }
@@ -140,8 +140,8 @@ public sealed class PairingPersistenceTests
         var secondResult = await Commits(secondScope).Commit(CancellationToken);
 
         // Assert
-        firstResult.Value.ShouldBeOfType<PairingCommitted>();
-        secondResult.Value.ShouldBeOfType<PairingConflictError>();
+        firstResult.Value.ShouldBeOfType<ChangesCommitted>();
+        secondResult.Value.ShouldBeOfType<ConflictError>();
     }
 
     [Test]
@@ -164,7 +164,7 @@ public sealed class PairingPersistenceTests
         loaded.Claim(Guid.NewGuid(), duplicate.FamilyId, "PC", Guid.NewGuid(), _confirmedAt);
         loaded.RecordAttempt(_confirmedAt);
         var committed = await Commits(scope).Commit(CancellationToken);
-        committed.Value.ShouldBeOfType<PairingCommitted>();
+        committed.Value.ShouldBeOfType<ChangesCommitted>();
         scope.ServiceProvider.GetRequiredService<IRepository<Device>>().Add(duplicate);
         var reloaded = await Load(scope, pairing.Id);
         reloaded.Complete(_confirmedAt);
@@ -177,7 +177,7 @@ public sealed class PairingPersistenceTests
         var abandon = await Commits(scope).Commit(CancellationToken);
 
         // Assert
-        abandon.Value.ShouldBeOfType<PairingCommitted>();
+        abandon.Value.ShouldBeOfType<ChangesCommitted>();
         var stored = await ReadRow(pairing.Id);
         stored.Attempts.ShouldBe(1);
         stored.AbandonedAt.ShouldNotBeNull();
@@ -238,8 +238,8 @@ public sealed class PairingPersistenceTests
         return connection;
     }
 
-    private static IPairingCommits Commits(AsyncServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<IPairingCommits>();
+    private static IModuleCommits Commits(AsyncServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredKeyedService<IModuleCommits>(DevicesModule.Key);
 
     private static PairingRequest Create(string code) => StoredPairings.Create(code, _startedAt);
 

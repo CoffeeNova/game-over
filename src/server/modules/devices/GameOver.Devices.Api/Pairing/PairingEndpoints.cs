@@ -151,11 +151,11 @@ internal static class PairingEndpoints
     private static ValidationProblem CodeInvalid(IPairingAttemptLimits limits, ICallerContext caller)
     {
         limits.RecordFailure(caller.RequiredParentId);
-        return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["userCode"] = [CodeErrorText] });
+        return TypedResults.ValidationProblem(ValidationProblems.Of("userCode", CodeErrorText));
     }
 
     private static ValidationProblem NameInvalid(ValidationError error) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [.. error.Errors] });
+        TypedResults.ValidationProblem(ValidationProblems.Of("name", error.Errors));
 
     private static ProblemHttpResult CompletionFailed(PairingCompletionFailedError failed) =>
         TypedResults.Problem(

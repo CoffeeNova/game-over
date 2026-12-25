@@ -110,3 +110,5 @@ Milestone: M1 | Status: Todo | Depends on: E09-F07-S01, E05-F02-S01, E05-F02-S02
 Acceptance criteria:
 - Per child: a limit per weekday (hours and minutes, or unlimited), "same every day" shortcut, save with validation messages.
 - Shows today's usage and time left as returned by the child status endpoint; the panel computes nothing itself ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
+
+Notes: `PUT /api/v1/children/{id}/policy` needs the `ETag` of the last read in `If-Match` (E05-F02-S01). On `412`, load the policy again and tell the parent that the data changed.

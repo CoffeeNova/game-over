@@ -11,5 +11,10 @@ internal sealed class PoliciesDbContext : ModuleDbContext
     public PoliciesDbContext(DbContextOptions<PoliciesDbContext> options, ICallerContext callerContext)
         : base(options, callerContext) { }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.HasDefaultSchema(Schema);
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new ChildPolicyConfiguration());
+        modelBuilder.ApplyConfiguration(new ChildPolicyVersionConfiguration());
+    }
 }

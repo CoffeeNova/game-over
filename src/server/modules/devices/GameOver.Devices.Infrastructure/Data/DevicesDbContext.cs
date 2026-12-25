@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Infrastructure.Data;
+using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.Devices.Infrastructure.Data;
@@ -17,5 +18,6 @@ internal sealed class DevicesDbContext : ModuleDbContext
         modelBuilder.ApplyConfiguration(new DeviceConfiguration());
         modelBuilder.ApplyConfiguration(new PairingRequestConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceAccountConfiguration());
+        modelBuilder.AddOutbox();
     }
 }

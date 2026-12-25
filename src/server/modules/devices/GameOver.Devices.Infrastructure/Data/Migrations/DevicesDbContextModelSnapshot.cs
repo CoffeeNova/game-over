@@ -16,7 +16,7 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222145558_AddDeviceAccounts";
+    public override string LastMigrationId => "20261225123601_AddOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,40 @@ partial class DevicesDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("GameOver.BuildingBlocks.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("EventName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("event_name");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_attempts");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.ToTable("outbox_messages", "devices");
+            });
 
         modelBuilder.Entity("GameOver.Devices.Domain.Accounts.DeviceAccount", b =>
             {

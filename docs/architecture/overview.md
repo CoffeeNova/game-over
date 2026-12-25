@@ -199,6 +199,7 @@ erDiagram
 | Device | family, name, platform, OS and client version, creation time | Provider subject stays in Identity; last seen is planned for E04-F03 |
 | DeviceAccount | device, Windows SID, account display name, is-admin flag, child profile (nullable), removal time (nullable) | Unmapped accounts (parents) are not controlled; deleted 90 days after removal from the PC |
 | Policy | child, version, shared limit per weekday, device limits per weekday for each PC of the child, rules (JSONB) | Rules: allowed time windows per weekday |
+| PolicyVersion | child, version, the limits as above, time of the change, parent (none for a reset), reason | One per version, the current one included, never changed |
 | TimeGrant | child, date, minutes, target: one PC or all PCs, granted by | Extra time for one day |
 | TimeRequest | child, device, minutes, status, decided by | Child asks, parent approves or declines |
 | UsageInterval | device account, start, end | Idempotent upload, retained 90 days, then only daily aggregates |
@@ -222,7 +223,7 @@ Allowed time windows apply on every PC of the child; extra time grants apply as 
 
 ### 8.2 Policy change (push as nudge, [ADR-0010](decisions/0010-offline-first-sync.md))
 
-1. Parent edits rules; the API stores a new policy version and an audit entry.
+1. Parent edits rules; the API stores a new policy version, which records who changed what and when. The general audit log (E03-F06) is separate.
 2. Realtime sends a `SyncRequired` nudge to every device of the family over SignalR.
 3. Each device calls `GET /api/v1/devices/me/sync`, receives current policies, grants, family time zone, server time, and per-device daily totals of the child on other PCs.
 4. Devices also sync on a timer (every 5 minutes) and at startup, so a lost nudge only delays changes.

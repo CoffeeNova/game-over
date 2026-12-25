@@ -1,7 +1,7 @@
 using Ardalis.Specification;
 using GameOver.Devices.Domain.Accounts;
 
-namespace GameOver.Devices.Application.Accounts.UnmapRemovedChild;
+namespace GameOver.Devices.Application.Accounts;
 
 internal sealed class DeviceIdsOfChildAccounts : Specification<DeviceAccount, Guid>
 {

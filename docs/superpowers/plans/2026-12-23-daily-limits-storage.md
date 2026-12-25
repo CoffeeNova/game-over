@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Story: E05-F02-S01
-Communication: comm/e05-f02-s01, file `communication.md`. The channel is local to this PC: run `.scratch/story-comm.sh` (git-ignored, in the story worktree) with the same arguments instead of `.agents/scripts/story-comm.sh`.
+Communication: branch `comm/e05-f02-s01` (local, not pushed), file `communication.md`, script `.agents/scripts/story-comm.sh`
 
 **Goal:** Parents read and replace a child's shared and per-PC daily limits, with a kept version for every change and no lost updates.
 
@@ -15,7 +15,7 @@ Communication: comm/e05-f02-s01, file `communication.md`. The channel is local t
 
 ## Global Constraints
 
-- Do not start before E01-F01-S09 is merged into `main` and this branch is updated from `main`. The designer confirms this on the channel.
+- E01-F01-S09 is merged and this branch was updated from `main` on 2026-12-25. Work in the worktree `E:\Repository\game-over-worktrees\E05-F02-S01`.
 - Run every `dotnet` command from `src/`. Before writing C#, read `.agents/rules/csharp.md`, `csharp-style.md`, `backend.md`, `tests.md`.
 - Limits are 0 to 1440 minutes per weekday; `null` means unlimited; a missing weekday is an error.
 - `If-Match` is required on `PUT`: missing `428`, malformed or `*` `400`, no equal tag `412`.
@@ -29,7 +29,7 @@ Communication: comm/e05-f02-s01, file `communication.md`. The channel is local t
 
 - Two parents save a child's first policy at the same moment: one gets `200`, the other `412`, not `500` (Task 6, `PutPolicy_ReturnsPreconditionFailed_WhenFirstSavesRace`).
 - The parent unlinks a PC, links it again, and sets a limit before a failed event is repeated: the new limit stays (Task 7, `Handle_ChangesNothing_WhenDeviceIsStillLinked`).
-- The parent saves the form without changing anything: `200`, same tag, no new version (Task 6, `PutPolicy_KeepsVersion_WhenNothingChanged`).
+- The parent saves the form without changing anything: `200`, same tag, no new version (Task 6, `Handle_DoesNotCommit_WhenNothingChanged`; limits read back equal from `jsonb`: Task 3, `Commit_StoresPolicyAndVersion_WhenPolicyIsNew`).
 - A PC is linked while the editor is open: `412`, not a silent save without that PC (Task 6, `PutPolicy_ReturnsPreconditionFailed_WhenDeviceWasLinkedSinceRead`).
 - A child has no PC at all: `GET` returns an empty `devices`, and `PUT` with an empty list saves the shared limit (Task 6, `PutPolicy_StoresSharedLimit_WhenChildHasNoDevice`).
 
@@ -158,6 +158,7 @@ internal static class StoredPolicies
 - Create: `.../GameOver.Devices.Domain/Accounts/AccountUnmappedDomainEvent.cs`; modify `DeviceAccount.cs`
 - Modify: `DevicesApplicationBootstrap.cs`, `DevicesDbContext.cs`; create migration `AddOutbox`
 - Test: `src/tests/unit/GameOver.Devices.UnitTests/Accounts/DeviceAccountTests.cs` (new), `src/tests/integration/GameOver.Host.IntegrationTests/Devices/ChildDevicesTests.cs` (new), `MapAccountTests.cs`
+- Modify: `src/tests/integration/GameOver.Host.IntegrationTests/Families/StoredOutbox.cs` (`Count` takes the schema) and its callers `Families/OutboxRetryTests.cs`, `Devices/ChildRemovalTests.cs`
 
 **Interfaces:**
 - Consumes: `AddIntegrationEvent`, `AddOutbox()` from E01-F01-S09
@@ -252,19 +253,19 @@ public union SavePolicyResult(ChildPolicyModel, ValidationError, NotFoundError, 
 
 // Api; Tags holds the strong tags without quotes, weak ones are left out
 internal sealed record ExpectedTags(IReadOnlyList<string> Tags);
-internal sealed record MissingIfMatch;
-internal sealed record InvalidIfMatch;
-internal union IfMatchResult(ExpectedTags, MissingIfMatch, InvalidIfMatch);
+internal sealed record MissingIfMatchError : IError;
+internal sealed record InvalidIfMatchError : IError;
+internal union IfMatchResult(ExpectedTags, MissingIfMatchError, InvalidIfMatchError);
 internal static class IfMatchHeader { public static IfMatchResult Parse(string? value); }
 ```
 
 - [ ] **Step 1: Write failing unit tests:**
-  - `Parse_*`: one strong tag; two tags; a weak tag gives `ExpectedTags` with an empty list; `null` gives `MissingIfMatch`; an empty value, `*`, `5`, and `"5` give `InvalidIfMatch`.
-  - Handler: `Handle_ReturnsNotFound_WhenChildIsUnknown`; `Handle_ReturnsPolicyChanged_WhenNoTagIsCurrent`, also when the set of PCs is wrong too; `Handle_SavesPolicy_WhenOneOfSeveralTagsIsCurrent`; `Handle_ReturnsValidationError_WhenDevicesDiffer` (missing, extra, repeated PC) without a commit; `Handle_DoesNotCommit_WhenNothingChanged`; `Handle_ReturnsPolicyChanged_WhenCommitConflicts`; `Handle_ReadsPolicyBeforeDevices_WhenCalled` (`Received.InOrder`); `Handle_StoresParentAndTime_WhenPolicyChanges`.
+  - `Parse_*`: one strong tag; two tags; a weak tag gives `ExpectedTags` with an empty list; `null` gives `MissingIfMatchError`; an empty value, `*`, `5`, and `"5` give `InvalidIfMatchError`.
+  - Handler: `Handle_ReturnsNotFound_WhenChildIsUnknown`; `Handle_ReturnsPolicyChanged_WhenNoTagIsCurrent`, also when the set of PCs is wrong too; `Handle_SavesPolicy_WhenOneOfSeveralTagsIsCurrent`; `Handle_ReturnsValidationError_WhenDevicesDiffer` (missing, extra, repeated PC) without a commit; `Handle_DoesNotCommit_WhenNothingChanged` (the result holds the unchanged tag); `Handle_ReturnsPolicyChanged_WhenCommitConflicts`; `Handle_ReadsPolicyBeforeDevices_WhenCalled` (`Received.InOrder`); `Handle_StoresParentAndTime_WhenPolicyChanges`.
   - Parity: `LimitFields.MaxMinutes` equals `DailyLimits.MaxMinutes`.
 - [ ] **Step 2: Write failing integration tests:**
   - `PutPolicy_StoresNewVersion_WhenTagIsCurrent`: `GET`, `PUT`, `GET`; the body reads back equal, the `ETag` of `PUT` equals that of the second `GET` and differs from the first. A second `PUT` stores version 2; both version rows hold the parent ID, `ParentEdit`, and their own limits.
-  - `PutPolicy_KeepsVersion_WhenNothingChanged`; `PutPolicy_StoresSharedLimit_WhenChildHasNoDevice`.
+  - `PutPolicy_StoresSharedLimit_WhenChildHasNoDevice`.
   - `PutPolicy_ReturnsPreconditionFailed_WhenDeviceWasLinkedSinceRead`; nothing is stored. It is the one `412` through HTTP and also proves the link made through the Devices API reaches the tag; a changed version is covered by the handler and tag tests.
   - `PutPolicy_ReturnsPreconditionRequired_WhenIfMatchIsMissing`; `PutPolicy_ReturnsBadRequest_WhenIfMatchIsStar`.
   - `PutPolicy_ReturnsBadRequest_WhenLimitIsOutOfRange` (a device limit of 1441, so nested validation is proven); `..._WhenWeekdayIsMissing`; `..._WhenDeviceEntryIsNull`; `..._WhenDeviceIsOfOtherFamily` (same body as for an unknown ID).
@@ -297,7 +298,6 @@ internal static class IfMatchHeader { public static IfMatchResult Parse(string? 
   - `RemovePolicyHandler`: removes policy and versions; does not commit without a policy and versions; repeats after a conflict.
 - [ ] **Step 2: Write failing integration tests** through the API:
   - `PutAccountMapping_ResetsDeviceLimit_WhenAccountIsUnmappedAndMappedAgain`: the PC is unlimited, the shared limit stays, the last version is `DeviceUnlinked` without a parent.
-  - `PutAccountMapping_ResetsLimitOfFirstChild_WhenAccountMovesToSibling`.
   - `PutAccounts_KeepsLimit_WhenMappedAccountDisappearsFromReport`: `GET` still lists the PC with its limit.
   - `DeleteChild_RemovesPolicyAndVersions_WhenChildHasPolicy`: the sibling's rows stay.
 - [ ] **Step 3: Run** both projects. Expected: build fails.
@@ -305,14 +305,25 @@ internal static class IfMatchHeader { public static IfMatchResult Parse(string? 
 - [ ] **Step 5: Run** `dotnet test --solution server.slnf`. Expected: PASS.
 - [ ] **Step 6: Commit** `feat: Reset limits of unlinked devices and remove policies of removed children`.
 
-### Task 8: Documentation and definition of done
+### Task 8: E2E scenarios
+
+**Files:**
+- Create: `docs/operations/test-scenarios/e2e/server/policies.md`
+- Modify in `src/tests/e2e/GameOver.Server.E2ETests/`: `Api/ApiRequest.cs`, `Api/ApiReply.cs`, `Api/ApiClient.cs`, `Api/ApiPaths.cs`
+- Create in the same project: `Api/Models/ChildPolicyResponse.cs` (only the fields the tests read), `Scenarios/PolicyTests.cs` (a `TwoFamiliesApiTest`)
+
+- [ ] **Step 1: Write the scenarios** in the format of the catalog README, with the `Status` line `Automated: <test names>`: `SRV-POL-01` read and save, `SRV-POL-02` stale editor gets `412`, `SRV-POL-03` unlinking resets the limit, `SRV-POL-04` another family finds nothing.
+- [ ] **Step 2: Extend the client.** `ApiRequest` gets `string? IfMatch`, sent as the `If-Match` header; `ApiReply` gets `string? ETag`. Both are init-only properties, so existing callers and `Checks/` stay as they are. `ApiPaths` gets the policy path.
+- [ ] **Step 3: Write the tests,** each name starting with its scenario ID, as in `DeviceAccountTests`. The steps that report and map accounts are private there: move the ones both classes need to a shared place instead of copying them. For `SRV-POL-03` wait for the reset with `Polling.Until`.
+- [ ] **Step 4: Run** the suite as described in `docs/operations/local-development.md` (Run the server e2e tests), against an API image built from this branch. It needs the dev stack for itself. When it cannot run, say so in the report; never call it passed.
+- [ ] **Step 5: Commit** `test: Automate the child policy scenarios`.
+
+### Task 9: Documentation and definition of done
 
 **Files:**
 - Modify: `docs/architecture/decisions/0027-device-and-shared-daily-limits.md`, `docs/architecture/overview.md`, `docs/architecture/security-and-privacy.md`, `.agents/rules/backend.md`, `.agents/rules/tests.md`, `docs/backlog/README.md`, `docs/backlog/epics/E05-policies.md`, `E09-web-panel.md`, `E13-privacy.md`
-- Create: `docs/operations/test-scenarios/e2e/server/policies.md`
 
-- [ ] **Step 1: Update the documents** as the spec lists under Documentation. ADR-0027: a limit ends when a parent unlinks the PC, and a PC linked again starts unlimited. `overview.md`: section 7, and in section 8.2 step 1 the policy version records who changed what and when, while the general audit log comes with E03-F06. `security-and-privacy.md`: both tables, the parent ID (owner decision of 2026-12-23), deletion with the child, 1 year for old versions (E13-F04). `backend.md`: a resource that several people edit as a whole returns a strong `ETag` and requires `If-Match` on `PUT` (`428`, `412`, `*` refused). `tests.md`: `StoredPolicies`, `PolicyApi`. Do not mention or link `docs/superpowers/`.
+- [ ] **Step 1: Update the documents** as the spec lists under Documentation. ADR-0027: a limit ends when a parent unlinks the PC, and a PC linked again starts unlimited. `overview.md`: section 7, and in section 8.2 step 1 the policy version records who changed what and when, while the general audit log comes with E03-F06. `security-and-privacy.md`: both tables, the parent ID (owner decision of 2026-12-23), deletion with the child, 1 year for old versions (E13-F04). `backend.md`: a resource that several people edit as a whole returns a strong `ETag` and requires `If-Match` on `PUT` (`428`, `412`, `*` refused). `tests.md`: `StoredPolicies`, `PolicyApi`, the schema parameter of `StoredOutbox.Count`, and the new E2E client members and shared steps. Do not mention or link `docs/superpowers/`.
 - [ ] **Step 2: Update the backlog:** story status `Done`, notes with the decisions and known limits, dependency on E01-F01-S09, and that story before this one in the server order of `docs/backlog/README.md`; the notes for E09-F03-S01 and E13-F04 from the spec.
-- [ ] **Step 3: Write the scenarios** `SRV-POL-01` read and save, `SRV-POL-02` stale editor gets `412`, `SRV-POL-03` unlinking resets the limit, `SRV-POL-04` another family finds nothing, in the format of the catalog, status `Planned: E15-F02-S01`.
-- [ ] **Step 4: Run the definition of done** from `src/`: `dotnet csharpier check .`, `dotnet build GameOver.slnx`, `dotnet test --solution server.slnf`, `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj`. Expected: no warnings, no failures, no findings, and a committed, unchanged OpenAPI document.
-- [ ] **Step 5: Commit** `docs: Record daily limit storage`.
+- [ ] **Step 3: Run the definition of done** from `src/`: `dotnet csharpier check .`, `dotnet build GameOver.slnx`, `dotnet test --solution server.slnf`, `dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj`. Expected: no warnings, no failures, no findings, and a committed, unchanged OpenAPI document.
+- [ ] **Step 4: Commit** `docs: Record daily limit storage`.
