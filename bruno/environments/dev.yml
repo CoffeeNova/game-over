@@ -21,3 +21,6 @@ variables:
   - name: webPanelClientSecret
     value: "{{process.env.DEV_WEB_PANEL_CLIENT_SECRET}}"
     description: Client secret of `web-panel` at the dev identity provider, from bruno/.env (DEV_ prefix). Never commit it.
+  - name: accounts
+    value: '[{ "sid": "S-1-5-21-1004336348-1177238915-682003330-1001", "displayName": "Masha", "isAdmin": false }]'
+    description: JSON array of Windows accounts that Report Windows accounts sends.

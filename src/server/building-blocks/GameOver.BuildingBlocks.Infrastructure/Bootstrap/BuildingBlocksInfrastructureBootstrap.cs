@@ -1,9 +1,10 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Data;
-using GameOver.BuildingBlocks.Application.Events;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Events;
 using GameOver.BuildingBlocks.Infrastructure.Http;
+using GameOver.BuildingBlocks.Infrastructure.Jobs;
+using GameOver.BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,9 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.TryAddSingleton<AuditInterceptor>();
             services.TryAddSingleton<FamilyWriteGuard>();
             services.TryAddScoped<DomainEventDispatcher>();
-            services.TryAddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
+            services.TryAddSingleton<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
+            services.TryAddScoped(typeof(IOutboxStore<>), typeof(OutboxStore<>));
+            services.TryAddSingleton(typeof(IOutboxDelivery<>), typeof(OutboxDelivery<>));
             return services;
         }
 
@@ -56,12 +59,8 @@ public static class BuildingBlocksInfrastructureBootstrap
             return builder;
         }
 
-        /// <summary>
-        /// Registers a module's <see cref="DbContext"/> on the shared <see cref="NpgsqlDataSource"/> with its own schema,
-        /// the module's <see cref="IUnitOfWork"/> keyed by <paramref name="moduleKey"/>, and the module's
-        /// <see cref="IModuleMigrator"/> for the host's <c>migrate</c> command. Every table, column, key, and index
-        /// gets a snake_case name (ADR-0020). Saving a family-owned row outside the caller's families throws.
-        /// </summary>
+        // The host's migrate command runs the migrator, and its cleanup command runs the job that delivers integration
+        // events left in the outbox (ADR-0031). Saving a family-owned row outside the caller's families throws.
         public IServiceCollection AddModuleDbContext<TContext>(string schema, string moduleKey)
             where TContext : ModuleDbContext
         {
@@ -82,6 +81,12 @@ public static class BuildingBlocksInfrastructureBootstrap
             services.AddKeyedScoped<IUnitOfWork, UnitOfWork<TContext>>(moduleKey);
             services.AddScoped<IModuleMigrator>(serviceProvider => new ModuleMigrator<TContext>(
                 serviceProvider.GetRequiredService<TContext>(),
+                schema
+            ));
+            services.AddScoped<ICleanupJob>(serviceProvider => new OutboxRetryJob<TContext>(
+                serviceProvider.GetRequiredService<TContext>(),
+                serviceProvider.GetRequiredService<IOutboxDelivery<TContext>>(),
+                serviceProvider.GetRequiredService<TimeProvider>(),
                 schema
             ));
             return services;

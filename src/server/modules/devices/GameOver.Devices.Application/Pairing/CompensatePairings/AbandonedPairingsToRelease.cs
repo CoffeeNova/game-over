@@ -5,13 +5,11 @@ namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 
 internal sealed class AbandonedPairingsToRelease : Specification<PairingRequest, Guid>
 {
-    public AbandonedPairingsToRelease(DateTimeOffset now, int batchSize)
+    public AbandonedPairingsToRelease(DateTimeOffset now, Guid afterId, int batchSize)
     {
-        var cutoff = now - PairingRequest.CompletionWindow;
         Query
-            .Where(pairing =>
-                pairing.AbandonedAt != null && pairing.IdentityReleasedAt == null && pairing.AbandonedAt <= cutoff
-            )
+            .Where(CompensationQueues.IdentitiesToRelease(now))
+            .Where(pairing => pairing.Id > afterId)
             .OrderBy(pairing => pairing.Id)
             .Take(batchSize);
         Query.Select(pairing => pairing.Id);

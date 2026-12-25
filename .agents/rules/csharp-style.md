@@ -13,6 +13,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 - Model an expected failure (not found, invalid input, conflict, forbidden, expired) as a return value. Never throw and catch exceptions for it. Do not use `OneOf` or other result libraries: use `union`.
 - Shared error records live in `GameOver.BuildingBlocks.Contracts`, namespace `GameOver.BuildingBlocks.Contracts.Errors` (`src/server/building-blocks`), so module `Contracts` interfaces can return them: `NotFoundError`, `ValidationError(IReadOnlyList<string> Errors)`, `ConflictError`, `ForbiddenError`. Add operation-specific errors as `sealed record` next to the operation. Every error type implements the `IError` marker interface and ends with `Error`, which also avoids clashes with `Microsoft.AspNetCore.Http.HttpResults.NotFound` and `Conflict`.
+- Exception: error records of the panel host (`GameOver.Web.Host`) do not implement `IError`, because the host references no server project (ADR-0013, ADR-0016). They still end with `Error` and are listed in a union.
 - One `union` per operation, listing exactly the success type and the errors it can return. The union has the same accessibility as the interface that returns it:
   ```csharp
   public union PairDeviceResult(DeviceModel, NotFoundError, CodeExpiredError, FamilyFullError);
@@ -44,6 +45,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 - Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014). Exception: Mediator handlers are `public sealed` (ADR-0014).
 - Every non-static class resolved from DI that is not a data type (model, DTO, record, options class) implements an interface: its own, or a framework interface it exists to fulfil (`IValidateOptions<T>`, `IHttpClientLogger`, a Mediator handler interface). Register it as that interface (`services.AddSingleton<IZitadelClient, ZitadelClient>()`, also for keyed services) and inject the interface, never the implementation: a constructor parameter, `[FromKeyedServices]` parameter, or `GetRequiredService<T>` call never names a concrete service class (owner decision). Exception: types a framework resolves by their concrete type (`DbContext`, a `DelegatingHandler` for `AddHttpMessageHandler<T>`, a `JwtBearerEvents` subclass set through `EventsType`, an `IHttpClientLogger` for `AddLogger<T>`, an EF Core interceptor passed to `AddInterceptors`); only `Bootstrap` code may name them.
+- Never create an object with behavior with `new` inside another class (owner decision). Inject it through its interface. When it needs run-time values or one instance per item, inject a factory whose method returns the interface (`ISessionAgentFactory.Create(sessionId)` returns `ISessionAgent`). Only `Bootstrap` code, a factory, and an adapter whose port method hands out the object (`IAgentProcesses.Start` gives an `IAgentProcess`) call the constructor. `new` stays normal for data types (models, DTOs, records, options, errors), exceptions, .NET types (`CancellationTokenSource`), and in tests.
 - Never make a type or member more visible only for tests. Give the test project access with `<InternalsVisibleTo Include="<TestAssembly>" />` in the production project file (owner decision).
 - Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
 - Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
@@ -56,13 +58,16 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: every field (`static readonly` included), then constants, constructor, public members, private members (private properties included), nested types. This also applies to test classes.
+- P/Invoke declarations are private members: place them after the other private methods and before nested types, native structs included.
 
 ## Methods
 
 - Size: aim for 10 lines between the braces of a method (after CSharpier), usually no more than 15. A small overrun (a few lines, rarely more) is acceptable when splitting would hurt readability (owner decision). Applies to tests too; move long test data into builders. Exceptions, each with a reason in review: a `switch` expression that is a lookup table or one-line-per-case type dispatch, and a test with a long Arrange that a builder cannot shorten.
+- Bootstrap methods and test helpers count too: once one passes 15 lines, move each group of registrations or settings into a private method named after the feature.
 - Nesting: at most two nested `if` levels. Use guard clauses with early `return` or `continue`, and move an inner branch into a named helper.
 - Split a long method by steps (find, validate, create, report), each a private method named after what it does. A method that reads as a list of steps is the goal; splitting at an arbitrary line is not.
 - Long messages and error objects come from small factory methods (`UnknownToken(name)`, `ValueProblem.WrongType(expected)`), so the flow method stays one line per step. This also keeps CSharpier from wrapping a single-line `if` body into a multiline one that needs braces.
+- In a method with `try`/`catch`, a log call that spans several lines goes into its own `Log<What>` method, so the `catch` block stays one or two lines.
 - A helper returns its result instead of filling a collection passed in. When it can fail, return a `union` of the value and the problem (`union TokenValueResult(TokenValue, ValueProblem)`); only the top-level method collects problems.
 - Never return a placeholder (always `null`, always `false`) only to fit a `switch` expression arm or an expression body. If a branch produces nothing, use `if (result is SomeError error) { ...; return; }` or a statement. This does not apply to branching over every case of a `union` or `closed` hierarchy: there the `switch` expression picks an `Action` (see `csharp.md`, C# 15), so the compiler still checks that every case is handled.
 - No Boolean parameters that select behavior (`Refusal(pair: true, deactivate: false)`); use an enum or separate methods.
@@ -73,6 +78,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - I/O or waiting (file, network, database, process, stream, delay): call the asynchronous API when one exists (`File.ReadAllTextAsync`, `SaveChangesAsync`, `ToListAsync` on an `IQueryable`, `Task.Delay`, `Process.WaitForExitAsync`) and pass the `CancellationToken`. Not the synchronous counterpart.
 - Never block on a task: no `.Result`, `.Wait()`, or `GetAwaiter().GetResult()`.
 - Exception: code that cannot be asynchronous (constructors, `Dispose`, synchronous framework callbacks such as EF model configuration or options validation). Keep the synchronous call there.
+- Tests and test helpers follow these rules too, architecture tests included.
 - Do not wrap an `await` in parentheses to use a member of its result (`(await GetUser()).Name`, `(await Register()).Dispose()`). Assign the result to a local and use the local on the next line; for a disposable result use `using var`. This includes access through a cast or `!` (`(await Find())!.Id`); a cast or `!` alone with no member after it (`return (await Find())!;`) stays as it is.
 
 ## Comments
@@ -84,6 +90,8 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A comment on a specification never lists its filter or sort order. It says only why a condition is needed or what the database does that the query does not show.
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
+- Before finishing, list every comment line the change adds (`git diff origin/main` filtered for added `//`, `#`, and `<!--`, plus new untracked files). Delete each one that restates a name, a signature, or an ADR.
+- When a change adds or updates an ADR, compare every comment the change adds with that ADR and delete what the ADR already says. An interface added by the change has no comment unless it states something every implementation must do.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
@@ -123,10 +131,13 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Test name: `Method_Outcome_WhenCondition`, all three parts required, for example `PairDevice_ReturnsNotFound_WhenCodeIsUnknown`. `Method` is the exact name of the tested member, or the action for endpoint tests (`PostParents`). Without a special condition, name the normal one (`WhenRequestIsValid`).
 - For a test that checks a side effect of a call (logs, events, identical responses), `Method` is still the call (`PostParents_LogsNoLogin_...`), never the side effect (`Logs_...`, `Events_...`).
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
+- One test has one act. The Assert section only reads state: a call that changes state after the first assertion belongs in a second test.
 - When one call both acts and asserts (`Should.Throw`, the `CrossFamily` helpers), mark it `// Act and Assert`. Every other test keeps separate markers.
+- `Should.Throw` and `Should.ThrowAsync` always stand under `// Act and Assert`, also when the returned exception is kept. Further assertions on the exception follow in the same section, without a second marker.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.
+- The same holds for a host without a database (`PanelTestHost`): share it with `[OneTimeSetUp]` unless a test changes the fake provider or API, or counts their requests.
 - A test does not need empty tables when it can read its own rows by a fresh ID or subject: write the test helper to filter by them instead of asserting a single row in the table.
 - Snapshot tests compare generated text with a committed expected file byte for byte; `UPDATE_SNAPSHOTS=1` rewrites the files, then review the diff. No snapshot library ([ADR-0009](../../docs/architecture/decisions/0009-design-tokens-theming.md)). Mark snapshot files `eol=lf` in `.gitattributes`.
 

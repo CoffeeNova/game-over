@@ -2,12 +2,14 @@
 # Message channel between the design session and the developer session of a story.
 # Messages live in one file on the branch comm/<story-id>. The script never touches the working tree or the current branch.
 #
-#   story-comm.sh init <story-id>                   create the branch with an empty file
+#   story-comm.sh init <story-id> [--local]         create the branch with an empty file
 #   story-comm.sh send <story-id> <role> <kind>     append a message read from stdin, push
 #   story-comm.sh wait <story-id> <role> [seconds]  wait for a message from the other role, print unread messages
 #
 # role: designer | developer. kind: ready | questions | answers | done.
 # wait exits 0 with the unread messages, 2 on timeout (run it again), 1 on error.
+# --local keeps the channel in this clone and never pushes: both sessions must use this clone or its worktrees.
+# send and wait find a local channel on their own.
 set -euo pipefail
 
 readonly FILE="communication.md"
@@ -21,8 +23,16 @@ command="$1"
 story="${2,,}"
 branch="comm/$story"
 remote_ref="refs/remotes/origin/$branch"
+local_ref="refs/heads/$branch"
+
+# Without --local the script never creates the local branch, so its existence marks a local channel.
+is_local() { git show-ref --verify --quiet "$local_ref"; }
 
 fetch_tip() {
+  if is_local; then
+    git rev-parse "$local_ref"
+    return
+  fi
   git fetch --quiet origin "+refs/heads/$branch:$remote_ref" 2>/dev/null || true
   git rev-parse -q --verify "$remote_ref" || true
 }
@@ -35,6 +45,15 @@ commit_file() {
   git commit-tree "$tree" "${args[@]}" -m "$message"
 }
 
+# Fails when another message arrived since $2 was read.
+publish() {
+  if is_local; then
+    git update-ref "$local_ref" "$1" "$2" 2>/dev/null
+  else
+    git push --quiet origin "$1":"$local_ref" 2>/dev/null
+  fi
+}
+
 last_role() { grep -E '^## M[0-9]+ ' <<<"$1" | tail -n 1 | awk '{print $3}' || true; }
 
 unread() {
@@ -42,7 +61,14 @@ unread() {
 }
 
 init() {
+  local mode="${3:-}"
+  [[ -z "$mode" || "$mode" == --local ]] || fail "unknown option $mode"
   [[ -z "$(fetch_tip)" ]] || fail "branch $branch already exists"
+  if [[ "$mode" == --local ]]; then
+    git update-ref "$local_ref" "$(commit_file '' '' "chore: Open $story communication")" ''
+    echo "created local $branch"
+    return
+  fi
   git push --quiet origin "$(commit_file '' '' "chore: Open $story communication")":"refs/heads/$branch"
   echo "created $branch"
 }
@@ -60,7 +86,7 @@ send() {
     content="$old"
     [[ -z "$old" ]] || content+=$'\n\n'
     content+="## M$((count + 1)) $role $kind $(date -u +%Y-%m-%dT%H:%MZ)"$'\n\n'"$body"$'\n'
-    if git push --quiet origin "$(commit_file "$content" "$tip" "chore: $role $kind $story")":"refs/heads/$branch" 2>/dev/null; then
+    if publish "$(commit_file "$content" "$tip" "chore: $role $kind $story")" "$tip"; then
       echo "sent M$((count + 1)) $role $kind"
       return
     fi
@@ -88,7 +114,7 @@ wait_for_message() {
 }
 
 case "$command" in
-  init) init ;;
+  init) init "$@" ;;
   send) send "$@" ;;
   wait) wait_for_message "$@" ;;
   *) fail "unknown command $command" ;;

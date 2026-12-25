@@ -17,8 +17,10 @@ public static partial class CodeRules
     [GeneratedRegex(@"\bclass\s+\w+[^{;:]*:[^{;]*\bI[A-Z]\w*")]
     private static partial Regex ClassWithInterface();
 
-    public static IReadOnlyList<Violation> NativeCallViolations(string sourceRoot) =>
-        NativeCallViolations(ReadSources(sourceRoot, sourceRoot));
+    public static async Task<IReadOnlyList<Violation>> NativeCallViolations(
+        string sourceRoot,
+        CancellationToken cancellationToken
+    ) => NativeCallViolations(await ReadSources(sourceRoot, sourceRoot, cancellationToken));
 
     public static IReadOnlyList<Violation> NativeCallViolations(IEnumerable<(string Path, string Text)> files) =>
         [

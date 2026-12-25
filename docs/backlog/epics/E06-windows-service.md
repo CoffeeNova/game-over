@@ -13,7 +13,7 @@ Architecture: [ADR-0005](../../architecture/decisions/0005-windows-client-servic
 | E06-F05 | Protected local storage | SQLite with SYSTEM-only ACL, DPAPI for credentials, HMAC over state | MVP | Must | E06-F01 |
 | E06-F06 | Sync client | Sync endpoint client, periodic and nudge-triggered sync, offline queue with idempotent uploads of usage and events | MVP | Must | E06-F05, E02-F05 |
 | E06-F07 | Realtime client | SignalR connection with device token, reconnect with backoff, nudge handling | MVP | Must | E06-F06, E11-F01 |
-| E06-F08 | Agent launch and supervision | Start the agent in each interactive session with the user's token, restart on exit, heartbeat | MVP | Must | E06-F02 |
+| E06-F08 | Agent launch and supervision | Start the agent in each interactive session with the user's token, restart on exit | MVP | Must | E06-F02 |
 | E06-F09 | Local PIN unlock | Verify PIN against synced hashes, shared backoff, create local grant with PIN ID | MVP | Must | E06-F05, E03-F05 |
 
 ## Stories
@@ -57,13 +57,14 @@ Acceptance criteria:
 Notes: decisions, rejected alternatives, and residual risks are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). The data root is in Program Files because standard users can create entries in `%ProgramData%`. The HMAC key (M2, E08) uses the same DPAPI protection. The MSI (E12-F01) uses the same data root code. HMAC over state is M2 (E08). The service is a long-lived process: one operation is one scope with its own `DbContext`, never one for the process lifetime. Changes go through `IRepository<T>` and are committed by `IUnitOfWork`; saving the credential does not commit, so pairing (E04-F01-S03) commits it together with its state. Local schema upgrades for client updates are backward compatible with the previous release (expand/contract), so a rolled-back older client version opens the newer database ([ADR-0026](../../architecture/decisions/0026-client-update-rollback.md)); the updater keeps a database copy as a fallback.
 
 ### E06-F01-S04 Connect to the service control manager before initialization
-Milestone: M1 | Status: Todo | Depends on: E06-F05-S01
+Milestone: M1 | Status: Done | Depends on: E06-F05-S01
 
 Acceptance criteria:
 - The service connects to the service control manager before the data root rule, the single-instance lock, and the host build run.
 - A failure in any of these steps ends the service with a non-zero exit code, is written to the Event Log with its reason, and is restarted by the recovery actions (manual check on an installed service).
+- A failure of the running service, for example an exception in a background task, is written to the Event Log and restarted the same way; a stop requested through Windows is never restarted.
 
-Notes: the lifetime that connects to the service control manager is `SessionAwareServiceLifetime`. Today these steps run before the connection, so a process that fails in them is not restarted (manual check in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), Consequences).
+Notes: the start order, the failure rule, and the rejected alternatives are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 3. The restart was checked on the test VM with the [service host checklist](../../operations/test-scenarios/windows-service-host.md); cases 1 to 5, 7, and 11 of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) were repeated, because another class now receives the notifications.
 
 ### E06-F01-S05 Restrict access to the service program folder
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
@@ -109,15 +110,18 @@ Notes:
 - The [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM except case 10 (sleep and wake): the VM has no sleep states. The owner accepted running it later on a real PC.
 
 ### E06-F08-S01 Agent launch and supervision
-Milestone: M1 | Status: Todo | Depends on: E06-F02-S01
+Milestone: M1 | Status: In progress | Depends on: E06-F02-S01
 
 Acceptance criteria:
 - For every interactive session the service starts the agent with the session user's token (`WTSQueryUserToken`, `CreateProcessAsUser`) from the install folder.
 - If the agent exits, it is restarted with backoff (1, 2, 5, 10 seconds, then every 10 seconds).
-- The service tracks agent heartbeat per session (from E07-F01-S01).
+
+Notes:
+- Behavior and rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md). The heartbeat is part of E07-F01-S01.
+- The agent cases of the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md) passed on the test VM, and Windows restarts the service when the supervision throws ([service host checklist](../../operations/test-scenarios/windows-service-host.md), case 6).
 
 ### E06-F03-S01 Time accounting
-Milestone: M1 | Status: Todo | Depends on: E06-F02-S01, E06-F05-S01
+Milestone: M1 | Status: Done | Depends on: E06-F02-S01, E06-F05-S01
 
 Acceptance criteria:
 - For each mapped SID, time accrues only while its session is the active console session and unlocked.
@@ -125,7 +129,7 @@ Acceptance criteria:
 - Usage is persisted at least every 30 seconds and as closed intervals with client-generated IDs; a crash loses at most 30 seconds.
 - A lasting failure to read the Windows sessions does not silently give free time: accounting tells a stale or never read session state from "nobody is signed in" (test).
 
-Notes: idle detection is M2. Today `ISessionTracker` keeps the last state, or an empty list before the first successful read, and only logs a warning ([ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md)); how consumers learn about it is decided in this story.
+Notes: idle detection is M2. The counting rules, the limits for a stale or unknown state, and the rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md); failures of the local database are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). Manual cases 21 to 26 are in the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md).
 
 ### E06-F03-S02 Day boundary from server time
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01
@@ -134,6 +138,8 @@ Acceptance criteria:
 - The service keeps an offset between server time (from the last sync) and the monotonic clock, and computes "now" and the local date from it and the family time zone.
 - Before the first successful sync the device clock is used and the state is flagged as unverified.
 - Usage is attributed to the correct local date across midnight (test).
+
+Notes: until this story the start of a usage interval is the UTC clock of the device minus the first counted gap, so a clock change can make intervals overlap or shift; durations are not affected.
 
 ### E06-F06-S01 Sync endpoint (server)
 Milestone: M1 | Status: Todo | Depends on: E04-F02-S01, E05-F02-S01, E01-F01-S09
@@ -153,6 +159,8 @@ Acceptance criteria:
 - The service syncs at startup, every 5 minutes, and after pairing; refreshes the access token when needed.
 - Unsent intervals stay in the local database and are retried with exponential backoff; nothing is lost during a 24-hour offline period (test with a fake server).
 - The last successful sync payload is stored and used for enforcement while offline.
+
+Notes: choose the retry policy in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)). Design retries inside the HTTP client together with the backoff of the offline queue, so they do not multiply. Sync fills the local table `controlled_accounts` with the SIDs mapped to children (time accounting counts only these) and adjusts it when needed. It uploads closed usage intervals only and deletes them after the server has accepted them; nothing deletes them before this story.
 
 ### E06-F04-S01 Basic enforcement
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S02, E06-F06-S02, E06-F08-S01, E07-F04-S01

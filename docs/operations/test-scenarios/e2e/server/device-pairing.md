@@ -6,7 +6,7 @@ Start, pending, expired, and start-limit scenarios are runnable with the API and
 
 ### SRV-PAIR-01 Start and poll a pending pairing
 
-Status: Manual
+Status: Automated: SRV_PAIR_01_PostPairingRequests_ReturnsCodeAndExpiry_WhenKeyIsValid, SRV_PAIR_01_GetPairingRequest_ReturnsPending_WhenNotConfirmed
 Source: E04-F01-S01
 
 Preconditions:
@@ -23,7 +23,7 @@ Observation: HTTP responses; keep the code out of logs and reports.
 
 ### SRV-PAIR-02 Poll an expired pairing
 
-Status: Manual
+Status: Automated: SRV_PAIR_02_GetPairingRequest_ReturnsExpired_WhenTenMinutesPassed
 Source: E04-F01-S01
 
 Preconditions:
@@ -38,7 +38,7 @@ Observation: HTTP response.
 
 ### SRV-PAIR-03 Start rate limit
 
-Status: Manual
+Status: Automated: SRV_PAIR_03_PostPairingRequests_ReturnsTooManyRequests_WhenStartIsTwentyFirstFromNetwork
 Source: E04-F01-S01
 
 Preconditions:
@@ -55,7 +55,7 @@ Observation: HTTP statuses and response header; do not log start bodies.
 
 ### SRV-PAIR-04 Poll a confirmed pairing
 
-Status: Manual
+Status: Automated: SRV_PAIR_04_GetPairingRequest_ReturnsIdentity_WhenConfirmed
 Source: E04-F01-S01
 
 Preconditions:
@@ -70,7 +70,7 @@ Observation: HTTP response.
 
 ### SRV-PAIR-05 Read and update the paired device
 
-Status: Manual
+Status: Automated: SRV_PAIR_05_GetDevicesMe_ReturnsOwnRecord_WhenDeviceIsPaired, SRV_PAIR_05_PutDevicesMeClient_ReplacesVersions_WhenVersionsAreValid
 Source: E04-F01-S01
 
 Preconditions:
@@ -84,9 +84,10 @@ Steps:
 - Then the response is `204`, and a subsequent `GET /api/v1/devices/me` returns those versions
 
 Observation: HTTP responses.
+
 ### SRV-PAIR-06 Preview a pairing
 
-Status: Manual
+Status: Automated: SRV_PAIR_06_PostPreview_ReturnsReportedVersions_WhenCodeIsLowercaseWithSpace, SRV_PAIR_06_PostPreview_ReturnsCodeError_WhenCodeIsUnknown
 Source: E04-F01-S02
 
 Preconditions:
@@ -103,7 +104,7 @@ Observation: HTTP responses; keep codes out of logs and reports.
 
 ### SRV-PAIR-07 Confirm a pairing
 
-Status: Manual
+Status: Automated: SRV_PAIR_07_PostPairings_CreatesDevice_WhenCodeIsValid, SRV_PAIR_07_PostPairings_ReturnsSameDevice_WhenSameParentRepeats, SRV_PAIR_07_PostPairings_ReturnsNotFound_WhenParentIsOfOtherFamily
 Source: E04-F01-S02
 
 Preconditions:
@@ -115,14 +116,14 @@ Steps:
 - And the next poll of the pairing returns `paired` (SRV-PAIR-04)
 - When the same parent repeats the request
 - Then the response is `201` with the same device and no second device exists
-- When a parent of another family, or a second parent of the same family, posts the same code
-- Then the response is `404` for the other family and `400` with the identical code error for the second parent
+- When a parent of another family posts the family ID and a code
+- Then the response is `404`
 
 Observation: HTTP responses; the device list of the family holds one device.
 
 ### SRV-PAIR-08 Unusable codes give one error
 
-Status: Manual
+Status: Automated: SRV_PAIR_08_PostPairings_ReturnsSameError_WhenCodeIsUnusable
 Source: E04-F01-S02
 
 Preconditions:
@@ -136,7 +137,7 @@ Observation: HTTP response bodies.
 
 ### SRV-PAIR-09 Retry after a provider failure
 
-Status: Manual
+Status: Automated: SRV_PAIR_09_PostPairings_ReturnsServiceUnavailable_WhenProviderIsDown, SRV_PAIR_09_PostPairings_ReturnsCreated_WhenProviderRecovers, SRV_PAIR_09_PostPairings_EndsPairing_WhenProviderFailsThirdTime, SRV_PAIR_09_PostPairings_ReturnsCodeError_WhenAttemptsAreUsedUp
 Source: E04-F01-S02
 
 Preconditions:
@@ -154,7 +155,7 @@ Observation: HTTP responses. Do not retry by script: each failure uses one of 3 
 
 ### SRV-PAIR-10 Failed attempt limit
 
-Status: Manual
+Status: Automated: SRV_PAIR_10_PostPairings_ReturnsTooManyRequests_WhenTenAttemptsFailed, SRV_PAIR_10_PostPreview_ReturnsVersions_WhenAnotherParentIsLimited
 Source: E04-F01-S02
 
 Preconditions:
@@ -168,3 +169,18 @@ Steps:
 - And another parent is still served
 
 Observation: HTTP statuses and header. The attempt limits are per API instance.
+
+### SRV-PAIR-11 A second parent of the family gets the code error
+
+Status: Planned: E03-F03
+Source: E04-F01-S02
+
+Preconditions:
+- A family has two verified parents who are Owner or Admin, and one of them confirmed a pairing.
+
+Steps:
+- When the second parent posts the family ID, the same code, and a device name to `POST /api/v1/devices/pairings`
+- Then the response is `400` with the same `userCode` error as in SRV-PAIR-08
+- And the family still has one device
+
+Observation: HTTP responses. A second parent can join a family only with E03-F03; until then `PairingCodeErrorTests` covers the behavior.

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Application.Pairing.CompensatePairings;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Devices.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace GameOver.Devices.Infrastructure.Pairing;
 
@@ -16,26 +18,55 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
     private readonly DevicesDbContext _database;
     private readonly IPairingCompensation _compensation;
     private readonly TimeProvider _clock;
+    private readonly ILogger<ExpiredPairingsCleanupJob> _logger;
     private const int BatchSize = 1000;
 
-    public ExpiredPairingsCleanupJob(DevicesDbContext database, IPairingCompensation compensation, TimeProvider clock)
+    public ExpiredPairingsCleanupJob(
+        DevicesDbContext database,
+        IPairingCompensation compensation,
+        TimeProvider clock,
+        ILogger<ExpiredPairingsCleanupJob> logger
+    )
     {
         _database = database;
         _compensation = compensation;
         _clock = clock;
+        _logger = logger;
     }
 
     public string Name => "devices-pairings";
 
-    public async Task Run(CancellationToken cancellationToken)
+    public async Task<CleanupJobResult> Run(CancellationToken cancellationToken)
     {
+        PairingCompensationResult result;
         try
         {
-            await _compensation.Run(cancellationToken);
+            result = await Compensate(cancellationToken);
         }
         finally
         {
             await DeleteExpired(cancellationToken);
+        }
+
+        return result switch
+        {
+            PairingsCompensated => new CleanupCompleted(),
+            PairingCompensationError error => new CleanupIncompleteError(error.FailedRows),
+            null => throw new UnreachableException(),
+        };
+    }
+
+    private async Task<PairingCompensationResult> Compensate(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _compensation.Run(cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Logged before the deletes run: an exception from them would replace this one.
+            _logger.LogError(exception, "Pairing compensation failed.");
+            throw;
         }
     }
 

@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Sessions;
+using GameOver.Windows.UnitTests.Time;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute.Extensions;
 
@@ -11,8 +12,10 @@ internal sealed class TrackerFixture
     public TrackerFixture()
     {
         Set();
-        Tracker = new SessionTracker(new SessionReader(_windows), Logger);
+        Tracker = new SessionTracker(new SessionReader(_windows), Clock, Logger);
     }
+
+    public FakeUnbiasedClock Clock { get; } = new();
 
     public FakeLogger<SessionTracker> Logger { get; } = new();
 

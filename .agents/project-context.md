@@ -20,6 +20,7 @@ Identity, Families, Devices, Policies, Usage, Security, Notifications, Realtime.
 
 ## Key principles
 
+- The child must not come to hate the product. Blocks and lost screen time come only from parents' rules, never from faults or bugs of Game Over. Resolve a failure in the child's favour and keep it visible (logs, state), never silent. Follow this in every design, code, and review decision.
 - Public open-source repository. OSI-licensed dependencies only. No security through obscurity.
 - Client is offline-first. Server sends nudges; client pulls state via one sync endpoint.
 - Time accounting uses a monotonic clock, server time, and the family time zone. Never trust device clock or device time zone.

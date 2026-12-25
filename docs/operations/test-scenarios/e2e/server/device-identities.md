@@ -8,7 +8,7 @@ Assertion for the token request: a JWT signed with RS256 by the PC's private key
 
 ### SRV-DID-01 A paired PC gets a token with its own key
 
-Status: Manual
+Status: Automated: SRV_DID_01_PostToken_ReturnsDeviceToken_WhenAssertionIsSignedByPairedKey
 Source: E02-F05-S03
 
 Preconditions:
@@ -23,11 +23,11 @@ Steps:
 - Then the response is `200 OK` with an `access_token` and no `refresh_token`
 - And the access token's `sub` is the subject, its `aud` contains the project ID, and its `urn:zitadel:iam:user:metadata` claim has `family_id` with the base64 of the family ID
 
-Observation: HTTP responses of the API and the provider, and the decoded access token.
+Observation: HTTP responses of the API and the provider, and the decoded access token. This scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). A single-entry array fails only this scenario, because the adapter accepts it. A change the adapter cannot read (several entries, no `family_id`, or another encoding) makes the API refuse every device token and log a distinct warning for the family claim. In both cases update the version-pinned fixtures, and the adapter where needed.
 
 ### SRV-DID-02 A key of another PC is rejected
 
-Status: Manual
+Status: Automated: SRV_DID_02_PostToken_ReturnsNoToken_WhenAssertionIsSignedByAnotherKey
 Source: E02-F05-S03
 
 Preconditions:
@@ -42,7 +42,7 @@ Observation: HTTP response of the provider.
 
 ### SRV-DID-03 A deactivated identity gets no new token
 
-Status: Manual
+Status: Planned: E04-F04
 Source: E02-F05-S03
 
 Preconditions:
@@ -57,7 +57,7 @@ Observation: HTTP response of the provider. Tokens issued before the deactivatio
 
 ### SRV-DID-04 A device token is accepted until unpairing
 
-Status: Manual
+Status: Planned: E04-F04
 Source: E02-F05-S04
 
 Runnable once the unpair endpoint (E04-F04) exists; pairing confirmation (E04-F01-S02) is available. Until then the story's integration tests cover the same behavior with a local test issuer.
@@ -71,4 +71,4 @@ Steps:
 - When the parent unpairs the device (E04-F04), and the client calls the same endpoint again with the same, still unexpired token
 - Then the response is `401` with `WWW-Authenticate: Bearer error="invalid_token"` and an empty body
 
-Observation: HTTP responses of the API, and the decoded access token. Also decode the token and check its metadata claim: this scenario guards the metadata shape on Zitadel upgrades. `urn:zitadel:iam:user:metadata` must be an object with a base64 `family_id` (the observed shape of v4.22.0; Zitadel's [claims page](https://zitadel.com/docs/apis/openidoauth/claims) documents an array). If the shape changed, the API refuses every device token and logs a distinct warning for the family claim; update the adapter and its version-pinned fixtures.
+Observation: HTTP responses of the API, and the decoded access token.

@@ -48,7 +48,7 @@ Run the definition of done from `AGENTS.md` and `.agents/workflow.md` from `src/
 
 ## 5. Commit
 
-Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Never push the story branch, never touch PRs, remote branches, or tags. The only pushes are the messages of `story-comm.sh`.
+Invoking this skill is the owner's request to commit on the story branch. Commit per plan task or per logical change, in the commit format of the user-level instructions. Do not push the story branch or open its PR on your own: do both only when the owner asks for it, with the PR title from step 6. Never touch other PRs, other remote branches, or tags. Without that request, the only pushes are the messages of `story-comm.sh`.
 
 Invoking this skill is also the owner's standing permission to run `story-comm.sh send` and `wait` whenever this skill calls for them, including the pushes to `comm/<story-id>` they make. Do not ask the owner before sending a message or starting to listen; the owner carries nothing and approves nothing on the channel.
 
@@ -64,7 +64,9 @@ Do not send `done` to the designer: the designer session is idle for more than a
 - Branch and commit list.
 - One line: `Designer notification skipped, run bash .agents/scripts/story-comm.sh send <story-id> developer done to send`.
 
-Next steps for the owner: push, open the PR, then `review-loop <PR>` in a new session.
+Next steps for the owner: push and open the PR unless you already did, then `review-loop <PR>` in a new session.
+
+PR title: `<story-id>: <headline>`, with the uppercase story ID in place of the Conventional Commits type, for example `E09-F11-S01: Add the panel host with sign-in through the identity provider`. This applies to whoever opens the PR, including you when the owner asks you to, and overrides the user-level commit format for PR titles only. Include the suggested title in the report.
 
 ## Message format
 

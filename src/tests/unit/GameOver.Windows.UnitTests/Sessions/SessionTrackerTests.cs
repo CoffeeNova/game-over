@@ -90,13 +90,88 @@ public class SessionTrackerTests
     }
 
     [Test]
-    public void Refresh_TreatsSessionAsUnlocked_WhenLockStateIsUnknown()
+    public void Refresh_ReportsLocked_WhenStateWasNeverKnown()
     {
         // Act
         _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
 
         // Assert
-        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeFalse();
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeTrue();
+    }
+
+    [TestCase(SessionLockState.Locked, true)]
+    [TestCase(SessionLockState.Unlocked, false)]
+    public void Refresh_KeepsLastLockState_WhenStateBecomesUnknown(SessionLockState last, bool isLocked)
+    {
+        // Arrange
+        _fixture.Read(ChildA(lockState: last));
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        // Act
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBe(isLocked);
+    }
+
+    [Test]
+    public void Refresh_ReportsLocked_WhenStateIsUnknownForOverTwoMinutes()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(61));
+
+        // Act
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Refresh_ReportsLocked_WhenNewSignInHasUnknownState()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+
+        // Act
+        _fixture.Read(new SessionReading(1, SidB, IsActiveConsole: true, SessionLockState.Unknown));
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Refresh_ReportsLocked_WhenSameUserSignsInAgainWithUnknownState()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Read();
+
+        // Act
+        _fixture.Read(ChildA(lockState: SessionLockState.Unknown));
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBeTrue();
+    }
+
+    [TestCase(SessionLockState.Locked, true)]
+    [TestCase(SessionLockState.Unlocked, false)]
+    public void Refresh_KeepsLastLockState_WhenUserIsUnreadableAndStateUnknown(SessionLockState last, bool isLocked)
+    {
+        // Arrange
+        _fixture.Read(ChildA(lockState: last));
+        _fixture.SetWithUnread(Unread(1, console: true, SessionLockState.Unknown));
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.Current.ShouldHaveSingleItem().IsLocked.ShouldBe(isLocked);
     }
 
     [Test]
@@ -256,6 +331,50 @@ public class SessionTrackerTests
 
         // Assert
         _fixture.Tracker.Current.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void StateAge_IsNull_WhenNothingWasRead()
+    {
+        // Arrange
+        _fixture.Fail(5);
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBeNull();
+    }
+
+    [Test]
+    public void StateAge_Grows_WhenReadsFail()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(3));
+        _fixture.Fail(5);
+
+        // Act
+        _fixture.Tracker.Refresh();
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBe(TimeSpan.FromMinutes(3));
+    }
+
+    [Test]
+    public void StateAge_IsZero_WhenReadSucceedsAgain()
+    {
+        // Arrange
+        _fixture.Read(ChildA());
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(3));
+        _fixture.Fail(5);
+        _fixture.Tracker.Refresh();
+
+        // Act
+        _fixture.Read(ChildA());
+
+        // Assert
+        _fixture.Tracker.StateAge.ShouldBe(TimeSpan.Zero);
     }
 
     private static TimeSpan Timeout => TimeSpan.FromSeconds(5);

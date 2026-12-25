@@ -62,4 +62,7 @@
     />
   </ItemGroup>
   <Import Project="..\..\..\shared\theming\GameOver.Shared.Theming\build\GameOver.Shared.Theming.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
+  </ItemGroup>
 </Project>

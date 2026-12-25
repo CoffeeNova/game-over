@@ -71,7 +71,7 @@ public class ServiceLoggingTests
     public async Task StartAsync_WritesJsonLinesLogFile_WhenHostStartsAndStops()
     {
         // Act
-        await RunHost(Token);
+        await RunHost([], Token);
 
         // Assert
         var lines = await ReadLogLines(Token);
@@ -80,10 +80,23 @@ public class ServiceLoggingTests
     }
 
     [Test]
+    public async Task StartAsync_LogsThatAgentsAreNotStarted_WhenRunModeIsConsole()
+    {
+        // Act
+        await RunHost(["--console"], Token);
+
+        // Assert
+        var lines = await ReadLogLines(Token);
+        lines
+            .Select(line => JsonElement.Parse(line).GetProperty("@mt").GetString())
+            .ShouldContain("Agents are not started in console mode.");
+    }
+
+    [Test]
     public async Task StartAsync_LogsNoUserOrMachineName_WhenHostStartsAndStops()
     {
         // Act
-        await RunHost(Token);
+        await RunHost([], Token);
 
         // Assert
         // EF Core logs the database path, and the temporary data root of the test is inside the user's profile.
@@ -101,10 +114,30 @@ public class ServiceLoggingTests
         using var variable = new ProcessVariable("Logging__LogLevel__Default", "None");
 
         // Act
-        await RunHost(Token);
+        await RunHost([], Token);
 
         // Assert
         string.Join(Environment.NewLine, await ReadLogLines(Token)).ShouldContain("GameOver service started");
+    }
+
+    [Test]
+    public async Task StartAsync_WritesOnlyConfiguredLevels_WhenLogLevelsAreSet()
+    {
+        // Arrange
+        await _folders.WriteMachineSettings(
+            """{ "Logging": { "LogLevel": { "Default": "Information", "Microsoft": "Warning" } } }""",
+            Token
+        );
+
+        // Act
+        await RunHost([], Token);
+
+        // Assert
+        var lines = await ReadLogLines(Token);
+        var sources = lines.Select(line => JsonElement.Parse(line).GetProperty("SourceContext").GetString()!).ToList();
+        sources.ShouldNotBeEmpty();
+        sources.ShouldNotContain(source => source.StartsWith("Microsoft.", StringComparison.Ordinal));
+        lines.ShouldNotContain(line => line.Contains("\"@l\":\"Debug\"", StringComparison.Ordinal));
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
@@ -122,9 +155,9 @@ public class ServiceLoggingTests
     }
 
     // The host is disposed before the file is read, so that Serilog flushes and closes it.
-    private async Task RunHost(CancellationToken cancellationToken)
+    private async Task RunHost(string[] args, CancellationToken cancellationToken)
     {
-        var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+        var host = ServiceHostFactory.CreateBuilder(args, _folders.Paths).Build();
         try
         {
             await host.StartAsync(cancellationToken);

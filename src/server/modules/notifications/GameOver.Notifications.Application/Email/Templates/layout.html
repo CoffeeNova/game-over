@@ -5,13 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{subject}</title>
 </head>
-<body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;">
-<div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:8px;">
+<body style="margin:0;">
+<table {tableattributes} width="100%" bgcolor="#f4f4f5">
+<tr>
+<td align="center" style="padding:24px;">
+<table {tableattributes} bgcolor="#ffffff" style="border-radius:8px;">
+<tr>
+<td width="432" align="left" style="padding:24px;{textstyle}">
 <p style="margin:0 0 16px;">{greeting}</p>
 <p style="margin:0 0 16px;">{intro}</p>
 {body}
 <p style="margin:0 0 16px;color:#52525b;">{ignore}</p>
 <p style="margin:0;">{signoff}</p>
-</div>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
 </body>
 </html>

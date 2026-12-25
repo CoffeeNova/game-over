@@ -2,7 +2,7 @@
 
 Status: Accepted
 
-Owner decisions of 2026-12-20. Written during E01-F03-S04.
+Owner decisions of 2026-12-20. Written during E01-F03-S04. Decision 1 updated on 2026-12-23 (E01-F01-S08): the resilience package is allowed.
 
 ## Context
 
@@ -12,7 +12,7 @@ Owner decisions of 2026-12-20. Written during E01-F03-S04.
 
 ## Decision
 
-1. The Windows client has its own lean HTTP layer: options with validation and a reachability port in `GameOver.Windows.Application`; a generic API client, the server adapters, and an HTTP logger in `GameOver.Windows.Infrastructure`; a hosted service in `GameOver.Windows.Service`. No Polly and no `Microsoft.Extensions.Http.Resilience` in any Windows project.
+1. The Windows client has its own lean HTTP layer: options with validation and a reachability port in `GameOver.Windows.Application`; a generic API client, the server adapters, and an HTTP logger in `GameOver.Windows.Infrastructure`; a hosted service in `GameOver.Windows.Service`. `GameOver.Windows.Infrastructure`, and no other Windows project, may use `Microsoft.Extensions.Http.Resilience`. Polly comes only through it, and its types stay in the `Http` folder ([ADR-0025](0025-outbound-http-api-client.md), Package and licenses). It is not referenced yet: the only call has no retries (decision 5).
    - Adapters send HTTP only through `IApiClient` (`GameOver.Windows.Infrastructure/Http`), never through `IHttpClientFactory` or `HttpClient` directly. The client will call more than one host: our server now, the identity provider for device tokens later ([ADR-0024](0024-external-identity-provider.md)). Each host is one named client registered with `AddApiClient(name)` (timeout and logger of decision 4) and injected as `[FromKeyedServices(name)] IApiClient`; the server is `ServerHttpClient.Name` with `Server:BaseUrl` as base address. It follows the composition shape of the server `ApiClient` ([ADR-0025](0025-outbound-http-api-client.md)) without sharing its code.
    - An `ApiRequest` has a method, a URI, and a required operation name for the logger. A client with a base address takes only a relative path (no leading slash), so a request cannot leave the configured host; a client without one (an address learned at runtime, such as the provider endpoint from the pairing response) takes only an absolute URI.
    - Transport failures are expected values, not exceptions (offline-first, [ADR-0013](0013-expected-errors-as-unions.md)): `Send` returns `union ApiResponse(ApiReplied, ApiUnavailable)`. `ApiReplied` carries any status code, success or not; `ApiUnavailable` carries `ConnectionFailed` (`HttpRequestException`) or `Timeout` (a cancellation the caller did not request). Cancellation by the caller stays `OperationCanceledException`. This differs from the server, where `ApiClient` throws `ExternalApiException`, because there an outbound failure is an infrastructure failure.
@@ -34,6 +34,6 @@ Owner decisions of 2026-12-20. Written during E01-F03-S04.
 
 ## Consequences
 
-- The pairing story (E04-F01-S03) and the sync client (E06-F06-S02) add their calls, tokens, and the offline retry rules to this ADR.
+- The pairing story (E04-F01-S03) and the sync client (E06-F06-S02) add their calls, tokens, and the offline retry rules to this ADR. Each chooses its retry policy, with `Microsoft.Extensions.Http.Resilience` as an option. Retries inside the HTTP client multiply with the retries of the offline queue, so the sync story designs both together.
 - If the API starts after the service, the service notices only after a restart.
 - No hosting cost.
