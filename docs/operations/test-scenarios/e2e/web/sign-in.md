@@ -64,6 +64,7 @@ Source: E09-F11-S01
 
 Preconditions:
 - The parent is signed in (`WEB-SIG-01`).
+- The browser was not restarted after the sign-in: the provider keeps its account list in a cookie that ends with the browser session, and without it the username page appears instead of the list.
 
 Steps:
 - When a page of the panel submits an empty form with the method `post` to `/auth/logout`

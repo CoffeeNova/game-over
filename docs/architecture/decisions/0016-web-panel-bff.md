@@ -105,9 +105,9 @@ One project with a folder per capability, not the layer projects of [ADR-0014](0
 | `Csrf` | The CSRF check | `Configuration`, `ErrorHandling` |
 | `Configuration`, `ErrorHandling` | Options, scheme names, problem details | nothing |
 
-No two folders depend on each other. This is checked in review.
+Dependencies go only in the direction of the table, never in a circle. This is checked in review.
 
-What the host and the panel must both know (the answer of `/auth/user`, the CSRF header, the query values after a failed sign-in or sign-out) is in `GameOver.Shared.Contracts.Panel`. It is not part of the API's OpenAPI document.
+What the host and the panel must both know (the answer of `/auth/user`, the CSRF header, the query values after a failed sign-in or sign-out) is in `GameOver.Shared.Contracts.Panel`. It is not part of the API's OpenAPI document: a UI in another language takes these values from the [HTTP contract](#http-contract).
 
 ## Panel files
 

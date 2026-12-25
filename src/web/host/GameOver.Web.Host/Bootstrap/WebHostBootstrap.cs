@@ -5,6 +5,7 @@ using GameOver.Web.Host.Forwarding;
 using GameOver.Web.Host.PanelFiles;
 using GameOver.Web.Host.SignIn;
 using Microsoft.Extensions.Options;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace GameOver.Web.Host.Bootstrap;
 
@@ -62,6 +63,7 @@ internal static class WebHostBootstrap
             );
             services.AddSignIn();
             services.AddHttpForwarder();
+            services.AddSingleton<HttpTransformer, ApiRequestTransformer>();
             services.AddSingleton<IApiForwarder, ApiForwarder>();
             services.AddProblemDetails();
             services.AddExceptionHandler<UnhandledExceptionHandler>();

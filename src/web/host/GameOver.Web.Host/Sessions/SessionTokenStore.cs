@@ -124,6 +124,7 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
     private Renewal Start(SessionTokens tokens, string subject)
     {
         var key = KeyOf(tokens);
+        // Task.Run keeps the provider call out of the lock.
         var renewal = new Renewal(started => Task.Run(() => Run(key, started, tokens, subject)));
         _renewals[key] = renewal;
         return renewal;

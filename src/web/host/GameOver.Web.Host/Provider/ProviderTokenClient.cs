@@ -1,12 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using GameOver.Web.Host.Configuration;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
-using AuthenticationSchemes = GameOver.Web.Host.Configuration.AuthenticationSchemes;
 
 namespace GameOver.Web.Host.Provider;
 
@@ -58,7 +58,7 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         return new ProviderUnavailableError();
     }
 
-    private OpenIdConnectOptions Options => _options.Get(AuthenticationSchemes.OpenIdConnect);
+    private OpenIdConnectOptions Options => _options.Get(PanelSchemes.OpenIdConnect);
 
     private async Task<ProviderAnswer?> Send(
         Dictionary<string, string> form,

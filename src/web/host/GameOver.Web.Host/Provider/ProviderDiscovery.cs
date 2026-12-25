@@ -19,7 +19,7 @@ internal sealed class ProviderDiscovery : IProviderDiscovery
 
     public async Task<bool> IsAvailable(CancellationToken cancellationToken)
     {
-        var options = _options.Get(AuthenticationSchemes.OpenIdConnect);
+        var options = _options.Get(PanelSchemes.OpenIdConnect);
         try
         {
             await options.ConfigurationManager!.GetConfigurationAsync(cancellationToken);
