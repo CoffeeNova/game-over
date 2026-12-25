@@ -44,4 +44,4 @@ Check results through what a real client sees: API responses, the mail catcher, 
 
 ## Environment
 
-The scenarios run against the dev compose stack with the overlay `docker-compose.e2e.yml`: the built API image, the migration job, PostgreSQL, the mail catcher (Mailpit), and Zitadel with the bootstrap applied. A GitHub workflow runs the server suite every night on a Linux runner. Locally, start the same stack as described in [local development](../../local-development.md#run-the-server-e2e-tests).
+The scenarios run against the dev compose stack with the overlay `docker-compose.e2e.yml`: the built API image, the migration job, PostgreSQL, the mail catcher (Mailpit), and Zitadel with the bootstrap applied. A GitHub workflow runs the server suite every night on a Linux runner. Locally, start the same stack as described in [local development](../../server-development.md#run-the-server-e2e-tests).

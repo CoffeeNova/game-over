@@ -89,7 +89,7 @@ dotnet csharpier format .    # format
 dotnet csharpier check .     # verify, as CI does
 ```
 
-Dev environment, running the API locally, and running the Windows service: read [docs/operations/local-development.md](docs/operations/local-development.md) when the task needs them.
+Running things locally: read only the guide the task needs. Dev stack, identity provider, API, panel host, migrations, server e2e tests: [server-development.md](docs/operations/server-development.md). Windows service: [windows-service.md](docs/operations/windows-service.md). Windows test VM: [windows-test-vm.md](docs/operations/windows-test-vm.md). License check and Docker on Windows: [local-development.md](docs/operations/local-development.md).
 
 Calling the API (Bruno collection and CLI): read [docs/operations/api-requests.md](docs/operations/api-requests.md).
 

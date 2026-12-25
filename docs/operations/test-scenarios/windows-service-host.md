@@ -1,6 +1,6 @@
 # Windows service host manual checklist
 
-Manual checks of how the installed Windows service starts, stops, and is restarted after a failure, on the [Windows test VM](../local-development.md#windows-test-vm). The rule behind them is [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 3: only a stop request or a shutdown ends the service normally; Windows restarts it after every other end.
+Manual checks of how the installed Windows service starts, stops, and is restarted after a failure, on the [Windows test VM](../windows-test-vm.md). The rule behind them is [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 3: only a stop request or a shutdown ends the service normally; Windows restarts it after every other end.
 
 ## Preconditions
 

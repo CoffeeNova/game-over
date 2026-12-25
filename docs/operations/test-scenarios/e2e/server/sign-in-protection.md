@@ -1,6 +1,6 @@
 # Sign-in protection (server)
 
-The parent identity provider of the dev compose is Zitadel with Login V2 ([ADR-0024](../../../../architecture/decisions/0024-external-identity-provider.md)). Source story: [E02-F02-S03](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md#identity-provider).
+The parent identity provider of the dev compose is Zitadel with Login V2 ([ADR-0024](../../../../architecture/decisions/0024-external-identity-provider.md)). Source story: [E02-F02-S03](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../server-development.md#identity-provider).
 
 Use fresh, unique emails. Pace password steps at least 10 seconds apart except where a scenario says otherwise.
 

@@ -1,7 +1,7 @@
 # Overlay for the server e2e tests, always used on top of docker-compose.dev.yml. Never use it for a deployed environment.
 # The tests send X-Forwarded-For, so each simulated PC has its own rate limit partition. The ranges cover the networks
 # Docker assigns by default.
-# Usage: docs/operations/local-development.md
+# Usage: docs/operations/server-development.md
 services:
   api:
     environment:

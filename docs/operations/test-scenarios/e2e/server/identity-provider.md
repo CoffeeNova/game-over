@@ -1,6 +1,6 @@
 # Identity provider (server)
 
-The parent identity provider of the dev compose: Zitadel with Login V2 behind the Traefik proxy at `http://localhost:8080` ([ADR-0024](../../../../architecture/decisions/0024-external-identity-provider.md)). The flows run through the provider's OAuth endpoints and Login V2 pages, as a browser would; emails are read from Mailpit (HTTP API on port 8025). Source story: [E02-F05-S02](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md#identity-provider).
+The parent identity provider of the dev compose: Zitadel with Login V2 behind the Traefik proxy at `http://localhost:8080` ([ADR-0024](../../../../architecture/decisions/0024-external-identity-provider.md)). The flows run through the provider's OAuth endpoints and Login V2 pages, as a browser would; emails are read from Mailpit (HTTP API on port 8025). Source story: [E02-F05-S02](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../server-development.md#identity-provider).
 
 Each scenario uses a fresh, unique email (for example `e2e-<random>@example.com`) so runs do not depend on each other. Wait at least 10 seconds between two password steps from the same machine unless the scenario says otherwise: the proxy allows one per 10 seconds per client IP.
 

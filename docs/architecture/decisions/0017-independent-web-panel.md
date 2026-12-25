@@ -27,5 +27,5 @@ The owner wants to develop the frontend separately from the backend and keep the
 - The API needs a child status endpoint (E05-F02-S02) before the panel can show time left (E09-F03-S01).
 - An architecture test forbids the panel and the panel host to reference `GameOver.Shared.Policy` or any server project (E09-F11-S01).
 - The OpenAPI check is its own workflow, `API contract` (E01-F04-S07), separate from `ci.yml` so that a label change reruns only this check. oasdiff is Apache-2.0, on the [ADR-0011](0011-license-agpl.md) allowlist. The API image build disables document generation (cross-architecture publish cannot run the app).
-- Backend developers can work without the panel (`server.slnf`); frontend developers run the API from dev compose and the panel host with hot reload ([local development](../../operations/local-development.md), E09-F11-S02).
+- Backend developers can work without the panel (`server.slnf`); frontend developers run the API from dev compose and the panel host with hot reload ([local development](../../operations/server-development.md), E09-F11-S02).
 - Server-rendered sign-in and registration pages stay on the API: they are the authorization server's UI, not the panel's, and replacing the panel does not touch them.

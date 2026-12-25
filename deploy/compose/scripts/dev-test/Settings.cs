@@ -3,7 +3,7 @@ internal sealed record PanelClient(string ProjectId, string ClientId, string Cli
 // The values that zitadel-bootstrap.cs wrote. Messages name keys, never values.
 internal static class Settings
 {
-    private const string SetUp = "See docs/operations/local-development.md#set-up.";
+    private const string SetUp = "See docs/operations/server-development.md#set-up.";
 
     private static readonly string[] EnvKeys =
     [

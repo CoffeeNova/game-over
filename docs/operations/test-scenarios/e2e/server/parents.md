@@ -1,6 +1,6 @@
 # Parent accounts (server)
 
-Endpoints: `POST /api/v1/parents` and `GET /api/v1/parents/me`. Source: [E02-F05-S06](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../local-development.md#identity-provider).
+Endpoints: `POST /api/v1/parents` and `GET /api/v1/parents/me`. Source: [E02-F05-S06](../../../../backlog/epics/E02-identity.md). Format: [catalog README](../README.md). Setup: [local development](../../../server-development.md#identity-provider).
 
 Run the API on the host or as the compose `api` container (after the bootstrap's `apply` wrote its settings into `deploy/compose/.env`). Obtain a `web-panel` access token using authorization code with PKCE and scopes `openid profile email urn:zitadel:iam:org:project:id:<project ID>:aud`; exchange the code with the client secret from User Secrets. Do not commit or share the token, client secret, or authorization code.
 
