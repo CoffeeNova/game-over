@@ -40,7 +40,7 @@ internal sealed class UsageMonitor : BackgroundService
     // Intervals are open here only when the service did not stop cleanly.
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        await CloseOpen(cancellationToken);
+        await Save((recorder, token) => recorder.Start(token), cancellationToken);
         await base.StartAsync(cancellationToken);
     }
 

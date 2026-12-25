@@ -1,9 +1,13 @@
+using System.Globalization;
+using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
 using GameOver.Windows.Service.Bootstrap;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -20,6 +24,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
     private readonly ServiceHostFolders _folders;
     private readonly IWindowsSessions _windows = Substitute.For<IWindowsSessions>();
     private readonly IUnbiasedClock _clock = Substitute.For<IUnbiasedClock>();
+    private readonly IUptimeClock _uptime = Substitute.For<IUptimeClock>();
     private readonly FakeTimeProvider _time = new();
     private readonly SaveProbe _saves = new();
     private readonly LocalDatabase _database;
@@ -36,6 +41,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
         _folders = folders;
         _database = database;
         _clock.Elapsed.Returns(_ => _elapsed);
+        _uptime.Elapsed.Returns(_ => _elapsed);
         _windows.ReadSessionIds().Returns(new SessionIds([SessionId]));
         _windows.ReadActiveConsoleId().Returns(SessionId);
         _windows.ReadUser(SessionId).Returns(new SignedInUser(SidA));
@@ -59,10 +65,12 @@ internal sealed class UsageTestHost : IAsyncDisposable
         return host;
     }
 
-    public async Task Start(CancellationToken cancellationToken)
+    public Task Start(CancellationToken cancellationToken) => Start(SavesAtStart, cancellationToken);
+
+    public async Task Start(int saves, CancellationToken cancellationToken)
     {
         await _host.StartAsync(cancellationToken);
-        await _saves.WaitForSaves(SavesAtStart, cancellationToken);
+        await _saves.WaitForSaves(saves, cancellationToken);
     }
 
     public Task Stop(CancellationToken cancellationToken) => _host.StopAsync(cancellationToken);
@@ -104,6 +112,39 @@ internal sealed class UsageTestHost : IAsyncDisposable
     public Task AllowReads(CancellationToken cancellationToken) =>
         _database.Execute("ALTER TABLE refused_accounts RENAME TO controlled_accounts", cancellationToken);
 
+    // As sync does it: a scope of its own, saved by the caller.
+    public async Task SyncTime(DateTimeOffset serverTime, string timeZoneId, CancellationToken cancellationToken)
+    {
+        await using var scope = _host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<ITimeKeeping>().Synchronize(serverTime, timeZoneId, cancellationToken);
+        await services.GetRequiredService<IUnitOfWork>().SaveChanges(cancellationToken);
+        await _saves.WaitForSaves(1, cancellationToken);
+    }
+
+    // What an earlier run left behind. The row exists already, so Store cannot write it.
+    public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken)
+    {
+        var moment = lastKnownAt.ToString("yyyy-MM-dd HH:mm:sszzz", CultureInfo.InvariantCulture);
+        return _database.Execute(
+            $"UPDATE clock_state SET last_known_at = '{moment}', time_zone_id = '{timeZoneId}'",
+            cancellationToken
+        );
+    }
+
+    public async Task<ClockState> ClockState(CancellationToken cancellationToken)
+    {
+        await using var scope = _database.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        return await context.Set<ClockState>().AsNoTracking().SingleAsync(cancellationToken);
+    }
+
+    public Task RefuseClockReads(CancellationToken cancellationToken) =>
+        _database.Execute("ALTER TABLE clock_state RENAME TO refused_clock_state", cancellationToken);
+
+    public Task AllowClockReads(CancellationToken cancellationToken) =>
+        _database.Execute("ALTER TABLE refused_clock_state RENAME TO clock_state", cancellationToken);
+
     public Task Store(object aggregate, CancellationToken cancellationToken) =>
         _database.Store([aggregate], cancellationToken);
 
@@ -129,6 +170,7 @@ internal sealed class UsageTestHost : IAsyncDisposable
         builder.Logging.AddFakeLogging();
         builder.Services.AddSingleton<TimeProvider>(_time);
         builder.Services.AddSingleton(_clock);
+        builder.Services.AddSingleton(_uptime);
         builder.Services.AddSingleton(_windows);
         builder.Services.AddScoped(provider =>
             _saves.Wrap(new UnitOfWork<LocalDbContext>(provider.GetRequiredService<LocalDbContext>()))
