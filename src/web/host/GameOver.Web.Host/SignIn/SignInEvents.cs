@@ -12,10 +12,7 @@ internal sealed class SignInEvents : OpenIdConnectEvents
 {
     private readonly ILogger<SignInEvents> _logger;
 
-    // The sign-out passes the ID token under this name.
     public const string IdTokenHintParameter = OpenIdConnectParameterNames.IdTokenHint;
-
-    // Where the OpenIdConnect handler puts the provider's error code.
     private const string ErrorCodeKey = "error";
 
     public SignInEvents(ILogger<SignInEvents> logger)
@@ -23,7 +20,6 @@ internal sealed class SignInEvents : OpenIdConnectEvents
         _logger = logger;
     }
 
-    // Keeps only what the host needs, so no other account data ends up in the cookie.
     public override Task TicketReceived(TicketReceivedContext context)
     {
         if (context.Properties?.ReadTokens() is not { } tokens)

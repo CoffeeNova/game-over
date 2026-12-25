@@ -26,7 +26,6 @@ internal static class AuthEndpoints
                 .RequireCsrf(CsrfCheck.Origin)
                 .WithMetadata(new WithoutRenewalMetadata());
 
-            // Without this the panel's page would answer a mistyped address.
             auth.Map("/{**rest}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound))
                 .RequireCsrf(CsrfCheck.Header);
         }

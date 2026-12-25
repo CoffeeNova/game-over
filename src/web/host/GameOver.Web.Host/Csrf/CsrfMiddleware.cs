@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 
 namespace GameOver.Web.Host.Csrf;
 
-// Runs before authentication (ADR-0016, HTTP contract).
 internal sealed class CsrfMiddleware
 {
     private readonly RequestDelegate _next;

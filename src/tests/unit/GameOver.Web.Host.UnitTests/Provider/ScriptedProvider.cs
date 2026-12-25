@@ -17,7 +17,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Web.Host.UnitTests.Provider;
 
-// ProviderTokenClient over an HTTP handler with a scripted answer and a clock that the test moves.
 internal sealed class ScriptedProvider : IDisposable
 {
     private readonly RSA _key = RSA.Create(2048);
@@ -58,7 +57,6 @@ internal sealed class ScriptedProvider : IDisposable
     public SessionTokens Old { get; } =
         new("old-access-token", "old-refresh-token", "old-id-token", DateTimeOffset.UtcNow.AddMinutes(4));
 
-    // The path and form fields of the last request.
     public string? RequestPath => _handler.Path;
 
     public string? RequestBody => _handler.Body;
@@ -88,7 +86,6 @@ internal sealed class ScriptedProvider : IDisposable
     public void ReloadAnswers(string path, HttpStatusCode status, string body) =>
         _documentAnswers[path] = _ => Task.FromResult(Response(status, body));
 
-    // The task completes when the request arrived.
     public Task DocumentNeverArrives(string path)
     {
         TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -104,7 +101,6 @@ internal sealed class ScriptedProvider : IDisposable
 
     public void Throws(Exception exception) => _handler.Answer = _ => throw exception;
 
-    // The task completes when the request arrived.
     public Task NeverAnswers()
     {
         TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -160,7 +156,6 @@ internal sealed class ScriptedProvider : IDisposable
             MetadataAddress = MetadataAddress,
             ConfigurationManager = Manager(rotatesKeys),
         };
-        // Sets the audience, as it does in the host.
         new OpenIdConnectPostConfigureOptions(new EphemeralDataProtectionProvider()).PostConfigure(
             "OpenIdConnect",
             options
@@ -197,7 +192,6 @@ internal sealed class ScriptedProvider : IDisposable
             throw new UnreachableException();
         };
 
-    // Null for a path that is not a discovery document.
     private Task<HttpResponseMessage>? Document(string path, CancellationToken cancellationToken)
     {
         var isReload = !_requestedPaths.TryAdd(path, true);

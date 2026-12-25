@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Web.Host.IntegrationTests.Forwarding;
 
-// The API as the panel host sees it, on Kestrel. Records every request and echoes messages at /hubs/echo.
 internal sealed class StubApi : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -23,7 +22,6 @@ internal sealed class StubApi : IAsyncDisposable
 
     public IReadOnlyList<ReceivedRequest> Requests => [.. _requests];
 
-    // Answers 200 without a body when not set.
     public Func<HttpContext, Task>? Respond { get; set; }
 
     public static async Task<StubApi> Start()
@@ -39,7 +37,6 @@ internal sealed class StubApi : IAsyncDisposable
         return api;
     }
 
-    // Closes the port, so connections are refused.
     public Task Stop() => _app.StopAsync();
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();

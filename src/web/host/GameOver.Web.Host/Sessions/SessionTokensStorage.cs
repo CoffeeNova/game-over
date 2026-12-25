@@ -7,13 +7,11 @@ namespace GameOver.Web.Host.Sessions;
 
 internal static class SessionTokensStorage
 {
-    // The handler's own name, which the library does not publish.
     private const string ExpiresAt = "expires_at";
     private const string RoundTripFormat = "o";
 
     extension(AuthenticationProperties properties)
     {
-        // Replaces every stored token.
         public void Store(SessionTokens tokens) =>
             properties.StoreTokens([
                 new() { Name = OpenIdConnectParameterNames.AccessToken, Value = tokens.AccessToken },
@@ -26,7 +24,6 @@ internal static class SessionTokensStorage
                 },
             ]);
 
-        // Null when a token is missing.
         public SessionTokens? ReadTokens() =>
             properties.GetTokenValue(OpenIdConnectParameterNames.AccessToken) is { Length: > 0 } accessToken
             && properties.GetTokenValue(OpenIdConnectParameterNames.RefreshToken) is { Length: > 0 } refreshToken

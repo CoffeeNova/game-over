@@ -8,7 +8,6 @@ internal interface ISessionTokenStore
 
     bool IsEnded(string sessionId);
 
-    // Marks the session as ended and returns its newest tokens. No cancellation token: a sign-out must finish also when
-    // the browser leaves.
+    // No cancellation token: a sign-out must finish also when the browser leaves.
     Task<SessionTokens> End(PanelSession session);
 }

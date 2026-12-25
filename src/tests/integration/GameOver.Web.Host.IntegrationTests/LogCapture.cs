@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging.Testing;
 
 namespace GameOver.Web.Host.IntegrationTests;
 
-// Everything a log record can carry as text: the formatted message, the structured values, the exception, the scopes.
 internal static class LogCapture
 {
     public static bool IsFrom(FakeLogRecord record, string category) =>

@@ -9,8 +9,6 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Web.Host.IntegrationTests.Provider;
 
-// An OpenID Connect provider on Kestrel: code flow with PKCE, one-time refresh tokens, revocation, and end session.
-// Every sign-in creates a new account, named by GivenName at that moment.
 internal sealed class FakeProvider : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -39,29 +37,24 @@ internal sealed class FakeProvider : IAsyncDisposable
 
     public string? GivenName { get; set; } = "Anna";
 
-    // Makes access and refresh tokens this many characters longer.
     public int TokenPadding { get; set; }
 
     public ProviderFailure Failure { get; set; }
 
     public bool DiscoveryAvailable { get; set; } = true;
 
-    // Renewals wait for it when set.
     public TaskCompletionSource? HoldRenewals { get; set; }
 
     public IReadOnlyList<Uri> Authorizations => [.. _authorizations];
 
-    // The refresh tokens sent to the token endpoint.
     public IReadOnlyList<string> Renewals => [.. _renewals];
 
     public string? NewestRefreshToken { get; private set; }
 
     public IReadOnlyList<string> Revocations => [.. _revocations];
 
-    // Requests of the host, without the browser's own ones.
     public int BackchannelCalls => _backchannelCalls;
 
-    // Everything that must never reach a log: codes, tokens, and account data.
     public IReadOnlyList<string> PrivateValues => [.. _privateValues];
 
     public static async Task<FakeProvider> Start()

@@ -98,7 +98,6 @@ public sealed class OidcOptionsValidatorTests
         bool allowInsecureHttp = true
     )
     {
-        // Configuration binding ignores `required` and leaves a missing value null.
         var options = new OidcOptions
         {
             Authority = authority!,

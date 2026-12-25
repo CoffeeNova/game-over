@@ -95,7 +95,6 @@ public sealed class SessionTokenStoreTests
         _fixture.Renewals.ShouldBe(2);
     }
 
-    // A provider whose access tokens live five minutes or less must not cause an endless loop of renewals.
     [Test]
     public async Task GetCurrent_WaitsForOneRenewal_WhenNewTokensLiveFiveMinutes()
     {
@@ -211,7 +210,6 @@ public sealed class SessionTokenStoreTests
         _fixture.Renewals.ShouldBe(renewals);
     }
 
-    // The retention starts when the provider answers, not when the renewal starts.
     [Test]
     public async Task GetCurrent_RemembersFailure_WhenProviderAnsweredLate()
     {
@@ -267,7 +265,6 @@ public sealed class SessionTokenStoreTests
         result.Value.ShouldBe(renewed);
     }
 
-    // Every waiting request may be gone by then, so the store itself reports it.
     [Test]
     public async Task GetCurrent_LogsOnlyExceptionType_WhenRenewalThrew()
     {
@@ -328,7 +325,6 @@ public sealed class SessionTokenStoreTests
             TaskCreationOptions.LongRunning
         );
 
-    // A renewed to B, then B to C.
     private async Task RenewTwice(PanelSession session)
     {
         _fixture.Renews("A", _fixture.Tokens("B", _fresh));

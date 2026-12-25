@@ -4,7 +4,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameOver.Web.Host.IntegrationTests.Provider;
 
-// Signs ID tokens and makes opaque codes, access tokens, and refresh tokens.
 internal sealed class ProviderKeys : IDisposable
 {
     private readonly RSA _key = RSA.Create(2048);

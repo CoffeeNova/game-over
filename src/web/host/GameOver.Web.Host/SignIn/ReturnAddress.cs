@@ -4,7 +4,6 @@ namespace GameOver.Web.Host.SignIn;
 
 internal static class ReturnAddress
 {
-    // Anything but a path of the panel becomes the root, so sign-in cannot send a parent to another site.
     public static string Normalize(string? value) => IsLocal(value) ? EncodeNonAscii(value!) : PanelPages.Root;
 
     // The framework also calls "~/x" local, which is not a path of the panel.

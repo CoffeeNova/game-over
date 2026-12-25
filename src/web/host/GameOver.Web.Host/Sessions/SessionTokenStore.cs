@@ -5,17 +5,12 @@ using GameOver.Web.Host.Provider;
 
 namespace GameOver.Web.Host.Sessions;
 
-// ADR-0016, Token renewal.
 internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
 {
     private static readonly TimeSpan _renewBefore = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _refusalRetention = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan _unavailableRetention = TimeSpan.FromSeconds(10);
-
-    // The longest life of an access token. After it only the refresh token could revive a session, and sign-out
-    // revokes that one.
     private static readonly TimeSpan _endedRetention = TimeSpan.FromMinutes(15);
-
     private static readonly TimeSpan _cleanupInterval = TimeSpan.FromMinutes(1);
 
     private readonly IProviderTokenClient _provider;
@@ -26,7 +21,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
     private readonly ITimer _cleanup;
     private readonly Lock _gate = new();
 
-    // By the hash of the refresh token that the renewal used.
     private readonly Dictionary<string, Renewal> _renewals = [];
     private readonly Dictionary<string, DateTimeOffset> _endedSessions = [];
 
@@ -90,7 +84,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
             if (remaining > _renewBefore || (waited && remaining > TimeSpan.Zero))
                 return new Finished(tokens);
 
-            // The provider's new tokens are already expired. Asking again would only repeat that.
             if (waited)
                 return new Finished(new ProviderUnavailableError());
 
@@ -131,8 +124,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
     private Renewal Start(SessionTokens tokens, string subject)
     {
         var key = KeyOf(tokens);
-
-        // Task.Run keeps the provider call out of the lock.
         var renewal = new Renewal(started => Task.Run(() => Run(key, started, tokens, subject)));
         _renewals[key] = renewal;
         return renewal;
@@ -150,7 +141,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
         }
         catch (Exception exception)
         {
-            // Every waiting request may be gone, and then nobody else sees the exception.
             _logger.LogError("Token renewal failed unexpectedly with {ExceptionType}", exception.GetType().Name);
             lock (_gate)
                 _renewals.Remove(key);
@@ -168,7 +158,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
             null => throw new UnreachableException(),
         };
 
-    // Null when the renewal failed.
     private static async Task<SessionTokens?> TokensOf(Renewal renewal)
     {
         await ((Task)renewal.Task).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -182,7 +171,6 @@ internal sealed class SessionTokenStore : ISessionTokenStore, IDisposable
     private bool HasEndedMark(string sessionId) =>
         _endedSessions.TryGetValue(sessionId, out var forgetAt) && forgetAt > _time.GetUtcNow();
 
-    // A running renewal has no time yet and never expires.
     private bool IsExpired(Renewal renewal) => renewal.ForgetAt <= _time.GetUtcNow();
 
     private void RemoveExpired()

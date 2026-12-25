@@ -120,7 +120,6 @@ public sealed class SessionEndTests
         newest.ShouldBe(session.Tokens);
     }
 
-    // An unexpected exception in a renewal must not stop the parent from signing out.
     [Test]
     public async Task End_ReturnsSessionTokens_WhenRunningRenewalThrows()
     {

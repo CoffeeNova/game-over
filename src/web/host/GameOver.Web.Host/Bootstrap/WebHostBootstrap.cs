@@ -16,15 +16,13 @@ internal static class WebHostBootstrap
         ["Microsoft.AspNetCore.Hosting.Diagnostics"] = LogLevel.Warning,
         ["Yarp.ReverseProxy.Forwarder.HttpForwarder"] = LogLevel.Warning,
 
-        // Logs tokens, account data, and the provider's error descriptions, also in its errors. SignInEvents logs
-        // every failure without them.
+        // Its error records can hold tokens and account data. SignInEvents logs every failure without them.
         ["Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectHandler"] = LogLevel.None,
     };
 
     extension(WebApplicationBuilder builder)
     {
-        // Deployed environments read only environment variables; no files, no command line. In Development, user
-        // secrets hold local secrets (ADR-0019); added first so environment variables win.
+        // User secrets are added first, so environment variables win (ADR-0019).
         public WebApplicationBuilder UseConfigurationSources()
         {
             builder.Configuration.Sources.Clear();
@@ -37,9 +35,8 @@ internal static class WebHostBootstrap
             return builder;
         }
 
-        // Provider-specific rules outrank provider-less ones, so a setting such as
-        // Logging__Console__LogLevel__Default=Information would re-enable the categories; the rules are therefore
-        // repeated for every provider that configuration names. Added last, so they win ties.
+        // A rule for one log provider outranks a general one, so Logging__Console__LogLevel__Default would lift the
+        // limits. They are therefore repeated for every configured provider, last, so they win ties.
         public WebApplicationBuilder UseLoggingFilters()
         {
             foreach (var (category, level) in _categoryLimits)

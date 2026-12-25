@@ -17,7 +17,6 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
         _problemDetails = problemDetails;
     }
 
-    // Never signs out: a failed renewal must not delete the cookie, because another request may have renewed it.
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         if (PanelSession.Read(context.Principal!, context.Properties) is not { } session)
@@ -40,7 +39,6 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
         apply();
     }
 
-    // The panel decides when to start a sign-in, so a request without a session is never redirected.
     public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
     {
         var unavailable = context.HttpContext.Features.Get<ProviderUnavailable>() is not null;
@@ -64,6 +62,5 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
         context.HttpContext.Features.Set(new ProviderUnavailable());
     }
 
-    // Tells the later 401 answer that the session may still be good.
     private sealed record ProviderUnavailable;
 }

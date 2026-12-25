@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging.Testing;
 
 namespace GameOver.Web.Host.IntegrationTests;
 
-// The panel host with an identity provider and an API of its own.
 internal sealed class PanelTestHost : IAsyncDisposable
 {
     private readonly List<PanelBrowser> _browsers = [];
@@ -27,7 +26,6 @@ internal sealed class PanelTestHost : IAsyncDisposable
 
     public PanelHostFactory Factory { get; }
 
-    // Two hosts with the same keys accept each other's session cookies.
     public static async Task<PanelTestHost> Start(
         IReadOnlyDictionary<string, string?>? settings = null,
         IDataProtectionProvider? keys = null,
@@ -64,7 +62,6 @@ internal sealed class PanelTestHost : IAsyncDisposable
         return browser;
     }
 
-    // Only the access token of the sign-in lives this long; renewed ones live as long as the provider says.
     public async Task<PanelBrowser> SignedInBrowser(TimeSpan accessTokenLifetime)
     {
         var usual = Provider.AccessTokenLifetime;
@@ -76,7 +73,6 @@ internal sealed class PanelTestHost : IAsyncDisposable
 
     public IReadOnlyList<FakeLogRecord> Logs() => Factory.Logs();
 
-    // No record at any level holds a code, a token, a cookie, or account data.
     public void AssertLogsArePrivate(PanelBrowser browser)
     {
         var texts = Logs().SelectMany(LogCapture.Texts).ToList();

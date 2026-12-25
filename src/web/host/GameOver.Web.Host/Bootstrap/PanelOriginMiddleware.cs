@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace GameOver.Web.Host.Bootstrap;
 
-// Redirect addresses are built from the scheme and host of the request, so a forged Host header must not reach them.
 internal sealed class PanelOriginMiddleware
 {
     private readonly RequestDelegate _next;

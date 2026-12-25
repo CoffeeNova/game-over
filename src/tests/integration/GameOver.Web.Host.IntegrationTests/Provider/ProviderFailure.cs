@@ -6,8 +6,6 @@ internal enum ProviderFailure
     RefuseAuthorization,
     NoRefreshToken,
     RefuseRenewal,
-
-    // Discovery and keys still answer; the token endpoint does not.
     Unavailable,
     RefuseRevocation,
 }

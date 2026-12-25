@@ -5,7 +5,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Web.Host.UnitTests.Sessions;
 
-// A SessionTokenStore over a substituted provider and a clock that the test moves.
 internal sealed class TokenStoreFixture : IDisposable
 {
     public TokenStoreFixture()
@@ -21,7 +20,6 @@ internal sealed class TokenStoreFixture : IDisposable
 
     public SessionTokenStore Store { get; }
 
-    // Tokens called "A" have the refresh token "refresh-A".
     public SessionTokens Tokens(string name, TimeSpan lifetime) =>
         new($"access-{name}", $"refresh-{name}", $"id-{name}", Clock.GetUtcNow() + lifetime);
 
@@ -31,7 +29,6 @@ internal sealed class TokenStoreFixture : IDisposable
     public void Renews(string name, RenewalResult result) =>
         Provider.Renew(HasName(name), Arg.Any<string>()).Returns(result);
 
-    // The renewal runs until the test completes the returned source.
     public TaskCompletionSource<RenewalResult> HoldsRenewal(string name)
     {
         TaskCompletionSource<RenewalResult> renewal = new(TaskCreationOptions.RunContinuationsAsynchronously);

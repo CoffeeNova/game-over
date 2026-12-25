@@ -225,7 +225,6 @@ public sealed class ApiForwardingTests
         _host.AssertLogsArePrivate(browser);
     }
 
-    // Claims to speak for another client and another caller.
     private static HttpRequestMessage ForgedRequest()
     {
         var request = new HttpRequestMessage(HttpMethod.Get, ApiPath);

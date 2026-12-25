@@ -10,7 +10,6 @@ using AuthenticationSchemes = GameOver.Web.Host.Configuration.AuthenticationSche
 
 namespace GameOver.Web.Host.Provider;
 
-// Never retries (ADR-0016, Token renewal).
 internal sealed class ProviderTokenClient : IProviderTokenClient
 {
     private static readonly TimeSpan _renewalTimeout = TimeSpan.FromSeconds(10);
@@ -61,7 +60,6 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
 
     private OpenIdConnectOptions Options => _options.Get(AuthenticationSchemes.OpenIdConnect);
 
-    // Null when the provider did not answer.
     private async Task<ProviderAnswer?> Send(
         Dictionary<string, string> form,
         Func<OpenIdConnectConfiguration, string> endpoint,
@@ -131,7 +129,6 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         if (answer is not { AccessToken.Length: > 0, ExpiresIn: > 0 and var lifetime })
             return Unavailable(RenewalFailureKind.UnreadableAnswer);
 
-        // The same token again would be used twice, which a provider that rotates tokens refuses.
         if (string.IsNullOrEmpty(answer.RefreshToken) || answer.RefreshToken == old.RefreshToken)
             return Misconfigured(RenewalFailureKind.NoNewRefreshToken, errorCode: null);
 
@@ -173,15 +170,12 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         return result is { IsValid: true, SecurityToken: JsonWebToken token } && token.Subject == subject;
     }
 
-    // The handler's configuration manager refreshes in the background, so it can still answer with the old keys. The
-    // refresh token is used up by now, so this renewal must not fail for that.
     private async Task<TokenValidationResult> ValidateWithNewKeys(
         string idToken,
         TokenValidationParameters parameters,
         CancellationToken cancellationToken
     )
     {
-        // Without new keys the token is validated with the old ones again and refused.
         if (await LoadConfiguration(cancellationToken) is { } configuration)
             parameters.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
 
@@ -199,7 +193,6 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
                 .GetAsync(options.MetadataAddress, retriever, cancellationToken)
                 .WaitAsync(cancellationToken);
         }
-        // JsonException and ArgumentException: an answer of the discovery or key address cannot be read.
         catch (Exception exception)
             when (exception is IOException or OperationCanceledException or JsonException or ArgumentException)
         {
@@ -214,7 +207,6 @@ internal sealed class ProviderTokenClient : IProviderTokenClient
         return new ProviderUnavailableError();
     }
 
-    // Repeats on every renewal until somebody changes the settings of the host or the provider.
     private ProviderUnavailableError Misconfigured(RenewalFailureKind kind, string? errorCode)
     {
         _logger.LogError("Token renewal failed: {FailureKind}, provider error {ErrorCode}", kind, errorCode);

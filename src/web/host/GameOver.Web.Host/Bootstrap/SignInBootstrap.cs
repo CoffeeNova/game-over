@@ -13,8 +13,6 @@ internal static class SignInBootstrap
 {
     private static readonly TimeSpan _sessionLifetime = TimeSpan.FromDays(14);
     private static readonly TimeSpan _providerTimeout = TimeSpan.FromSeconds(10);
-
-    // offline_access is the standard scope that asks for a refresh token.
     private static readonly string[] _scopes = ["openid", "profile", "email", "offline_access"];
 
     private const string SessionCookieName = "__Host-Http-gameover";
@@ -22,7 +20,6 @@ internal static class SignInBootstrap
 
     extension(IServiceCollection services)
     {
-        // No default scheme on purpose (ADR-0016, Session).
         public void AddSignIn()
         {
             services.AddProviderClient();
@@ -80,8 +77,6 @@ internal static class SignInBootstrap
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.ExpireTimeSpan = _sessionLifetime;
-
-        // Would put an old refresh token over a newer one (ADR-0016, Session).
         options.SlidingExpiration = false;
         options.EventsType = typeof(SessionCookieEvents);
     }

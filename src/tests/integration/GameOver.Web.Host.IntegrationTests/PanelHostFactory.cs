@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging.Testing;
 
 namespace GameOver.Web.Host.IntegrationTests;
 
-// The running panel host on Kestrel. Its log records are captured at every level.
 internal sealed class PanelHostFactory : WebApplicationFactory<Program>
 {
     private static readonly Dictionary<string, string?> _defaultSettings = new()
@@ -22,7 +21,6 @@ internal sealed class PanelHostFactory : WebApplicationFactory<Program>
         ["Api:BaseAddress"] = "https://api.test",
     };
 
-    // The defaults without the omitted key, so a value from a lower configuration source would show through.
     private readonly IEnumerable<KeyValuePair<string, string?>> _defaults;
     private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly Action<IServiceCollection>? _configureServices;

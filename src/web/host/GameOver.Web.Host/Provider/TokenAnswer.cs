@@ -12,7 +12,6 @@ internal sealed record TokenAnswer(
     [property: JsonPropertyName("error")] string? Error
 )
 {
-    // Null when the body is not a JSON object with these fields.
     public static TokenAnswer? Parse(string body)
     {
         try
@@ -26,6 +25,5 @@ internal sealed record TokenAnswer(
         }
     }
 
-    // The generated text of a record holds every value, and tokens must never reach a log.
     public override string ToString() => nameof(TokenAnswer);
 }

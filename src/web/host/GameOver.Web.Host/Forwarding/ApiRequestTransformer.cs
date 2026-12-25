@@ -9,7 +9,6 @@ using Yarp.ReverseProxy.Forwarder;
 
 namespace GameOver.Web.Host.Forwarding;
 
-// Replaces everything in a browser's request that speaks about the caller with what the host knows itself.
 internal sealed class ApiRequestTransformer : HttpTransformer
 {
     private const string BearerScheme = "Bearer";

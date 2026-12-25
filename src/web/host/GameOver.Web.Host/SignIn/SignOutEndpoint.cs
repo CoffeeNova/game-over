@@ -20,8 +20,6 @@ internal static class SignOutEndpoint
             return;
         }
 
-        // The session ends first, so no other request can renew the token that is revoked next. A failed revocation is
-        // logged by the provider client and does not keep the parent signed in here.
         var newest = await sessionTokenStore.End(session);
         await tokenClient.Revoke(newest.RefreshToken);
         await context.SignOutAsync(AuthenticationSchemes.Cookie);

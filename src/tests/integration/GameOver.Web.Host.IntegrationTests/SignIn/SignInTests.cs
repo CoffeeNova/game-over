@@ -131,7 +131,6 @@ public sealed class SignInTests
         host.AssertLogsArePrivate(browser);
     }
 
-    // Strict cookies would be missing when the provider sends the browser back.
     [Test]
     public async Task GetLogin_SetsLaxCookies_WhenSignInStarts()
     {
@@ -144,7 +143,6 @@ public sealed class SignInTests
         cookies.ShouldAllBe(cookie => cookie.SameSite == SameSiteMode.Lax && cookie.Secure && cookie.HttpOnly);
     }
 
-    // The handler's own address for a sign-out started by the provider; any site could open it.
     [Test]
     public async Task GetRemoteSignOut_KeepsSession_WhenAnotherSiteOpensIt()
     {

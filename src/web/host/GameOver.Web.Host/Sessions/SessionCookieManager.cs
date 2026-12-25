@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace GameOver.Web.Host.Sessions;
 
-// The cookie handler writes a renewed cookie when the answer starts. By then the parent can have signed out in another
-// tab, and the late cookie would bring the ended session back or replace the cookie of the next parent.
 internal sealed class SessionCookieManager : ICookieManager
 {
     private readonly ChunkingCookieManager _cookies = new();

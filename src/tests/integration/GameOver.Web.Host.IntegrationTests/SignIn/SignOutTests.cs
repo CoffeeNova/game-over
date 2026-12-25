@@ -24,7 +24,6 @@ public sealed class SignOutTests
     [TearDown]
     public async Task StopHost() => await _host.DisposeAsync();
 
-    // The browser signs out with a cookie from before the last renewal, so the host must find the newest tokens.
     [Test]
     public async Task PostLogout_EndsSessionEverywhere_WhenSignedIn()
     {
@@ -63,7 +62,6 @@ public sealed class SignOutTests
         response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/");
     }
 
-    // The host writes a renewed cookie when the answer starts, which can be long after the renewal.
     [Test]
     public async Task PostLogout_KeepsCookieDeleted_WhenForwardedRequestEndsLater()
     {
@@ -255,7 +253,6 @@ public sealed class SignOutTests
         _host.AssertLogsArePrivate(before);
     }
 
-    // Returns once the provider has the renewal, which waits until the source completes.
     private async Task<(TaskCompletionSource, Task<HttpResponseMessage>)> StartHeldRenewal(PanelBrowser browser)
     {
         TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -265,7 +262,6 @@ public sealed class SignOutTests
         return (hold, request);
     }
 
-    // Asks with a fresh access token, so the question neither waits for a renewal nor starts one.
     private async Task<bool> IsEnded(PanelBrowser browser)
     {
         var ticket = SessionTickets.Read(_host, browser);

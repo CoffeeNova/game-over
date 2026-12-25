@@ -27,14 +27,12 @@ internal sealed class PanelBrowser : IDisposable
 
     public Task<HttpResponseMessage> Get(string path) => Send(new HttpRequestMessage(HttpMethod.Get, path));
 
-    // Sends the CSRF header, as the panel's scripts do.
     public Task<HttpResponseMessage> Send(HttpRequestMessage request)
     {
         request.Headers.Add("X-CSRF", "1");
         return SendAsIs(request);
     }
 
-    // A navigation: no CSRF header.
     public Task<HttpResponseMessage> Navigate(string address) =>
         SendAsIs(new HttpRequestMessage(HttpMethod.Get, address));
 
@@ -47,7 +45,6 @@ internal sealed class PanelBrowser : IDisposable
         return response;
     }
 
-    // Opens the sign-in and the provider's page. Returns the callback address with which the provider answers.
     public async Task<string> StartSignIn(string returnUrl = "/")
     {
         using var login = await Navigate($"/auth/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
@@ -66,7 +63,6 @@ internal sealed class PanelBrowser : IDisposable
         user.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    // Posts the sign-out form, as a page with this origin does.
     public Task<HttpResponseMessage> SignOut(string? origin = PanelHostFactory.PanelOrigin)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/auth/logout")
@@ -79,7 +75,6 @@ internal sealed class PanelBrowser : IDisposable
         return SendAsIs(request);
     }
 
-    // Opens the provider's page that a response redirects to. Returns where the provider redirects next.
     public async Task<string> FollowToProvider(HttpResponseMessage redirect)
     {
         using var page = await _client.GetAsync(redirect.Headers.Location);
