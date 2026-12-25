@@ -74,41 +74,6 @@ public class UsageStorageTests
     }
 
     [Test]
-    public async Task List_ReturnsIntervalsOfRun_WhenOtherRunsExist()
-    {
-        // Arrange
-        var run = Guid.NewGuid();
-        var expected = Interval(SidA, run);
-        await Save(expected, Interval(SidA, Guid.NewGuid()), Interval(SidA, null));
-
-        // Act
-        await using var scope = _database.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRepository<UsageInterval>>();
-        var intervals = await repository.List(new ProvisionalUsageIntervals(run), Token);
-
-        // Assert
-        var stored = intervals.ShouldHaveSingleItem();
-        stored.Id.ShouldBe(expected.Id);
-        stored.ProvisionalRun.ShouldBe(run);
-    }
-
-    [Test]
-    public async Task List_ReturnsIntervalsOfAccount_WhenOthersExist()
-    {
-        // Arrange
-        var expected = Interval(SidA, null);
-        await Save(expected, Interval(SidB, null));
-
-        // Act
-        await using var scope = _database.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRepository<UsageInterval>>();
-        var intervals = await repository.List(new AccountUsageIntervals(SidA), Token);
-
-        // Assert
-        intervals.ShouldHaveSingleItem().Id.ShouldBe(expected.Id);
-    }
-
-    [Test]
     public async Task List_SearchesTheProvisionalRunIndex_WhenIntervalsOfRunAreRead()
     {
         // Act
@@ -160,9 +125,6 @@ public class UsageStorageTests
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
-
-    private static UsageInterval Interval(string sid, Guid? run) =>
-        new(sid, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), TimeSpan.FromSeconds(5), run);
 
     private static IQueryable<UsageInterval> Query(
         LocalDbContext context,

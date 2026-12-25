@@ -3,11 +3,11 @@ using GameOver.Windows.Domain.Accounting;
 
 namespace GameOver.Windows.Application.Accounting;
 
-// SQLite cannot compare the time columns, so the day is applied to the result.
+// EF Core does not translate DateTimeOffset comparisons for SQLite, so the day is applied to the result.
 internal sealed class AccountUsageIntervals : Specification<UsageInterval>
 {
     public AccountUsageIntervals(string sid)
     {
-        Query.Where(interval => interval.Sid == sid);
+        Query.Where(interval => interval.Sid == sid).AsNoTracking();
     }
 }

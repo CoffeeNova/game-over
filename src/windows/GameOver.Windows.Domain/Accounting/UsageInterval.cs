@@ -24,7 +24,6 @@ public sealed class UsageInterval : AggregateRoot
     /// <summary>The run that recorded this interval with a time the server had not verified, otherwise null.</summary>
     public Guid? ProvisionalRun { get; private set; }
 
-    /// <summary>Replaces the provisional time by the real one.</summary>
     public void Move(TimeSpan by)
     {
         if (ProvisionalRun is null)

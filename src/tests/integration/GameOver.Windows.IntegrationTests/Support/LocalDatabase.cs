@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
@@ -49,6 +50,23 @@ internal sealed class LocalDatabase : IAsyncDisposable
         var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         var intervals = await context.Set<UsageInterval>().AsNoTracking().ToListAsync(cancellationToken);
         return [.. intervals.OrderBy(interval => interval.Id)];
+    }
+
+    public async Task<ClockState> ClockState(CancellationToken cancellationToken)
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        return await context.Set<ClockState>().AsNoTracking().SingleAsync(cancellationToken);
+    }
+
+    // The row exists already, so Store cannot write it.
+    public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken)
+    {
+        var moment = lastKnownAt.ToString("yyyy-MM-dd HH:mm:sszzz", CultureInfo.InvariantCulture);
+        return Execute(
+            $"UPDATE clock_state SET last_known_at = '{moment}', time_zone_id = '{timeZoneId}'",
+            cancellationToken
+        );
     }
 
     public async Task<long> Scalar(string sql, CancellationToken cancellationToken)

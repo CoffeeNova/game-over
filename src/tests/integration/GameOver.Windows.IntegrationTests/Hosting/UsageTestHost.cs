@@ -1,4 +1,3 @@
-using System.Globalization;
 using GameOver.Windows.Application.Data;
 using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Application.Time;
@@ -7,7 +6,6 @@ using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Data;
 using GameOver.Windows.IntegrationTests.Support;
 using GameOver.Windows.Service.Bootstrap;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -122,22 +120,11 @@ internal sealed class UsageTestHost : IAsyncDisposable
         await _saves.WaitForSaves(1, cancellationToken);
     }
 
-    // What an earlier run left behind. The row exists already, so Store cannot write it.
-    public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken)
-    {
-        var moment = lastKnownAt.ToString("yyyy-MM-dd HH:mm:sszzz", CultureInfo.InvariantCulture);
-        return _database.Execute(
-            $"UPDATE clock_state SET last_known_at = '{moment}', time_zone_id = '{timeZoneId}'",
-            cancellationToken
-        );
-    }
+    // What an earlier run left behind.
+    public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken) =>
+        _database.StoreClockState(lastKnownAt, timeZoneId, cancellationToken);
 
-    public async Task<ClockState> ClockState(CancellationToken cancellationToken)
-    {
-        await using var scope = _database.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-        return await context.Set<ClockState>().AsNoTracking().SingleAsync(cancellationToken);
-    }
+    public Task<ClockState> ClockState(CancellationToken cancellationToken) => _database.ClockState(cancellationToken);
 
     public Task RefuseClockReads(CancellationToken cancellationToken) =>
         _database.Execute("ALTER TABLE clock_state RENAME TO refused_clock_state", cancellationToken);

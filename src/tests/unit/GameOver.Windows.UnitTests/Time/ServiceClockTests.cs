@@ -10,6 +10,9 @@ public class ServiceClockTests
     private static readonly DateTimeOffset _device = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
 
+    // 2027-01-03 at 23:59:59 in Berlin.
+    private static readonly DateTimeOffset _beforeMidnight = new(2027, 1, 3, 22, 59, 59, TimeSpan.Zero);
+
     private const string Zone = "Europe/Berlin";
 
     private FakeTimeProvider _time = null!;
@@ -113,11 +116,24 @@ public class ServiceClockTests
         clock.Synchronize(_device + _hour, Zone);
 
         // Assert
-        _uptime.Advance(_hour);
         var reading = clock.Read();
-        reading.Now.ShouldBe(_device + _hour + _hour);
+        reading.Now.ShouldBe(_device + _hour);
         reading.IsVerified.ShouldBeTrue();
         reading.Correction.ShouldBe(TimeSpan.FromDays(correctionDays));
+    }
+
+    [Test]
+    public void Read_AdvancesFromServerTime_WhenTimePassesAfterSynchronize()
+    {
+        // Arrange
+        _clock.Synchronize(_device.AddDays(1), Zone);
+        _uptime.Advance(_hour);
+
+        // Act
+        var reading = _clock.Read();
+
+        // Assert
+        reading.Now.ShouldBe(_device.AddDays(1) + _hour);
     }
 
     [Test]
@@ -146,11 +162,23 @@ public class ServiceClockTests
     }
 
     [Test]
+    public void Read_ReturnsCurrentDate_WhenLocalMidnightIsAhead()
+    {
+        // Arrange
+        _clock.Synchronize(_beforeMidnight, Zone);
+
+        // Act
+        var date = Date(_clock);
+
+        // Assert
+        date.ShouldBe(new DateOnly(2027, 1, 3));
+    }
+
+    [Test]
     public void Read_ReturnsNextDate_WhenLocalMidnightPasses()
     {
         // Arrange
-        _clock.Synchronize(new DateTimeOffset(2027, 1, 3, 22, 59, 59, TimeSpan.Zero), Zone);
-        Date(_clock).ShouldBe(new DateOnly(2027, 1, 3));
+        _clock.Synchronize(_beforeMidnight, Zone);
         _uptime.Advance(TimeSpan.FromSeconds(1));
 
         // Act

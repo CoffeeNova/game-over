@@ -5,7 +5,6 @@ namespace GameOver.Shared.Policy.Days;
 /// <param name="End">First instant of the next day, in UTC.</param>
 public sealed record FamilyDay(DateOnly Date, DateTimeOffset Start, DateTimeOffset End)
 {
-    /// <summary>The part of an interval that lies inside this day.</summary>
     public TimeSpan Overlap(DateTimeOffset start, TimeSpan duration)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);

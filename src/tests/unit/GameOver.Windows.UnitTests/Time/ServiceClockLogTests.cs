@@ -25,8 +25,10 @@ public class ServiceClockLogTests
     [Test]
     public void Synchronize_LogsCorrectionOnce_WhenTimeBecomesVerified()
     {
-        // Act
+        // Arrange
         _clock.Synchronize(_device.AddSeconds(-90.4), Zone);
+
+        // Act
         _clock.Synchronize(_device.AddSeconds(-80), Zone);
 
         // Assert
@@ -70,8 +72,10 @@ public class ServiceClockLogTests
     [Test]
     public void Synchronize_LogsOneWarning_WhenTimeZoneStaysUnknown()
     {
-        // Act
+        // Arrange
         _clock.Synchronize(_device, "Not/AZone");
+
+        // Act
         _clock.Synchronize(_device, "Not/AZone");
 
         // Assert

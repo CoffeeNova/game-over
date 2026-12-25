@@ -5,8 +5,6 @@ using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Domain.Time;
 using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Time.Testing;
 using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Accounting;
@@ -19,9 +17,7 @@ public class UsageRecorderTests
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
     private FakeUsageMeter _meter = null!;
-    private FakeTimeProvider _time = null!;
-    private IUptimeClock _uptime = null!;
-    private TimeSpan _elapsed;
+    private ServiceClockFixture _time = null!;
     private ServiceClock _clock = null!;
 
     [SetUp]
@@ -30,11 +26,8 @@ public class UsageRecorderTests
         _folder = new TempFolder();
         _database = await LocalDatabase.Migrate(_folder.Path, Token);
         _meter = new FakeUsageMeter();
-        _time = new FakeTimeProvider(_now);
-        _elapsed = TimeSpan.FromHours(1);
-        _uptime = Substitute.For<IUptimeClock>();
-        _uptime.Elapsed.Returns(_ => _elapsed);
-        _clock = new ServiceClock(_time, _uptime, new FakeLogger<ServiceClock>());
+        _time = new ServiceClockFixture(_now);
+        _clock = _time.Clock;
         await _database.Store([new ControlledAccount(SidA), new ControlledAccount(SidB)], Token);
     }
 
@@ -197,7 +190,7 @@ public class UsageRecorderTests
     {
         // Arrange
         await Record(new Counting(SidA, _step));
-        _time.AdjustTime(_now.AddHours(-3));
+        _time.DeviceClock.AdjustTime(_now.AddHours(-3));
 
         // Act
         await Record(new Counting(SidA, _step));
@@ -316,13 +309,13 @@ public class UsageRecorderTests
     {
         // Arrange
         await Record(new NotCounting());
-        _elapsed += TimeSpan.FromMinutes(1);
+        _time.Advance(TimeSpan.FromMinutes(1));
 
         // Act
         await Record(new NotCounting());
 
         // Assert
-        var state = await StoredClockState();
+        var state = await _database.ClockState(Token);
         state.LastKnownAt.ShouldBe(_now.AddMinutes(1));
     }
 
@@ -331,7 +324,7 @@ public class UsageRecorderTests
     {
         // Arrange
         await _database.Store([new UsageInterval(SidA, _now, _step)], Token);
-        await _database.Execute("UPDATE clock_state SET last_known_at = '2027-01-02 03:04:05+00:00'", Token);
+        await _database.StoreClockState(_now.AddYears(1), "Europe/Berlin", Token);
 
         // Act
         await Run(recorder => recorder.Start(Token));
@@ -393,14 +386,6 @@ public class UsageRecorderTests
 
     // The time zone does not matter for recording.
     private void Synchronize(DateTimeOffset serverTime) => _clock.Synchronize(serverTime, "Europe/Berlin");
-
-    private async Task<ClockState> StoredClockState()
-    {
-        await using var scope = _database.CreateScope();
-        var states = scope.ServiceProvider.GetRequiredService<IRepository<ClockState>>();
-        var state = await states.GetById(ClockState.SingleId, Token);
-        return state.ShouldNotBeNull();
-    }
 
     private async Task AssertStarts(params (DateTimeOffset StartedAt, Guid? Run)[] expected)
     {

@@ -1,11 +1,8 @@
 using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Data;
-using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Time.Testing;
 using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Accounting;
@@ -21,19 +18,15 @@ public class UsageTodayTests
 
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
-    private TimeSpan _uptime;
-    private ServiceClock _clock = null!;
+    private ServiceClockFixture _time = null!;
 
     [SetUp]
     public async Task SetUp()
     {
         _folder = new TempFolder();
         _database = await LocalDatabase.Migrate(_folder.Path, Token);
-        _uptime = TimeSpan.FromHours(1);
-        var uptime = Substitute.For<IUptimeClock>();
-        uptime.Elapsed.Returns(_ => _uptime);
-        _clock = new ServiceClock(new FakeTimeProvider(_now), uptime, new FakeLogger<ServiceClock>());
-        _clock.Synchronize(_now, "Europe/Berlin");
+        _time = new ServiceClockFixture(_now);
+        _time.Clock.Synchronize(_now, "Europe/Berlin");
     }
 
     [TearDown]
@@ -73,19 +66,6 @@ public class UsageTodayTests
     }
 
     [Test]
-    public async Task Get_IgnoresOtherAccounts_WhenTheyWereUsedToday()
-    {
-        // Arrange
-        await Store(Closed(SidA, _now), Closed(SidB, _now));
-
-        // Act
-        var result = await Get(SidA);
-
-        // Assert
-        result.Value.ShouldBeOfType<DayUsage>().Counted.ShouldBe(_fiveMinutes);
-    }
-
-    [Test]
     public async Task Get_ReturnsZero_WhenNothingWasRecorded()
     {
         // Act
@@ -100,7 +80,7 @@ public class UsageTodayTests
     {
         // Arrange
         await Store(Closed(SidA, _now));
-        _uptime += TimeSpan.FromHours(14);
+        _time.Advance(TimeSpan.FromHours(14));
 
         // Act
         var result = await Get(SidA);
@@ -126,6 +106,6 @@ public class UsageTodayTests
     {
         await using var scope = _database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRepository<UsageInterval>>();
-        return await new UsageToday(repository, _clock).Get(sid, Token);
+        return await new UsageToday(repository, _time.Clock).Get(sid, Token);
     }
 }

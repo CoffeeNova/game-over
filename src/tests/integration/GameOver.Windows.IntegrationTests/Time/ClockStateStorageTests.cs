@@ -3,8 +3,6 @@ using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Time;
 using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Time.Testing;
 
 namespace GameOver.Windows.IntegrationTests.Time;
 
@@ -65,9 +63,7 @@ public class ClockStateStorageTests
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
 
-    // The uptime stands still, so the time of the clock does not move during a test.
-    private static ServiceClock Clock(DateTimeOffset deviceTime) =>
-        new(new FakeTimeProvider(deviceTime), Substitute.For<IUptimeClock>(), new FakeLogger<ServiceClock>());
+    private static ServiceClock Clock(DateTimeOffset deviceTime) => new ServiceClockFixture(deviceTime).Clock;
 
     // One operation, as the service runs it: a scope of its own, saved at the end.
     private async Task Run(IServiceClock clock, Func<TimeKeeping, Task> operation)
