@@ -2,7 +2,6 @@ using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Callers;
 using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.IntegrationTests.TestModel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -100,8 +99,7 @@ public abstract class DataTestBase
         services.AddDomainEventHandler<TestItemCreated, CreationFailingTestItemCreatedHandler>();
         services.AddBuildingBlocksInfrastructure();
         services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, ModuleKey);
-        services.AddScoped<IRepository<TestItem>, EfRepository<TestItem, TestDbContext>>();
-        services.AddScoped<IReadRepository<TestItem>, EfReadRepository<TestItem, TestDbContext>>();
+        services.AddRepositories<TestItem, TestDbContext>();
         ConfigureServices(services);
         return services.BuildServiceProvider();
     }

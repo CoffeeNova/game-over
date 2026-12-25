@@ -1,6 +1,4 @@
-using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Families.Application;
 using GameOver.Families.Application.Callers;
 using GameOver.Families.Application.Families;
@@ -20,10 +18,8 @@ public static class FamiliesInfrastructureBootstrap
         public IServiceCollection AddFamiliesInfrastructure()
         {
             services.AddModuleDbContext<FamiliesDbContext>(FamiliesDbContext.Schema, FamiliesModule.Key);
-            services.AddScoped<IRepository<Family>, EfRepository<Family, FamiliesDbContext>>();
-            services.AddScoped<IReadRepository<Family>, EfReadRepository<Family, FamiliesDbContext>>();
-            services.AddScoped<IRepository<ChildProfile>, EfRepository<ChildProfile, FamiliesDbContext>>();
-            services.AddScoped<IReadRepository<ChildProfile>, EfReadRepository<ChildProfile, FamiliesDbContext>>();
+            services.AddRepositories<Family, FamiliesDbContext>();
+            services.AddRepositories<ChildProfile, FamiliesDbContext>();
             services.AddScoped<IFamilyCreationLock, AdvisoryFamilyCreationLock>();
             return services.AddScoped<IFamilyMemberships, FamilyMemberships>();
         }

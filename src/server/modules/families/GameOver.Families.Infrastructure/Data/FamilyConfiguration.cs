@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Families.Domain.Families;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,10 +9,7 @@ internal sealed class FamilyConfiguration : IEntityTypeConfiguration<Family>
 {
     public void Configure(EntityTypeBuilder<Family> builder)
     {
-        builder.ToTable("families");
-        builder.HasKey(family => family.Id);
-        builder.Property(family => family.Id).ValueGeneratedNever();
-        builder.Ignore(family => family.DomainEvents);
+        builder.MapAggregate("families");
         builder.Property(family => family.Name).HasMaxLength(Family.NameMaxLength);
         builder.Property(family => family.TimeZone).HasMaxLength(Family.TimeZoneMaxLength);
         builder

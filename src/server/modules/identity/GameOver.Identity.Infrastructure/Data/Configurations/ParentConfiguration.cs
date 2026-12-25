@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Identity.Domain.Parents;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,10 +12,7 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
 
     public void Configure(EntityTypeBuilder<Parent> builder)
     {
-        builder.ToTable("parents");
-        builder.HasKey(parent => parent.Id);
-        builder.Property(parent => parent.Id).ValueGeneratedNever();
-        builder.Ignore(parent => parent.DomainEvents);
+        builder.MapAggregate("parents");
         builder.Property(parent => parent.Issuer).HasMaxLength(ProviderIdentifierLengths.IssuerLength).IsRequired();
         builder.Property(parent => parent.Subject).HasMaxLength(ProviderIdentifierLengths.SubjectLength).IsRequired();
         builder.Property(parent => parent.Email).HasMaxLength(EmailLength);

@@ -1,5 +1,6 @@
 using GameOver.BuildingBlocks.Application.Bootstrap;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Domain;
 using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Events;
 using GameOver.BuildingBlocks.Infrastructure.Http;
@@ -91,6 +92,13 @@ public static class BuildingBlocksInfrastructureBootstrap
             ));
             return services;
         }
+
+        public IServiceCollection AddRepositories<T, TContext>()
+            where T : AggregateRoot
+            where TContext : ModuleDbContext =>
+            services
+                .AddScoped<IRepository<T>, EfRepository<T, TContext>>()
+                .AddScoped<IReadRepository<T>, EfReadRepository<T, TContext>>();
 
         // A violation of one of the unique indexes is a conflict, like a changed row version. Name only indexes that a
         // race can violate: a violation of any other index is a bug and throws.

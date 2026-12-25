@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,7 @@ internal sealed class PairingRequestConfiguration : IEntityTypeConfiguration<Pai
 
     public void Configure(EntityTypeBuilder<PairingRequest> builder)
     {
-        builder.ToTable("pairings");
-        builder.HasKey(pairing => pairing.Id);
-        builder.Property(pairing => pairing.Id).ValueGeneratedNever();
-        builder.Ignore(pairing => pairing.DomainEvents);
+        builder.MapAggregate("pairings");
         builder.Property<uint>("Version").IsRowVersion();
         builder.Property(pairing => pairing.UserCode).HasMaxLength(UserCode.Length).IsFixedLength();
         builder.Property(pairing => pairing.PublicKey).HasMaxLength(PublicKeyMaxLength);

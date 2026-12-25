@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Devices.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +10,7 @@ internal sealed class DeviceAccountConfiguration : IEntityTypeConfiguration<Devi
 {
     public void Configure(EntityTypeBuilder<DeviceAccount> builder)
     {
-        builder.ToTable("device_accounts");
-        builder.HasKey(account => account.Id);
-        builder.Property(account => account.Id).ValueGeneratedNever();
-        builder.Ignore(account => account.DomainEvents);
+        builder.MapAggregate("device_accounts");
         builder.Property(account => account.Sid).HasMaxLength(AccountSid.MaxLength);
         builder.Property(account => account.DisplayName).HasMaxLength(AccountName.MaxLength);
         builder.HasOne<Device>().WithMany().HasForeignKey(account => account.DeviceId).OnDelete(DeleteBehavior.Cascade);
