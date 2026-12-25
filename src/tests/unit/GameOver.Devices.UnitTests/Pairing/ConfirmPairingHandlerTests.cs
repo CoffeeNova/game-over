@@ -25,17 +25,16 @@ public sealed class ConfirmPairingHandlerTests
     private IRepository<PairingRequest> _pairings = null!;
     private IRepository<Device> _devices = null!;
     private IReadRepository<Device> _deviceReader = null!;
-    private IPairingCommits _commits = null!;
+    private IModuleCommits _commits = null!;
     private IDeviceIdentities _identities = null!;
     private ConfirmPairingHandler _handler = null!;
     private PairingRequest _pairing = null!;
 
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
-    private static Task<PairingCommitResult> Committed => Task.FromResult<PairingCommitResult>(new PairingCommitted());
+    private static Task<CommitResult> Committed => Task.FromResult<CommitResult>(new ChangesCommitted());
 
-    private static Task<PairingCommitResult> Conflict =>
-        Task.FromResult<PairingCommitResult>(new PairingConflictError());
+    private static Task<CommitResult> Conflict => Task.FromResult<CommitResult>(new ConflictError());
 
     [SetUp]
     public void SetUp()
@@ -47,7 +46,7 @@ public sealed class ConfirmPairingHandlerTests
         _pairings = Substitute.For<IRepository<PairingRequest>>();
         _devices = Substitute.For<IRepository<Device>>();
         _deviceReader = Substitute.For<IReadRepository<Device>>();
-        _commits = Substitute.For<IPairingCommits>();
+        _commits = Substitute.For<IModuleCommits>();
         _commits.Commit(Arg.Any<CancellationToken>()).Returns(_ => Committed);
         _identities = Substitute.For<IDeviceIdentities>();
         _identities.Create(Arg.Any<CreateDeviceIdentityRequest>(), Arg.Any<CancellationToken>()).Returns(Created());

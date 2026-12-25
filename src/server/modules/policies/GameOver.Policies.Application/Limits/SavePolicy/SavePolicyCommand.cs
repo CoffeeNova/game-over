@@ -13,4 +13,6 @@ public sealed record SavePolicyCommand(
     IReadOnlyList<DeviceLimits> Devices
 ) : ICommand<SavePolicyResult>;
 
+public sealed record PolicyChangedError : IError;
+
 public union SavePolicyResult(ChildPolicyModel, ValidationError, NotFoundError, PolicyChangedError);

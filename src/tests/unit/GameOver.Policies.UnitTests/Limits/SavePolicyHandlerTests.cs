@@ -27,7 +27,7 @@ public sealed class SavePolicyHandlerTests
     private IChildDevices _devices = null!;
     private IRepository<ChildPolicy> _policies = null!;
     private IRepository<ChildPolicyVersion> _versions = null!;
-    private IPolicyCommits _commits = null!;
+    private IModuleCommits _commits = null!;
     private ISavedPolicyCheck _savedCheck = null!;
     private SavePolicyHandler _handler = null!;
 
@@ -38,10 +38,10 @@ public sealed class SavePolicyHandlerTests
         _devices = Substitute.For<IChildDevices>();
         _policies = Substitute.For<IRepository<ChildPolicy>>();
         _versions = Substitute.For<IRepository<ChildPolicyVersion>>();
-        _commits = Substitute.For<IPolicyCommits>();
+        _commits = Substitute.For<IModuleCommits>();
         _children.FindFamily(_childId, Cancellation).Returns(_familyId);
         _devices.List(_familyId, _childId, Cancellation).Returns([_deviceId]);
-        _commits.Commit(Cancellation).Returns(new PolicyCommitted());
+        _commits.Commit(Cancellation).Returns(new ChangesCommitted());
         _savedCheck = Substitute.For<ISavedPolicyCheck>();
         _savedCheck.Run(Arg.Any<ChildPolicy>(), CancellationToken.None).Returns(new SavedPolicyKept());
         _handler = CreateHandler();
@@ -171,7 +171,7 @@ public sealed class SavePolicyHandlerTests
     public async Task Handle_ReturnsPolicyChanged_WhenCommitConflicts()
     {
         // Arrange
-        _commits.Commit(Cancellation).Returns(new PolicyChangedError());
+        _commits.Commit(Cancellation).Returns(new ConflictError());
 
         // Act
         var result = await Save([CurrentTag()], [_deviceId]);

@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Migrations;
+using GameOver.Policies.Application;
 using GameOver.Policies.Application.Limits;
 using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
@@ -61,7 +63,7 @@ public sealed class ChildPolicyPersistenceTests
     }
 
     [Test]
-    public async Task Commit_ReturnsPolicyChanged_WhenPolicyWasChangedInBetween()
+    public async Task Commit_ReturnsConflict_WhenPolicyWasChangedInBetween()
     {
         // Arrange
         await Store(_mixed, []);
@@ -75,14 +77,14 @@ public sealed class ChildPolicyPersistenceTests
         var result = await Change(second, secondPolicy, 20);
 
         // Assert
-        result.Value.ShouldBeOfType<PolicyChangedError>();
+        result.Value.ShouldBeOfType<ConflictError>();
         var versions = await StoredPolicies.Versions(Services, _familyId, _childId);
         versions.Select(version => version.Version).ShouldBe([1, 2]);
         versions[1].Shared.ShouldBe(EveryDay(10));
     }
 
     [Test]
-    public async Task Commit_ReturnsPolicyChanged_WhenChildAlreadyHasPolicy()
+    public async Task Commit_ReturnsConflict_WhenChildAlreadyHasPolicy()
     {
         // Arrange
         await using var first = FamilyScopes.CreateForParent(Services, _familyId);
@@ -95,7 +97,7 @@ public sealed class ChildPolicyPersistenceTests
         var result = await Change(second, secondPolicy, 20);
 
         // Assert
-        result.Value.ShouldBeOfType<PolicyChangedError>();
+        result.Value.ShouldBeOfType<ConflictError>();
         var versions = await StoredPolicies.Versions(Services, _familyId, _childId);
         versions.ShouldHaveSingleItem().Shared.ShouldBe(EveryDay(10));
     }
@@ -116,7 +118,7 @@ public sealed class ChildPolicyPersistenceTests
         var result = await Change(second, await Load(second), 30);
 
         // Assert
-        result.Value.ShouldBeOfType<PolicyCommitted>();
+        result.Value.ShouldBeOfType<ChangesCommitted>();
         var versions = await StoredPolicies.Versions(Services, _familyId, _childId);
         versions.Select(version => version.Shared).ShouldBe([_mixed, EveryDay(10), EveryDay(30)]);
     }
@@ -173,21 +175,17 @@ public sealed class ChildPolicyPersistenceTests
         return stored ?? ChildPolicy.Create(_familyId, _childId);
     }
 
-    private static Task<PolicyCommitResult> Change(AsyncServiceScope scope, ChildPolicy policy, int minutes) =>
+    private static Task<CommitResult> Change(AsyncServiceScope scope, ChildPolicy policy, int minutes) =>
         Commit(scope, policy, policy.Replace(EveryDay(minutes), [], Guid.NewGuid(), _now));
 
-    private static Task<PolicyCommitResult> Commit(
-        AsyncServiceScope scope,
-        ChildPolicy policy,
-        PolicyChangeResult change
-    )
+    private static Task<CommitResult> Commit(AsyncServiceScope scope, ChildPolicy policy, PolicyChangeResult change)
     {
         var version = change.Value.ShouldBeOfType<ChildPolicyVersion>();
         if (version.Version == 1)
             scope.ServiceProvider.GetRequiredService<IRepository<ChildPolicy>>().Add(policy);
 
         scope.ServiceProvider.GetRequiredService<IRepository<ChildPolicyVersion>>().Add(version);
-        return scope.ServiceProvider.GetRequiredService<IPolicyCommits>().Commit(Cancellation);
+        return scope.ServiceProvider.GetRequiredKeyedService<IModuleCommits>(PoliciesModule.Key).Commit(Cancellation);
     }
 
     private async Task<JsonNode?> ReadJson(string column)

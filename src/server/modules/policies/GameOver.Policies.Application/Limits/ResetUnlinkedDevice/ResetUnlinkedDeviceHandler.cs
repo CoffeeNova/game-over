@@ -2,6 +2,7 @@ using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Application.Events;
 using GameOver.Devices.Contracts.Accounts;
 using GameOver.Policies.Domain.Limits;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Policies.Application.Limits.ResetUnlinkedDevice;
@@ -11,7 +12,7 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
     private readonly IRepository<ChildPolicy> _policies;
     private readonly IRepository<ChildPolicyVersion> _versions;
     private readonly IChildDevices _devices;
-    private readonly IPolicyCommits _commits;
+    private readonly IModuleCommits _commits;
     private readonly TimeProvider _time;
     private readonly ILogger<ResetUnlinkedDeviceHandler> _logger;
 
@@ -19,7 +20,7 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
         IRepository<ChildPolicy> policies,
         IRepository<ChildPolicyVersion> versions,
         IChildDevices devices,
-        IPolicyCommits commits,
+        [FromKeyedServices(PoliciesModule.Key)] IModuleCommits commits,
         TimeProvider time,
         ILogger<ResetUnlinkedDeviceHandler> logger
     )
@@ -43,7 +44,7 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
         CommitAttempts.Run(token => TryReset(familyId, childId, deviceId, token), cancellationToken);
 
     // The policy first, then the PCs: a parent who links the PC again and saves in between fails this save.
-    private async Task<PolicyCommitResult> TryReset(
+    private async Task<CommitResult> TryReset(
         Guid familyId,
         Guid childId,
         Guid deviceId,
@@ -52,24 +53,24 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
     {
         var policy = await _policies.FirstOrDefault(new PolicyOfChild(familyId, childId), cancellationToken);
         if (policy is null || policy.Devices.All(device => device.DeviceId != deviceId))
-            return new PolicyCommitted();
+            return new ChangesCommitted();
 
         // Another account of the child, or a new mapping, keeps the PC linked.
         var linked = await _devices.List(familyId, childId, cancellationToken);
         if (linked.Contains(deviceId))
-            return new PolicyCommitted();
+            return new ChangesCommitted();
 
         return await Save(policy, deviceId, cancellationToken);
     }
 
-    private async Task<PolicyCommitResult> Save(ChildPolicy policy, Guid deviceId, CancellationToken cancellationToken)
+    private async Task<CommitResult> Save(ChildPolicy policy, Guid deviceId, CancellationToken cancellationToken)
     {
         if (policy.ResetDevice(deviceId, _time.GetUtcNow()).Value is not ChildPolicyVersion version)
-            return new PolicyCommitted();
+            return new ChangesCommitted();
 
         _versions.Add(version);
         var result = await _commits.Commit(cancellationToken);
-        if (result.Value is PolicyCommitted)
+        if (result.Value is ChangesCommitted)
             Log(policy, deviceId);
         return result;
     }

@@ -6,6 +6,7 @@ using GameOver.Families.Contracts.Children;
 using GameOver.Policies.Application.Limits.Models;
 using GameOver.Policies.Domain.Limits;
 using Mediator;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Policies.Application.Limits.SavePolicy;
@@ -16,7 +17,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
     private readonly IChildDevices _devices;
     private readonly IRepository<ChildPolicy> _policies;
     private readonly IRepository<ChildPolicyVersion> _versions;
-    private readonly IPolicyCommits _commits;
+    private readonly IModuleCommits _commits;
     private readonly ISavedPolicyCheck _savedCheck;
     private readonly ICallerContext _caller;
     private readonly TimeProvider _time;
@@ -27,7 +28,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
         IChildDevices devices,
         IRepository<ChildPolicy> policies,
         IRepository<ChildPolicyVersion> versions,
-        IPolicyCommits commits,
+        [FromKeyedServices(PoliciesModule.Key)] IModuleCommits commits,
         ISavedPolicyCheck savedCheck,
         ICallerContext caller,
         TimeProvider time,
@@ -95,8 +96,8 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
     {
         _versions.Add(version);
         var committed = await _commits.Commit(cancellationToken);
-        if (committed.Value is PolicyChangedError changed)
-            return changed;
+        if (committed.Value is ConflictError)
+            return new PolicyChangedError();
 
         LogSaved(policy, version);
         var saved = ChildPolicyModel.Of(policy, deviceIds);

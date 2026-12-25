@@ -1,7 +1,7 @@
 using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Devices.Contracts.Accounts;
-using GameOver.Policies.Application.Limits;
 using GameOver.Policies.Application.Limits.ResetUnlinkedDevice;
 using GameOver.Policies.Domain.Limits;
 using GameOver.Shared.Policy.Limits;
@@ -19,7 +19,7 @@ public sealed class ResetUnlinkedDeviceHandlerTests
     private IRepository<ChildPolicy> _policies = null!;
     private IRepository<ChildPolicyVersion> _versions = null!;
     private IChildDevices _devices = null!;
-    private IPolicyCommits _commits = null!;
+    private IModuleCommits _commits = null!;
     private ResetUnlinkedDeviceHandler _handler = null!;
 
     [SetUp]
@@ -28,9 +28,9 @@ public sealed class ResetUnlinkedDeviceHandlerTests
         _policies = Substitute.For<IRepository<ChildPolicy>>();
         _versions = Substitute.For<IRepository<ChildPolicyVersion>>();
         _devices = Substitute.For<IChildDevices>();
-        _commits = Substitute.For<IPolicyCommits>();
+        _commits = Substitute.For<IModuleCommits>();
         _devices.List(_event.FamilyId, _event.ChildId, Cancellation).Returns([]);
-        _commits.Commit(Cancellation).Returns(new PolicyCommitted());
+        _commits.Commit(Cancellation).Returns(new ChangesCommitted());
         _handler = new ResetUnlinkedDeviceHandler(
             _policies,
             _versions,
@@ -120,7 +120,7 @@ public sealed class ResetUnlinkedDeviceHandlerTests
     {
         // Arrange
         Stored(_event.DeviceId);
-        _commits.Commit(Cancellation).Returns(new PolicyChangedError());
+        _commits.Commit(Cancellation).Returns(new ConflictError());
         _devices.List(_event.FamilyId, _event.ChildId, Cancellation).Returns([], [_event.DeviceId]);
         var reloaded = Policy(_event.DeviceId);
         _policies
@@ -142,7 +142,7 @@ public sealed class ResetUnlinkedDeviceHandlerTests
         _policies
             .FirstOrDefault(Arg.Any<ISpecification<ChildPolicy>>(), Cancellation)
             .Returns(_ => Policy(_event.DeviceId));
-        _commits.Commit(Cancellation).Returns(new PolicyChangedError());
+        _commits.Commit(Cancellation).Returns(new ConflictError());
 
         // Act and Assert
         await Should.ThrowAsync<InvalidOperationException>(Handle);

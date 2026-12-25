@@ -91,5 +91,17 @@ public static class BuildingBlocksInfrastructureBootstrap
             ));
             return services;
         }
+
+        // A violation of one of the unique indexes is a conflict, like a changed row version. Name only indexes that a
+        // race can violate: a violation of any other index is a bug and throws.
+        public IServiceCollection AddModuleCommits<TContext>(string moduleKey, params string[] conflictIndexes)
+            where TContext : ModuleDbContext =>
+            services.AddKeyedScoped<IModuleCommits>(moduleKey, (serviceProvider, key) =>
+                new ModuleCommits(
+                    serviceProvider.GetRequiredService<TContext>(),
+                    serviceProvider.GetRequiredKeyedService<IUnitOfWork>(key),
+                    conflictIndexes
+                )
+            );
     }
 }

@@ -8,6 +8,7 @@ using GameOver.Devices.Domain.Devices;
 using GameOver.Devices.Domain.Pairing;
 using GameOver.Identity.Contracts.Devices;
 using Mediator;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace GameOver.Devices.Application.Pairing.ConfirmPairing;
@@ -21,7 +22,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
     private readonly IRepository<PairingRequest> _pairings;
     private readonly IRepository<Device> _devices;
     private readonly IReadRepository<Device> _deviceReader;
-    private readonly IPairingCommits _commits;
+    private readonly IModuleCommits _commits;
     private readonly IDeviceIdentities _identities;
     private readonly TimeProvider _clock;
     private readonly ILogger<ConfirmPairingHandler> _logger;
@@ -31,7 +32,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
         IRepository<PairingRequest> pairings,
         IRepository<Device> devices,
         IReadRepository<Device> deviceReader,
-        IPairingCommits commits,
+        [FromKeyedServices(DevicesModule.Key)] IModuleCommits commits,
         IDeviceIdentities identities,
         TimeProvider clock,
         ILogger<ConfirmPairingHandler> logger
@@ -94,7 +95,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
     {
         var deviceId = Guid.CreateVersion7();
         var claimed = pairing.Claim(deviceId, command.FamilyId, command.DeviceName, _caller.RequiredParentId, Now);
-        if (claimed.Value is not PairingRequest || await Commit(cancellationToken) is not PairingCommitted)
+        if (claimed.Value is not PairingRequest || await Commit(cancellationToken) is not ChangesCommitted)
             return new PairingCodeError();
 
         _logger.LogInformation(
@@ -111,7 +112,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
     {
         // The count is stored in its own commit, so an attempt whose later commit fails still counts.
         var recorded = pairing.RecordAttempt(Now);
-        if (recorded.Value is not PairingRequest || await Commit(cancellationToken) is not PairingCommitted)
+        if (recorded.Value is not PairingRequest || await Commit(cancellationToken) is not ChangesCommitted)
             return new PairingCodeError();
 
         var created = await CreateIdentity(pairing, cancellationToken);
@@ -142,7 +143,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
             return await Fail(pairing.Id, cancellationToken);
 
         _devices.Add(device);
-        if (await Commit(cancellationToken) is not PairingCommitted)
+        if (await Commit(cancellationToken) is not ChangesCommitted)
             return await Fail(pairing.Id, cancellationToken);
 
         _logger.LogInformation("Pairing {PairingId} completed for device {DeviceId}.", pairing.Id, device.Id);
@@ -209,7 +210,7 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
     private async Task Abandon(PairingRequest pairing, CancellationToken cancellationToken)
     {
         var deviceId = pairing.DeviceId ?? throw new UnreachableException();
-        if (pairing.Abandon(Now).Value is not PairingRequest || await Commit(cancellationToken) is not PairingCommitted)
+        if (pairing.Abandon(Now).Value is not PairingRequest || await Commit(cancellationToken) is not ChangesCommitted)
             return;
 
         _logger.LogInformation("Pairing {PairingId} abandoned for device {DeviceId}.", pairing.Id, deviceId);
@@ -239,6 +240,6 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
         return identity.Value is DeviceIdentityModel ? DeviceMapper.ToModel(device) : new PairingCodeError();
     }
 
-    private async Task<PairingCommitResult> Commit(CancellationToken cancellationToken) =>
+    private async Task<CommitResult> Commit(CancellationToken cancellationToken) =>
         await _commits.Commit(cancellationToken);
 }

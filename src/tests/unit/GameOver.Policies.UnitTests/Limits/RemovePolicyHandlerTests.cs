@@ -1,7 +1,7 @@
 using Ardalis.Specification;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.BuildingBlocks.Contracts.Errors;
 using GameOver.Families.Contracts.Children;
-using GameOver.Policies.Application.Limits;
 using GameOver.Policies.Application.Limits.RemovePolicy;
 using GameOver.Policies.Domain.Limits;
 using Microsoft.Extensions.Logging.Testing;
@@ -14,7 +14,7 @@ public sealed class RemovePolicyHandlerTests
     private readonly ChildProfileRemoved _event = new(Guid.NewGuid(), Guid.NewGuid());
     private IRepository<ChildPolicy> _policies = null!;
     private IRepository<ChildPolicyVersion> _versions = null!;
-    private IPolicyCommits _commits = null!;
+    private IModuleCommits _commits = null!;
     private RemovePolicyHandler _handler = null!;
 
     [SetUp]
@@ -22,9 +22,9 @@ public sealed class RemovePolicyHandlerTests
     {
         _policies = Substitute.For<IRepository<ChildPolicy>>();
         _versions = Substitute.For<IRepository<ChildPolicyVersion>>();
-        _commits = Substitute.For<IPolicyCommits>();
+        _commits = Substitute.For<IModuleCommits>();
         _versions.List(Arg.Any<ISpecification<ChildPolicyVersion>>(), Cancellation).Returns([]);
-        _commits.Commit(Cancellation).Returns(new PolicyCommitted());
+        _commits.Commit(Cancellation).Returns(new ChangesCommitted());
         _handler = new RemovePolicyHandler(_policies, _versions, _commits, new FakeLogger<RemovePolicyHandler>());
     }
 
@@ -58,7 +58,7 @@ public sealed class RemovePolicyHandlerTests
     {
         // Arrange
         var (policy, _) = Stored();
-        _commits.Commit(Cancellation).Returns(new PolicyChangedError(), new PolicyCommitted());
+        _commits.Commit(Cancellation).Returns(new ConflictError(), new ChangesCommitted());
 
         // Act
         await Handle();

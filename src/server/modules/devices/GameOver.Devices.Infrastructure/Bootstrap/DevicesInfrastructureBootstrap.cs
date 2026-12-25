@@ -19,6 +19,8 @@ namespace GameOver.Devices.Infrastructure.Bootstrap;
 
 public static class DevicesInfrastructureBootstrap
 {
+    private const string PairingDeviceIndex = "ix_pairings_device_id";
+
     extension(IServiceCollection services)
     {
         public IServiceCollection AddDevicesInfrastructure()
@@ -32,7 +34,7 @@ public static class DevicesInfrastructureBootstrap
             services.AddScoped<IRepository<PairingRequest>, EfRepository<PairingRequest, DevicesDbContext>>();
             services.AddScoped<IReadRepository<PairingRequest>, EfReadRepository<PairingRequest, DevicesDbContext>>();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
-            services.AddScoped<IPairingCommits, PairingCommits>();
+            services.AddModuleCommits<DevicesDbContext>(DevicesModule.Key, PairingDeviceIndex);
             services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
             services.AddScoped<ICleanupJob, RemovedAccountsCleanupJob>();
             return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
