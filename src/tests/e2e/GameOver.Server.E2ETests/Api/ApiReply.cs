@@ -10,6 +10,8 @@ internal sealed record ApiReply(HttpStatusCode Status, string? Location, bool Ha
         RespectRequiredConstructorParameters = true,
     };
 
+    public string? ETag { get; init; }
+
     public JsonElement Json => JsonElement.Parse(Content);
 
     public IReadOnlyList<string> FieldNames => [.. Json.EnumerateObject().Select(property => property.Name)];

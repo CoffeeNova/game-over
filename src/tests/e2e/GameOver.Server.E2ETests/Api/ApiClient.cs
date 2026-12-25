@@ -22,7 +22,10 @@ internal sealed class ApiClient
             response.Headers.Location?.OriginalString,
             response.Headers.RetryAfter is not null,
             await response.Content.ReadAsStringAsync(cancellationToken)
-        );
+        )
+        {
+            ETag = response.Headers.ETag?.ToString(),
+        };
     }
 
     public Task<ApiReply> Get(string path, string accessToken, CancellationToken cancellationToken) =>
@@ -44,6 +47,8 @@ internal sealed class ApiClient
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (request.ClientAddress is { } address)
             message.Headers.Add("X-Forwarded-For", address);
+        if (request.IfMatch is { } tag)
+            message.Headers.Add("If-Match", tag);
         if (request.Body is { } body)
             message.Content = JsonContent.Create(body);
         return message;
