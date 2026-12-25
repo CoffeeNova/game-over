@@ -15,4 +15,6 @@ Architecture: [security](../../architecture/security-and-privacy.md) section 7.
 
 Notes on E13-F01 and E13-F03 ([ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)): sign-up happens at the identity provider; Zitadel can show links to the privacy notice and terms at registration and requires their acceptance ([external links](https://zitadel.com/docs/guides/manage/console/default-settings#external-links)). Deleting a parent account also deletes it at the provider. Zitadel deletes a user by changing its state and keeps the event history for audit ([user deletion](https://zitadel.com/docs/guides/manage/user/self-deletion)); whether personal data in old events can be erased must be settled before the first external family.
 
+Notes on E13-F04 (from E05-F02-S01): delete rows of `policies.child_policy_versions` once the version that replaced them is older than 1 year. The current policy is another table and never expires.
+
 Notes on E13-F04 (from E02-F01-S02): scheduled retention work uses the mechanism of [ADR-0022](../../architecture/decisions/0022-scheduled-jobs-as-container-jobs.md): `ICleanupJob` implementations run by the `cleanup` host command in a container job, never a hosted service in the API.
