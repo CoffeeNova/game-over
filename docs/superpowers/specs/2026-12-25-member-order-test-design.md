@@ -11,7 +11,7 @@ The member order in `.agents/rules/csharp-style.md` (Types and members) is writt
 ## Goals and non-goals
 
 - Goal: the test fails on every type under `src/` that breaks the order, and names the file, line, and member.
-- Goal: the existing violations (120 types in 120 files: 27 in product code, 93 in tests) are fixed by moving members only.
+- Goal: the existing violations (121 types in 121 files: 28 in product code, 93 in tests) are fixed by moving members only. One exception: in `Locale.cs` a field initializer reads a static property, so the default locale also needs a field of its own; the behavior stays the same.
 - Non-goal: an order inside a group, for example `public` before `internal`, or tests before `SetUp`.
 - Anti-goal: marking the groups in code. No comments, no `#region` (owner decision).
 
