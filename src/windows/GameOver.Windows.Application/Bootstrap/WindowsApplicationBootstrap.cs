@@ -35,6 +35,7 @@ public static class WindowsApplicationBootstrap
             services.AddSingleton<ILeftoverAgents, LeftoverAgents>();
             services.AddSingleton<IAgentSupervisor, AgentSupervisor>();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
+            services.AddScoped<ITimeKeeping, TimeKeeping>();
             services.AddScoped<IUsageRecorder, UsageRecorder>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();
             return services;

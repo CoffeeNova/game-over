@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Infrastructure.Bootstrap;
@@ -64,12 +65,21 @@ internal sealed class LocalDatabase : IAsyncDisposable
         await using var connection = await Open(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = $"EXPLAIN QUERY PLAN {sql}";
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        List<string> steps = [];
-        while (await reader.ReadAsync(cancellationToken))
-            steps.Add(reader.GetString(3));
+        return await ReadPlan(command, cancellationToken);
+    }
 
-        return string.Join('\n', steps);
+    // For a query with parameters, which the SQL text alone cannot run.
+    public async Task<string> QueryPlan<T>(
+        Func<LocalDbContext, IQueryable<T>> query,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        await using var command = query(context).CreateDbCommand();
+        command.CommandText = $"EXPLAIN QUERY PLAN {command.CommandText}";
+        return await ReadPlan(command, cancellationToken);
     }
 
     public async Task Execute(string sql, CancellationToken cancellationToken)
@@ -84,6 +94,16 @@ internal sealed class LocalDatabase : IAsyncDisposable
     {
         await _provider.DisposeAsync();
         SqliteConnection.ClearAllPools();
+    }
+
+    private static async Task<string> ReadPlan(DbCommand command, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<string> steps = [];
+        while (await reader.ReadAsync(cancellationToken))
+            steps.Add(reader.GetString(3));
+
+        return string.Join('\n', steps);
     }
 
     private async Task<SqliteConnection> Open(CancellationToken cancellationToken)

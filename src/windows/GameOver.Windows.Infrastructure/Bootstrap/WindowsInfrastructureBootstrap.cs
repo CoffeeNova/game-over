@@ -6,6 +6,7 @@ using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
 using GameOver.Windows.Domain.Credentials;
+using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Agents;
 using GameOver.Windows.Infrastructure.Credentials;
 using GameOver.Windows.Infrastructure.Data;
@@ -50,6 +51,7 @@ public static class WindowsInfrastructureBootstrap
             >();
             services.AddScoped<IRepository<ControlledAccount>, EfRepository<ControlledAccount, LocalDbContext>>();
             services.AddScoped<IRepository<UsageInterval>, EfRepository<UsageInterval, LocalDbContext>>();
+            services.AddScoped<IRepository<ClockState>, EfRepository<ClockState, LocalDbContext>>();
             services
                 .AddApiClient(ServerHttpClient.Name)
                 .ConfigureHttpClient(

@@ -80,8 +80,7 @@ public class ServiceClockLogTests
 
     private IReadOnlyList<FakeLogRecord> Records => _logger.Collector.GetSnapshot();
 
-    private IReadOnlyList<FakeLogRecord> Warnings =>
-        [.. Records.Where(record => record.Level == LogLevel.Warning)];
+    private IReadOnlyList<FakeLogRecord> Warnings => [.. Records.Where(record => record.Level == LogLevel.Warning)];
 
     private void AssertNoTimeZone()
     {

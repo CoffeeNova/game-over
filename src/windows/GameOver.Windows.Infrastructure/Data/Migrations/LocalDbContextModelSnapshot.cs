@@ -15,7 +15,7 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224005126_AddUsageAccounting";
+    public override string LastMigrationId => "20261225192607_AddFamilyTime";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -57,6 +57,10 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER")
                     .HasColumnName("is_closed");
 
+                b.Property<Guid?>("ProvisionalRun")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("provisional_run");
+
                 b.Property<string>("Sid")
                     .IsRequired()
                     .HasColumnType("TEXT")
@@ -72,6 +76,12 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsClosed")
                     .HasDatabaseName("ix_usage_intervals_is_closed")
                     .HasFilter("NOT is_closed");
+
+                b.HasIndex("ProvisionalRun")
+                    .HasDatabaseName("ix_usage_intervals_provisional_run");
+
+                b.HasIndex("Sid")
+                    .HasDatabaseName("ix_usage_intervals_sid");
 
                 b.ToTable("usage_intervals");
             });
@@ -95,6 +105,32 @@ partial class LocalDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_device_credentials");
 
                 b.ToTable("device_credentials");
+            });
+
+        modelBuilder.Entity("GameOver.Windows.Domain.Time.ClockState", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("LastKnownAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("last_known_at");
+
+                b.Property<string>("TimeZoneId")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("time_zone_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_clock_state");
+
+                b.ToTable("clock_state");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("00000000-0000-0000-0000-000000000001")
+                    });
             });
 #pragma warning restore 612, 618
     }

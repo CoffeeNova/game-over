@@ -1,4 +1,5 @@
 using GameOver.Windows.Infrastructure.Accounting;
+using GameOver.Windows.Infrastructure.Time;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -36,5 +37,6 @@ internal sealed class LocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new StoredDeviceCredentialConfiguration());
         modelBuilder.ApplyConfiguration(new ControlledAccountConfiguration());
         modelBuilder.ApplyConfiguration(new UsageIntervalConfiguration());
+        modelBuilder.ApplyConfiguration(new ClockStateConfiguration());
     }
 }

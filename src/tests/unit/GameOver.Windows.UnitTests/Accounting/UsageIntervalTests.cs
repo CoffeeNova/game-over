@@ -63,5 +63,32 @@ public class UsageIntervalTests
         // Act and Assert
         Should.Throw<ArgumentOutOfRangeException>(() => Interval(TimeSpan.FromSeconds(seconds)));
 
+    [Test]
+    public void Move_ShiftsStartAndClearsRun_WhenIntervalIsProvisional()
+    {
+        // Arrange
+        var interval = new UsageInterval(SidA, _start, TimeSpan.FromSeconds(5), Guid.NewGuid());
+        interval.Close();
+
+        // Act
+        interval.Move(TimeSpan.FromDays(-1));
+
+        // Assert
+        interval.StartedAt.ShouldBe(_start.AddDays(-1));
+        interval.ProvisionalRun.ShouldBeNull();
+        interval.Duration.ShouldBe(TimeSpan.FromSeconds(5));
+        interval.IsClosed.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Move_Throws_WhenIntervalIsNotProvisional()
+    {
+        // Arrange
+        var interval = Interval(TimeSpan.FromSeconds(5));
+
+        // Act and Assert
+        Should.Throw<InvalidOperationException>(() => interval.Move(TimeSpan.FromDays(1)));
+    }
+
     private static UsageInterval Interval(TimeSpan duration) => new(SidA, _start, duration);
 }
