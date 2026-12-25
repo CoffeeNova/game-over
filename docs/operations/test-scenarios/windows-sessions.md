@@ -48,7 +48,7 @@ A session line, with its values filled in, says `Session <number> started|change
 | 24 | Stop the service for 40 seconds, then start it | The interval is closed at the stop. The new one starts after the service does, so the pause is not counted |
 | 25 | End the service process with `Stop-Process -Force` | The recovery action restarts the service. The interval left open is closed with its saved duration, and a new one starts |
 | 26 | Fill the system disk for a minute, then free the space | The service keeps running with the same process ID. If saves fail, a warning with the SQLite error code is logged and counting continues after the space is freed |
-| 27 | As the controlled `child-a`, stay signed in for 2 minutes. As administrator, stop the service, turn the clock back a day, and start it | New intervals start after the earlier ones, not a day before them; the log says that the PC clock is behind the last known time |
+| 27 | As the controlled `child-a`, stay signed in for 2 minutes. As administrator, stop the service, turn the clock back a day, and start it | New intervals continue from the last known moment (at most a minute before the end of the earlier ones), not a day before them; the log says that the PC clock is behind the last known time |
 | 28 | While `child-a` is counted, as administrator turn the clock back a day | The open interval keeps growing; the next interval starts after it, not a day before |
 | 29 | While `child-a` is counted, put the PC to sleep for over 30 seconds without a lock, then wake it | The interval ends at the sleep and a new one starts after it |
 
