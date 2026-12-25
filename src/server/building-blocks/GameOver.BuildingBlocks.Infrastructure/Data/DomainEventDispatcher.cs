@@ -4,12 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-/// <summary>
-/// Passes a domain event to the <see cref="IDomainEventInvoker"/> registered for its runtime type. Events without a
-/// registered handler are skipped. Mediator does not support generic notifications, so domain events use this
-/// dispatcher instead (ADR-0014).
-/// </summary>
-public sealed class DomainEventDispatcher
+// Mediator does not support generic notifications, so domain events use this dispatcher instead (ADR-0014).
+internal sealed class DomainEventDispatcher
 {
     private readonly IServiceProvider _serviceProvider;
 
