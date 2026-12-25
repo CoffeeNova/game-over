@@ -7,6 +7,5 @@ internal interface ITimeKeeping
 
     Task RememberNow(CancellationToken cancellationToken);
 
-    // The entry point for sync.
     Task Synchronize(DateTimeOffset serverTime, string timeZoneId, CancellationToken cancellationToken);
 }

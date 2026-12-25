@@ -17,7 +17,6 @@ internal sealed class ServiceClock : IServiceClock
     private string? _timeZoneId;
     private bool _unknownZoneReported;
 
-    // The only read of the PC's clock, so that the error of a run is one constant.
     public ServiceClock(TimeProvider time, IUptimeClock uptime, ILogger<ServiceClock> logger)
     {
         _uptime = uptime;

@@ -63,7 +63,6 @@ internal sealed class UsageRecorder : IUsageRecorder
         reading is Counting { Gap: not null } counting
         && string.Equals(interval.Sid, counting.Sid, StringComparison.Ordinal);
 
-    // Part of the same save as the rest of the step: a failed save is repeated, and a saved interval is not moved again.
     private async Task MoveProvisional(ClockReading time, CancellationToken cancellationToken)
     {
         if (time.Correction is not { } correction)

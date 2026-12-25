@@ -5,7 +5,7 @@ namespace GameOver.Windows.Application.Time;
 
 internal sealed class TimeKeeping : ITimeKeeping
 {
-    // A step runs every few seconds; writing the moment at each one would only wear the disk.
+    // Not at every operation: a written row counts as proof that saving works again after a failure.
     private static readonly TimeSpan _precision = TimeSpan.FromMinutes(1);
 
     private readonly IServiceClock _clock;
@@ -41,7 +41,6 @@ internal sealed class TimeKeeping : ITimeKeeping
             state.SetTimeZone(known);
     }
 
-    // Back only when verified: after a failed read at start, the PC's clock must not replace the stored moment.
     private static bool IsOutdated(DateTimeOffset? stored, ClockReading reading)
     {
         if (stored is not { } last)

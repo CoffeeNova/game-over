@@ -54,7 +54,6 @@ internal sealed class UsageMeter : IUsageMeter
         var now = _clock.Elapsed;
         var uptime = _uptime.Elapsed;
         var gap = now - _previousAt;
-        // The uptime gap also drops a sleep, so that an interval ends where its time ends.
         var continues =
             string.Equals(sid, _previousSid, StringComparison.Ordinal)
             && gap <= AccountingLimits.MaximumGap
