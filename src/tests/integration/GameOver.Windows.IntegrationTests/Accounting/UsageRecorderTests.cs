@@ -1,9 +1,10 @@
 using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Data;
+using GameOver.Windows.Application.Time;
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.Domain.Time;
 using GameOver.Windows.IntegrationTests.Support;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using static GameOver.Windows.IntegrationTests.Support.TestSids;
 
 namespace GameOver.Windows.IntegrationTests.Accounting;
@@ -16,7 +17,8 @@ public class UsageRecorderTests
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
     private FakeUsageMeter _meter = null!;
-    private FakeTimeProvider _time = null!;
+    private ServiceClockFixture _time = null!;
+    private ServiceClock _clock = null!;
 
     [SetUp]
     public async Task SetUp()
@@ -24,7 +26,8 @@ public class UsageRecorderTests
         _folder = new TempFolder();
         _database = await LocalDatabase.Migrate(_folder.Path, Token);
         _meter = new FakeUsageMeter();
-        _time = new FakeTimeProvider(_now);
+        _time = new ServiceClockFixture(_now);
+        _clock = _time.Clock;
         await _database.Store([new ControlledAccount(SidA), new ControlledAccount(SidB)], Token);
     }
 
@@ -183,11 +186,11 @@ public class UsageRecorderTests
     }
 
     [Test]
-    public async Task Record_KeepsDuration_WhenWallClockJumpsBack()
+    public async Task Record_StartsIntervalAtServiceTime_WhenDeviceClockChanged()
     {
         // Arrange
         await Record(new Counting(SidA, _step));
-        _time.AdjustTime(_now.AddHours(-3));
+        _time.DeviceClock.AdjustTime(_now.AddHours(-3));
 
         // Act
         await Record(new Counting(SidA, _step));
@@ -196,6 +199,139 @@ public class UsageRecorderTests
         await AssertSingle(_step * 2, isClosed: false);
         var intervals = await _database.Intervals(Token);
         intervals.Single().StartedAt.ShouldBe(_now - _step);
+    }
+
+    [Test]
+    public async Task Record_MarksInterval_WhenTimeIsUnverified()
+    {
+        // Act
+        await Record(new Counting(SidA, _step));
+
+        // Assert
+        var intervals = await _database.Intervals(Token);
+        intervals.ShouldHaveSingleItem().ProvisionalRun.ShouldBe(_clock.Read().RunId);
+    }
+
+    [Test]
+    public async Task Record_LeavesIntervalUnmarked_WhenTimeIsVerified()
+    {
+        // Arrange
+        Synchronize(_now);
+
+        // Act
+        await Record(new Counting(SidA, _step));
+
+        // Assert
+        var intervals = await _database.Intervals(Token);
+        intervals.ShouldHaveSingleItem().ProvisionalRun.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Record_MovesIntervalsOfRun_WhenServerTimeArrives()
+    {
+        // Arrange
+        await Record(new Counting(SidA, _step));
+        await Record(new NotCounting());
+        await Record(new Counting(SidB, _step));
+        Synchronize(_now.AddDays(-1));
+
+        // Act
+        await Record(new Counting(SidB, _step));
+
+        // Assert
+        var moved = _now.AddDays(-1) - _step;
+        await AssertStarts((moved, null), (moved, null));
+        var intervals = await _database.Intervals(Token);
+        intervals.Single(interval => !interval.IsClosed).Duration.ShouldBe(_step * 2);
+    }
+
+    [Test]
+    public async Task Record_MovesIntervalsOnce_WhenStepsFollow()
+    {
+        // Arrange
+        await Record(new Counting(SidA, _step));
+        Synchronize(_now.AddDays(-1));
+        await Record(new Counting(SidA, _step));
+
+        // Act
+        await Record(new Counting(SidA, _step));
+
+        // Assert
+        await AssertStarts((_now.AddDays(-1) - _step, null));
+    }
+
+    [Test]
+    public async Task Record_KeepsIntervals_WhenTheyBelongToEarlierRun()
+    {
+        // Arrange
+        var earlierRun = Guid.NewGuid();
+        await _database.Store([new UsageInterval(SidA, _now, _step, earlierRun)], Token);
+        Synchronize(_now.AddDays(-1));
+
+        // Act
+        await Record(new NotCounting());
+
+        // Assert
+        await AssertStarts((_now, earlierRun));
+    }
+
+    [Test]
+    public async Task Record_KeepsIntervals_WhenTheyWereRecordedVerified()
+    {
+        // Arrange
+        Synchronize(_now.AddDays(-1));
+        await Record(new Counting(SidA, _step));
+
+        // Act
+        await Record(new Counting(SidA, _step));
+
+        // Assert
+        await AssertStarts((_now.AddDays(-1) - _step, null));
+    }
+
+    [Test]
+    public async Task CloseOpen_MovesIntervalsOfRun_WhenServerTimeArrivedBeforeStop()
+    {
+        // Arrange
+        await Record(new Counting(SidA, _step));
+        Synchronize(_now.AddDays(-1));
+
+        // Act
+        await Run(recorder => recorder.CloseOpen(Token));
+
+        // Assert
+        await AssertStarts((_now.AddDays(-1) - _step, null));
+        await AssertSingle(_step, isClosed: true);
+    }
+
+    [Test]
+    public async Task Record_RemembersNow_WhenOneMinutePassed()
+    {
+        // Arrange
+        await Record(new NotCounting());
+        _time.Advance(TimeSpan.FromMinutes(1));
+
+        // Act
+        await Record(new NotCounting());
+
+        // Assert
+        var state = await _database.ClockState(Token);
+        state.LastKnownAt.ShouldBe(_now.AddMinutes(1));
+    }
+
+    [Test]
+    public async Task Start_ClosesLeftoversAndRestoresClock_WhenServiceStarts()
+    {
+        // Arrange
+        await _database.Store([new UsageInterval(SidA, _now, _step)], Token);
+        await _database.StoreClockState(_now.AddYears(1), "Europe/Berlin", Token);
+
+        // Act
+        await Run(recorder => recorder.Start(Token));
+
+        // Assert
+        await AssertSingle(_step, isClosed: true);
+        _clock.Read().Now.ShouldBe(new DateTimeOffset(2027, 1, 2, 3, 4, 5, TimeSpan.Zero));
     }
 
     [Test]
@@ -241,10 +377,20 @@ public class UsageRecorderTests
                 _meter,
                 services.GetRequiredService<IRepository<ControlledAccount>>(),
                 services.GetRequiredService<IRepository<UsageInterval>>(),
-                _time
+                _clock,
+                new TimeKeeping(_clock, services.GetRequiredService<IRepository<ClockState>>())
             )
         );
         await services.GetRequiredService<IUnitOfWork>().SaveChanges(Token);
+    }
+
+    // The time zone does not matter for recording.
+    private void Synchronize(DateTimeOffset serverTime) => _clock.Synchronize(serverTime, "Europe/Berlin");
+
+    private async Task AssertStarts(params (DateTimeOffset StartedAt, Guid? Run)[] expected)
+    {
+        var intervals = await _database.Intervals(Token);
+        intervals.Select(interval => (interval.StartedAt, interval.ProvisionalRun)).ShouldBe(expected);
     }
 
     private async Task AssertSingle(TimeSpan duration, bool isClosed)

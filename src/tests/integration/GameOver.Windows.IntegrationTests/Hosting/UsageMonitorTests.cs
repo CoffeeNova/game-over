@@ -10,6 +10,11 @@ public class UsageMonitorTests
 {
     private static readonly TimeSpan _step = TimeSpan.FromSeconds(5);
 
+    // Ahead of the fake device clock, which starts in 2000.
+    private static readonly DateTimeOffset _serverTime = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
+
+    private const string Zone = "Europe/Berlin";
+
     private UsageTestHost _host = null!;
 
     [SetUp]
@@ -280,10 +285,103 @@ public class UsageMonitorTests
 
         // Act
         await _host.Step(Token);
+        await _host.SyncTime(_serverTime, Zone, Token);
+        await _host.Step(Token);
         await _host.Lock(Token);
 
         // Assert
         AssertNoSid();
+        _host.Logs.SelectMany(Texts).ShouldNotContain(text => text.Contains(Zone, StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task StartAsync_ContinuesFromStoredMoment_WhenDeviceClockIsBehind()
+    {
+        // Arrange
+        await _host.StoreClockState(_serverTime, Zone, Token);
+        await _host.Start(Token);
+
+        // Act
+        await _host.Step(Token);
+
+        // Assert
+        var intervals = await _host.Intervals(Token);
+        intervals.ShouldHaveSingleItem().StartedAt.ShouldBe(_serverTime);
+    }
+
+    [Test]
+    public async Task ExecuteAsync_MovesIntervals_WhenServerTimeArrives()
+    {
+        // Arrange
+        await _host.Start(Token);
+        await _host.Step(Token);
+        await _host.SyncTime(_serverTime, Zone, Token);
+
+        // Act
+        await _host.Step(Token);
+
+        // Assert
+        var intervals = await _host.Intervals(Token);
+        var interval = intervals.ShouldHaveSingleItem();
+        interval.StartedAt.ShouldBe(_serverTime - _step);
+        interval.Duration.ShouldBe(_step * 2);
+        interval.ProvisionalRun.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task ExecuteAsync_MovesIntervalsOnce_WhenSaveFailedBefore()
+    {
+        // Arrange
+        await _host.Start(Token);
+        await _host.Step(Token);
+        await _host.SyncTime(_serverTime, Zone, Token);
+        await _host.RefuseWrites(Token);
+        await _host.Step(Token);
+        await _host.AllowWrites(Token);
+
+        // Act
+        await _host.Step(Token, saves: 2);
+        await _host.Step(Token);
+
+        // Assert
+        var intervals = await _host.Intervals(Token);
+        intervals.Count.ShouldBe(2);
+        intervals[0].StartedAt.ShouldBe(_serverTime - _step);
+    }
+
+    // No operation reaches its save while the state cannot be read, so the warning shows that the start is over.
+    [Test]
+    public async Task StartAsync_Succeeds_WhenClockStateCannotBeRead()
+    {
+        // Arrange
+        await _host.StoreClockState(_serverTime, Zone, Token);
+        await _host.RefuseClockReads(Token);
+
+        // Act
+        await _host.Start(saves: 0, Token);
+
+        // Assert
+        await WaitForAccountingLogs(1);
+        _host.IsStopping.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task ExecuteAsync_ContinuesFromStoredMoment_WhenClockStateCanBeReadAgain()
+    {
+        // Arrange
+        await _host.StoreClockState(_serverTime, Zone, Token);
+        await _host.RefuseClockReads(Token);
+        await _host.Start(saves: 0, Token);
+        await WaitForAccountingLogs(1);
+        await _host.AllowClockReads(Token);
+        await _host.Step(Token, saves: 2);
+
+        // Act
+        await _host.Step(Token);
+
+        // Assert
+        var intervals = await _host.Intervals(Token);
+        intervals.ShouldHaveSingleItem().StartedAt.ShouldBe(_serverTime);
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;

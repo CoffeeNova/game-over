@@ -1,3 +1,4 @@
+using Ardalis.Specification;
 using Ardalis.Specification.EntityFrameworkCore;
 using GameOver.Windows.Application.Accounting;
 using GameOver.Windows.Application.Data;
@@ -73,6 +74,29 @@ public class UsageStorageTests
     }
 
     [Test]
+    public async Task List_SearchesTheProvisionalRunIndex_WhenIntervalsOfRunAreRead()
+    {
+        // Act
+        var plan = await _database.QueryPlan(
+            context => Query(context, new ProvisionalUsageIntervals(Guid.NewGuid())),
+            Token
+        );
+
+        // Assert
+        plan.ShouldContain("ix_usage_intervals_provisional_run");
+    }
+
+    [Test]
+    public async Task List_SearchesTheSidIndex_WhenIntervalsOfAccountAreRead()
+    {
+        // Act
+        var plan = await _database.QueryPlan(context => Query(context, new AccountUsageIntervals(SidA)), Token);
+
+        // Assert
+        plan.ShouldContain("ix_usage_intervals_sid");
+    }
+
+    [Test]
     public async Task List_ReturnsAccount_WhenItIsControlled()
     {
         // Arrange
@@ -101,6 +125,11 @@ public class UsageStorageTests
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+
+    private static IQueryable<UsageInterval> Query(
+        LocalDbContext context,
+        ISpecification<UsageInterval> specification
+    ) => SpecificationEvaluator.Default.GetQuery(context.Set<UsageInterval>(), specification);
 
     private async Task Save<T>(params T[] aggregates)
         where T : AggregateRoot

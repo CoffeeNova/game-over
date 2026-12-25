@@ -4,7 +4,8 @@ using GameOver.Windows.Domain;
 namespace GameOver.Windows.Application.Data;
 
 /// <summary>
-/// Tracked access to aggregates for changes. Repositories never save; <see cref="IUnitOfWork"/> does.
+/// Access to aggregates, tracked for changes unless the specification uses <c>AsNoTracking</c>.
+/// Repositories never save; <see cref="IUnitOfWork"/> does.
 /// </summary>
 public interface IRepository<T>
     where T : AggregateRoot

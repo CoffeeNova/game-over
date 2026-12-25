@@ -130,6 +130,36 @@ public class UsageMeterTests
     }
 
     [Test]
+    public void Measure_ReturnsNoGap_WhenPcSleptOverThirtySeconds()
+    {
+        // Arrange
+        _fixture.SetSessions(ActiveA);
+        _fixture.Measure();
+        _fixture.Sleep(TimeSpan.FromSeconds(26));
+
+        // Act
+        var reading = _fixture.MeasureAfter(_step);
+
+        // Assert
+        reading.ShouldBe(new Counting(SidA, null));
+    }
+
+    [Test]
+    public void Measure_ReturnsGap_WhenPcSleptBriefly()
+    {
+        // Arrange
+        _fixture.SetSessions(ActiveA);
+        _fixture.Measure();
+        _fixture.Sleep(TimeSpan.FromSeconds(25));
+
+        // Act
+        var reading = _fixture.MeasureAfter(_step);
+
+        // Assert
+        reading.ShouldBe(new Counting(SidA, _step));
+    }
+
+    [Test]
     public void Measure_ReturnsSessionsUnknown_WhenNothingWasRead()
     {
         // Arrange

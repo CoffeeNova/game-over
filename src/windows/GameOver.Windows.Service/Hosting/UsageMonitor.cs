@@ -19,6 +19,7 @@ internal sealed class UsageMonitor : BackgroundService
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Dictionary<LocalDatabaseError, long> _reportedErrors = [];
     private bool _closeFirst;
+    private bool _started;
 
     // The timer is created here: ExecuteAsync runs on another thread, after StartAsync has returned.
     public UsageMonitor(
@@ -40,7 +41,7 @@ internal sealed class UsageMonitor : BackgroundService
     // Intervals are open here only when the service did not stop cleanly.
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        await CloseOpen(cancellationToken);
+        await Recover(cancellationToken);
         await base.StartAsync(cancellationToken);
     }
 
@@ -98,7 +99,7 @@ internal sealed class UsageMonitor : BackgroundService
         try
         {
             if (_closeFirst)
-                await CloseOpen(cancellationToken);
+                await Recover(cancellationToken);
 
             if (!_closeFirst)
                 await Save((recorder, token) => recorder.Record(token), cancellationToken);
@@ -108,6 +109,10 @@ internal sealed class UsageMonitor : BackgroundService
             _gate.Release();
         }
     }
+
+    // A failed start is repeated as a whole: closing alone would leave the clock without its stored state.
+    private Task Recover(CancellationToken cancellationToken) =>
+        _started ? CloseOpen(cancellationToken) : Save((recorder, token) => recorder.Start(token), cancellationToken);
 
     private Task CloseOpen(CancellationToken cancellationToken) =>
         Save((recorder, token) => recorder.CloseOpen(token), cancellationToken);
@@ -140,6 +145,7 @@ internal sealed class UsageMonitor : BackgroundService
     // An operation without changes writes nothing, so it does not show that saving works.
     private void ReportSaved(ChangesSaved saved)
     {
+        _started = true;
         _closeFirst = false;
         if (_reportedErrors.Count == 0 || saved.Rows == 0)
             return;

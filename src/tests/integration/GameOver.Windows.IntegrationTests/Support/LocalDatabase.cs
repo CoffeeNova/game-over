@@ -1,5 +1,7 @@
+using System.Data.Common;
 using System.Globalization;
 using GameOver.Windows.Domain.Accounting;
+using GameOver.Windows.Domain.Time;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
@@ -50,6 +52,23 @@ internal sealed class LocalDatabase : IAsyncDisposable
         return [.. intervals.OrderBy(interval => interval.Id)];
     }
 
+    public async Task<ClockState> ClockState(CancellationToken cancellationToken)
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        return await context.Set<ClockState>().AsNoTracking().SingleAsync(cancellationToken);
+    }
+
+    // The row exists already, so Store cannot write it.
+    public Task StoreClockState(DateTimeOffset lastKnownAt, string timeZoneId, CancellationToken cancellationToken)
+    {
+        var moment = lastKnownAt.ToString("yyyy-MM-dd HH:mm:sszzz", CultureInfo.InvariantCulture);
+        return Execute(
+            $"UPDATE clock_state SET last_known_at = '{moment}', time_zone_id = '{timeZoneId}'",
+            cancellationToken
+        );
+    }
+
     public async Task<long> Scalar(string sql, CancellationToken cancellationToken)
     {
         await using var connection = await Open(cancellationToken);
@@ -64,12 +83,21 @@ internal sealed class LocalDatabase : IAsyncDisposable
         await using var connection = await Open(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = $"EXPLAIN QUERY PLAN {sql}";
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        List<string> steps = [];
-        while (await reader.ReadAsync(cancellationToken))
-            steps.Add(reader.GetString(3));
+        return await ReadPlan(command, cancellationToken);
+    }
 
-        return string.Join('\n', steps);
+    // For a query with parameters, which the SQL text alone cannot run.
+    public async Task<string> QueryPlan<T>(
+        Func<LocalDbContext, IQueryable<T>> query,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var scope = CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        await using var command = query(context).CreateDbCommand();
+        command.CommandText = $"EXPLAIN QUERY PLAN {command.CommandText}";
+        return await ReadPlan(command, cancellationToken);
     }
 
     public async Task Execute(string sql, CancellationToken cancellationToken)
@@ -84,6 +112,16 @@ internal sealed class LocalDatabase : IAsyncDisposable
     {
         await _provider.DisposeAsync();
         SqliteConnection.ClearAllPools();
+    }
+
+    private static async Task<string> ReadPlan(DbCommand command, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<string> steps = [];
+        while (await reader.ReadAsync(cancellationToken))
+            steps.Add(reader.GetString(3));
+
+        return string.Join('\n', steps);
     }
 
     private async Task<SqliteConnection> Open(CancellationToken cancellationToken)
