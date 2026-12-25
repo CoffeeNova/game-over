@@ -1,0 +1,22 @@
+info:
+  name: Get policy
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/children/{{childId}}/policy"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200)
+          bru.setVar("policyEtag", res.getHeader("etag"));
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Reads the daily limits of a child: one shared limit and one limit for each PC of the child, in minutes per weekday, `null` for unlimited. Returns `200` with a strong `ETag`, or `404` for an unknown child or a child of another family. On `200`, sets `policyEtag`. `Add child` sets `childId`.

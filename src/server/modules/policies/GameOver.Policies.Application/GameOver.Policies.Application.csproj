@@ -2,8 +2,17 @@
   <ItemGroup>
     <ProjectReference Include="..\GameOver.Policies.Domain\GameOver.Policies.Domain.csproj" />
     <ProjectReference Include="..\GameOver.Policies.Contracts\GameOver.Policies.Contracts.csproj" />
+    <ProjectReference Include="..\..\devices\GameOver.Devices.Contracts\GameOver.Devices.Contracts.csproj" />
+    <ProjectReference Include="..\..\families\GameOver.Families.Contracts\GameOver.Families.Contracts.csproj" />
+    <ProjectReference Include="..\..\identity\GameOver.Identity.Contracts\GameOver.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference
+      Include="stbychkov.AutoLoggerMessage"
+      PrivateAssets="analyzers;build;compile;contentfiles;native"
+    />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameOver.Policies.UnitTests" />
