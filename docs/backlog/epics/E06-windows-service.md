@@ -85,6 +85,22 @@ Acceptance criteria:
 
 Notes: the reasons are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md), decision 1. The service is not running in this state, so decide first who shows the message (installer repair, agent, or the device silent alert in the panel, E08-F05).
 
+### E06-F01-S07 Remove duplicated code in the Windows client
+Milestone: M1 | Status: Done | Depends on: E06-F03-S01, E06-F08-S01
+
+Rules that exist twice in `src/windows` get one definition, so that a later change cannot miss a copy. Behavior stays the same.
+
+Acceptance criteria:
+- One `SignIn` type (session number and SID) decides whether two sessions belong to the same sign-in; session tracking and agent supervision both use it.
+- The time limit for an ended agent to exit is defined once.
+- The configuration files are added without repeating default arguments; sources and their order do not change.
+- The existing tests of the Windows client pass without changes.
+
+Notes: these repetitions stay on purpose:
+- `WTSQueryUserToken` in two adapters: every adapter declares its native functions privately ([csharp-style.md](../../../.agents/rules/csharp-style.md), Structure).
+- The two limits of 2 minutes (age of the session state and of a known lock state): different rules that have the same value today.
+- HTTP and data access classes that resemble the server's: the client shares no project with the server ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md), Windows client).
+
 ### E06-F01-S03 Publishing spike: Native AOT or self-contained single-file
 Milestone: M2 | Status: Todo | Depends on: E06-F05-S01
 

@@ -58,7 +58,7 @@ internal sealed class AgentSupervisor : IAgentSupervisor
     )
     {
         RemoveEnded(supervisions);
-        var signIns = sessions.Select(session => new SignIn(session.SessionId, session.UserSid)).ToHashSet();
+        var signIns = sessions.Select(session => session.SignIn).ToHashSet();
         foreach (var gone in supervisions.Where(supervision => !signIns.Contains(supervision.SignIn)))
             await gone.Cancellation.CancelAsync();
 
@@ -115,8 +115,6 @@ internal sealed class AgentSupervisor : IAgentSupervisor
             throw;
         }
     }
-
-    private sealed record SignIn(int SessionId, string UserSid);
 
     private sealed record Supervision(SignIn SignIn, CancellationTokenSource Cancellation, Task Task);
 }

@@ -15,7 +15,6 @@ internal union EndLeftoverResult(LeftoverEnded, NothingToEnd, LeftoverStillRunsE
 
 internal sealed class LeftoverAgents : ILeftoverAgents
 {
-    private static readonly TimeSpan _exitLimit = TimeSpan.FromSeconds(5);
     private readonly IRunningProcesses _processes;
     private readonly IExecutablePaths _paths;
     private readonly AgentExecutable _executable;
@@ -121,7 +120,7 @@ internal sealed class LeftoverAgents : ILeftoverAgents
 
     private async Task<bool> ExitsInTime(IRunningProcess process, CancellationToken cancellationToken)
     {
-        using var limit = new CancellationTokenSource(_exitLimit, _time);
+        using var limit = new CancellationTokenSource(AgentLimits.MaximumExitTime, _time);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {

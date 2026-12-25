@@ -5,7 +5,6 @@ namespace GameOver.Windows.Application.Agents;
 
 internal sealed class SessionAgent : ISessionAgent
 {
-    private static readonly TimeSpan _exitLimit = TimeSpan.FromSeconds(5);
     private readonly int _sessionId;
     private readonly IAgentProcesses _processes;
     private readonly AgentExecutable _executable;
@@ -118,7 +117,9 @@ internal sealed class SessionAgent : ISessionAgent
         using var waiting = new CancellationTokenSource();
         try
         {
-            await process.WaitForExit(waiting.Token).WaitAsync(_exitLimit, _time, CancellationToken.None);
+            await process
+                .WaitForExit(waiting.Token)
+                .WaitAsync(AgentLimits.MaximumExitTime, _time, CancellationToken.None);
         }
         catch (TimeoutException)
         {
