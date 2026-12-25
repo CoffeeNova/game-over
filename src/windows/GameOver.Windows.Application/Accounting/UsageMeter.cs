@@ -8,15 +8,18 @@ internal sealed class UsageMeter : IUsageMeter
 {
     private readonly ISessionTracker _sessions;
     private readonly IUnbiasedClock _clock;
+    private readonly IUptimeClock _uptime;
     private readonly ILogger<UsageMeter> _logger;
     private string? _previousSid;
     private TimeSpan _previousAt;
+    private TimeSpan _previousUptime;
     private bool _sessionsUnknown;
 
-    public UsageMeter(ISessionTracker sessions, IUnbiasedClock clock, ILogger<UsageMeter> logger)
+    public UsageMeter(ISessionTracker sessions, IUnbiasedClock clock, IUptimeClock uptime, ILogger<UsageMeter> logger)
     {
         _sessions = sessions;
         _clock = clock;
+        _uptime = uptime;
         _logger = logger;
     }
 
@@ -49,11 +52,16 @@ internal sealed class UsageMeter : IUsageMeter
     private TimeSpan? NextGap(string sid)
     {
         var now = _clock.Elapsed;
+        var uptime = _uptime.Elapsed;
         var gap = now - _previousAt;
+        // The uptime gap also drops a sleep, so that an interval ends where its time ends.
         var continues =
-            string.Equals(sid, _previousSid, StringComparison.Ordinal) && gap <= AccountingLimits.MaximumGap;
+            string.Equals(sid, _previousSid, StringComparison.Ordinal)
+            && gap <= AccountingLimits.MaximumGap
+            && uptime - _previousUptime <= AccountingLimits.MaximumGap;
         _previousSid = sid;
         _previousAt = now;
+        _previousUptime = uptime;
         return continues ? gap : null;
     }
 

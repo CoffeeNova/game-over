@@ -10,13 +10,14 @@ internal sealed class MeterFixture
 {
     private readonly ISessionTracker _sessions = Substitute.For<ISessionTracker>();
     private readonly FakeUnbiasedClock _clock = new();
+    private readonly FakeUptimeClock _uptime = new();
     private readonly UsageMeter _meter;
 
     public MeterFixture()
     {
         SetSessions();
         SetStateAge(TimeSpan.Zero);
-        _meter = new UsageMeter(_sessions, _clock, Logger);
+        _meter = new UsageMeter(_sessions, _clock, _uptime, Logger);
     }
 
     public static UserSession ActiveA { get; } = new(1, SidA, IsActiveConsole: true, IsLocked: false);
@@ -29,9 +30,13 @@ internal sealed class MeterFixture
 
     public void SetStateAge(TimeSpan? age) => _sessions.StateAge.Returns(age);
 
+    // A sleep stops the unbiased clock, but not the uptime.
+    public void Sleep(TimeSpan time) => _uptime.Advance(time);
+
     public UsageReading MeasureAfter(TimeSpan time)
     {
         _clock.Advance(time);
+        _uptime.Advance(time);
         return Measure();
     }
 
