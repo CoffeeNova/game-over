@@ -28,21 +28,12 @@ internal static class WindowsServiceBootstrap
         {
             var configuration = builder.Configuration;
             configuration.Sources.Clear();
-            configuration.AddJsonFile(
-                Path.Combine(paths.ContentRoot, "appsettings.json"),
-                optional: false,
-                reloadOnChange: false
-            );
+            configuration.AddJsonFile(Path.Combine(paths.ContentRoot, "appsettings.json"), optional: false);
             configuration.AddJsonFile(
                 Path.Combine(paths.ContentRoot, $"appsettings.{builder.Environment.EnvironmentName}.json"),
-                optional: true,
-                reloadOnChange: false
+                optional: true
             );
-            configuration.AddJsonFile(
-                Path.Combine(paths.DataRoot, "appsettings.machine.json"),
-                optional: true,
-                reloadOnChange: false
-            );
+            configuration.AddJsonFile(Path.Combine(paths.DataRoot, "appsettings.machine.json"), optional: true);
             configuration.AddCommandLine(filteredArgs);
             return builder;
         }

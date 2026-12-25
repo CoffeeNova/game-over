@@ -149,7 +149,7 @@ internal sealed class SessionTracker : ISessionTracker
     private IEnumerable<TrackedSession> KeptSessions(IReadOnlyList<UnreadSession> unread) =>
         from session in unread
         join old in _current on session.SessionId equals old.SessionId
-        select new TrackedSession(new SignIn(old.SessionId, old.UserSid), session.IsActiveConsole, session.LockState);
+        select new TrackedSession(old.SignIn, session.IsActiveConsole, session.LockState);
 
     private void ReportRecovery()
     {
@@ -214,11 +214,11 @@ internal sealed class SessionTracker : ISessionTracker
 
     private void LogChanges(IReadOnlyList<UserSession> before, IReadOnlyList<UserSession> after)
     {
-        foreach (var old in before.Where(old => !after.Any(session => IsSameSignIn(session, old))))
+        foreach (var old in before.Where(old => !after.Any(session => session.SignIn == old.SignIn)))
             _logger.LogInformation("Session {SessionId} ended.", old.SessionId);
 
         foreach (var session in after)
-            LogChange(before.FirstOrDefault(old => IsSameSignIn(session, old)), session);
+            LogChange(before.FirstOrDefault(old => session.SignIn == old.SignIn), session);
     }
 
     private void LogChange(UserSession? old, UserSession session)
@@ -236,10 +236,6 @@ internal sealed class SessionTracker : ISessionTracker
         );
     }
 
-    // A reused session number with another user is another session.
-    private static bool IsSameSignIn(UserSession first, UserSession second) =>
-        first.SessionId == second.SessionId && string.Equals(first.UserSid, second.UserSid, StringComparison.Ordinal);
-
     private UserSession ToSession(TrackedSession session, TimeSpan readAt) =>
         new(
             session.SignIn.SessionId,
@@ -247,8 +243,6 @@ internal sealed class SessionTracker : ISessionTracker
             session.IsActiveConsole,
             IsLocked(session.SignIn, readAt)
         );
-
-    private sealed record SignIn(int SessionId, string UserSid);
 
     private sealed record TrackedSession(SignIn SignIn, bool IsActiveConsole, SessionLockState LockState);
 
