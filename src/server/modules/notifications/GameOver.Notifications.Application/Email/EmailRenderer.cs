@@ -9,8 +9,6 @@ namespace GameOver.Notifications.Application.Email;
 
 internal static partial class EmailRenderer
 {
-    private const string TemplateNamespace = "GameOver.Notifications.Application.Email.Templates";
-
     private static readonly ResourceManager _texts = new(
         $"{TemplateNamespace}.EmailText",
         typeof(EmailRenderer).Assembly
@@ -21,6 +19,17 @@ internal static partial class EmailRenderer
 
     private static readonly string _textLayout = LoadTemplate("layout.txt");
     private static readonly string _htmlLayout = LoadTemplate("layout.html");
+
+    private const string TemplateNamespace = "GameOver.Notifications.Application.Email.Templates";
+    private const string AccentColor = "#2563eb";
+    private const string LayoutTableAttributes =
+        "role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
+
+    // Set on every text cell: some email clients do not pass font styles down into nested tables.
+    private const string TextStyle =
+        "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
+
+    private const int UrlPieceLength = 10;
 
     public static RenderedEmail Render(EmailKind kind, Locale locale, Uri? link)
     {
@@ -55,19 +64,41 @@ internal static partial class EmailRenderer
         );
     }
 
-    private static string VerificationHtml(string url, string button, string linkLine, string expiry)
+    private static string VerificationHtml(string url, string button, string linkLine, string expiry) => $"""
+        {ButtonHtml(url, button)}
+        <p style="margin:0;">{_html.Encode(linkLine)}</p>
+        {LinkHtml(url)}
+        <p style="margin:0 0 16px;">{_html.Encode(expiry)}</p>
+        """;
+
+    private static string ButtonHtml(string url, string text)
     {
         var href = _html.Encode(url);
+        var label = _html.Encode(text);
         return $"""
-            <p style="margin:0 0 24px;"><a href="{href}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">{_html.Encode(
-                button
-            )}</a></p>
-            <p style="margin:0 0 16px;">{_html.Encode(
-                linkLine
-            )}<br><a href="{href}" style="color:#2563eb;word-break:break-all;">{href}</a></p>
-            <p style="margin:0 0 16px;">{_html.Encode(expiry)}</p>
+            <table {LayoutTableAttributes}>
+            <tr><td bgcolor="{AccentColor}" style="padding:12px 24px;border-radius:6px;{TextStyle}"><a href="{href}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{label}</a></td></tr>
+            <tr><td height="24"></td></tr>
+            </table>
             """;
     }
+
+    // Some clients drop <wbr>. Without table-layout:fixed a long URL would then stretch the card past a phone screen.
+    private static string LinkHtml(string url)
+    {
+        var href = _html.Encode(url);
+        var visibleUrl = BreakableHtml(url);
+        return $"""
+            <table {LayoutTableAttributes} width="100%" style="table-layout:fixed;">
+            <tr><td style="word-wrap:break-word;{TextStyle}"><a href="{href}" style="color:{AccentColor};">{visibleUrl}</a></td></tr>
+            <tr><td height="16"></td></tr>
+            </table>
+            """;
+    }
+
+    // Encoded after the split, so that no break lands inside an entity such as &amp;.
+    private static string BreakableHtml(string url) =>
+        string.Join("<wbr>", url.Chunk(UrlPieceLength).Select(piece => _html.Encode(new string(piece))));
 
     private static Parts AccountExistsParts(CultureInfo culture)
     {
@@ -97,6 +128,8 @@ internal static partial class EmailRenderer
         new()
         {
             ["lang"] = _html.Encode(locale.Tag),
+            ["tableattributes"] = LayoutTableAttributes,
+            ["textstyle"] = TextStyle,
             ["subject"] = _html.Encode(parts.Subject),
             ["greeting"] = _html.Encode(parts.Greeting),
             ["intro"] = _html.Encode(parts.Intro),

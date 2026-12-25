@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using GameOver.BuildingBlocks.Contracts.Localization;
 using GameOver.Notifications.Application.Email;
 
@@ -7,6 +8,11 @@ namespace GameOver.Notifications.UnitTests.Email;
 internal sealed class EmailRendererTests
 {
     private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
+
+    private const string ExpectedAccentColor = "#2563eb";
+
+    private const string ExpectedTextStyle =
+        "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
     private static IEnumerable<TestCaseData> KindsAndLocales =>
         Enum.GetValues<EmailKind>()
@@ -31,6 +37,44 @@ internal sealed class EmailRendererTests
         email.HtmlBody.ShouldNotContain("{");
     }
 
+    [TestCaseSource(nameof(KindsAndLocales))]
+    public void Render_BuildsPageFromTables_WhenLinkIsGiven(EmailKind kind, Locale locale)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, locale, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain("""<body style="margin:0;">""");
+        email.HtmlBody.ShouldContain(
+            """<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f4f4f5">"""
+        );
+        email.HtmlBody.ShouldContain($"""<td width="432" align="left" style="padding:24px;{ExpectedTextStyle}">""");
+        email.HtmlBody.ShouldNotContain("<div");
+    }
+
+    [TestCaseSource(nameof(KindsAndLocales))]
+    public void Render_UsesNoPoorlySupportedCss_WhenLinkIsGiven(EmailKind kind, Locale locale)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, locale, _link);
+
+        // Assert
+        email.HtmlBody.ShouldNotContain("max-width");
+        email.HtmlBody.ShouldNotContain("word-break");
+        email.HtmlBody.ShouldNotContain("display:inline-block");
+        email.HtmlBody.ShouldNotContain("<style");
+    }
+
+    [TestCaseSource(nameof(Kinds))]
+    public void Render_SendsNoComments_WhenLinkIsGiven(EmailKind kind)
+    {
+        // Act
+        var email = EmailRenderer.Render(kind, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldNotContain("<!--");
+    }
+
     [Test]
     public void Render_PutsLinkInHrefAndText_WhenVerification()
     {
@@ -46,13 +90,44 @@ internal sealed class EmailRendererTests
     }
 
     [Test]
-    public void Render_ShowsLinkAsPlainTextInHtml_WhenVerification()
+    public void Render_PutsButtonInTableCell_WhenVerification()
     {
         // Act
         var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
 
         // Assert
-        email.HtmlBody.ShouldContain(">https://example.test/verify-email?token=abc</a>");
+        email.HtmlBody.ShouldContain(
+            $"""<td bgcolor="{ExpectedAccentColor}" style="padding:12px 24px;border-radius:6px;{ExpectedTextStyle}"><a href="https://example.test/verify-email?token=abc" style="color:#ffffff;text-decoration:none;font-weight:bold;">Confirm email</a></td>"""
+        );
+    }
+
+    [Test]
+    public void Render_KeepsVisibleLinkInFixedTable_WhenVerification()
+    {
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, _link);
+
+        // Assert
+        email.HtmlBody.ShouldContain("""width="100%" style="table-layout:fixed;">""");
+        email.HtmlBody.ShouldContain($"""<td style="word-wrap:break-word;{ExpectedTextStyle}">""");
+    }
+
+    [Test]
+    public void Render_BreaksVisibleLinkWithoutChangingIt_WhenVerification([Range(0, 9)] int padding)
+    {
+        // Arrange
+        var link = new Uri(
+            $"https://example.test/verify-email?a={new string('x', padding)}&token={new string('t', 43)}"
+        );
+
+        // Act
+        var email = EmailRenderer.Render(EmailKind.Verification, Locale.Default, link);
+
+        // Assert
+        var pieces = VisibleLink(email.HtmlBody).Split("<wbr>").Select(WebUtility.HtmlDecode).ToList();
+        pieces.ShouldAllBe(piece => piece!.Length <= 10);
+        string.Concat(pieces).ShouldBe(link.AbsoluteUri);
+        email.HtmlBody.Split($"href=\"{WebUtility.HtmlEncode(link.AbsoluteUri)}\"").Length.ShouldBe(3);
     }
 
     [Test]
@@ -66,7 +141,7 @@ internal sealed class EmailRendererTests
 
         // Assert
         email.TextBody.Split(link.AbsoluteUri).Length.ShouldBe(2);
-        email.HtmlBody.Split(link.AbsoluteUri).Length.ShouldBe(4);
+        email.HtmlBody.Replace("<wbr>", string.Empty).Split(link.AbsoluteUri).Length.ShouldBe(4);
     }
 
     [Test]
@@ -138,6 +213,8 @@ internal sealed class EmailRendererTests
         // Assert
         email.TextBody.ShouldNotContain("http");
         email.HtmlBody.ShouldNotContain("href");
+        email.HtmlBody.ShouldNotContain("table-layout:fixed");
+        email.HtmlBody.ShouldNotContain(ExpectedAccentColor);
     }
 
     [Test]
@@ -159,5 +236,14 @@ internal sealed class EmailRendererTests
         // Assert
         email.TextBody.ShouldContain("If it wasn't you");
         email.HtmlBody.ShouldContain("If it wasn&#x27;t you");
+    }
+
+    private static string VisibleLink(string html)
+    {
+        const string LinkStart = $"style=\"color:{ExpectedAccentColor};\">";
+        var start = html.IndexOf(LinkStart, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        start += LinkStart.Length;
+        return html[start..html.IndexOf("</a>", start, StringComparison.Ordinal)];
     }
 }
