@@ -8,9 +8,9 @@ namespace GameOver.Windows.IntegrationTests.Sessions;
 // Without LocalSystem there is no session token, so these tests cover the account name path.
 public class WindowsSessionsTests
 {
-    private readonly WindowsSessions _sessions = new();
-
     private const int MissingSession = int.MaxValue;
+
+    private readonly WindowsSessions _sessions = new();
 
     [Test]
     public void ReadSessionIds_ReturnsServicesAndOwnSession_WhenCalled()

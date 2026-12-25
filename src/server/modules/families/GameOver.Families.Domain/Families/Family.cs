@@ -5,10 +5,10 @@ namespace GameOver.Families.Domain.Families;
 
 public sealed class Family : AggregateRoot, IFamilyRoot, IAuditable
 {
-    private readonly List<FamilyMember> _members = [];
-
     public const int NameMaxLength = 60;
     public const int TimeZoneMaxLength = 64;
+
+    private readonly List<FamilyMember> _members = [];
 
     private Family() { }
 

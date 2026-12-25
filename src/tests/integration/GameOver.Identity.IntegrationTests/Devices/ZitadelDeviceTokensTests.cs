@@ -8,9 +8,8 @@ namespace GameOver.Identity.IntegrationTests.Devices;
 
 public sealed class ZitadelDeviceTokensTests
 {
-    private readonly ZitadelDeviceTokens _tokens = new();
-
     private const string MetadataClaim = "urn:zitadel:iam:user:metadata";
+    private readonly ZitadelDeviceTokens _tokens = new();
 
     [Test]
     public void Read_ReturnsFamily_WhenTokenIsRecordedAccessToken()

@@ -10,11 +10,11 @@ namespace GameOver.Host.IntegrationTests.Families;
 [TestFixture]
 public sealed class FamilyEndpointsTests
 {
-    private ParentTokenTestHost _host = null!;
-
     private const string ParentLogin = "ownerlogin";
     private const string ParentEmail = "owner.mail@example.com";
     private const string ValidTimeZone = "Europe/Berlin";
+
+    private ParentTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()

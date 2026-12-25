@@ -10,10 +10,11 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class MapAccountTests
 {
-    private DeviceTokenTestHost _host = null!;
     private const string Sid = "S-1-5-21-1-2-3-1001";
     private const string OtherSid = "S-1-5-21-1-2-3-1002";
     private const string Name = "PrivateName 815";
+
+    private DeviceTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp()

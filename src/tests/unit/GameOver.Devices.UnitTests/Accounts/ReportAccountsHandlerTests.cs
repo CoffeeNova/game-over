@@ -13,6 +13,8 @@ namespace GameOver.Devices.UnitTests.Accounts;
 
 public sealed class ReportAccountsHandlerTests
 {
+    private const string Sid = "S-1-5-21-1-2-3-1001";
+
     private static readonly DateTimeOffset _now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
     private readonly Device _device = Device
         .Create(Guid.NewGuid(), Guid.NewGuid(), "PC", DevicePlatform.Windows, "Windows 11", "1.0")
@@ -21,7 +23,6 @@ public sealed class ReportAccountsHandlerTests
     private IRepository<DeviceAccount> _accounts = null!;
     private IDeviceAccountsLock _lock = null!;
     private ReportAccountsHandler _handler = null!;
-    private const string Sid = "S-1-5-21-1-2-3-1001";
 
     [SetUp]
     public void SetUp()

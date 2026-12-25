@@ -19,13 +19,15 @@ The member order in `.agents/rules/csharp-style.md` (Types and members) is writt
 
 | Rank | Group | Members |
 |---|---|---|
-| 1 | Fields | every field that is not `const`, `static readonly` and field-like events included |
-| 2 | Constants | `const` fields |
+| 1 | Constants | `const` fields |
+| 2 | Fields | every field that is not `const`, `static readonly` and field-like events included |
 | 3 | Constructors | instance and static constructors |
 | 4 | Public members | every other member that is not `private`: `public`, `internal`, `protected` in all combinations, explicit interface implementations, interface members without a modifier, finalizers, `extension` blocks |
 | 5 | Private members | `private` members and members without a modifier in a class, struct, or record; private `[GeneratedRegex]` methods are no exception |
 | 6 | P/Invoke declarations | methods with `LibraryImport` or `DllImport` |
 | 7 | Nested types | classes, records, structs, interfaces, enums, unions, delegates |
+
+Constants stand before fields, as is usual in C#: owner decision of 2026-12-26, which replaces the earlier order of the rule (fields first).
 
 One group for all non-private members is an owner decision of 2026-12-25: the rule stays short, and a finer order costs more moves than it helps a reader.
 
@@ -46,7 +48,7 @@ The order applies to each type separately, nested types and the members of an `e
 2. Regular expressions, as in `NativeCallViolations`: no dependency, but unreliable for nested types, attributes, and multiline declarations.
 3. An own Roslyn analyzer: reports in the IDE, but needs a project wired into every other project, and the story asks for an architecture test.
 
-Ruled out: StyleCop (SA1203 wants constants before fields) and ArchUnitNET (compiled assemblies carry no source order).
+Ruled out: StyleCop (it orders by access level too, which the owner does not want) and ArchUnitNET (compiled assemblies carry no source order).
 
 ## Order of work
 

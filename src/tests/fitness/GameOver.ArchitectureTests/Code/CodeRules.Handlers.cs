@@ -8,13 +8,13 @@ public sealed record HandlerReference(string Origin, string Handler, bool Exempt
 
 public static partial class CodeRules
 {
+    private const string GeneratorName = "Mediator.SourceGenerator";
+
     private static readonly Regex _handlerInterface = new(
         "^I(Request|Command|Query|Notification|StreamRequest|StreamCommand|StreamQuery)Handler(`\\d+|<.*)?$",
         RegexOptions.None,
         TimeSpan.FromSeconds(5)
     );
-
-    private const string GeneratorName = "Mediator.SourceGenerator";
 
     /// <summary>
     /// A Mediator handler of module M is not referenced outside <c>{namespaceRoot}.M.</c>. The only exemption is the

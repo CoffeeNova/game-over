@@ -14,9 +14,9 @@ namespace GameOver.Host.IntegrationTests.ErrorHandling;
 // the lock. The request still passes through authentication, the real endpoint, mediator, and pipeline behaviors.
 internal sealed class ThrowingParentHost : IAsyncDisposable
 {
-    private readonly TestIssuer _issuer;
-
     public const string Parents = "/api/v1/parents";
+
+    private readonly TestIssuer _issuer;
 
     private ThrowingParentHost(TestIssuer issuer, GameOverFactory factory)
     {

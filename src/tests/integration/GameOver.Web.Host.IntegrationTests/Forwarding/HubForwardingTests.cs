@@ -7,9 +7,9 @@ namespace GameOver.Web.Host.IntegrationTests.Forwarding;
 
 public sealed class HubForwardingTests
 {
-    private PanelTestHost _host;
-
     private const string EchoPath = "/hubs/echo";
+
+    private PanelTestHost _host;
 
     [SetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();

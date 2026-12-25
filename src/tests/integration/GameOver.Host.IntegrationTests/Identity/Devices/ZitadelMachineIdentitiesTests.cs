@@ -14,14 +14,14 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class ZitadelMachineIdentitiesTests
 {
+    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
+
     private readonly Guid _deviceId = Guid.NewGuid();
     private readonly Guid _familyId = Guid.NewGuid();
     private RSA _serviceKey = null!;
     private ZitadelFake _zitadel = null!;
     private GameOverFactory _factory = null!;
     private IMachineIdentities _identities = null!;
-
-    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
 
     [SetUp]
     public void SetUp()

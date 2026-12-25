@@ -215,7 +215,7 @@ Notes:
 - Proposed in the review of pull request #67 and approved by the owner on 2026-12-25.
 - Moving members touches many files, so do it when few other branches are open.
 - Owner decisions of 2026-12-25: all members that are not `private` form one group without an order inside it; the groups are never marked with comments or `#region`; Roslyn is added to the architecture test project.
-- 121 files broke the order, 28 of them product code. Product code was changed first with unchanged tests, then the tests.
+- Owner decision of 2026-12-26: constants stand before fields, as is usual in C#. The rule had it the other way round until this story.
 - `Locale` needed more than a move: its lookup table read the property `Default`, which would still be `null` with the fields first. The default locale now has its own field, as the other locales do.
 
 ### E01-F01-S12 Remove duplicated server code

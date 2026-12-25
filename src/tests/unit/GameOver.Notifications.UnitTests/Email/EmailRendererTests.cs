@@ -7,12 +7,12 @@ namespace GameOver.Notifications.UnitTests.Email;
 
 internal sealed class EmailRendererTests
 {
-    private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
-
     private const string ExpectedAccentColor = "#2563eb";
 
     private const string ExpectedTextStyle =
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
+
+    private static readonly Uri _link = new("https://example.test/verify-email?token=abc");
 
     [TestCaseSource(nameof(KindsAndLocales))]
     public void Render_ProducesSubjectAndBothBodies_ForEveryKindAndLocale(EmailKind kind, Locale locale)

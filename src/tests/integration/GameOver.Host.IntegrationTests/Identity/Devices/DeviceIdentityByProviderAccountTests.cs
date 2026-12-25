@@ -11,14 +11,14 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class DeviceIdentityByProviderAccountTests
 {
-    private MigratedDatabase _database = null!;
-    private GameOverFactory _factory = null!;
-
     private const string InsertSql = """
         INSERT INTO identity.device_identities
             (device_id, family_id, public_key, issuer, subject, key_id, status, created_at)
         VALUES (@id, @family, 'key', @issuer, @subject, 'key-1', 'Active', now())
         """;
+
+    private MigratedDatabase _database = null!;
+    private GameOverFactory _factory = null!;
 
     [SetUp]
     public async Task SetUp()

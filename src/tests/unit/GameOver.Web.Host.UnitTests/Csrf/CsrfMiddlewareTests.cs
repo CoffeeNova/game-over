@@ -8,6 +8,8 @@ namespace GameOver.Web.Host.UnitTests.Csrf;
 
 public sealed class CsrfMiddlewareTests
 {
+    private const string PanelOrigin = "https://panel.test";
+
     // Several values of one header are separated by '|'.
     private static readonly string?[] _foreignOrigins =
     [
@@ -22,8 +24,6 @@ public sealed class CsrfMiddlewareTests
     ];
 
     private static readonly string?[] _wrongHeaders = [null, "0", "1|1", "1,1"];
-
-    private const string PanelOrigin = "https://panel.test";
 
     [Test]
     public async Task InvokeAsync_CallsNext_WhenHeaderIsRequiredAndSent()

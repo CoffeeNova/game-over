@@ -4,6 +4,12 @@ namespace GameOver.BuildingBlocks.Contracts.Localization;
 
 public sealed record Locale
 {
+    public const int MaxAcceptLanguageLength = 256;
+
+    private const int MaxTagLength = 35;
+    private const int MaxSubtagLength = 8;
+    private const string QualityPrefix = "q=";
+
     private static readonly Locale _english = new("en-US");
     private static readonly Locale _russian = new("ru-RU");
     private static readonly Locale _spanish = new("es-ES");
@@ -49,12 +55,6 @@ public sealed record Locale
         "it",
         "fr",
     ];
-
-    public const int MaxAcceptLanguageLength = 256;
-
-    private const int MaxTagLength = 35;
-    private const int MaxSubtagLength = 8;
-    private const string QualityPrefix = "q=";
 
     private Locale(string tag)
     {

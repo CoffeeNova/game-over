@@ -13,11 +13,11 @@ namespace GameOver.Host.IntegrationTests.Families;
 [TestFixture]
 public sealed class ChildEndpointsTests
 {
-    private readonly ConcurrentQueue<ChildProfileRemoved> _removed = new();
-    private ParentTokenTestHost _host = null!;
-
     private const string PrivateName = "Zoltanna";
     private const string PrivateAvatar = "lynx-blue";
+
+    private readonly ConcurrentQueue<ChildProfileRemoved> _removed = new();
+    private ParentTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()

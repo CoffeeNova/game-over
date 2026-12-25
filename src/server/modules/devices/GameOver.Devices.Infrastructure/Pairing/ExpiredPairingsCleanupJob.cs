@@ -12,6 +12,8 @@ namespace GameOver.Devices.Infrastructure.Pairing;
 // job and requests (the loser of a conflict rolls back), and Identity's per-device lock serializes Create and Deactivate.
 internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
 {
+    private const int BatchSize = 1000;
+
     private static readonly TimeSpan _unclaimedRetention = TimeSpan.FromHours(1);
     private static readonly TimeSpan _completedRetention = TimeSpan.FromHours(24);
     private static readonly TimeSpan _releasedRetention = TimeSpan.FromHours(1);
@@ -19,7 +21,6 @@ internal sealed class ExpiredPairingsCleanupJob : ICleanupJob
     private readonly IPairingCompensation _compensation;
     private readonly TimeProvider _clock;
     private readonly ILogger<ExpiredPairingsCleanupJob> _logger;
-    private const int BatchSize = 1000;
 
     public ExpiredPairingsCleanupJob(
         DevicesDbContext database,

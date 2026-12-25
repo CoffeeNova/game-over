@@ -6,15 +6,15 @@ namespace GameOver.ArchitectureTests.Code;
 
 public static partial class CodeRules
 {
+    private const string EntityFullName = "GameOver.BuildingBlocks.Domain.Entity";
+    private const string IdPropertyName = "Id";
+
     // Matched by method name, as for IgnoreQueryFilters: the same names come from EF Core, Npgsql, and SQL Server.
     private static readonly Regex _databaseGeneratedKeyMethod = new(
         @"^(ValueGeneratedOnAdd|UseIdentityColumn|UseIdentityAlwaysColumn|UseIdentityByDefaultColumn|UseSerialColumn|UseHiLo|UseSequence|HasDefaultValueSql)(<[^>]*>)?\(",
         RegexOptions.None,
         TimeSpan.FromSeconds(1)
     );
-
-    private const string EntityFullName = "GameOver.BuildingBlocks.Domain.Entity";
-    private const string IdPropertyName = "Id";
 
     /// <summary>
     /// A class in a module Domain namespace with a property named Id derives from the building block Entity, which

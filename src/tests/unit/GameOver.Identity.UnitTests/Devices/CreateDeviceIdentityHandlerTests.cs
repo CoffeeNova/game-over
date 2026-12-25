@@ -12,6 +12,7 @@ namespace GameOver.Identity.UnitTests.Devices;
 
 public sealed class CreateDeviceIdentityHandlerTests
 {
+    private const string Issuer = "https://issuer.test";
     private static readonly DateTimeOffset _now = new(2026, 12, 12, 0, 0, 0, TimeSpan.Zero);
     private readonly Guid _deviceId = Guid.NewGuid();
     private readonly Guid _familyId = Guid.NewGuid();
@@ -20,8 +21,6 @@ public sealed class CreateDeviceIdentityHandlerTests
     private IDeviceIdentityLock _lock = null!;
     private FakeLogger<CreateDeviceIdentityHandler> _logger = null!;
     private CreateDeviceIdentityHandler _handler = null!;
-
-    private const string Issuer = "https://issuer.test";
 
     [SetUp]
     public void SetUp()

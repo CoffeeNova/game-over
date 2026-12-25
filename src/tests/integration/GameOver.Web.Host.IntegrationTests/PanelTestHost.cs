@@ -8,10 +8,10 @@ namespace GameOver.Web.Host.IntegrationTests;
 
 internal sealed class PanelTestHost : IAsyncDisposable
 {
-    private readonly List<PanelBrowser> _browsers = [];
-
     public const string AudienceScope = "urn:test:audience";
     public const string SessionCookie = "__Host-Http-gameover";
+
+    private readonly List<PanelBrowser> _browsers = [];
 
     private PanelTestHost(FakeProvider provider, StubApi api, PanelHostFactory factory)
     {

@@ -6,16 +6,16 @@ namespace GameOver.Windows.UnitTests.Agents;
 
 public class LeftoverAgentsTests
 {
+    private const string Configured = @"C:\Link\agent\GameOver.Windows.Agent.exe";
+    private const string Installed = @"C:\Programs\agent\GameOver.Windows.Agent.exe";
+    private const string AgentName = "GameOver.Windows.Agent";
+
     private static readonly TimeSpan _waitLimit = TimeSpan.FromSeconds(5);
     private RecordingTimeProvider _time = null!;
     private FakeLogger<LeftoverAgents> _logger = null!;
     private IExecutablePaths _paths = null!;
     private IRunningProcesses _processes = null!;
     private LeftoverAgents _leftovers = null!;
-
-    private const string Configured = @"C:\Link\agent\GameOver.Windows.Agent.exe";
-    private const string Installed = @"C:\Programs\agent\GameOver.Windows.Agent.exe";
-    private const string AgentName = "GameOver.Windows.Agent";
 
     [SetUp]
     public void SetUp()

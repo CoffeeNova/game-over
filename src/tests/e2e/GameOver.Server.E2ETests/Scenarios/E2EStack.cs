@@ -15,6 +15,8 @@ namespace GameOver.Server.E2ETests.Scenarios;
 [SetUpFixture]
 internal sealed class E2EStack
 {
+    private const string Unavailable = "E2E stack is unavailable.";
+
     private static readonly HttpClient _http = new();
     private static readonly PasswordPacer _pacer = new(TimeProvider.System);
     private static string? _unavailableReason;
@@ -26,7 +28,6 @@ internal sealed class E2EStack
     private static ExpiringPairing? _unconfirmedPairing;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
-    private const string Unavailable = "E2E stack is unavailable.";
 
     internal static HttpClient Http => _http;
     internal static PasswordPacer Pacer => _pacer;

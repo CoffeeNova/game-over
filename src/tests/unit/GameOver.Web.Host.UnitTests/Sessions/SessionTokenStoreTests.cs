@@ -6,13 +6,13 @@ namespace GameOver.Web.Host.UnitTests.Sessions;
 
 public sealed class SessionTokenStoreTests
 {
+    private const int ParallelRequests = 20;
+
     private TokenStoreFixture _fixture;
 
     private static readonly TimeSpan _fresh = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan _expiring = TimeSpan.FromMinutes(4);
     private static readonly TimeSpan _moment = TimeSpan.FromSeconds(1);
-
-    private const int ParallelRequests = 20;
 
     [SetUp]
     public void CreateStore() => _fixture = new TokenStoreFixture();

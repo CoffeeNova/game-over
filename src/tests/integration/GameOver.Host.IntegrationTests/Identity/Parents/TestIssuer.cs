@@ -9,17 +9,17 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 internal sealed class TestIssuer : IDisposable
 {
+    public const string Authority = "https://issuer.test";
+    public const string Audience = "gameover-api-test";
+    public const string ParentClientId = "web-panel-test";
+    public const string MetadataClaim = "urn:zitadel:iam:user:metadata";
+
     private readonly RSA _key = RSA.Create(2048);
     private readonly RSA _otherKey = RSA.Create(2048);
     private readonly byte[] _hmacKey = RandomNumberGenerator.GetBytes(32);
     private readonly ConcurrentDictionary<string, string> _subjects = new(StringComparer.Ordinal);
     private readonly string _keyId = Guid.NewGuid().ToString();
     private int _userInfoCalls;
-
-    public const string Authority = "https://issuer.test";
-    public const string Audience = "gameover-api-test";
-    public const string ParentClientId = "web-panel-test";
-    public const string MetadataClaim = "urn:zitadel:iam:user:metadata";
 
     public TestIssuer() => Handler = new ProviderHandler(this);
 

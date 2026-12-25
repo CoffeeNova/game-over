@@ -11,6 +11,7 @@ namespace GameOver.Identity.UnitTests.Parents;
 
 public sealed class CreateParentHandlerTests
 {
+    private const string Email = "parent@example.com";
     private static readonly DateTimeOffset _now = new(2026, 12, 10, 0, 0, 0, TimeSpan.Zero);
     private readonly ProviderAccount _account = new("https://issuer.test", Guid.NewGuid().ToString());
     private List<Parent> _added = null!;
@@ -18,8 +19,6 @@ public sealed class CreateParentHandlerTests
     private IRepository<Parent> _parents = null!;
     private FakeLogger<CreateParentHandler> _logger = null!;
     private CreateParentHandler _handler = null!;
-
-    private const string Email = "parent@example.com";
 
     [SetUp]
     public void SetUp()

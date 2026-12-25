@@ -6,9 +6,9 @@ namespace GameOver.Windows.Infrastructure.Agents;
 
 internal sealed class WindowsAgentProcess : IAgentProcess
 {
-    private readonly SafeProcessHandle _process;
-
     private const int AccessDenied = 5;
+
+    private readonly SafeProcessHandle _process;
 
     // Takes over the handle from the creation of the process: opening the process again by its ID may be refused.
     public WindowsAgentProcess(SafeProcessHandle process)

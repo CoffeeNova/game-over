@@ -10,12 +10,13 @@ internal sealed record HostProcessResult(int ExitCode, string Output);
 /// </summary>
 internal static class HostProcess
 {
-    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private const string ConnectionStringVariable = "Database__ConnectionString";
     private const string EnvironmentVariable = "ASPNETCORE_ENVIRONMENT";
 
     // Never inherit Development from the test runner: the host would read the developer's user secrets (ADR-0019).
     private const string HostEnvironment = "Testing";
+
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
 
     public static async Task<HostProcessResult> Run(
         string[] args,

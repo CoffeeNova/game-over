@@ -4,6 +4,8 @@ namespace GameOver.ArchitectureTests.Code;
 
 public sealed class LayerRulesTests
 {
+    private const string Fixtures = FixtureArchitecture.Root;
+
     private static readonly string[] _brokenLayerFixtures =
     [
         $"{Fixtures}.Shop.Domain.EfDomain",
@@ -37,8 +39,6 @@ public sealed class LayerRulesTests
         $"{Fixtures}.Shop.Api.Endpoints.OwnModuleEndpoint",
         $"{Fixtures}.Shop.Infrastructure.OwnModuleInfrastructure",
     ];
-
-    private const string Fixtures = FixtureArchitecture.Root;
 
     [Test]
     public void LayerDependencyViolations_ReturnsNone_WhenRealCodeIsScanned()

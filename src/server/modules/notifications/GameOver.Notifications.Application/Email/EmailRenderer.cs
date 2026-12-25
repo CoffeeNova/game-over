@@ -9,17 +9,6 @@ namespace GameOver.Notifications.Application.Email;
 
 internal static partial class EmailRenderer
 {
-    private static readonly ResourceManager _texts = new(
-        $"{TemplateNamespace}.EmailText",
-        typeof(EmailRenderer).Assembly
-    );
-
-    // Unicode ranges are widened so translated text is not turned into numeric entities; markup characters are still encoded.
-    private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
-
-    private static readonly string _textLayout = LoadTemplate("layout.txt");
-    private static readonly string _htmlLayout = LoadTemplate("layout.html");
-
     private const string TemplateNamespace = "GameOver.Notifications.Application.Email.Templates";
     private const string AccentColor = "#2563eb";
     private const string LayoutTableAttributes =
@@ -30,6 +19,17 @@ internal static partial class EmailRenderer
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
     private const int UrlPieceLength = 10;
+
+    private static readonly ResourceManager _texts = new(
+        $"{TemplateNamespace}.EmailText",
+        typeof(EmailRenderer).Assembly
+    );
+
+    // Unicode ranges are widened so translated text is not turned into numeric entities; markup characters are still encoded.
+    private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
+
+    private static readonly string _textLayout = LoadTemplate("layout.txt");
+    private static readonly string _htmlLayout = LoadTemplate("layout.html");
 
     public static RenderedEmail Render(EmailKind kind, Locale locale, Uri? link)
     {

@@ -15,6 +15,9 @@ namespace GameOver.Devices.UnitTests.Pairing;
 
 public sealed class ConfirmPairingHandlerTests
 {
+    private const string Code = "BCDFGHJK";
+    private const string Name = "Misha's PC";
+
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _parentId = Guid.NewGuid();
@@ -27,9 +30,6 @@ public sealed class ConfirmPairingHandlerTests
     private IDeviceIdentities _identities = null!;
     private ConfirmPairingHandler _handler = null!;
     private PairingRequest _pairing = null!;
-
-    private const string Code = "BCDFGHJK";
-    private const string Name = "Misha's PC";
 
     [SetUp]
     public void SetUp()

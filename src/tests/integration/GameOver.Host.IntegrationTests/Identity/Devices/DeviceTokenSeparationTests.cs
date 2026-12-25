@@ -4,13 +4,13 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class DeviceTokenSeparationTests
 {
+    private const string Parents = "/api/v1/parents";
+    private const string ParentAccountRequired = "parent-account-required";
+
     private Guid _deviceId;
     private Guid _familyId;
     private string _parentSubject = null!;
     private DeviceTokenTestHost _host = null!;
-
-    private const string Parents = "/api/v1/parents";
-    private const string ParentAccountRequired = "parent-account-required";
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();

@@ -12,13 +12,13 @@ namespace GameOver.Devices.Application.Pairing.CompensatePairings;
 // disposed with that row and cannot affect the next one.
 internal sealed class PairingCompensation : IPairingCompensation
 {
+    private const int BatchSize = 200;
+
     private static readonly TimeSpan _timeLimit = TimeSpan.FromMinutes(10);
     private readonly IServiceScopeFactory _scopes;
     private readonly IReadRepository<PairingRequest> _reader;
     private readonly TimeProvider _clock;
     private readonly ILogger<PairingCompensation> _logger;
-
-    private const int BatchSize = 200;
 
     public PairingCompensation(
         IServiceScopeFactory scopes,

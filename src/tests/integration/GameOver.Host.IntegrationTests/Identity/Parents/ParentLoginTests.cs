@@ -4,11 +4,11 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 public sealed class ParentLoginTests
 {
-    private string _subject = null!;
-    private ParentTokenTestHost _host = null!;
-
     private const string Parents = "/api/v1/parents";
     private const string Me = "/api/v1/parents/me";
+
+    private string _subject = null!;
+    private ParentTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await ParentTokenTestHost.Create();

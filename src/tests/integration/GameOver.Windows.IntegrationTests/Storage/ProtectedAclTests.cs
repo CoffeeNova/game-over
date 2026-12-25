@@ -6,10 +6,11 @@ namespace GameOver.Windows.IntegrationTests.Storage;
 
 public class ProtectedAclTests
 {
+    private const InheritanceFlags Inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+
     private static readonly SecurityIdentifier _system = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier _administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier _users = new(WellKnownSidType.BuiltinUsersSid, null);
-    private const InheritanceFlags Inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
 
     [Test]
     public void IsProtected_ReturnsTrue_WhenAclHasSystemAndAdministratorsFullControl()

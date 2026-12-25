@@ -13,12 +13,12 @@ namespace GameOver.BuildingBlocks.UnitTests.Events;
 
 public sealed class IntegrationEventDispatcherTests
 {
-    private readonly Guid _familyId = Guid.NewGuid();
-
     private const string EventName = "test.note-added";
     private const string PrivatePayload = "private-payload";
     private const string PrivateMessage = "private-message";
     private const string PrivateInnerMessage = "private-inner-message";
+
+    private readonly Guid _familyId = Guid.NewGuid();
 
     [Test]
     public async Task Dispatch_CallsEveryHandler_WhenHandlersAreRegistered()

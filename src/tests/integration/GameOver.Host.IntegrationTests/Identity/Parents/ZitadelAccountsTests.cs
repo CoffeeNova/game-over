@@ -18,6 +18,9 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 public sealed class ZitadelAccountsTests
 {
+    private const string Authority = "https://issuer.test";
+    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
+
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero);
     private readonly string _keyId = Guid.NewGuid().ToString();
     private readonly string _userId = Guid.NewGuid().ToString();
@@ -27,9 +30,6 @@ public sealed class ZitadelAccountsTests
     private ManagementHandler _handler = null!;
     private GameOverFactory _factory = null!;
     private IIdentityProviderAccounts _accounts = null!;
-
-    private const string Authority = "https://issuer.test";
-    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
 
     [SetUp]
     public void SetUp()

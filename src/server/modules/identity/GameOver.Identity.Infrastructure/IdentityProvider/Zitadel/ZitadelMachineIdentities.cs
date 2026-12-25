@@ -12,17 +12,17 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 // into tokens with the metadata scope.
 internal sealed class ZitadelMachineIdentities : IMachineIdentities
 {
+    private const string MachineName = "Game Over device";
+    private const string JwtAccessTokens = "ACCESS_TOKEN_TYPE_JWT";
+    private const string ActiveState = "USER_STATE_ACTIVE";
+    private const string InactiveState = "USER_STATE_INACTIVE";
+
     // Zitadel requires an expiry; the PC keeps its key until it is unpaired.
     private static readonly DateTimeOffset _keyExpiry = new(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
 
     private readonly IZitadelClient _zitadel;
     private readonly IProviderMetadata _metadata;
     private readonly IOptions<IdentityProviderOptions> _options;
-
-    private const string MachineName = "Game Over device";
-    private const string JwtAccessTokens = "ACCESS_TOKEN_TYPE_JWT";
-    private const string ActiveState = "USER_STATE_ACTIVE";
-    private const string InactiveState = "USER_STATE_INACTIVE";
 
     public ZitadelMachineIdentities(
         IZitadelClient zitadel,

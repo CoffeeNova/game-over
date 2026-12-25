@@ -9,15 +9,15 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider;
 
 internal sealed class OidcUserInfoClient : IUserInfoClient
 {
+    private const string Operation = "oidc.userinfo";
+    private const string KeyPrefix = "userinfo:";
+
     private static readonly TimeSpan _minimumLifetime = TimeSpan.FromSeconds(1);
 
     private readonly HybridCache _cache;
     private readonly IProviderMetadata _metadata;
     private readonly IApiClient _client;
     private readonly TimeProvider _time;
-
-    private const string Operation = "oidc.userinfo";
-    private const string KeyPrefix = "userinfo:";
 
     public OidcUserInfoClient(
         HybridCache cache,

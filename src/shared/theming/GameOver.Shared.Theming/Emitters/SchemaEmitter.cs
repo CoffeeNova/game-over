@@ -9,19 +9,19 @@ namespace GameOver.Shared.Theming.Emitters;
 // safe font names), so a rule missing here is not a bug, but a rule here that ThemeLoader lacks is.
 internal static class SchemaEmitter
 {
-    private static readonly JsonWriterOptions _writerOptions = new()
-    {
-        Indented = true,
-        IndentSize = 2,
-        NewLine = "\n",
-    };
-
     private const string Definitions = "$defs";
     private const string ColorDefinition = "color";
     private const string DimensionDefinition = "dimension";
     private const string FontFamilyDefinition = "fontFamily";
     private const string FontWeightDefinition = "fontWeight";
     private const string ShadowDefinition = "shadow";
+
+    private static readonly JsonWriterOptions _writerOptions = new()
+    {
+        Indented = true,
+        IndentSize = 2,
+        NewLine = "\n",
+    };
 
     public static string Emit()
     {

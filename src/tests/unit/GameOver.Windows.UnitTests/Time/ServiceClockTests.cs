@@ -7,6 +7,8 @@ namespace GameOver.Windows.UnitTests.Time;
 
 public class ServiceClockTests
 {
+    private const string Zone = "Europe/Berlin";
+
     private static readonly DateTimeOffset _device = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
 
@@ -16,8 +18,6 @@ public class ServiceClockTests
     private FakeTimeProvider _time = null!;
     private FakeUptimeClock _uptime = null!;
     private ServiceClock _clock = null!;
-
-    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public void SetUp()

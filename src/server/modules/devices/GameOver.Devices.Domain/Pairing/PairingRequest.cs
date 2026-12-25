@@ -6,10 +6,11 @@ namespace GameOver.Devices.Domain.Pairing;
 
 public sealed class PairingRequest : AggregateRoot
 {
+    public const int MaxCompletionAttempts = 3;
+
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan CompletionWindow = TimeSpan.FromMinutes(10);
-    public const int MaxCompletionAttempts = 3;
 
     private PairingRequest(
         string userCode,

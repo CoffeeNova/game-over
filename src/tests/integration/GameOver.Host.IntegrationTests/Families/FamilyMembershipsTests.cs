@@ -9,10 +9,10 @@ namespace GameOver.Host.IntegrationTests.Families;
 [TestFixture]
 public sealed class FamilyMembershipsTests
 {
+    private const string UniqueViolation = "23505";
+
     private GameOverFactory _factory = null!;
     private string _connectionString = null!;
-
-    private const string UniqueViolation = "23505";
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()

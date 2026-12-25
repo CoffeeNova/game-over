@@ -5,10 +5,10 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 
 internal sealed class ZitadelAccounts : IIdentityProviderAccounts
 {
+    private const int MaxSessionRounds = 10;
+
     private readonly IZitadelClient _zitadel;
     private readonly IOptions<IdentityProviderOptions> _options;
-
-    private const int MaxSessionRounds = 10;
 
     public ZitadelAccounts(IZitadelClient zitadel, IOptions<IdentityProviderOptions> options)
     {

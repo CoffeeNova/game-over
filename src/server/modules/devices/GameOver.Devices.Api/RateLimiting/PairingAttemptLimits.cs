@@ -7,6 +7,8 @@ namespace GameOver.Devices.Api.RateLimiting;
 // every parent call, so the API sees one address and a network partition would be shared by all parents.
 internal sealed class PairingAttemptLimits : IPairingAttemptLimits, IDisposable
 {
+    public const int ParentFailureLimit = 10;
+    public const int GlobalFailureLimit = 1000;
     public static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
 
     private readonly PartitionedRateLimiter<Guid> _inFlight;
@@ -14,9 +16,6 @@ internal sealed class PairingAttemptLimits : IPairingAttemptLimits, IDisposable
     private readonly FixedWindowRateLimiter _globalFailures;
     private readonly int _globalLimit;
     private readonly ILogger<PairingAttemptLimits> _logger;
-
-    public const int ParentFailureLimit = 10;
-    public const int GlobalFailureLimit = 1000;
 
     public PairingAttemptLimits(ILogger<PairingAttemptLimits> logger)
         : this(logger, ParentFailureLimit, GlobalFailureLimit) { }

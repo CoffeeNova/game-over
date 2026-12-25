@@ -8,12 +8,12 @@ namespace GameOver.Windows.IntegrationTests.Time;
 
 public class ClockStateStorageTests
 {
+    private const string Zone = "Europe/Berlin";
+
     private static readonly DateTimeOffset _now = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
 
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
-
-    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public async Task SetUp()

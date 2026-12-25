@@ -8,9 +8,10 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class DeviceAccountPersistenceTests
 {
-    private GameOverFactory? _factory;
     private const string Sid = "S-1-5-21-1-2-3-1001";
     private const string Name = "PrivateName 815";
+
+    private GameOverFactory? _factory;
 
     [OneTimeSetUp]
     public async Task SetUp()

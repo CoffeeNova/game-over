@@ -16,7 +16,7 @@ Communication: none. The design session implements the story itself (owner decis
 
 ## Global Constraints
 
-- Groups in order: fields, constants, constructors, public (everything not private), private, P/Invoke, nested types.
+- Groups in order (constants moved before fields by the owner on 2026-12-26): constants, fields, constructors, public (everything not private), private, P/Invoke, nested types.
 - No comments and no `#region` that mark the groups.
 - Members only move. Their text, comments, and attributes do not change, except the initializers in `Locale.cs` (Task 1). Moved comments are kept word for word, although `csharp-style.md` (Comments) counts them as added: the story allows moves only.
 - Product code moves while every test file stays unchanged; test code moves in a later commit.

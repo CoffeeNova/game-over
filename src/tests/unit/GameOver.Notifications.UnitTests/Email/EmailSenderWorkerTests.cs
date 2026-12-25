@@ -9,13 +9,13 @@ namespace GameOver.Notifications.UnitTests.Email;
 
 public sealed class EmailSenderWorkerTests
 {
+    private const string Address = "probe@example.com";
+
     private FakeLogger<EmailSenderWorker> _workerLogger = null!;
     private FakeTimeProvider _time = null!;
     private IEmailTransport _transport = null!;
     private EmailQueue _queue = null!;
     private EmailSenderWorker _worker = null!;
-
-    private const string Address = "probe@example.com";
 
     [SetUp]
     public void CreateWorker()

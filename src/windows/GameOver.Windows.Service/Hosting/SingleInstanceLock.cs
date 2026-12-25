@@ -6,9 +6,9 @@ namespace GameOver.Windows.Service.Hosting;
 // create one while the service is stopped and block every later start.
 internal sealed class SingleInstanceLock : IDisposable
 {
-    private readonly IDisposable _file;
-
     private const string FileName = "service.lock";
+
+    private readonly IDisposable _file;
 
     private SingleInstanceLock(IDisposable file) => _file = file;
 

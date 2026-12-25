@@ -9,10 +9,10 @@ namespace GameOver.Host.IntegrationTests.Families;
 [TestFixture]
 public sealed class UnverifiedParentFamilyEndpointsTests
 {
-    private ParentTokenTestHost _host = null!;
-
     private const string FamiliesPath = "/api/v1/families";
     private const string ValidTimeZone = "Europe/Berlin";
+
+    private ParentTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()

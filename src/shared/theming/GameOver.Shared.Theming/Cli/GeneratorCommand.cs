@@ -5,9 +5,6 @@ namespace GameOver.Shared.Theming.Cli;
 
 internal sealed class GeneratorCommand
 {
-    private readonly IThemeFiles _files;
-    private readonly TextWriter _error;
-
     private const int Success = 0;
     private const int InvalidTheme = 1;
     private const int UsageError = 2;
@@ -18,6 +15,9 @@ internal sealed class GeneratorCommand
     private const string AxamlFormat = "axaml";
     private const string Usage =
         $"Usage: {ThemesOption} <directory> {FormatOption} {CssFormat}|{AxamlFormat} {OutputOption} <directory>";
+
+    private readonly IThemeFiles _files;
+    private readonly TextWriter _error;
 
     public GeneratorCommand(IThemeFiles files, TextWriter error)
     {

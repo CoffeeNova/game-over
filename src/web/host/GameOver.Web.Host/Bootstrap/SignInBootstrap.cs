@@ -11,12 +11,12 @@ namespace GameOver.Web.Host.Bootstrap;
 
 internal static class SignInBootstrap
 {
+    private const string SessionCookieName = "__Host-Http-gameover";
+    private const string ProviderHttpClient = "identity-provider";
+
     private static readonly TimeSpan _sessionLifetime = TimeSpan.FromDays(14);
     private static readonly TimeSpan _providerTimeout = TimeSpan.FromSeconds(10);
     private static readonly string[] _scopes = ["openid", "profile", "email", "offline_access"];
-
-    private const string SessionCookieName = "__Host-Http-gameover";
-    private const string ProviderHttpClient = "identity-provider";
 
     extension(IServiceCollection services)
     {

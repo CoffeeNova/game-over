@@ -6,9 +6,9 @@ namespace GameOver.Identity.Api.Authentication;
 
 internal abstract class ProviderTokenEvents : JwtBearerEvents
 {
-    private readonly IProviderAvailability _availability;
-
     private const string BearerPrefix = "Bearer ";
+
+    private readonly IProviderAvailability _availability;
 
     protected ProviderTokenEvents(IProviderAvailability availability)
     {

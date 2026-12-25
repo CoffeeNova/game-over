@@ -9,8 +9,9 @@ namespace GameOver.Server.E2ETests.Scenarios;
 
 public sealed partial class PairingTests : TwoFamiliesApiTest
 {
-    private static readonly TimeSpan _clockTolerance = TimeSpan.FromMinutes(1);
     private const int ExpiryTimeoutMilliseconds = 900_000;
+
+    private static readonly TimeSpan _clockTolerance = TimeSpan.FromMinutes(1);
 
     [Test]
     public async Task SRV_PAIR_01_PostPairingRequests_ReturnsCodeAndExpiry_WhenKeyIsValid()

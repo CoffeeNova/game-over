@@ -5,11 +5,11 @@ namespace GameOver.Devices.Domain.Pairing;
 
 public sealed record UserCode
 {
-    private static readonly SearchValues<char> _allowedCharacters = SearchValues.Create(Alphabet);
-
     public const string Alphabet = "BCDFGHJKLMNPQRSTVWXZ";
     public const int Length = 8;
     private const int DisplayGroupLength = Length / 2;
+
+    private static readonly SearchValues<char> _allowedCharacters = SearchValues.Create(Alphabet);
 
     private UserCode(string value)
     {

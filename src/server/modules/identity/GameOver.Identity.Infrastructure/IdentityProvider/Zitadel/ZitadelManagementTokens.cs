@@ -13,17 +13,17 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 
 internal sealed class ZitadelManagementTokens : IZitadelManagementTokens, IDisposable
 {
+    private const string GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer";
+    private const string Scope = "openid urn:zitadel:iam:org:project:id:zitadel:aud";
+
+    private const string Operation = "zitadel.token";
+
     private readonly IApiClient _api;
     private readonly IOptions<IdentityProviderOptions> _options;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _token;
     private DateTimeOffset _cacheUntil;
-
-    private const string GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-    private const string Scope = "openid urn:zitadel:iam:org:project:id:zitadel:aud";
-
-    private const string Operation = "zitadel.token";
 
     public ZitadelManagementTokens(
         [FromKeyedServices(IdentityProviderHttpClient.Management)] IApiClient api,

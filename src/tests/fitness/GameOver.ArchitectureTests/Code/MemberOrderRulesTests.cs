@@ -31,8 +31,8 @@ public sealed class MemberOrderRulesTests
     {
         // Act
         var violations = Check(
-            Field,
             Constant,
+            Field,
             Constructor,
             PublicMethod,
             PrivateMethod,
@@ -46,8 +46,9 @@ public sealed class MemberOrderRulesTests
         violations.ShouldBeEmpty();
     }
 
-    [TestCase(Constant, Field, "_field: a field must stand before constants")]
-    [TestCase(Constant, "public event Action Changed;", "Changed: a field must stand before constants")]
+    [TestCase(Field, Constant, "Constant: a constant must stand before fields")]
+    [TestCase(Constructor, Field, "_field: a field must stand before constructors")]
+    [TestCase(Constructor, "public event Action Changed;", "Changed: a field must stand before constructors")]
     [TestCase(Constructor, Constant, "Constant: a constant must stand before constructors")]
     [TestCase(PublicMethod, Constructor, "Sample: a constructor must stand before non-private members")]
     [TestCase(PublicMethod, "static Sample() { }", "Sample: a constructor must stand before non-private members")]

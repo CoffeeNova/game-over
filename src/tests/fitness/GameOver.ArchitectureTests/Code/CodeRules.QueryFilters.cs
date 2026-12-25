@@ -8,6 +8,11 @@ namespace GameOver.ArchitectureTests.Code;
 
 public static partial class CodeRules
 {
+    private const string IgnoreQueryFiltersMethod = "IgnoreQueryFilters(";
+    private const string FamilyScopeFullName = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
+    private const string DbContextFullName = "Microsoft.EntityFrameworkCore.DbContext";
+    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Data.ModuleDbContext";
+
     private static readonly Regex _optOutMemberName = new(
         @"^(AcrossFamilies(<[^>]*>)?|<AcrossFamilies>b__[0-9_]+)\(",
         RegexOptions.None,
@@ -19,11 +24,6 @@ public static partial class CodeRules
         RegexOptions.None,
         TimeSpan.FromSeconds(1)
     );
-
-    private const string IgnoreQueryFiltersMethod = "IgnoreQueryFilters(";
-    private const string FamilyScopeFullName = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
-    private const string DbContextFullName = "Microsoft.EntityFrameworkCore.DbContext";
-    private const string ModuleDbContextFullName = "GameOver.BuildingBlocks.Infrastructure.Data.ModuleDbContext";
 
     /// <summary>
     /// Every type that derives from DbContext also derives from ModuleDbContext, whose model customizer applies the

@@ -8,16 +8,15 @@ namespace GameOver.Identity.UnitTests.Parents;
 
 public sealed class IdentifyParentHandlerTests
 {
+    private const string TokenEmailAddress = "token@example.com";
+    private const string UserInfoEmail = "userinfo@example.com";
+    private const string UserInfoGivenName = "Pat";
     private static readonly DateTimeOffset _expiresAt = new(2099, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly ProviderAccount _account = new("https://issuer.test", Guid.NewGuid().ToString());
     private readonly string _accessToken = Guid.NewGuid().ToString();
     private IReadRepository<Parent> _parents = null!;
     private IUserInfoClient _userInfo = null!;
     private IdentifyParentHandler _handler = null!;
-
-    private const string TokenEmailAddress = "token@example.com";
-    private const string UserInfoEmail = "userinfo@example.com";
-    private const string UserInfoGivenName = "Pat";
 
     [SetUp]
     public void SetUp()

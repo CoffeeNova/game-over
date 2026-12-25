@@ -4,9 +4,9 @@ namespace GameOver.Shared.Theming.UnitTests.Snapshots;
 
 internal static class Snapshot
 {
-    private static readonly UTF8Encoding _utf8 = new(encoderShouldEmitUTF8Identifier: false);
-
     private const string UpdateVariable = "UPDATE_SNAPSHOTS";
+
+    private static readonly UTF8Encoding _utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     public static void Match(string actual, string sourceRelativePath)
     {

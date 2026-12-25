@@ -9,9 +9,9 @@ namespace GameOver.BuildingBlocks.UnitTests.Http;
 
 public sealed class ApiClientTests
 {
-    private static readonly Uri _endpoint = new("https://p.test/v2/users/subject-123?q=secret-query");
-
     private const string BearerToken = "secret-token";
+
+    private static readonly Uri _endpoint = new("https://p.test/v2/users/subject-123?q=secret-query");
 
     [Test]
     public async Task Send_ReturnsStatus_WhenResponseIsSuccess()

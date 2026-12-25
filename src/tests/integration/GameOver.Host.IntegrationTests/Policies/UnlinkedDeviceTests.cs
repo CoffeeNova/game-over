@@ -11,8 +11,9 @@ namespace GameOver.Host.IntegrationTests.Policies;
 
 public sealed class UnlinkedDeviceTests
 {
-    private DeviceTokenTestHost _host = null!;
     private const string Sid = "S-1-5-21-1-2-3-1001";
+
+    private DeviceTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp()

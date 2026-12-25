@@ -9,10 +9,6 @@ namespace GameOver.Notifications.IntegrationTests.Email;
 
 public sealed class MailKitEmailTransportTests
 {
-    private static readonly HttpClient _http = new();
-
-    private IContainer? _mailpit;
-
     private const string Image =
         "axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d";
 
@@ -20,6 +16,10 @@ public sealed class MailKitEmailTransportTests
     private const int ApiPort = 8025;
     private const string AllowedAddress = "allowed@example.test";
     private const string RejectedAddress = "probe@example.com";
+
+    private static readonly HttpClient _http = new();
+
+    private IContainer? _mailpit;
 
     [OneTimeSetUp]
     public async Task StartMailpit()

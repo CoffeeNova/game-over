@@ -5,14 +5,14 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 public sealed class ParentEndpointsTests
 {
-    private readonly string _subject = Guid.NewGuid().ToString();
-    private ParentTokenTestHost _host = null!;
-    private string _token = null!;
-
     private const string Parents = "/api/v1/parents";
     private const string Me = "/api/v1/parents/me";
     private const string ProfileEmail = "profile.parent@example.com";
     private const string ProfileName = "Pat Profile";
+
+    private readonly string _subject = Guid.NewGuid().ToString();
+    private ParentTokenTestHost _host = null!;
+    private string _token = null!;
 
     [SetUp]
     public async Task SetUp()

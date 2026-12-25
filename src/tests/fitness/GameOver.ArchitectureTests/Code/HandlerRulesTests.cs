@@ -4,6 +4,9 @@ namespace GameOver.ArchitectureTests.Code;
 
 public sealed class HandlerRulesTests
 {
+    private const string Root = FixtureArchitecture.HandlerRoot;
+    private const string Handler = $"{Root}.Orders.Application.PlaceOrderHandler";
+
     private static readonly string[] _brokenFixtures =
     [
         $"{Root}.Invoices.Application.InvoiceCaller",
@@ -22,9 +25,6 @@ public sealed class HandlerRulesTests
         $"{Root}.Host.GeneratedRegistration",
         $"{Root}.Host.GeneratedWithNested+Inner",
     ];
-
-    private const string Root = FixtureArchitecture.HandlerRoot;
-    private const string Handler = $"{Root}.Orders.Application.PlaceOrderHandler";
 
     [Test]
     public void HandlerReferenceViolations_ReturnsNone_WhenRealCodeIsScanned()

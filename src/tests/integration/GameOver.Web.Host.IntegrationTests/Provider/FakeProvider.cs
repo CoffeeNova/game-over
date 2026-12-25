@@ -11,6 +11,10 @@ namespace GameOver.Web.Host.IntegrationTests.Provider;
 
 internal sealed class FakeProvider : IAsyncDisposable
 {
+    public const string ClientId = "web-panel-test";
+    public const string ClientSecret = "web-panel-secret";
+    public const string PrivateErrorDescription = "private-description-91c4";
+
     private readonly WebApplication _app;
     private readonly ProviderKeys _keys = new();
     private readonly ConcurrentDictionary<string, CodeGrant> _codes = new();
@@ -21,10 +25,6 @@ internal sealed class FakeProvider : IAsyncDisposable
     private readonly ConcurrentQueue<string> _revocations = new();
     private readonly ConcurrentQueue<string> _privateValues = new();
     private int _backchannelCalls;
-
-    public const string ClientId = "web-panel-test";
-    public const string ClientSecret = "web-panel-secret";
-    public const string PrivateErrorDescription = "private-description-91c4";
 
     private FakeProvider(WebApplication app)
     {

@@ -14,6 +14,9 @@ namespace GameOver.Families.UnitTests.Families;
 [TestFixture]
 public sealed class CreateFamilyHandlerTests
 {
+    private const string ValidName = "Smith";
+    private const string ValidTimeZone = "Europe/Berlin";
+
     private readonly Guid _parentId = Guid.NewGuid();
     private IFamilyCreationLock _lock = null!;
     private IFamilyMemberships _memberships = null!;
@@ -21,9 +24,6 @@ public sealed class CreateFamilyHandlerTests
     private IParentProfiles _profiles = null!;
     private ICallerContext _caller = null!;
     private CreateFamilyHandler _handler = null!;
-
-    private const string ValidName = "Smith";
-    private const string ValidTimeZone = "Europe/Berlin";
 
     [SetUp]
     public void SetUp()

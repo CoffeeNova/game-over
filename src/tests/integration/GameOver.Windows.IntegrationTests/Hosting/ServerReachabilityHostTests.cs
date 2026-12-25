@@ -14,9 +14,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServerReachabilityHostTests
 {
-    private ServiceHostFolders _folders = null!;
-
     private const string CheckCategory = "GameOver.Windows.Service.Hosting.ServerReachabilityCheck";
+
+    private ServiceHostFolders _folders = null!;
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();

@@ -11,12 +11,12 @@ namespace GameOver.BuildingBlocks.Infrastructure.Http;
 
 internal sealed class ApiClient : IApiClient
 {
-    private readonly IHttpClientFactory _clients;
-    private readonly string _name;
-
     private const string AcceptedStatusesWithBody = "Accepted statuses are not supported when a body is read.";
     private const string UnexpectedStatus = "unexpected status code";
     private const string TimedOut = "request timed out";
+
+    private readonly IHttpClientFactory _clients;
+    private readonly string _name;
 
     internal ApiClient(IHttpClientFactory clients, string name)
     {

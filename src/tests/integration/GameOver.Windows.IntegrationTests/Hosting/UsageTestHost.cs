@@ -18,6 +18,11 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 // console, unlocked, and controlled.
 internal sealed class UsageTestHost : IAsyncDisposable
 {
+    private const int SessionId = 1;
+
+    // Closing leftovers at start, then the first step.
+    private const int SavesAtStart = 2;
+
     private readonly ServiceHostFolders _folders;
     private readonly IWindowsSessions _windows = Substitute.For<IWindowsSessions>();
     private readonly IUnbiasedClock _clock = Substitute.For<IUnbiasedClock>();
@@ -27,11 +32,6 @@ internal sealed class UsageTestHost : IAsyncDisposable
     private readonly LocalDatabase _database;
     private readonly IHost _host;
     private TimeSpan _elapsed = TimeSpan.FromHours(1);
-
-    private const int SessionId = 1;
-
-    // Closing leftovers at start, then the first step.
-    private const int SavesAtStart = 2;
 
     private UsageTestHost(ServiceHostFolders folders, LocalDatabase database)
     {

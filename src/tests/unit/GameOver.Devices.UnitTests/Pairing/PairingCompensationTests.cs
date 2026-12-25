@@ -14,6 +14,8 @@ namespace GameOver.Devices.UnitTests.Pairing;
 
 public sealed class PairingCompensationTests
 {
+    private const int BatchSize = 200;
+
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private IReadRepository<PairingRequest> _reader = null!;
     private IRepository<PairingRequest> _pairings = null!;
@@ -25,8 +27,6 @@ public sealed class PairingCompensationTests
     private FakeTimeProvider _clock = null!;
     private FakeLogger<PairingCompensation> _logger = null!;
     private PairingCompensation _compensation = null!;
-
-    private const int BatchSize = 200;
 
     [SetUp]
     public void SetUp()

@@ -8,10 +8,10 @@ namespace GameOver.Identity.Api.Pages;
 // the headers too. They are set when the response starts: the exception handler clears the headers it finds.
 internal sealed class SecurityHeadersMiddleware
 {
-    private readonly RequestDelegate _next;
-
     private const string ContentSecurityPolicy =
         "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
+    private readonly RequestDelegate _next;
 
     public SecurityHeadersMiddleware(RequestDelegate next)
     {

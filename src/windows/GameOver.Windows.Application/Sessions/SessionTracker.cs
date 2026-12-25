@@ -8,6 +8,8 @@ namespace GameOver.Windows.Application.Sessions;
 
 internal sealed class SessionTracker : ISessionTracker
 {
+    private const long NeverRead = -1;
+
     private readonly ISessionReader _reader;
     private readonly IUnbiasedClock _clock;
     private readonly ILogger<SessionTracker> _logger;
@@ -22,8 +24,6 @@ internal sealed class SessionTracker : ISessionTracker
     private Dictionary<SignIn, KnownLockState> _knownLockStates = [];
 
     private static readonly TimeSpan _maximumLockStateAge = TimeSpan.FromMinutes(2);
-
-    private const long NeverRead = -1;
 
     public SessionTracker(ISessionReader reader, IUnbiasedClock clock, ILogger<SessionTracker> logger)
     {

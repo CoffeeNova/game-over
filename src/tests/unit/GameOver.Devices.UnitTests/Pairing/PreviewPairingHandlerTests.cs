@@ -12,14 +12,14 @@ namespace GameOver.Devices.UnitTests.Pairing;
 
 public sealed class PreviewPairingHandlerTests
 {
+    private const string Code = "BCDFGHJK";
+
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _parentId = Guid.NewGuid();
     private IReadRepository<PairingRequest> _pairings = null!;
     private ICallerContext _caller = null!;
     private PreviewPairingHandler _handler = null!;
-
-    private const string Code = "BCDFGHJK";
 
     [SetUp]
     public void SetUp()

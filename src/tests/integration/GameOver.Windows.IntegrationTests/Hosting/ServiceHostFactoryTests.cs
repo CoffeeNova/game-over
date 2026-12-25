@@ -12,9 +12,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServiceHostFactoryTests
 {
-    private ServiceHostFolders _folders = null!;
-
     private const string Key = "Test:Value";
+
+    private ServiceHostFolders _folders = null!;
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();

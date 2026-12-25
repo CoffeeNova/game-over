@@ -5,11 +5,11 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 public sealed class VerifiedParentPolicyTests
 {
-    private readonly string _subject = Guid.NewGuid().ToString();
-    private ParentTokenTestHost _host = null!;
-
     private const string VerifiedParentOnly = "/test/verified-parent-only";
     private const string Parents = "/api/v1/parents";
+
+    private readonly string _subject = Guid.NewGuid().ToString();
+    private ParentTokenTestHost _host = null!;
 
     [SetUp]
     public async Task SetUp() => _host = await ParentTokenTestHost.Create();

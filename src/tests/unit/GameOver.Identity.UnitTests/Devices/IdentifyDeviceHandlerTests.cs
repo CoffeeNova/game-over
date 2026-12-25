@@ -12,14 +12,13 @@ namespace GameOver.Identity.UnitTests.Devices;
 
 public sealed class IdentifyDeviceHandlerTests
 {
+    private const string Issuer = "https://issuer.test";
+    private const string Subject = "subject-1";
     private readonly Guid _deviceId = Guid.NewGuid();
     private readonly Guid _familyId = Guid.NewGuid();
     private IReadRepository<DeviceIdentity> _identities = null!;
     private FakeLogger<IdentifyDeviceHandler> _logger = null!;
     private IdentifyDeviceHandler _handler = null!;
-
-    private const string Issuer = "https://issuer.test";
-    private const string Subject = "subject-1";
 
     [SetUp]
     public void SetUp()

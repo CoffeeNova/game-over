@@ -12,10 +12,10 @@ namespace GameOver.BuildingBlocks.IntegrationTests;
 
 public abstract class DataTestBase
 {
+    protected const string ModuleKey = "GameOver.BuildingBlocks.IntegrationTests";
+
     private ServiceProvider? _services;
     private NpgsqlDataSource? _dataSource;
-
-    protected const string ModuleKey = "GameOver.BuildingBlocks.IntegrationTests";
 
     protected Guid FamilyId { get; } = Guid.CreateVersion7();
 

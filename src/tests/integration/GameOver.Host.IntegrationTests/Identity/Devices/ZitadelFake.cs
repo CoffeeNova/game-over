@@ -7,8 +7,6 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 // The Zitadel v4.22 endpoints the device adapter calls, with user state in memory.
 internal sealed class ZitadelFake : HttpMessageHandler
 {
-    private readonly Lock _gate = new();
-
     public const string AccessToken = "management-token";
     public const string OrganizationId = "org-1";
     public const string NewKeyId = "new-key";
@@ -16,6 +14,8 @@ internal sealed class ZitadelFake : HttpMessageHandler
     public const string Inactive = "USER_STATE_INACTIVE";
 
     private const string UsersPrefix = "/v2/users/";
+
+    private readonly Lock _gate = new();
 
     public Dictionary<string, string> Users { get; } = [];
 

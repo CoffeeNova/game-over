@@ -8,11 +8,11 @@ namespace GameOver.Web.Host.Csrf;
 
 internal sealed class CsrfMiddleware
 {
+    private const string WebSocketProtocol = "websocket";
+
     private readonly RequestDelegate _next;
     private readonly string _panelOrigin;
     private readonly IProblemDetailsService _problemDetails;
-
-    private const string WebSocketProtocol = "websocket";
 
     public CsrfMiddleware(RequestDelegate next, IOptions<PanelOptions> options, IProblemDetailsService problemDetails)
     {
