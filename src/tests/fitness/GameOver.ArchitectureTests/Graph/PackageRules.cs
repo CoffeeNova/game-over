@@ -43,9 +43,7 @@ public static class PackageRules
                     violations.AddRange(CheckPackages(project, _resiliencePackages));
                     break;
                 case SharedKind { Name: "Policy" }:
-                    violations.AddRange(
-                        AnyDependency(project, PolicyLibraryReason, _policyLibraryPackages)
-                    );
+                    violations.AddRange(AnyDependency(project, PolicyLibraryReason, _policyLibraryPackages));
                     break;
             }
         }
@@ -62,10 +60,9 @@ public static class PackageRules
         string[] allowed = [.. allowedPackages];
         return
         [
-            .. project.PackageReferences.Except(allowed).Select(package => new Violation(
-                project.Name,
-                $"references package {package}; {reason}."
-            )),
+            .. project
+                .PackageReferences.Except(allowed)
+                .Select(package => new Violation(project.Name, $"references package {package}; {reason}.")),
             .. project.FrameworkReferences.Select(framework => new Violation(
                 project.Name,
                 $"references framework {framework}; {reason}."

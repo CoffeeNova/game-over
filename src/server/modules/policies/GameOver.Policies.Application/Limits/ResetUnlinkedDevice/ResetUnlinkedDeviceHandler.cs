@@ -56,11 +56,7 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
         return await Save(policy, unmapped.DeviceId, cancellationToken);
     }
 
-    private async Task<PolicyCommitResult> Save(
-        ChildPolicy policy,
-        Guid deviceId,
-        CancellationToken cancellationToken
-    )
+    private async Task<PolicyCommitResult> Save(ChildPolicy policy, Guid deviceId, CancellationToken cancellationToken)
     {
         if (policy.ResetDevice(deviceId, _time.GetUtcNow()).Value is not ChildPolicyVersion version)
             return new PolicyCommitted();

@@ -287,7 +287,7 @@ public sealed class PutPolicyTests
         if (defect is Defect.MissingWeekday)
             body["shared"]!.AsObject().Remove("sunday");
         if (defect is Defect.NullDevice)
-            devices.Add((JsonNode?)null);
+            devices.Add(null);
         return body;
     }
 

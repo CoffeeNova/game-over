@@ -28,8 +28,7 @@ public sealed class GetPolicyHandler : IQueryHandler<GetPolicyQuery, GetPolicyRe
             return new NotFoundError();
 
         // The policy first, then the PCs, in the same order as a save.
-        var policy =
-            await _policies.FirstOrDefault(new PolicyOfChild(familyId, query.ChildId), cancellationToken)
+        var policy = await _policies.FirstOrDefault(new PolicyOfChild(familyId, query.ChildId), cancellationToken)
             ?? ChildPolicy.Create(familyId, query.ChildId);
         var deviceIds = await _devices.List(familyId, query.ChildId, cancellationToken);
         return ChildPolicyModel.Of(policy, deviceIds);

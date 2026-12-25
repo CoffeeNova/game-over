@@ -71,12 +71,7 @@ public sealed class ChildPolicyTests
     public void Replace_ReturnsUnchanged_WhenNewPolicyIsUnlimited()
     {
         // Act
-        var result = _policy.Replace(
-            DailyLimits.Unlimited,
-            [new(_laptop, DailyLimits.Unlimited)],
-            _parentId,
-            _now
-        );
+        var result = _policy.Replace(DailyLimits.Unlimited, [new(_laptop, DailyLimits.Unlimited)], _parentId, _now);
 
         // Assert
         result.Value.ShouldBeOfType<PolicyUnchanged>();

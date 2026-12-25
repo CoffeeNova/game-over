@@ -134,11 +134,7 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         new
         {
             shared = Weekdays(shared),
-            devices = devices.Select(device => new
-            {
-                deviceId = device.DeviceId,
-                limits = Weekdays(device.EveryDay),
-            }),
+            devices = devices.Select(device => new { deviceId = device.DeviceId, limits = Weekdays(device.EveryDay) }),
         };
 
     private Task<Guid> NewChild(CancellationToken cancellationToken) =>
@@ -177,12 +173,7 @@ public sealed class PolicyTests : TwoFamiliesApiTest
         return accounts.Single().Id;
     }
 
-    private async Task MapRequired(
-        PairedPc paired,
-        Guid accountId,
-        Guid? childId,
-        CancellationToken cancellationToken
-    )
+    private async Task MapRequired(PairedPc paired, Guid accountId, Guid? childId, CancellationToken cancellationToken)
     {
         var reply = await Map(Owner, paired, accountId, childId, cancellationToken);
         reply.Require(HttpStatusCode.NoContent, "Mapping an account");

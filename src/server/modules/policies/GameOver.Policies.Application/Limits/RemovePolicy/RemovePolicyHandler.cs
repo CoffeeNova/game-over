@@ -38,10 +38,7 @@ internal sealed class RemovePolicyHandler : IIntegrationEventHandler<ChildProfil
             new PolicyOfChild(removed.FamilyId, removed.ChildId),
             cancellationToken
         );
-        var versions = await _versions.List(
-            new VersionsOfChild(removed.FamilyId, removed.ChildId),
-            cancellationToken
-        );
+        var versions = await _versions.List(new VersionsOfChild(removed.FamilyId, removed.ChildId), cancellationToken);
         if (policy is null && versions.Count == 0)
             return new PolicyCommitted();
 

@@ -10,7 +10,6 @@ internal static class StoredOutbox
             jsonb_build_object('FamilyId', @family_id, 'ChildId', @child_id), @occurred_at, 0)
         """;
 
-
     private const string AttemptsOfFamily = """
         SELECT failed_attempts FROM families.outbox_messages WHERE family_id = @family_id
         """;

@@ -21,19 +21,18 @@ public partial class _20261225123601_AddOutbox : Migration
                 family_id = table.Column<Guid>(type: "uuid", nullable: false),
                 payload = table.Column<string>(type: "jsonb", nullable: false),
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                failed_attempts = table.Column<int>(type: "integer", nullable: false)
+                failed_attempts = table.Column<int>(type: "integer", nullable: false),
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_outbox_messages", x => x.id);
-            });
+            }
+        );
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropTable(
-            name: "outbox_messages",
-            schema: "devices");
+        migrationBuilder.DropTable(name: "outbox_messages", schema: "devices");
     }
 }

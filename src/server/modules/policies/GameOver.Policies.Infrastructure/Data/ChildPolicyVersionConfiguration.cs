@@ -13,10 +13,16 @@ internal sealed class ChildPolicyVersionConfiguration : IEntityTypeConfiguration
         builder.Property(version => version.Id).ValueGeneratedNever();
         builder.Ignore(version => version.DomainEvents);
         builder.Property(version => version.Version);
-        builder.Property(version => version.Shared).HasColumnName("shared_limits").HasColumnType("jsonb")
-            .HasConversion(LimitsJson.Limits);
-        builder.Property(version => version.Devices).HasColumnName("device_limits").HasColumnType("jsonb")
-            .HasConversion(LimitsJson.Devices, LimitsJson.DevicesComparer);
+        builder
+            .Property(version => version.Shared)
+            .HasColumnName("shared_limits")
+            .HasColumnType("jsonb")
+            .HasConversion(LimitsJson.LimitsConverter);
+        builder
+            .Property(version => version.Devices)
+            .HasColumnName("device_limits")
+            .HasColumnType("jsonb")
+            .HasConversion(LimitsJson.DevicesConverter, LimitsJson.DevicesComparer);
         builder.Property(version => version.ChangedAt);
         builder.Property(version => version.ChangedBy);
         builder.Property(version => version.Reason).HasConversion<string>();

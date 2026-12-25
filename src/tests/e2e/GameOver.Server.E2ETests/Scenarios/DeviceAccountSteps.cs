@@ -14,11 +14,7 @@ internal static class DeviceAccountSteps
             isAdmin = false,
         };
 
-    public static async Task<ApiReply> Report(
-        PairedPc paired,
-        object[] accounts,
-        CancellationToken cancellationToken
-    )
+    public static async Task<ApiReply> Report(PairedPc paired, object[] accounts, CancellationToken cancellationToken)
     {
         var token = await paired.Pc.AccessToken(cancellationToken);
         return await E2EStack.Api.Put(ApiPaths.CurrentDeviceAccounts, token, new { accounts }, cancellationToken);

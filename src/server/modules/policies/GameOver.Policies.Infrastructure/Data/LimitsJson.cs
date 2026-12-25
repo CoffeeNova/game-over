@@ -10,10 +10,10 @@ namespace GameOver.Policies.Infrastructure.Data;
 // The property names are a stored contract: new properties are added, existing ones never renamed.
 internal static class LimitsJson
 {
-    public static ValueConverter<DailyLimits, string> Limits { get; } =
+    public static ValueConverter<DailyLimits, string> LimitsConverter { get; } =
         new(limits => Write(limits), json => Read(json));
 
-    public static ValueConverter<IReadOnlyList<DeviceLimits>, string> Devices { get; } =
+    public static ValueConverter<IReadOnlyList<DeviceLimits>, string> DevicesConverter { get; } =
         new(devices => WriteDevices(devices), json => ReadDevices(json));
 
     public static ValueComparer<IReadOnlyList<DeviceLimits>> DevicesComparer { get; } =

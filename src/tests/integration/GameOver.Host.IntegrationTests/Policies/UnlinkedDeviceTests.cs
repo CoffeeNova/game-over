@@ -56,11 +56,7 @@ public sealed class UnlinkedDeviceTests
         await SaveLimits(owner, childId, device.DeviceId);
 
         // Act
-        using var response = await AccountApi.Report(
-            _host,
-            device.Token,
-            AccountApi.Account("S-1-5-21-1-2-3-1002")
-        );
+        using var response = await AccountApi.Report(_host, device.Token, AccountApi.Account("S-1-5-21-1-2-3-1002"));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
