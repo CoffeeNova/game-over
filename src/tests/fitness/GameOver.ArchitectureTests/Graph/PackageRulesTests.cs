@@ -14,6 +14,7 @@ public sealed class PackageRulesTests
         "Windows.Contracts",
         "Windows.Service",
         "Windows.Agent",
+        "Shared.Policy",
     ];
 
     [Test]
@@ -46,6 +47,8 @@ public sealed class PackageRulesTests
     [TestCase("GameOver.Windows.Contracts", "Microsoft.Extensions.Http.Resilience")]
     [TestCase("GameOver.Windows.Service", "Microsoft.Extensions.Http.Resilience")]
     [TestCase("GameOver.Windows.Agent", "Microsoft.Extensions.Http.Resilience")]
+    [TestCase("GameOver.Shared.Policy", "Any.Package")]
+    [TestCase("GameOver.Shared.Policy", "NodaTime.Serialization.SystemTextJson")]
     public void ForbiddenPackages_ReportsViolation_WhenPackageIsPlanted(string project, string package)
     {
         // Arrange
@@ -64,6 +67,7 @@ public sealed class PackageRulesTests
     [TestCase("GameOver.Devices.Domain")]
     [TestCase("GameOver.Devices.Application")]
     [TestCase("GameOver.Devices.Contracts")]
+    [TestCase("GameOver.Shared.Policy")]
     public void ForbiddenPackages_ReportsViolation_WhenAspNetCoreFrameworkIsPlanted(string project)
     {
         // Arrange
