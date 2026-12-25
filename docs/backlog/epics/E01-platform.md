@@ -215,6 +215,23 @@ Notes:
 - Proposed in the review of pull request #67 and approved by the owner on 2026-12-25.
 - Moving members touches many files, so do it when few other branches are open.
 
+### E01-F01-S12 Remove duplicated server code
+Milestone: M1 | Status: Done | Depends on: E05-F02-S01
+
+The same mapping, registration, and endpoint code is repeated in several server modules. One shared helper for each makes a new aggregate or endpoint shorter to write and keeps the modules alike. The behavior does not change.
+
+Acceptance criteria:
+- The table name, key, and ignored domain events of an aggregate are mapped by one helper, and both repositories of an aggregate are registered by one call. `EfRepository` and `EfReadRepository` share their query methods.
+- The limit columns of `ChildPolicy` and `ChildPolicyVersion` are mapped by one helper.
+- Validation problems and the `401` and `403` response metadata of endpoints come from `GameOver.BuildingBlocks.Api`.
+- The check that a child belongs to the family of the request has one implementation (tests with another family).
+- The EF Core models have no pending changes, no migration is added, and `gameover-api-v1.json` does not change.
+
+Notes:
+- Owner decision of 2026-12-25: one pull request, and nothing doubtful. Left as they are: the advisory lock ports of the modules, the synchronous `SaveChanges` path of `ModuleDbContext`, and the bearer setup of parents and devices.
+- The seven-day limit mappings of the API and of the stored JSON stay separate on purpose: the API contract and the stored format change independently.
+- `Devices/Diagnostics/Ping` stays, although E01-F01-S02 planned to remove it by now: architecture tests name its handler, so removing it needs an ADR update.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 
