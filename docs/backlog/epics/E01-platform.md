@@ -76,7 +76,7 @@ Acceptance criteria:
 
 Notes:
 - The structure mirrors server modules so that server and client code read the same way (owner decision, recorded in ADR-0014).
-- The .NET 11 `blazorwasm` template uses `Microsoft.AspNetCore.Components.Gateway` (MIT) instead of the dev server package. The panel skeleton has no CSS, sample pages, or `HttpClient` registration; E09 and E10 add them.
+- The .NET 11 `blazorwasm` template uses `Microsoft.AspNetCore.Components.Gateway` (MIT) instead of the dev server package; E09-F11-S01 removed it, because the panel host serves the panel. The panel skeleton has no CSS, sample pages, or `HttpClient` registration; E09 and E10 add them.
 - Agent and panel test projects use plain NUnit. bUnit or Avalonia headless testing is added with the first component (see ADR-0012 on `Avalonia.Headless.NUnit` and NUnit 5).
 - Linux verification: `docker run --rm -v "${PWD}:/src:ro" -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal mcr.microsoft.com/dotnet/sdk:11.0 sh -c "mkdir /w && cd /src && tar --exclude=bin --exclude=obj --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /w && cd /w && dotnet tool restore && dotnet csharpier check . && dotnet build linux.slnf && dotnet test linux.slnf"`. Copying into the container keeps Windows `obj` folders out of the Linux build.
 
@@ -291,7 +291,7 @@ Notes:
 - Verified without a database with `@usebruno/cli@4.4.0`: `/health/live` 200, `/health/ready` 503, registration 500 (no database), each printed with status and body; `{{$timestamp}}` makes the registration email unique; `dev` fails with a DNS error and exit code 1; a `bruno/.env` stays untracked. Against a local stub server: a folder run, `--env-var baseUrl=...`, and an empty 202 body print correctly; a refused connection exits with 1; a run outside `bruno/` exits with 4. Verified by the owner with the dev stack running: registration 202 and `/health/ready` 200 on `local`.
 
 ### E01-F03-S08 Manual test tooling for agents
-Milestone: M1 | Status: Todo | Depends on: E01-F03-S07, E04-F02-S01, E01-F01-S09
+Milestone: M1 | Status: Done | Depends on: E01-F03-S07, E04-F02-S01, E01-F01-S09
 
 An AI agent or the owner tests a server feature by hand through one entry point: the skill `manual-test` and the script `deploy/compose/scripts/dev-test.cs`.
 
@@ -306,6 +306,12 @@ Acceptance criteria:
 Notes:
 - Server only: Windows client checks stay on the test VM (E01-F03-S05 for the whole path).
 - Replaces the need behind the dropped E01-F03-S03.
+- The script has no automated tests (owner decision), like the other development scripts; it was checked by hand against the real stack on Windows. `Command`, `Report`, and `UserSecrets` moved from `zitadel-bootstrap.cs` to `deploy/compose/scripts/shared/`; the output of `apply` is the same as before.
+- `up` and `down` hold the state lock until they finish, so that no other command creates a Zitadel user that `down` misses. `down` also takes the device IDs from `devices.pairings`, because the API creates the user of a PC before it stores the identity. It keeps the users of the PCs that `gameover` knows too, because after a copy of `gameover` into `gameover_test` they are the developer's own.
+- `parent`, `fake-device`, and `bru` refuse to run when the recorded API is not running: another API on port 5080 could use the database `gameover`. `bru` refuses other values for `baseUrl` and `identityProviderUrl`.
+- The detached API inherits no handles (`ProcessStartInfo.InheritedHandles`). Without that it kept the output pipe of the caller open, and `up` did not return in a tool that captures output.
+- Checked: every command and option, wrong usage, cross-family access, parallel token renewal, a refused refresh token, Ctrl+C in `up`, `parent`, and `bru`, a reused process ID, a lost state, a lost database, a locked file, a foreign process on port 5080, every failure recipe, and no secret in the console output. `gameover` had the same migrations and row counts after the runs of `up`, `parent`, `fake-device`, `bru`, and `down`; it could not be compared again after the failure recipes, because another session wrote to it by then, but none of the IDs created there were in it. An agent without earlier context ran the pairing scenarios with the skill alone.
+- Not checked: Linux; stopping real containers in `down`, because the shared stack was in use (which services it stops was checked with a stand-in for `docker`); `up` from a real second checkout (checked by changing the path in the state). On Linux a step of the system clock could make a running API look stopped, because the start time of a process is derived from the clock there.
 
 ### E01-F03-S09 Split the local development guide
 Milestone: M1 | Status: Todo | Depends on: E01-F03-S08

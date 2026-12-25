@@ -329,7 +329,7 @@ Acceptance criteria:
 
 Notes:
 - Throttling per client beyond per IP and an edge protection stay owner ideas (notes above).
-- At the provider level, first confirm a second authorization reuses the session without a password, then follow the end-session endpoint with `id_token_hint` and confirm the next authorization asks for a password. Sign-out through `/bff/logout` is E09-F11-S01.
+- At the provider level, first confirm a second authorization reuses the session without a password, then follow the end-session endpoint with `id_token_hint` and confirm the next authorization asks for a password. Sign-out through `/auth/logout` is E09-F11-S01.
 - Existing-email registration reveals an account; the owner accepted this residual risk on 2026-12-17. The test checks the refusal, unchanged email count, and original password, but does not prove that no second account exists. A one-time read of Zitadel v4.22.0 `projections.users14` on 2026-12-17 found exactly one user for the email.
 - A stranger can choose the first name when registering the parent's email; after a password reset, the E02-F01-S08 login copy may retain it. This residual risk is in [security and privacy](../../architecture/security-and-privacy.md) section 4; E02-F01-S09 resolves it by requiring the parent's choice.
 - The live pre-hijacking check on 2026-12-17 received a reset email, and the owner chose to test that observed recovery path. The stranger's password no longer worked after the reset, and the next sign-in still required email verification.

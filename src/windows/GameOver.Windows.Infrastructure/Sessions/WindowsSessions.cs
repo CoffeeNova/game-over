@@ -9,13 +9,10 @@ namespace GameOver.Windows.Infrastructure.Sessions;
 
 internal sealed partial class WindowsSessions : IWindowsSessions
 {
-    private const int FileNotFound = 2;
     private const int AccessDenied = 5;
     private const int InvalidHandle = 6;
-    private const int NoToken = 1008;
     private const int PrivilegeNotHeld = 1314;
     private const int NoneMapped = 1332;
-    private const int SessionNotFound = 7022;
 
     // WTS_INFO_CLASS values.
     private const int UserNameClass = 5;
@@ -139,8 +136,8 @@ internal sealed partial class WindowsSessions : IWindowsSessions
     private static ReadUserResult Failure(int error) =>
         error switch
         {
-            NoToken => new NoUser(),
-            FileNotFound or SessionNotFound => new SessionGone(),
+            SessionTokenErrors.NoToken => new NoUser(),
+            SessionTokenErrors.FileNotFound or SessionTokenErrors.SessionNotFound => new SessionGone(),
             _ => new UserUnreadableError(error),
         };
 

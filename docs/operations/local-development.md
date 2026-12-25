@@ -19,7 +19,7 @@ Run `dotnet` commands from `src/`, the .NET workspace ([ADR-0021](../architectur
 | `zitadel-login` | through the proxy, [http://localhost:8080/ui/v2/login](http://localhost:8080/ui/v2/login) | Zitadel's Login V2: sign-in and registration pages |
 | `zitadel-bootstrap-volume` | none | One-shot: hands the token volumes to the Zitadel user, then exits |
 
-Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file):
+Once per clone, before the first `up`, create the untracked `deploy/compose/.env` with Zitadel's masterkey and admin password (from `src/`; it keeps an existing file). The file lives in the main checkout, also when you run the script from a worktree, so `docker compose` commands run in a worktree need `--env-file <main checkout>/deploy/compose/.env`:
 
 ```
 dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
@@ -134,6 +134,59 @@ Emails are queued in memory (capacity 1000; a full queue drops the message and l
 
 Never add `Include Error Detail` or `Log Parameters` to `Database__ConnectionString`: both are off by default ([Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)) and would put personal data such as emails into logs.
 
+## Run the panel host
+
+The panel host (`GameOver.Web.Host`) serves the web panel, signs parents in, and forwards `/api` and `/hubs` to the API ([ADR-0016](../architecture/decisions/0016-web-panel-bff.md)). With the dev stack running, the [bootstrap](#identity-provider) applied, and the API running on `http://localhost:5080`:
+
+```
+dotnet run --project web/host/GameOver.Web.Host
+```
+
+Open [http://localhost:5090](http://localhost:5090). To sign in, open [http://localhost:5090/auth/login](http://localhost:5090/auth/login). Always use `localhost`, not `127.0.0.1`: the redirect addresses are registered for it.
+
+The host reads environment variables, and User Secrets (`gameover-web-host`) in `Development`. It checks all values at startup and names the wrong key:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `Oidc__Authority` | none | Provider issuer URL, `https` unless `Oidc__AllowInsecureHttp` is `true`. The bootstrap writes it to User Secrets |
+| `Oidc__ClientId`, `Oidc__ClientSecret` | none | The confidential client `web-panel`. The bootstrap writes them to User Secrets |
+| `Oidc__AudienceScope` | none | The scope that puts the API's audience into the access token. The bootstrap writes it to User Secrets |
+| `Oidc__AllowInsecureHttp` | `false` | Allows plain `http` for the provider. Local runs only; the launch profile sets `true` |
+| `Panel__Origin` | none | The address of the panel in the browser, without a path: `https`, or `http` for a loopback host. Redirect addresses and the `Origin` check use it. The launch profile sets `http://localhost:5090` |
+| `Api__BaseAddress` | none | The API's address without a path, `https` unless `Api__AllowInsecureHttp` is `true`. The launch profile sets `http://localhost:5080` |
+| `Api__AllowInsecureHttp` | `false` | Sends access tokens to the API unencrypted. Local runs only; the launch profile sets `true` |
+
+For work on the panel and its host alone, `web.slnf` builds only them, their tests, and the shared projects they use.
+
+## Test environment
+
+For testing the server by hand without touching your development data: a separate, empty database `gameover_test`, the API of the current checkout, verified parents, and simulated PCs. It needs the [identity provider set up](#set-up) once and Node.js for the Bruno CLI. Agents use it through the skill [manual-test](../../.agents/skills/manual-test/SKILL.md). From `src/`, also in a worktree:
+
+```
+dotnet run ../deploy/compose/scripts/dev-test.cs -- <command>
+```
+
+| Command | What it does |
+|---|---|
+| `up` | Starts what is missing of the dev stack, creates `gameover_test`, builds the API from the current checkout, applies the migrations, and starts the API on `http://localhost:5080`. Run it again to rebuild and restart the API; the data stays |
+| `parent [--no-family]` | Creates a parent with a verified email, an account, and a family, without a browser or an email |
+| `fake-device [--parent <n>]` | Pairs a simulated PC with the family of a parent. To the server a PC is a key and a device record; no Windows runs |
+| `fake-device --start-only` | Only starts a pairing and prints its ID and the code that a PC would show. The parent who confirms it decides the family |
+| `fake-device --finish <n>` | Gets the token of a PC whose pairing was confirmed |
+| `bru <request> [--parent <n>] [--device <n>] [--var <name>=<value>]... [--collection <folder>]` | Runs one request of the [Bruno collection](api-requests.md) with valid tokens, which it renews itself. `baseUrl` and `identityProviderUrl` cannot be changed, so the tokens stay on this machine |
+| `cleanup` | Runs the [cleanup job](#run-the-cleanup-job) against `gameover_test` |
+| `status` | Shows the environment, its parents, and its PCs |
+| `down` | Removes the API process, the database, and the Zitadel users it created, and stops the services that `up` started. It keeps the user of a PC that the database `gameover` knows too, in case a copy of it was loaded into `gameover_test` |
+
+`<n>` counts from 1 in the order of creation; the default is the last one created. Exit codes: 0 success, 1 failure, 2 wrong usage; `bru` and `cleanup` return the code of the program they run.
+
+- One environment per machine: the containers, ports, and database are shared by all worktrees, so `up` from another checkout is refused until `down`. Port 5080 is also the port of the `GameOver.Host` launch profile: stop that API first.
+- The state, the published API, and `api.log` are in `.scratch/dev-test/` of the main checkout. `state.json` holds tokens and private keys of the test users: never print or share it.
+- `down` stops the services that did not run before the first `up`. If you started using the dev stack after that, start it again.
+- If the state folder is lost, `down` still removes the users of the PCs and drops the database, but the parents stay. In the [console](#use), delete the users named `dev-test-...`.
+
+Security: `parent` signs in with the token of `login-client`, the service account of Login V2, which can sign in as any user of this local Zitadel without a password. The token must never exist outside a development machine.
+
 ## Read emails in Mailpit
 
 With the dev stack running, every email lands in Mailpit at [http://localhost:8025](http://localhost:8025); nothing is delivered. Today only Zitadel sends emails (verification codes at registration, password reset), through the SMTP settings the bootstrap applies. The API's Notifications module has no caller since the built-in registration was removed.
@@ -171,11 +224,12 @@ For parent API calls, request `openid profile email urn:zitadel:iam:org:project:
 | `gameover-host` | `IdentityProvider:ParentClientId` | Client ID of `web-panel` |
 | `gameover-host` | `IdentityProvider:Management:ServiceAccountKey` | JSON key of the machine user `gameover-api` (secret) |
 | `gameover-web-host` (panel host) | `Oidc:Authority` | `http://localhost:8080` |
-| `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver` |
+| `gameover-web-host` | `Oidc:Audience` | ID of the project `GameOver`, for the e2e tests; the panel host does not read it |
+| `gameover-web-host` | `Oidc:AudienceScope` | `urn:zitadel:iam:org:project:id:<project ID>:aud`, the scope that puts the API's audience into the access token |
 | `gameover-web-host` | `Oidc:ClientId` | Client ID of `web-panel` |
 | `gameover-web-host` | `Oidc:ClientSecret` | Client secret of `web-panel` (secret) |
 
-The API reads its keys; the panel host binds its keys in E09-F11-S01.
+If your `gameover-web-host` secrets have no `Oidc:AudienceScope` yet, run `apply` again: the panel host does not start without it.
 
 ### Use
 
@@ -207,20 +261,40 @@ Remove-Item Env:ZITADEL_MASTERKEY, Env:ZITADEL_ADMIN_PASSWORD, Env:ZITADEL_LOGIN
 
 Then run `init`, start the stack, and run `apply` as in [Set up](#set-up). Deploying new code never needs this: `up -d --wait --build` keeps the volumes.
 
-## Run the identity provider e2e tests
+## Run the server e2e tests
 
-Start the dev compose and apply the identity provider bootstrap as described in [Set up](#set-up). From `src/`:
+The suite runs the [server scenarios](test-scenarios/e2e/README.md) against the built API image, PostgreSQL, Mailpit, and the real Zitadel. It needs the stack for itself, so the scenarios run only with the environment variable `E2E_RUN=true`:
 
-```powershell
-dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj
+- It writes test users and families into the dev database.
+- The `SRV-PAIR-09` tests stop Zitadel and start it again, once per test. Nobody else can sign in meanwhile.
+- One pairing waits for its real expiry, up to 10 minutes. The whole suite takes about 23 minutes.
+- Run only one e2e suite on the stack at a time, also from other worktrees. The proxy limits password steps per address, and each run paces only its own.
+
+Start the stack with the overlay [`docker-compose.e2e.yml`](../../deploy/compose/docker-compose.e2e.yml). It lets the API trust `X-Forwarded-For`, so each simulated PC has its own network address; without it the API limits the tests after 20 pairings. Run the block from `src/`:
+
+```
+dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- init
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml up -d --wait --build
+dotnet run ../deploy/compose/scripts/zitadel-bootstrap.cs -- apply
+docker compose -f ../deploy/compose/docker-compose.dev.yml -f ../deploy/compose/docker-compose.e2e.yml --profile api up -d --wait --build
+dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj -e E2E_RUN=true
 ```
 
-Scenario tests are inconclusive when required settings are missing or the provider or Mailpit is unreachable; helper tests still run. Once the stack is reachable, the first run downloads Chromium if necessary. A complete run takes about eight minutes; password submissions are paced to respect the proxy rate limit. Other setup failures fail the run.
+`init` and `apply` keep what exists, so the order is the same for a new and an existing stack. Add `--filter "Name~SRV_DEV"` to run one area. `dotnet test --solution linux.slnf` runs only the helper tests of the project; `server.slnf` leaves the project out.
+
+Scenario tests are inconclusive when `E2E_RUN` is not `true`, when required settings are missing, or when the provider, Mailpit, or the API is unreachable, and the message names the reason; helper tests still run. In GitHub Actions the same state fails them. The first run downloads Chromium if necessary. Password steps are paced to respect the proxy rate limit. Other setup failures fail the run.
+
+A run that was killed during an outage test can leave Zitadel stopped. Start it again:
+
+```
+docker compose -f deploy/compose/docker-compose.dev.yml start zitadel
+```
 
 Environment variables override the `gameover-web-host` User Secrets written by the bootstrap:
 
 | Setting | Default or source |
 |---|---|
+| `E2E__Api__BaseUrl` | `http://localhost:5081` |
 | `E2E__IdentityProvider__Authority` | `http://localhost:8080` |
 | `E2E__Mailpit__BaseUrl` | `http://localhost:8025` |
 | `Oidc:ClientId` | `gameover-web-host` User Secrets |
@@ -228,6 +302,12 @@ Environment variables override the `gameover-web-host` User Secrets written by t
 | `Oidc:Audience` | `gameover-web-host` User Secrets, the project ID |
 
 Use `Oidc__ClientId`, `Oidc__ClientSecret`, and `Oidc__Audience` to override the corresponding secret keys through environment variables.
+
+### Nightly run
+
+The workflow [`e2e.yml`](../../.github/workflows/e2e.yml) builds the images from the commit under test and runs the suite every night at 02:17 UTC. It does not run on pull requests and is not a required check. Start it by hand in GitHub under Actions, `Server e2e`, `Run workflow`, or with `gh workflow run e2e.yml`. A failed test names its scenario ID; a failed run keeps the service logs for 7 days as the artifact `service-logs`.
+
+GitHub sends the failure mail of a scheduled run to [whoever last changed its cron line](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), and [disables a schedule in a public repository after 60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule); enable it again on the workflow's page.
 
 ## Local secrets
 
@@ -286,6 +366,8 @@ Arguments after `--` replace the `commandLineArgs` of the profile, so `dotnet ru
 
 `Sessions:RefreshInterval` sets how often the service reads the Windows sessions besides reading them on each session notification: 30 seconds as a service, 5 seconds in console mode, which gets no notifications. A configured value wins in both modes; it must be from `00:00:01` to `00:01:00`.
 
+Console mode starts no agent: run `GameOver.Windows.Agent` from the IDE.
+
 Logs go to the console and to `%ProgramFiles%\GameOver\data\logs\`. Environment variables are not read.
 
 ### Install as a service
@@ -297,7 +379,9 @@ dotnet run ../deploy/windows/dev-install.cs -- install
 dotnet run ../deploy/windows/dev-install.cs -- uninstall [--purge]
 ```
 
-`install` builds both projects first (a compile error leaves the installed service running), creates or checks the data root `%ProgramFiles%\GameOver\data\` (a failure here leaves the installed service running too), stops the service if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The script only copies the agent; nothing starts it yet. Running `install` again updates the installation in place.
+`install` builds both projects first (a compile error leaves the installed service running), creates or checks the data root `%ProgramFiles%\GameOver\data\` (a failure here leaves the installed service running too), disables an installed service so that no recovery restart happens during the publish, stops it if it runs, publishes the service to `%ProgramFiles%\GameOver\service\` and the agent to `%ProgramFiles%\GameOver\agent\`, registers the service `GameOver` as LocalSystem with automatic start, sets restart-on-failure recovery (restart after 5 s, 5 s, and 30 s, count reset after a day), and starts it. When the data root is a link, has another owner, or has changed permissions, `install` stops with the reason: check the folder and restore its permissions, or run `uninstall --purge` and install again. The service starts the agent in every signed-in session. Running `install` again updates the installation in place. If it fails after the service was disabled, the service stays disabled until an `install` succeeds.
+
+`install` can print that the service is running although it fails right after: Windows shows it as running before it is ready, and restarts it after a failure. The reason is in the Application event log: `Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'GameOver.Windows.Service' } -MaxEvents 5 | ForEach-Object { $_.TimeCreated; $_.Properties.Value }` (`Message` can be empty).
 
 `uninstall` stops and deletes the service, deletes the `service\` and `agent\` folders, and removes the Event Log source. It keeps `%ProgramFiles%\GameOver\data\` (logs, `appsettings.machine.json`, the local database `gameover.db`, `service.lock`, and the device credential) and prints that; `--purge` deletes the whole `%ProgramFiles%\GameOver\`. Without an installation, `uninstall` succeeds and says so.
 
@@ -311,7 +395,7 @@ The script is temporary: the MSI replaces it.
 
 ## Windows test VM
 
-A Hyper-V VM for checks that need a real Windows with several accounts: the [Windows sessions checklist](test-scenarios/windows-sessions.md). Agents drive it with PowerShell Direct and keyboard input, without a console window.
+A Hyper-V VM for checks that need a real Windows with several accounts: the [Windows sessions checklist](test-scenarios/windows-sessions.md) and the [service host checklist](test-scenarios/windows-service-host.md). Agents drive it with PowerShell Direct and keyboard input, without a console window.
 
 Requirements: Windows Pro or Enterprise with Hyper-V, about 70 GB free, and membership in Hyper-V Administrators (once, in an elevated terminal, then sign out and in):
 

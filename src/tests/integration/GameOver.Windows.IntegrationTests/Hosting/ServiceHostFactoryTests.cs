@@ -70,11 +70,39 @@ public class ServiceHostFactoryTests
         using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
 
         // Act
-        var services = host.Services.GetServices<IHostedService>().Select(service => service.GetType().Name).ToList();
+        var services = HostedServiceNames(host);
 
         // Assert
         string[] expected = ["LocalDatabaseMigration", "SessionMonitor", "UsageMonitor", "ServerReachabilityCheck"];
         services.Where(expected.Contains).ShouldBe(expected);
+    }
+
+    [Test]
+    public void CreateBuilder_StartsAgentSupervisionAfterSessionMonitor_WhenRunModeIsService()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder([], _folders.Paths).Build();
+
+        // Act
+        var services = HostedServiceNames(host);
+
+        // Assert
+        string[] expected = ["SessionMonitor", "AgentSupervision"];
+        services.Where(expected.Contains).ShouldBe(expected);
+    }
+
+    [Test]
+    public void CreateBuilder_HasNoAgentSupervision_WhenRunModeIsConsole()
+    {
+        // Arrange
+        using var host = ServiceHostFactory.CreateBuilder(["--console"], _folders.Paths).Build();
+
+        // Act
+        var services = HostedServiceNames(host);
+
+        // Assert
+        services.ShouldContain("SessionMonitor");
+        services.ShouldNotContain("AgentSupervision");
     }
 
     [Test]
@@ -272,6 +300,9 @@ public class ServiceHostFactoryTests
     }
 
     private static CancellationToken Token => TestContext.CurrentContext.CancellationToken;
+
+    private static IReadOnlyList<string> HostedServiceNames(IHost host) =>
+        [.. host.Services.GetServices<IHostedService>().Select(service => service.GetType().Name)];
 
     private static string Setting(string value) => $$"""{ "Test": { "Value": "{{value}}" } }""";
 }

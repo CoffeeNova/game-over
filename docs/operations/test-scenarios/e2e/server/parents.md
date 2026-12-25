@@ -6,11 +6,11 @@ Run the API on the host or as the compose `api` container (after the bootstrap's
 
 ### SRV-PAR-01 Create and read a parent account
 
-Status: Manual
+Status: Automated: SRV_PAR_01_GetParentsMe_ReturnsNotFound_WhenParentHasNoAccount, SRV_PAR_01_PostParents_ReturnsCreated_WhenAccountIsNew
 Source: E02-F05-S06
 
 Preconditions:
-- The dev compose is running, the bootstrap is applied, and the API is running on the host.
+- The dev compose is running, the bootstrap is applied, and the API is running on the host or as the compose `api` container.
 - A verified provider user with no Game Over parent account has a `web-panel` access token.
 
 Steps:
@@ -25,7 +25,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-02 Creating twice returns the same account
 
-Status: Manual
+Status: Automated: SRV_PAR_02_PostParents_ReturnsSameAccount_WhenAccountExists
 Source: E02-F05-S06
 
 Preconditions:
@@ -39,12 +39,12 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-03 A token issued to another client is rejected
 
-Status: Manual
+Status: Automated: SRV_PAR_03_PostParents_ReturnsUnauthorized_WhenTokenIsOfOtherClient, SRV_PAR_03_GetParentsMe_ReturnsUnauthorized_WhenTokenIsOfOtherClient
 Source: E02-F05-S06
 
 Preconditions:
 - The dev provider has another client in the same project that can obtain a JWT access token with the project audience.
-- The API is running on the host with `web-panel` as its configured parent client.
+- The API is running on the host or as the compose `api` container, with `web-panel` as its configured parent client.
 
 Steps:
 - Given a token issued to the other client with the project audience
@@ -55,7 +55,7 @@ Observation: HTTP responses from the API.
 
 ### SRV-PAR-04 The parent's verified email is copied
 
-Status: Manual
+Status: Automated: SRV_PAR_04_PostParents_CopiesEmail_WhenAccountIsNew, SRV_PAR_04_PostParents_CopiesNewEmail_WhenEmailChanged
 Source: E02-F01-S06
 
 Preconditions:
@@ -65,16 +65,17 @@ Preconditions:
 Steps:
 - When the client sends `POST /api/v1/parents` with the access token
 - Then the response is `201 Created`
-- And the row of the parent in `identity.parents` holds the user's email
+- When the parent creates a family and the client sends `GET /api/v1/families/{familyId}`
+- Then the parent's entry in `members` holds the user's email
 - When the email of the user is changed and verified again in the provider, a new access token is obtained, and the client sends `POST /api/v1/parents` with it
 - Then the response is `200 OK` with the same parent ID
-- And the row holds the new email
+- And `GET /api/v1/families/{familyId}` shows the new email
 
-Observation: HTTP responses from the API and a read-only query on `identity.parents` (for example `SELECT email FROM identity.parents WHERE id = '<parent ID>'`). The database read is needed because no endpoint returns the email; it stays until an endpoint shows the parent's email (none is planned yet).
+Observation: HTTP responses from the API.
 
 ### SRV-PAR-05 The parent's login is copied
 
-Status: Manual
+Status: Automated: SRV_PAR_05_PostParents_CopiesFirstName_WhenTokenHasProfileScope, SRV_PAR_05_PostParents_UpdatesLogin_WhenFirstNameChanged, SRV_PAR_05_PostParents_KeepsLogin_WhenTokenHasNoProfileScope
 Source: E02-F01-S08
 
 Preconditions:

@@ -21,22 +21,25 @@ Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel
 ## Stories
 
 ### E09-F11-S01 Panel host with BFF sign-in
-Milestone: M1 | Status: Todo | Depends on: E02-F05-S02, E02-F05-S06
+Milestone: M1 | Status: Done | Depends on: E02-F05-S02, E02-F05-S06
 
 Acceptance criteria:
-- A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/bff/login`, `/bff/logout`, and `/bff/user` (the signed-in parent's display claims, never tokens).
+- A `GameOver.Web.Host` project serves the Blazor WASM panel and offers `/auth/login`, `/auth/logout`, and `/auth/user` (the signed-in parent's first name, never tokens).
 - Sign-in uses the `OpenIdConnect` handler against the identity provider (Zitadel in the dev compose, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)) as the confidential `web-panel` client with code + PKCE (`S256`); provider-specific values (authority, the scope that puts the API audience into the access token) come only from configuration. Tokens are saved in the encrypted authentication cookie (HttpOnly, Secure, SameSite=Strict, host-only). No server-side session store.
 - `/api/*` and `/hubs/*` (including WebSocket) are forwarded to the API with YARP and carry the access token as a bearer header; requests without a session get 401, never a redirect.
 - The access token is refreshed before expiry and the rotated refresh token is written back into the cookie; concurrent requests do not revoke the session (test with parallel requests).
-- Requests to `/bff/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test).
+- Requests to `/auth/*`, `/api/*`, and `/hubs/*` without the CSRF header are rejected (test). Exceptions: `GET /auth/login` has no check, and `POST /auth/logout` and WebSocket connections are checked by `Origin` ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), HTTP contract).
 - Integration tests cover sign-in, forwarding, refresh, sign-out (end session at the provider and cookie deleted), and the CSRF check; the cookie size after sign-in is recorded in the notes.
 
 - Architecture tests classify the host as a web project and fail when the panel or the host references a server project or `GameOver.Shared.Policy` ([ADR-0014](../../architecture/decisions/0014-clean-architecture-modules.md) Enforcement); the panel's existing `GameOver.Shared.Policy` reference is removed.
 - Solution filter `web.slnf` (panel, host, their tests, and the shared projects they reference) builds on Linux ([ADR-0017](../../architecture/decisions/0017-independent-web-panel.md)).
 
 Notes: YARP is MIT; check the license job.
-- Request the scopes `openid profile email` plus the project audience scope: without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
-- Sign-out through `/bff/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
+- Request the scopes `openid profile email offline_access` plus the project audience scope: without `offline_access` there is no refresh token, and without `profile` the API cannot copy the parent's login (E02-F01-S08, [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md)).
+- Sign-out through `/auth/logout` must end the provider session; check the next authorization as in `SRV-SIG-06`.
+- Verified manually on 2026-12-24 with the published host, the API, and Zitadel v4.22.0 from the dev compose, in headless Microsoft Edge 159: `/` and `/family/children` load the panel (the second shows its "Not found" page until the screen exists), and [`WEB-SIG-01` to `WEB-SIG-04`](../../operations/test-scenarios/e2e/web/sign-in.md) behave as described. For `WEB-SIG-03`, two rounds of 20 parallel requests after the renewal time all answered `200` and the cookie was rewritten.
+- The session cookie takes 3439 bytes (name and value, one cookie, no extra chunks) after the sign-in and after a renewal.
+- Zitadel v4.22.0 answers `invalid_request` with status 400 for a refresh token that was already used; the host treats it like `invalid_grant`.
 
 ### E09-F11-S02 Panel host container
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E01-F04-S05
@@ -45,18 +48,27 @@ Acceptance criteria:
 - `deploy/docker/web.Dockerfile` builds a non-root image for `linux/amd64` and `linux/arm64` from pinned base images; the images workflow builds, scans, and (on `main`) pushes it like the API image.
 - Dev compose runs `web` next to `api`; the panel works end to end through it.
 - The Data Protection key ring survives container restarts and deploys; where it is stored and how it is protected is recorded in ADR-0016.
+- Behind the ingress, the host sends the API the parent's address, not the ingress's: it accepts `X-Forwarded-For` only from configured trusted networks, like the API host's `Proxy` setting.
 - [Local development](../../operations/local-development.md) documents the frontend loop: API from dev compose, panel host with hot reload against it, no backend build needed.
 
 ### E09-F01-S01 Panel shell and sign-in
 Milestone: M1 | Status: Todo | Depends on: E09-F11-S01, E10-F01-S01
 
 Acceptance criteria:
-- Blazor WebAssembly app served by the panel host; sign-in and sign-out through its `/bff` endpoints; no token in browser storage or JavaScript-readable memory; API calls send the CSRF header.
+- Blazor WebAssembly app served by the panel host; sign-in and sign-out through its `/auth` endpoints; no token in browser storage or JavaScript-readable memory; API calls send the CSRF header.
 - Responsive layout usable at 360 px width; navigation: Family, Devices, Rules.
 - All strings from resource files (English, Russian); language follows the browser.
 - CSP without `unsafe-inline` for scripts.
 - Footer shows a "Source code" link to the repository at the deployed commit SHA (AGPL section 13); the API exposes the commit SHA at `/api/v1/version`.
 - `.razor` coverage of the inspection gate is checked (a planted violation in a component is reported) and the result is recorded in [ADR-0015](../../architecture/decisions/0015-code-inspection.md) (moved from E01-F04-S06).
+
+Notes (from E09-F11-S01, contract in [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)):
+- Show a message for `/?signIn=failed` and for `/?signOut=incomplete` (the parent may still be signed in at the provider). On `503` show an error and do not start a sign-in.
+- Sign-out is a plain HTML form post to `/auth/logout`, not a script call.
+- Call `POST /api/v1/parents` after a sign-in; the host does not.
+- The CSP needs the provider's origin in `form-action`, because the sign-out form is redirected there. Do not use `Referrer-Policy: no-referrer`: it would turn the `Origin` of the form post into `null`, and the host would refuse the sign-out. Verify both.
+- The host already sends `Content-Security-Policy: frame-ancestors 'none'`. Extend that header with the panel's policy instead of adding a second one.
+- The .NET SignalR client in the browser cannot set headers on a WebSocket; the host checks `Origin` there. Its negotiate request needs the CSRF header.
 
 ### E09-F07-S01 Family setup screens
 Milestone: M1 | Status: Todo | Depends on: E09-F01-S01, E03-F02-S01

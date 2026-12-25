@@ -1,4 +1,5 @@
 using GameOver.Windows.Application.Accounting;
+using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Application.Credentials;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
@@ -27,6 +28,10 @@ public static class WindowsApplicationBootstrap
             services.AddSingleton<ISessionReader, SessionReader>();
             services.AddSingleton<ISessionTracker, SessionTracker>();
             services.AddSingleton<IUsageMeter, UsageMeter>();
+            services.AddSingleton<IRestartBackoff, RestartBackoff>();
+            services.AddSingleton<ISessionAgentFactory, SessionAgentFactory>();
+            services.AddSingleton<ILeftoverAgents, LeftoverAgents>();
+            services.AddSingleton<IAgentSupervisor, AgentSupervisor>();
             services.AddSingleton<ICredentialProtection, CredentialProtection>();
             services.AddScoped<IUsageRecorder, UsageRecorder>();
             services.AddScoped<IDeviceCredentials, DeviceCredentials>();

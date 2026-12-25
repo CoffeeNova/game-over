@@ -44,6 +44,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 
 - Implementations are `internal` and sit in the same folder as their interface. The interface has the same accessibility as the implementation; it is `public` only when it is part of the module's public surface (`Contracts`, see `backend.md`) or used by another layer of the same module (ADR-0014). Exception: Mediator handlers are `public sealed` (ADR-0014).
 - Every non-static class resolved from DI that is not a data type (model, DTO, record, options class) implements an interface: its own, or a framework interface it exists to fulfil (`IValidateOptions<T>`, `IHttpClientLogger`, a Mediator handler interface). Register it as that interface (`services.AddSingleton<IZitadelClient, ZitadelClient>()`, also for keyed services) and inject the interface, never the implementation: a constructor parameter, `[FromKeyedServices]` parameter, or `GetRequiredService<T>` call never names a concrete service class (owner decision). Exception: types a framework resolves by their concrete type (`DbContext`, a `DelegatingHandler` for `AddHttpMessageHandler<T>`, a `JwtBearerEvents` subclass set through `EventsType`, an `IHttpClientLogger` for `AddLogger<T>`, an EF Core interceptor passed to `AddInterceptors`); only `Bootstrap` code may name them.
+- Never create an object with behavior with `new` inside another class (owner decision). Inject it through its interface. When it needs run-time values or one instance per item, inject a factory whose method returns the interface (`ISessionAgentFactory.Create(sessionId)` returns `ISessionAgent`). Only `Bootstrap` code, a factory, and an adapter whose port method hands out the object (`IAgentProcesses.Start` gives an `IAgentProcess`) call the constructor. `new` stays normal for data types (models, DTOs, records, options, errors), exceptions, .NET types (`CancellationTokenSource`), and in tests.
 - Never make a type or member more visible only for tests. Give the test project access with `<InternalsVisibleTo Include="<TestAssembly>" />` in the production project file (owner decision).
 - Folders and namespaces follow the domain (`Devices/Pairing`), not the technical layer. DTOs go into a `Models` subfolder.
 - Each project registers its services explicitly in `Bootstrap/<Project>Bootstrap.cs` through one entry point declared in an `extension(IServiceCollection services)` block, for example `services.AddDevices()`. No assembly scanning.
@@ -56,6 +57,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
 - Member order: every field (`static readonly` included), then constants, constructor, public members, private members (private properties included), nested types. This also applies to test classes.
+- P/Invoke declarations are private members: place them after the other private methods and before nested types, native structs included.
 
 ## Methods
 
@@ -87,6 +89,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - A comment on an interface or its members never describes what an implementation does (what it throws, how it stores, how long it takes). Implementations differ; say it on the implementation, or nowhere.
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
 - Before finishing, list every comment line the change adds (`git diff origin/main` filtered for added `//`, `#`, and `<!--`, plus new untracked files). Delete each one that restates a name, a signature, or an ADR.
+- When a change adds or updates an ADR, compare every comment the change adds with that ADR and delete what the ADR already says. An interface added by the change has no comment unless it states something every implementation must do.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
@@ -128,6 +131,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Body sections marked with `// Arrange`, `// Act`, `// Assert` comments.
 - One test has one act. The Assert section only reads state: a call that changes state after the first assertion belongs in a second test.
 - When one call both acts and asserts (`Should.Throw`, the `CrossFamily` helpers), mark it `// Act and Assert`. Every other test keeps separate markers.
+- `Should.Throw` and `Should.ThrowAsync` always stand under `// Act and Assert`, also when the returned exception is kept. Further assertions on the exception follow in the same section, without a second marker.
 - Assert union results by case type: `result.Value.ShouldBeOfType<NotFoundError>();`.
 - A value format that a fake or test issuer produces (subjects, IDs, claim shapes) is exposed by the fake as a member; tests never rebuild it.
 - An integration fixture whose cases use fresh random IDs shares one host and database (`[OneTimeSetUp]`); create a database per test only when the test needs empty tables. A test that needs a different host goes into its own fixture.

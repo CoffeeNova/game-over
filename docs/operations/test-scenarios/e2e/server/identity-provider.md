@@ -57,7 +57,7 @@ Observation: the status code.
 
 ### SRV-IDP-04 The bootstrap is idempotent
 
-Status: Manual
+Status: Automated: SRV_IDP_04_Apply_ChangesNothing_WhenBootstrapWasApplied
 Source: E02-F05-S02
 
 Preconditions:

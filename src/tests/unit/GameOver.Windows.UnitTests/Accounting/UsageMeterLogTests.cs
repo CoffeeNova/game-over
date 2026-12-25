@@ -1,3 +1,4 @@
+using GameOver.Windows.UnitTests.Support;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using static GameOver.Windows.UnitTests.Accounting.MeterFixture;

@@ -1,9 +1,9 @@
+using GameOver.Windows.Application.Agents;
 using GameOver.Windows.Application.Bootstrap;
 using GameOver.Windows.Application.Server;
 using GameOver.Windows.Application.Sessions;
 using GameOver.Windows.Infrastructure.Bootstrap;
 using GameOver.Windows.Service.Hosting;
-using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging.EventLog;
 using Serilog;
 using Serilog.Core;
@@ -14,7 +14,12 @@ namespace GameOver.Windows.Service.Bootstrap;
 
 internal static class WindowsServiceBootstrap
 {
-    private const string ServiceName = "GameOver";
+    internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
+
+    // Longer than StopTimeout: STOPPED must not be reported before the host is disposed and its failure is logged.
+    internal static readonly TimeSpan ConnectionStopTimeout = StopTimeout + TimeSpan.FromSeconds(5);
+
+    internal const string ServiceName = "GameOver";
 
     extension(HostApplicationBuilder builder)
     {
@@ -44,7 +49,7 @@ internal static class WindowsServiceBootstrap
 
         public HostApplicationBuilder AddServiceHost(ServiceHostPaths paths, ServiceRunMode runMode)
         {
-            builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(10));
+            builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = StopTimeout);
             if (runMode == ServiceRunMode.Service)
                 builder.AddServiceLifetime();
 
@@ -59,8 +64,12 @@ internal static class WindowsServiceBootstrap
             builder
                 .Services.AddWindowsApplication(builder.Configuration, policy)
                 .AddWindowsInfrastructure(paths.DataRoot);
+            builder.Services.AddSingleton(new AgentExecutable(paths.AgentExecutable));
             builder.Services.AddHostedService<SessionMonitor>();
             builder.Services.AddHostedService<UsageMonitor>();
+            if (runMode == ServiceRunMode.Service)
+                builder.Services.AddHostedService<AgentSupervision>();
+
             builder.Services.AddHostedService<ServerReachabilityCheck>();
             builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
             builder.Services.AddHostedService(provider => new ServiceLifecycleLogger(
@@ -70,13 +79,18 @@ internal static class WindowsServiceBootstrap
             return builder;
         }
 
-        // The last registration of IHostLifetime wins. It applies on the same condition as the framework's own.
-        private void AddServiceLifetime()
+        // The last registration of IHostLifetime wins, so this comes after CreateBuilder.
+        public HostApplicationBuilder UseServiceConnection(IServiceConnection connection)
         {
-            builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
-            if (WindowsServiceHelpers.IsWindowsService())
-                builder.Services.AddSingleton<IHostLifetime, SessionAwareServiceLifetime>();
+            builder.Services.AddSingleton(connection);
+            builder.Services.AddSingleton<IHostLifetime, ServiceConnectionLifetime>();
+            return builder;
         }
+
+        // Kept for the Event Log provider it adds under the service control manager. UseServiceConnection replaces its
+        // lifetime.
+        private void AddServiceLifetime() =>
+            builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
 
         private void AddConsoleRefreshInterval() =>
             builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
@@ -98,6 +112,12 @@ internal static class WindowsServiceBootstrap
             return builder;
         }
     }
+
+    // For failures before the host and its logging exist. The hosting package names its source after the assembly too.
+    internal static ILoggerFactory CreateStartupLoggerFactory() =>
+        LoggerFactory.Create(logging =>
+            logging.AddEventLog(new EventLogSettings { SourceName = "GameOver.Windows.Service" })
+        );
 
     // Filtering stays with Microsoft.Extensions.Logging. No enrichers: they would add machine or user names.
     private static Logger CreateFileLogger(ServiceHostPaths paths) =>
