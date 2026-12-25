@@ -33,8 +33,6 @@ public sealed class ExpiredPairingsCleanupJobTests
     private const string MarkerClientVersion = "7319.4826.9157";
     private const string MarkerDeviceName = "Marker laptop";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp()
     {
@@ -335,6 +333,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         string[] personal = ["ZXWVTSR", MarkerOsVersion, MarkerClientVersion, MarkerDeviceName, keyLine];
         texts.ShouldNotContain(text => personal.Any(value => text.Contains(value, StringComparison.Ordinal)));
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static PairingRequest[] Many(Func<PairingRequest> create) =>
         [.. Enumerable.Range(0, CompensationBacklogSize).Select(_ => create())];

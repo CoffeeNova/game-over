@@ -2,8 +2,6 @@ namespace GameOver.ArchitectureTests.Graph;
 
 public sealed class ReferenceRulesTests
 {
-    private const string NothingToCheck = "The real graph lacks project kinds this rule checks.";
-
     // Every project kind whose outgoing references the allowlist in ReferenceRules.IsAllowed constrains.
     private static readonly string[] _allowlistKinds =
     [
@@ -32,6 +30,8 @@ public sealed class ReferenceRulesTests
     private static readonly string[] _webKinds = ["Web.Panel", "Web.Host"];
 
     private static readonly string[] _portableWindowsKinds = ["Windows.Domain", "Windows.Application"];
+
+    private const string NothingToCheck = "The real graph lacks project kinds this rule checks.";
 
     [Test]
     public void DisallowedReferences_ReturnsNone_WhenRealGraphIsLoaded()

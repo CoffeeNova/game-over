@@ -8,10 +8,10 @@ namespace GameOver.Notifications.UnitTests.Email;
 
 public sealed class EmailQueueTests
 {
+    private FakeLogger<EmailQueue> _logger = null!;
+
     private const string Address = "probe@example.com";
     private const int Capacity = 1000;
-
-    private FakeLogger<EmailQueue> _logger = null!;
 
     [SetUp]
     public void CreateLogger() => _logger = new FakeLogger<EmailQueue>();

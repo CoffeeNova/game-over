@@ -6,17 +6,17 @@ namespace GameOver.ArchitectureTests.Code;
 
 public static partial class CodeRules
 {
-    private const string FamilyOwnedMarkerFullName = "GameOver.BuildingBlocks.Domain.IFamilyOwned";
-    private const string FamilyRootFullName = "GameOver.BuildingBlocks.Domain.IFamilyRoot";
-    private const string DomainEventFullName = "GameOver.BuildingBlocks.Domain.IDomainEvent";
-    private const string FamilyIdPropertyName = "FamilyId";
-    private const string GuidFullName = "System.Guid";
-
     // The registry row is read before any caller exists to scope it (ADR-0024), so it is deliberately not family-owned.
     private static readonly HashSet<string> _familyIdWithoutMarker =
     [
         "GameOver.Identity.Domain.Devices.DeviceIdentity",
     ];
+
+    private const string FamilyOwnedMarkerFullName = "GameOver.BuildingBlocks.Domain.IFamilyOwned";
+    private const string FamilyRootFullName = "GameOver.BuildingBlocks.Domain.IFamilyRoot";
+    private const string DomainEventFullName = "GameOver.BuildingBlocks.Domain.IDomainEvent";
+    private const string FamilyIdPropertyName = "FamilyId";
+    private const string GuidFullName = "System.Guid";
 
     /// <summary>
     /// A class in a module Domain namespace with a Guid property named FamilyId implements IFamilyOwned, because the

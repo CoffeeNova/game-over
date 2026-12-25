@@ -4,12 +4,6 @@ namespace GameOver.ArchitectureTests.Code;
 
 public sealed class QueryFilterRulesTests
 {
-    private const string Root = FixtureArchitecture.QueryFilterRoot;
-
-    private const string OptOutRoot = "GameOver.ArchitectureTests.OptOutFixtures";
-    private const string DbContextRoot = "GameOver.ArchitectureTests.DbContextFixtures";
-    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
-
     private static readonly string[] _brokenFixtures =
     [
         $"{Root}.Specs.IgnoringSpecification",
@@ -22,6 +16,12 @@ public sealed class QueryFilterRulesTests
         "GameOver.ArchitectureTests.OutsideRootFixtures.OutsideRootIgnoringService",
         "GlobalNamespaceIgnoringService",
     ];
+
+    private const string Root = FixtureArchitecture.QueryFilterRoot;
+
+    private const string OptOutRoot = "GameOver.ArchitectureTests.OptOutFixtures";
+    private const string DbContextRoot = "GameOver.ArchitectureTests.DbContextFixtures";
+    private const string RealFamilyScope = "GameOver.BuildingBlocks.Infrastructure.Data.FamilyScope";
 
     [Test]
     public void IgnoreQueryFiltersViolations_ReturnsNone_WhenRealCodeIsScanned()

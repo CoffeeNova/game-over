@@ -9,8 +9,6 @@ namespace GameOver.Families.UnitTests.Callers;
 [TestFixture]
 public sealed class CallerResolverTests
 {
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     private IFamilyMemberships _memberships = null!;
     private ICallerContextWriter _writer = null!;
     private FakeLogger<CallerResolver> _logger = null!;
@@ -122,6 +120,8 @@ public sealed class CallerResolverTests
         warning.Message.ShouldContain(parentId.ToString());
         warning.Message.ShouldContain(deviceId.ToString());
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static ClaimsPrincipal Parent(Guid parentId) => new(ParentIdentity(parentId));
 

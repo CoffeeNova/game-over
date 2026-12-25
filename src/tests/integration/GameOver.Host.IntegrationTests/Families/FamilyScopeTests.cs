@@ -9,8 +9,6 @@ public sealed class FamilyScopeTests
 {
     private FamilyScopeTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await FamilyScopeTestHost.Create();
 
@@ -144,6 +142,8 @@ public sealed class FamilyScopeTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static string ItemUrl(Guid id) => $"{FamilyScopeTestHost.ScopedItems}/{id}";
 

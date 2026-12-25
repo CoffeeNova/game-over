@@ -4,12 +4,12 @@ namespace GameOver.Windows.UnitTests.Storage;
 
 public class DataRootProtectionTests
 {
-    private const FileAttributes Junction = FileAttributes.Directory | FileAttributes.ReparsePoint;
-
     private static readonly string _parent = Path.Combine(Path.GetTempPath(), "GameOver");
     private static readonly string _root = Path.Combine(_parent, "data");
 
     private IFileSystem _files = null!;
+
+    private const FileAttributes Junction = FileAttributes.Directory | FileAttributes.ReparsePoint;
 
     [SetUp]
     public void SetUp()

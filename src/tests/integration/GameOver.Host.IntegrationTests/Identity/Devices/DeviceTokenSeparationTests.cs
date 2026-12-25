@@ -4,17 +4,13 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class DeviceTokenSeparationTests
 {
-    private const string Parents = "/api/v1/parents";
-    private const string ParentAccountRequired = "parent-account-required";
-
     private Guid _deviceId;
     private Guid _familyId;
     private string _parentSubject = null!;
     private DeviceTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string DeviceSubject => FakeMachineIdentityProvider.Subject(_deviceId);
+    private const string Parents = "/api/v1/parents";
+    private const string ParentAccountRequired = "parent-account-required";
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();
@@ -105,6 +101,10 @@ public sealed class DeviceTokenSeparationTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string DeviceSubject => FakeMachineIdentityProvider.Subject(_deviceId);
 
     private async Task CreateParentAccount()
     {

@@ -25,9 +25,8 @@ public sealed class PairingCompensationTests
     private FakeTimeProvider _clock = null!;
     private FakeLogger<PairingCompensation> _logger = null!;
     private PairingCompensation _compensation = null!;
-    private const int BatchSize = 200;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+    private const int BatchSize = 200;
 
     [SetUp]
     public void SetUp()
@@ -477,6 +476,8 @@ public sealed class PairingCompensationTests
         // Assert
         _logger.Collector.GetSnapshot().ShouldNotContain(entry => entry.Level == LogLevel.Warning);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     // Evaluates each specification over the current state of the rows, so a second run sees what the first one changed.
     private void Rows(params PairingRequest[] rows)

@@ -4,8 +4,6 @@ public sealed class MigrateCommandTests
 {
     private const string Migrate = "migrate";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task Migrate_CreatesEveryModuleHistory_WhenDatabaseIsEmpty()
     {
@@ -86,6 +84,8 @@ public sealed class MigrateCommandTests
             exists.ShouldBeFalse(schema);
         }
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static async Task<List<string>> AllMigrationIds(string connectionString)
     {

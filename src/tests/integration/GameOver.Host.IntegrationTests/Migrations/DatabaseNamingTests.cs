@@ -22,8 +22,6 @@ public sealed class DatabaseNamingTests
         WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND indexname <> lower(indexname)
         """;
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task Migrate_CreatesOnlyLowerCaseIdentifiers_WhenAllModulesMigrate()
     {
@@ -38,6 +36,8 @@ public sealed class DatabaseNamingTests
         var names = await ReadNames(connectionString);
         names.ShouldBeEmpty();
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static async Task<IReadOnlyList<string>> ReadNames(string connectionString)
     {

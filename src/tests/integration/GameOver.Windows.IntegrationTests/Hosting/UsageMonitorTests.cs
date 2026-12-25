@@ -13,9 +13,9 @@ public class UsageMonitorTests
     // Ahead of the fake device clock, which starts in 2000.
     private static readonly DateTimeOffset _serverTime = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
 
-    private const string Zone = "Europe/Berlin";
-
     private UsageTestHost _host = null!;
+
+    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public async Task SetUp() => _host = await UsageTestHost.Create(Token);

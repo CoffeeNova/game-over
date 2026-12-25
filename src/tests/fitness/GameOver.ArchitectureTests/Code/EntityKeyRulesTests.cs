@@ -4,9 +4,6 @@ namespace GameOver.ArchitectureTests.Code;
 
 public sealed class EntityKeyRulesTests
 {
-    private const string DomainRoot = "GameOver.EntityKeyFixtures.Domain";
-    private const string MappingRoot = "GameOver.EntityKeyFixtures.Mapping";
-
     private static readonly string[] _brokenMappingFixtures =
     [
         $"{MappingRoot}.GenericOverloadCaller",
@@ -20,6 +17,9 @@ public sealed class EntityKeyRulesTests
         $"{MappingRoot}.UseSerialColumnCaller",
         $"{MappingRoot}.ValueGeneratedOnAddCaller",
     ];
+
+    private const string DomainRoot = "GameOver.EntityKeyFixtures.Domain";
+    private const string MappingRoot = "GameOver.EntityKeyFixtures.Mapping";
 
     [Test]
     public void EntityBaseViolations_ReturnsNone_WhenRealCodeIsScanned()

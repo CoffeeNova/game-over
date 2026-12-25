@@ -4,14 +4,11 @@ namespace GameOver.Host.IntegrationTests.Identity.Parents;
 
 public sealed class ParentLoginTests
 {
-    private const string Parents = "/api/v1/parents";
-    private const string Me = "/api/v1/parents/me";
     private string _subject = null!;
     private ParentTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private ParentDatabase Database => new(_host.Database.ConnectionString);
+    private const string Parents = "/api/v1/parents";
+    private const string Me = "/api/v1/parents/me";
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await ParentTokenTestHost.Create();
@@ -237,6 +234,10 @@ public sealed class ParentLoginTests
         // Assert
         parent.ShouldNotBeNull().Login.ShouldBeNull();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private ParentDatabase Database => new(_host.Database.ConnectionString);
 
     // A new jti makes a new token even within the same second, so the cached userinfo of the old one is not reused.
     private void UseFreshToken() =>

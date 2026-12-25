@@ -117,6 +117,14 @@ internal sealed class ScriptedProvider : IDisposable
     public string IdTokenSignedWithNextKey() =>
         CreateIdToken(IdTokenDefect.None, new RsaSecurityKey(_otherKey) { KeyId = "key-2" });
 
+    public void Dispose()
+    {
+        _client.Dispose();
+        _handler.Dispose();
+        _key.Dispose();
+        _otherKey.Dispose();
+    }
+
     private static string CreateIdToken(IdTokenDefect defect, SecurityKey key)
     {
         var expires = DateTime.UtcNow.AddHours(defect == IdTokenDefect.Expired ? -1 : 1);
@@ -135,14 +143,6 @@ internal sealed class ScriptedProvider : IDisposable
                     defect == IdTokenDefect.NoSignature ? null : new(key, SecurityAlgorithms.RsaSha256),
             }
         );
-    }
-
-    public void Dispose()
-    {
-        _client.Dispose();
-        _handler.Dispose();
-        _key.Dispose();
-        _otherKey.Dispose();
     }
 
     private OpenIdConnectOptions Options(bool rotatesKeys)

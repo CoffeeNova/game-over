@@ -4,9 +4,6 @@ namespace GameOver.ArchitectureTests.Code;
 
 public sealed class HandlerRulesTests
 {
-    private const string Root = FixtureArchitecture.HandlerRoot;
-    private const string Handler = $"{Root}.Orders.Application.PlaceOrderHandler";
-
     private static readonly string[] _brokenFixtures =
     [
         $"{Root}.Invoices.Application.InvoiceCaller",
@@ -26,11 +23,8 @@ public sealed class HandlerRulesTests
         $"{Root}.Host.GeneratedWithNested+Inner",
     ];
 
-    private static IReadOnlyList<Violation> FixtureViolations(string hostAssemblyName) =>
-        CodeRules.HandlerReferenceViolations(FixtureArchitecture.Instance, Root, hostAssemblyName);
-
-    private static string RealHostAssembly =>
-        RealGraph.Value.Projects.Values.Single(project => project.Kind is HostKind).Name;
+    private const string Root = FixtureArchitecture.HandlerRoot;
+    private const string Handler = $"{Root}.Orders.Application.PlaceOrderHandler";
 
     [Test]
     public void HandlerReferenceViolations_ReturnsNone_WhenRealCodeIsScanned()
@@ -142,4 +136,10 @@ public sealed class HandlerRulesTests
             .Select(reference => reference.Handler)
             .ShouldNotContain($"{Root}.BuildingBlocks.Application.SharedCommandHandler");
     }
+
+    private static IReadOnlyList<Violation> FixtureViolations(string hostAssemblyName) =>
+        CodeRules.HandlerReferenceViolations(FixtureArchitecture.Instance, Root, hostAssemblyName);
+
+    private static string RealHostAssembly =>
+        RealGraph.Value.Projects.Values.Single(project => project.Kind is HostKind).Name;
 }

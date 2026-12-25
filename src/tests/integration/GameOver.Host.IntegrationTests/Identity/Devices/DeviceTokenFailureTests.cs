@@ -14,10 +14,6 @@ public sealed class DeviceTokenFailureTests
     private readonly Guid _deviceId = Guid.NewGuid();
     private readonly Guid _familyId = Guid.NewGuid();
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string Subject => FakeMachineIdentityProvider.Subject(_deviceId);
-
     [Test]
     public async Task DeviceOnly_Returns500_WhenProviderMetadataIsUnavailable()
     {
@@ -50,6 +46,10 @@ public sealed class DeviceTokenFailureTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string Subject => FakeMachineIdentityProvider.Subject(_deviceId);
 
     private static IReadRepository<DeviceIdentity> FailingRegistry()
     {

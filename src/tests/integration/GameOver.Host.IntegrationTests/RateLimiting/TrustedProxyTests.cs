@@ -11,8 +11,6 @@ public sealed class TrustedProxyTests
 {
     private const string ForwardedFor = "X-Forwarded-For";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task GetLimited_CountsOwnAddress_WhenNoNetworkIsTrusted()
     {
@@ -133,6 +131,8 @@ public sealed class TrustedProxyTests
             await using var host = new RateLimitTestHost(settings);
         });
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static Dictionary<string, string?> Trust(string network) => new() { ["Proxy:TrustedNetworks:0"] = network };
 

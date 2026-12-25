@@ -14,15 +14,6 @@ internal sealed class EmailRendererTests
     private const string ExpectedTextStyle =
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
-    private static IEnumerable<TestCaseData> KindsAndLocales =>
-        Enum.GetValues<EmailKind>()
-            .SelectMany(kind =>
-                Locale.All.Select(locale => new TestCaseData(kind, locale).SetArgDisplayNames($"{kind}", locale.Tag))
-            );
-
-    private static IEnumerable<TestCaseData> Kinds =>
-        Enum.GetValues<EmailKind>().Select(kind => new TestCaseData(kind));
-
     [TestCaseSource(nameof(KindsAndLocales))]
     public void Render_ProducesSubjectAndBothBodies_ForEveryKindAndLocale(EmailKind kind, Locale locale)
     {
@@ -237,6 +228,15 @@ internal sealed class EmailRendererTests
         email.TextBody.ShouldContain("If it wasn't you");
         email.HtmlBody.ShouldContain("If it wasn&#x27;t you");
     }
+
+    private static IEnumerable<TestCaseData> KindsAndLocales =>
+        Enum.GetValues<EmailKind>()
+            .SelectMany(kind =>
+                Locale.All.Select(locale => new TestCaseData(kind, locale).SetArgDisplayNames($"{kind}", locale.Tag))
+            );
+
+    private static IEnumerable<TestCaseData> Kinds =>
+        Enum.GetValues<EmailKind>().Select(kind => new TestCaseData(kind));
 
     private static string VisibleLink(string html)
     {

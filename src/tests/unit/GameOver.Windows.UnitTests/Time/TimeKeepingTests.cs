@@ -11,13 +11,13 @@ public class TimeKeepingTests
     private static readonly DateTimeOffset _device = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
 
-    private const string Zone = "Europe/Berlin";
-
     private FakeUptimeClock _uptime = null!;
     private ServiceClock _clock = null!;
     private ClockState _state = null!;
     private IRepository<ClockState> _states = null!;
     private TimeKeeping _keeping = null!;
+
+    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public void SetUp()

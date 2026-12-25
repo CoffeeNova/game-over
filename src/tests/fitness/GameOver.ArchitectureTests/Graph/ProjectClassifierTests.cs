@@ -2,6 +2,26 @@ namespace GameOver.ArchitectureTests.Graph;
 
 public sealed class ProjectClassifierTests
 {
+    [TestCaseSource(nameof(KnownProjects))]
+    public void Classify_ReturnsExpectedKind_WhenPathAndNameMatch(string directory, string name, ProjectKind expected)
+    {
+        // Act
+        var kind = ProjectClassifier.Classify(directory, name);
+
+        // Assert
+        kind.ShouldBe(expected);
+    }
+
+    [TestCaseSource(nameof(OffPatternProjects))]
+    public void Classify_ReturnsUnknown_WhenNameOrPathIsOffPattern(string directory, string name)
+    {
+        // Act
+        var kind = ProjectClassifier.Classify(directory, name);
+
+        // Assert
+        kind.ShouldBeOfType<UnknownKind>();
+    }
+
     private static IEnumerable<TestCaseData> KnownProjects()
     {
         yield return new TestCaseData("server/host/GameOver.Host", "GameOver.Host", new HostKind());
@@ -61,25 +81,5 @@ public sealed class ProjectClassifierTests
         yield return new TestCaseData("shared/Policy/GameOver.Shared.Policy", "GameOver.Shared.Policy");
         yield return new TestCaseData("Windows/GameOver.Windows.Agent", "GameOver.Windows.Agent");
         yield return new TestCaseData("src/server/host/GameOver.Host", "GameOver.Host");
-    }
-
-    [TestCaseSource(nameof(KnownProjects))]
-    public void Classify_ReturnsExpectedKind_WhenPathAndNameMatch(string directory, string name, ProjectKind expected)
-    {
-        // Act
-        var kind = ProjectClassifier.Classify(directory, name);
-
-        // Assert
-        kind.ShouldBe(expected);
-    }
-
-    [TestCaseSource(nameof(OffPatternProjects))]
-    public void Classify_ReturnsUnknown_WhenNameOrPathIsOffPattern(string directory, string name)
-    {
-        // Act
-        var kind = ProjectClassifier.Classify(directory, name);
-
-        // Assert
-        kind.ShouldBeOfType<UnknownKind>();
     }
 }

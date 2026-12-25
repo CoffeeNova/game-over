@@ -5,8 +5,6 @@ namespace GameOver.Host.IntegrationTests.RateLimiting;
 [TestFixture]
 public sealed class RateLimitRejectionTests
 {
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task GetLimited_ReturnsTooManyRequestsWithRetryAfter_WhenNetworkExceedsLimit()
     {
@@ -40,4 +38,6 @@ public sealed class RateLimitRejectionTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 }

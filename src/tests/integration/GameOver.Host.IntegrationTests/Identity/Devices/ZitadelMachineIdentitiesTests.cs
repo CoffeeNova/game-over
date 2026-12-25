@@ -14,7 +14,6 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 
 public sealed class ZitadelMachineIdentitiesTests
 {
-    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
     private readonly Guid _deviceId = Guid.NewGuid();
     private readonly Guid _familyId = Guid.NewGuid();
     private RSA _serviceKey = null!;
@@ -22,9 +21,7 @@ public sealed class ZitadelMachineIdentitiesTests
     private GameOverFactory _factory = null!;
     private IMachineIdentities _identities = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string Subject => _deviceId.ToString("D");
+    private const string KeySetting = "IdentityProvider:Management:ServiceAccountKey";
 
     [SetUp]
     public void SetUp()
@@ -223,6 +220,10 @@ public sealed class ZitadelMachineIdentitiesTests
         // Assert
         AssertLogsOmit(_familyId.ToString(), ZitadelFake.AccessToken, _serviceKey.ExportPkcs8PrivateKeyPem());
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string Subject => _deviceId.ToString("D");
 
     private void AssertFamilyMetadata(JsonNode metadata)
     {

@@ -22,17 +22,15 @@ namespace GameOver.Host.IntegrationTests.Identity;
 // services and probes through Build.
 internal abstract class TokenTestHost : IAsyncDisposable
 {
-    public const string ParentOnly = "/test/parent-only";
-    public const string VerifiedParentOnly = "/test/verified-parent-only";
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     // Generated on first pairing, so a host that never pairs a device does not pay for the key.
     private readonly Lazy<string> _publicKey = new(() =>
     {
         using var rsa = RSA.Create(2048);
         return rsa.ExportSubjectPublicKeyInfoPem();
     });
+
+    public const string ParentOnly = "/test/parent-only";
+    public const string VerifiedParentOnly = "/test/verified-parent-only";
 
     protected TokenTestHost(HostParts parts)
     {
@@ -142,6 +140,8 @@ internal abstract class TokenTestHost : IAsyncDisposable
         );
         return new HostParts(database, issuer, factory);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     protected sealed record HostParts(MigratedDatabase Database, TestIssuer Issuer, GameOverFactory Factory);
 }

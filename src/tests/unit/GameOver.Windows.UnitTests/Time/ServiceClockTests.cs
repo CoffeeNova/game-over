@@ -13,11 +13,11 @@ public class ServiceClockTests
     // 2027-01-03 at 23:59:59 in Berlin.
     private static readonly DateTimeOffset _beforeMidnight = new(2027, 1, 3, 22, 59, 59, TimeSpan.Zero);
 
-    private const string Zone = "Europe/Berlin";
-
     private FakeTimeProvider _time = null!;
     private FakeUptimeClock _uptime = null!;
     private ServiceClock _clock = null!;
+
+    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public void SetUp()

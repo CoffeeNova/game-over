@@ -12,7 +12,6 @@ namespace GameOver.Devices.UnitTests.Pairing;
 
 public sealed class PreviewPairingHandlerTests
 {
-    private const string Code = "BCDFGHJK";
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _parentId = Guid.NewGuid();
@@ -20,7 +19,7 @@ public sealed class PreviewPairingHandlerTests
     private ICallerContext _caller = null!;
     private PreviewPairingHandler _handler = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+    private const string Code = "BCDFGHJK";
 
     [SetUp]
     public void SetUp()
@@ -145,6 +144,8 @@ public sealed class PreviewPairingHandlerTests
         // Assert
         result.Value.ShouldBeOfType<PairingCodeError>();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private void Found(PairingRequest pairing) =>
         _pairings.FirstOrDefault(Arg.Any<ISpecification<PairingRequest>>(), Cancellation).Returns(pairing);

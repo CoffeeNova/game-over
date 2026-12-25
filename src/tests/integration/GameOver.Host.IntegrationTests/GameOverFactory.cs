@@ -8,9 +8,6 @@ namespace GameOver.Host.IntegrationTests;
 
 public sealed class GameOverFactory : WebApplicationFactory<Program>
 {
-    // WebApplicationFactory defaults to Development, where the host reads the developer's user secrets (ADR-0019).
-    private const string DefaultEnvironment = "Testing";
-
     // Valid SMTP settings so the host starts; the port is unused, so a send in a test fails and only logs.
     private static readonly Dictionary<string, string?> _defaultSettings = new()
     {
@@ -27,6 +24,9 @@ public sealed class GameOverFactory : WebApplicationFactory<Program>
     private readonly Action<IServiceCollection>? _configureServices;
     private readonly IReadOnlyDictionary<string, string?>? _settings;
     private readonly string _environmentName;
+
+    // WebApplicationFactory defaults to Development, where the host reads the developer's user secrets (ADR-0019).
+    private const string DefaultEnvironment = "Testing";
 
     public GameOverFactory(
         string? connectionString,

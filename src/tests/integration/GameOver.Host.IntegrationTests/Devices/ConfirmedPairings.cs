@@ -7,8 +7,6 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 internal static class ConfirmedPairings
 {
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     // Claims, records an attempt, creates the provider identity, and completes the pairing: the state after a confirmation
     // without a device registry row.
     public static async Task<Guid> Confirm(PairingTestHost host, Guid pairingId)
@@ -51,6 +49,8 @@ internal static class ConfirmedPairings
         await StoredPairings.Commit(scope);
         return (deviceId, loaded.PublicKey);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static async Task Complete(PairingTestHost host, Guid pairingId)
     {

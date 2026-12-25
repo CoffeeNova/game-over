@@ -8,9 +8,10 @@ namespace GameOver.Host.IntegrationTests.Devices;
 [TestFixture]
 public sealed class CurrentDeviceTests
 {
+    private DeviceTokenTestHost _host = null!;
+
     private const string Me = "/api/v1/devices/me";
     private const string Client = "/api/v1/devices/me/client";
-    private DeviceTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp()

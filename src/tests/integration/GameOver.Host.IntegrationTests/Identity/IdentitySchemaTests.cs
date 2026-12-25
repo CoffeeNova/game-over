@@ -9,6 +9,8 @@ namespace GameOver.Host.IntegrationTests.Identity;
 
 public sealed class IdentitySchemaTests
 {
+    private static readonly DateTimeOffset _createdAt = new(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
+
     private const string IdentityTables = """
         SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'identity'
         """;
@@ -20,10 +22,6 @@ public sealed class IdentitySchemaTests
         """;
 
     private const string ParentRows = "SELECT count(*) FROM identity.parents";
-
-    private static readonly DateTimeOffset _createdAt = new(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
-
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     [Test]
     public async Task Migrate_CreatesParentAndDeviceIdentityTables_WhenIdentityModuleMigrates()
@@ -70,6 +68,8 @@ public sealed class IdentitySchemaTests
         stored.Email.ShouldBe("parent@example.com");
         stored.CreatedAt.ShouldBe(_createdAt);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static async Task<object?> Scalar(string connectionString, string sql)
     {

@@ -10,10 +10,10 @@ public class ServiceClockLogTests
 {
     private static readonly DateTimeOffset _device = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
 
-    private const string Zone = "Europe/Berlin";
-
     private FakeLogger<ServiceClock> _logger = null!;
     private ServiceClock _clock = null!;
+
+    private const string Zone = "Europe/Berlin";
 
     [SetUp]
     public void SetUp()

@@ -8,8 +8,6 @@ public sealed class PreviewPairingTests
 {
     private PairingTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp() => _host = PairingApi.UseVerifiedParents(await PairingTestHost.Create());
 
@@ -132,4 +130,6 @@ public sealed class PreviewPairingTests
         logs.ShouldNotContain(PairingTestHost.SampleOs);
         logs.ShouldNotContain(PairingTestHost.SampleVersion);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 }

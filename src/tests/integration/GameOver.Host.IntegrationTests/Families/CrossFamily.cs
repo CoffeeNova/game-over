@@ -7,8 +7,6 @@ namespace GameOver.Host.IntegrationTests.Families;
 // never changes the default headers of host.Client.
 internal static class CrossFamily
 {
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     extension(TokenTestHost host)
     {
         public async Task AssertNotFoundForOtherFamilyParent(Func<HttpRequestMessage> request)
@@ -50,4 +48,6 @@ internal static class CrossFamily
             return parent;
         }
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 }

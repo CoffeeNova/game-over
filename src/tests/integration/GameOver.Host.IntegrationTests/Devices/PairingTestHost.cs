@@ -15,7 +15,6 @@ internal sealed class PairingTestHost : TokenTestHost
     public const string CapacitySetting = "Devices:Pairing:MaxPending";
     public const string SampleOs = "Pairing test Windows 11";
     public const string SampleVersion = "1.2.3-pairing-test";
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private PairingTestHost(HostParts parts, FakeTimeProvider clock)
         : base(parts)
@@ -87,6 +86,8 @@ internal sealed class PairingTestHost : TokenTestHost
         var count = await command.ExecuteScalarAsync(Cancellation);
         return count.ShouldBeOfType<long>();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static void Configure(
         IServiceCollection services,

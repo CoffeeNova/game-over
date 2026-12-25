@@ -9,8 +9,6 @@ public sealed class ConfirmPairingTests
 {
     private PairingTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp() => _host = PairingApi.UseVerifiedParents(await PairingTestHost.Create());
 
@@ -355,6 +353,8 @@ public sealed class ConfirmPairingTests
         logs.ShouldNotContain(PairingTestHost.SampleOs);
         logs.ShouldNotContain(PairingTestHost.SampleVersion);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private async Task AssertDeviceTokenReadsDevice(Guid deviceId, Guid familyId)
     {

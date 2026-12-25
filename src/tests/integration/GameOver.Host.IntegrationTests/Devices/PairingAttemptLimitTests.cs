@@ -6,9 +6,9 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class PairingAttemptLimitTests
 {
-    private const int ParentFailureLimit = 10;
-
     private PairingTestHost _host = null!;
+
+    private const int ParentFailureLimit = 10;
 
     [OneTimeSetUp]
     public async Task SetUp() => _host = PairingApi.UseVerifiedParents(await PairingTestHost.Create());

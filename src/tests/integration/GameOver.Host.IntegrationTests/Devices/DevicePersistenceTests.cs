@@ -12,10 +12,6 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class DevicePersistenceTests
 {
-    private GameOverFactory? Factory { get; set; }
-
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp()
     {
@@ -91,6 +87,10 @@ public sealed class DevicePersistenceTests
         stored.OsVersion.ShouldBe(second.OsVersion);
         stored.ClientVersion.ShouldBe(second.ClientVersion);
     }
+
+    private GameOverFactory? Factory { get; set; }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static void ShouldBeStored(Device stored, Guid deviceId, Guid familyId)
     {

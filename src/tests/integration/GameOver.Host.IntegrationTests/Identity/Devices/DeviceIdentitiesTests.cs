@@ -13,6 +13,13 @@ namespace GameOver.Host.IntegrationTests.Identity.Devices;
 // IDeviceIdentities through the host's container, the module's unit of work, and PostgreSQL; the provider is a fake.
 public sealed class DeviceIdentitiesTests
 {
+    private readonly Guid _deviceId = Guid.NewGuid();
+    private readonly Guid _familyId = Guid.NewGuid();
+    private string _publicKey = null!;
+    private MigratedDatabase _database = null!;
+    private FakeMachineIdentityProvider _provider = null!;
+    private GameOverFactory _factory = null!;
+
     private const string RowSql = """
         SELECT family_id, public_key, issuer, subject, key_id, status, deactivated_at IS NOT NULL
         FROM identity.device_identities WHERE device_id = @id
@@ -22,15 +29,6 @@ public sealed class DeviceIdentitiesTests
         SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns
         WHERE table_schema = 'identity' AND table_name = 'device_identities'
         """;
-
-    private readonly Guid _deviceId = Guid.NewGuid();
-    private readonly Guid _familyId = Guid.NewGuid();
-    private string _publicKey = null!;
-    private MigratedDatabase _database = null!;
-    private FakeMachineIdentityProvider _provider = null!;
-    private GameOverFactory _factory = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [SetUp]
     public async Task SetUp()
@@ -169,6 +167,8 @@ public sealed class DeviceIdentitiesTests
         // Assert
         result.Value.ShouldBeOfType<NotFoundError>();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private Task<CreateDeviceIdentityResult> Create() =>
         Call(identities =>

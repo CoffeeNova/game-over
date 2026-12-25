@@ -9,9 +9,6 @@ namespace GameOver.Host.IntegrationTests.Authorization;
 
 internal static class EndpointAuthorization
 {
-    private const string StaticAssetFallbackPattern = "{**path:file}";
-    private const string StaticAssetFallbackDisplayName = "Fallback {**path:file}";
-
     private static readonly HashSet<string> _anonymousEndpoints =
     [
         "/health/live",
@@ -19,6 +16,9 @@ internal static class EndpointAuthorization
         "/api/v1/devices/pairing-requests",
         "/api/v1/devices/pairing-requests/{pairingId:guid}",
     ];
+
+    private const string StaticAssetFallbackPattern = "{**path:file}";
+    private const string StaticAssetFallbackDisplayName = "Fallback {**path:file}";
 
     public static IReadOnlyList<string> Violations(IEnumerable<Endpoint> endpoints)
     {
