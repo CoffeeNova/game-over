@@ -49,6 +49,20 @@ Shared test code that already exists. Extend it instead of writing a parallel co
 - `Families/StoredOutbox`: direct SQL on `families.outbox_messages`, by family: `Add` stores a `ChildProfileRemoved` that was never delivered (a simulated crash), `Count`, `FailedAttempts`, and `MakeOlder` (so `CleanupJobs.Run(services, "families-outbox")` picks the row up).
 - `Families/FamilyApi`: `CreateFamily(host)` creates a new owner and family through the API and returns the owner and family ID. `CreateChild(host, owner, familyId)` adds a child profile through the API, `PostChild` builds that request. Use `PostFamily`, `CreateRequest`, `GetRequest`, and `Read<T>` for individual requests and responses.
 
+## Panel host tests
+
+In `integration/GameOver.Web.Host.IntegrationTests/` (no Docker):
+
+- `PanelTestHost`: the panel host on Kestrel with a `FakeProvider` and a `StubApi` of its own. `Start(settings, keys, clock)`, `NewBrowser(cookies)`, `SignedInBrowser(accessTokenLifetime)`, `Logs`, and `AssertLogsArePrivate(browser)`: every flow with tokens or personal data has one test that calls it. Two hosts with the same data protection keys accept each other's cookies.
+- `PanelHostFactory`: the host alone with valid default settings, for tests without a sign-in; `omit` leaves one setting out.
+- `PanelBrowser`: a browser at the panel's origin that keeps `Secure` cookies over http and follows no redirect itself. `Get` and `Send` add the CSRF header, `Navigate` and `SendAsIs` do not; `SignIn`, `StartSignIn`, `SignOut(origin)`, `CreateSocket(origin)`.
+- `Provider/FakeProvider`: an OpenID Connect provider with PKCE, one-time refresh tokens, revocation, and end session. `Failure`, `DiscoveryAvailable`, `HoldRenewals`, `AccessTokenLifetime`, and `TokenPadding` change its behavior; `Renewals`, `Revocations`, and `BackchannelCalls` record what the host sent.
+- `Forwarding/StubApi`: the API behind the host; records requests, `Respond` scripts the answer, `/hubs/echo` echoes a WebSocket message.
+- `Sessions/SessionTickets`: decrypts the browser's session cookie (`Read`, `Subject`, `Token`), or builds one from a ticket. `PanelBrowser.AssertSignedIn` asks the host for the parent.
+- `LogCapture` and `ProbeStartupFilter`: copies of the API host's helpers, because the web tests reference no server test code (ADR-0016).
+
+In `unit/GameOver.Web.Host.UnitTests/`: `Sessions/TokenStoreFixture` (a `SessionTokenStore` with a substituted provider and a clock) and `Provider/ScriptedProvider` (`ProviderTokenClient` over a scripted HTTP handler, with signed ID tokens and `IdTokenDefect`).
+
 ## E2E tests (`e2e/GameOver.Server.E2ETests/`)
 
 - `E2EStack`: shared HTTP, browser, settings, OIDC, Mailpit, API client, and pacing setup; `Require` skips a test without `E2E_RUN=true` or without a stack, or fails it when `GITHUB_ACTIONS` is `true` (decided by `StackRequirement`).

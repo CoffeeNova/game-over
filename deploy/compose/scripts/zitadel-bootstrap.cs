@@ -431,11 +431,15 @@ internal static class WebPanel
 
         await secrets.Set(SecretKeys.PanelAuthority, DevEnvironment.ZitadelUrl, cancellationToken);
         await secrets.Set(SecretKeys.PanelAudience, projectId, cancellationToken);
+        await secrets.Set(SecretKeys.PanelAudienceScope, AudienceScope(projectId), cancellationToken);
         await secrets.Set(SecretKeys.PanelClientId, client.ClientId, cancellationToken);
         if (client.ClientSecret is not null)
             await secrets.Set(SecretKeys.PanelClientSecret, client.ClientSecret, cancellationToken);
         return client.ClientId;
     }
+
+    // Zitadel puts a project into the audience of an access token only when the client asks for this scope.
+    private static string AudienceScope(string projectId) => $"urn:zitadel:iam:org:project:id:{projectId}:aud";
 
     // A web client may use http redirect URIs only in dev mode.
     private static JsonObject Desired =>

@@ -18,6 +18,7 @@ internal static class SecretKeys
     public const string ApiServiceAccountKey = "IdentityProvider:Management:ServiceAccountKey";
     public const string PanelAuthority = "Oidc:Authority";
     public const string PanelAudience = "Oidc:Audience";
+    public const string PanelAudienceScope = "Oidc:AudienceScope";
     public const string PanelClientId = "Oidc:ClientId";
     public const string PanelClientSecret = "Oidc:ClientSecret";
 }

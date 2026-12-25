@@ -18,6 +18,8 @@ public sealed class ReferenceRulesTests
         "Module.Infrastructure",
         "Module.Api",
         "Shared.Contracts",
+        "Web.Panel",
+        "Web.Host",
         "Windows.Domain",
         "Windows.Contracts",
         "Windows.Application",
@@ -25,6 +27,8 @@ public sealed class ReferenceRulesTests
         "Windows.Service",
         "Windows.Agent",
     ];
+
+    private static readonly string[] _webKinds = ["Web.Panel", "Web.Host"];
 
     private static readonly string[] _portableWindowsKinds = ["Windows.Domain", "Windows.Application"];
 
@@ -96,6 +100,17 @@ public sealed class ReferenceRulesTests
     [TestCase("GameOver.Windows.Infrastructure", "GameOver.Windows.Contracts")]
     [TestCase("GameOver.Host", "GameOver.Web.Panel")]
     [TestCase("GameOver.Host", "GameOver.Windows.Contracts")]
+    [TestCase("GameOver.Web.Panel", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Web.Panel", "GameOver.Host")]
+    [TestCase("GameOver.Web.Panel", "GameOver.Devices.Contracts")]
+    [TestCase("GameOver.Web.Panel", "GameOver.BuildingBlocks.Contracts")]
+    [TestCase("GameOver.Web.Panel", "GameOver.Windows.Contracts")]
+    [TestCase("GameOver.Web.Host", "GameOver.Shared.Policy")]
+    [TestCase("GameOver.Web.Host", "GameOver.Host")]
+    [TestCase("GameOver.Web.Host", "GameOver.Devices.Contracts")]
+    [TestCase("GameOver.Web.Host", "GameOver.BuildingBlocks.Contracts")]
+    [TestCase("GameOver.Web.Host", "GameOver.Windows.Contracts")]
+    [TestCase("GameOver.Web.Panel", "GameOver.Web.Host")]
     public void DisallowedReferences_ReportsViolation_WhenReferenceIsPlanted(string from, string to)
     {
         // Arrange
@@ -186,6 +201,39 @@ public sealed class ReferenceRulesTests
 
         // Assert
         violations.Select(violation => violation.Project).ShouldContain("GameOver.Shared.Policy");
+    }
+
+    [Test]
+    public void WebReachingForbiddenProjects_ReturnsNone_WhenRealGraphIsLoaded()
+    {
+        // Arrange
+        var graph = RealGraph.Value;
+        _webKinds.ShouldBeSubsetOf(graph.KindShapes, NothingToCheck);
+
+        // Act
+        var violations = ReferenceRules.WebReachingForbiddenProjects(graph);
+
+        // Assert
+        violations.ShouldBeEmpty();
+    }
+
+    [TestCase("GameOver.Shared.Policy")]
+    [TestCase("GameOver.Devices.Contracts")]
+    public void WebReachingForbiddenProjects_ReportsPanelAndHost_WhenSharedContractsReferencesForbiddenProject(
+        string forbidden
+    )
+    {
+        // Arrange
+        var graph = RealGraph.Value.WithReference("GameOver.Shared.Contracts", forbidden);
+
+        // Act
+        var violations = ReferenceRules.WebReachingForbiddenProjects(graph);
+
+        // Assert
+        violations
+            .Select(violation => violation.Project)
+            .ShouldBe(["GameOver.Web.Panel", "GameOver.Web.Host"], ignoreOrder: true);
+        violations.ShouldAllBe(violation => violation.Detail.Contains(forbidden));
     }
 
     [Test]

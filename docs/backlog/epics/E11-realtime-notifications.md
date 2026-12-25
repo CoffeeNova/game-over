@@ -12,6 +12,8 @@ Architecture: [ADR-0004](../../architecture/decisions/0004-self-hosted-signalr.m
 
 E11-F01 note (family scope, E03-F01-S02): the family scope middleware runs for HTTP requests only, so a hub invocation gets an anonymous caller context and every family-scoped query returns nothing (fail closed). The hub must resolve the caller through `ICallerResolver` from `GameOver.Families.Contracts` per connection or per invocation.
 
+E11-F01 note (panel sign-out, E09-F11-S01): the panel host checks the session only when a request starts, and SignalR does not close a connection when its token expires unless [`CloseOnAuthenticationExpiration`](https://learn.microsoft.com/en-us/aspnet/core/signalr/configuration#advanced-http-configuration-options) is set. The story that adds `/hubs/family` must end a parent's connection after sign-out, by this option or by the host cancelling the session's forwarded connections ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), Accepted limits).
+
 ## Stories
 
 ### E11-F02-S01 Email layout compatibility

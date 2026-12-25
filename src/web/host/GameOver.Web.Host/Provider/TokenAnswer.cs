@@ -1,0 +1,29 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+
+namespace GameOver.Web.Host.Provider;
+
+internal sealed record TokenAnswer(
+    [property: JsonPropertyName(OpenIdConnectParameterNames.AccessToken)] string? AccessToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.RefreshToken)] string? RefreshToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.IdToken)] string? IdToken,
+    [property: JsonPropertyName(OpenIdConnectParameterNames.ExpiresIn)] int? ExpiresIn,
+    [property: JsonPropertyName("error")] string? Error
+)
+{
+    public static TokenAnswer? Parse(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TokenAnswer>(body, JsonSerializerOptions.Web);
+        }
+        catch (JsonException)
+        {
+            // The caller reports the answer as unreadable; the exception could quote the body, which holds tokens.
+            return null;
+        }
+    }
+
+    public override string ToString() => nameof(TokenAnswer);
+}

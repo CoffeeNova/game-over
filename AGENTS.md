@@ -42,7 +42,7 @@ opencode.json      OpenCode config: opencode-rules plugin for .agents/rules/*.md
 docs/              project documentation (architecture, product, backlog, operations)
 src/               .NET workspace: GameOver.slnx, *.slnf, global.json, nuget.config, MSBuild props, .editorconfig
 src/server/        API host and modules
-src/web/           Blazor WebAssembly parent panel
+src/web/           Blazor WebAssembly parent panel and its host (BFF)
 src/windows/       Windows service, agent, installer
 src/shared/        contracts, policy engine, theme tokens
 src/tests/         tests by category, projects flat inside: unit/, integration/, e2e/, fitness/ (architecture, inspection)
@@ -65,6 +65,7 @@ Build:
 
 ```
 dotnet build server.slnf      # server and shared: the fast backend loop
+dotnet build web.slnf         # web panel and panel host
 dotnet build linux.slnf       # everything that builds on Linux
 dotnet build GameOver.slnx    # everything, Windows only
 ```
@@ -73,6 +74,7 @@ Test (integration tests need Docker):
 
 ```
 dotnet test --solution server.slnf
+dotnet test --solution web.slnf
 dotnet test --solution linux.slnf
 dotnet test --solution windows.slnf    # Windows only
 dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj -e E2E_RUN=true    # needs the dev stack for itself, see local development

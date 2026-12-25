@@ -89,6 +89,33 @@ public static class ReferenceRules
         return violations;
     }
 
+    public static IReadOnlyList<Violation> WebReachingForbiddenProjects(ProjectGraph graph)
+    {
+        List<Violation> violations = [];
+        foreach (var project in graph.Projects.Values.Where(project => project.Kind is WebKind))
+        {
+            var forbidden = graph
+                .ReferenceClosure(project.Name)
+                .Where(name => graph.Projects.TryGetValue(name, out var target) && IsForbiddenForWeb(target.Kind))
+                .Order()
+                .ToList();
+            if (forbidden.Count > 0)
+            {
+                violations.Add(
+                    new Violation(
+                        project.Name,
+                        $"reaches projects a web project must not depend on: {string.Join(", ", forbidden)}."
+                    )
+                );
+            }
+        }
+
+        return violations;
+    }
+
+    private static bool IsForbiddenForWeb(ProjectKind kind) =>
+        kind is HostKind or BuildingBlockKind or ModuleLayerKind or SharedKind { Name: "Policy" };
+
     private static bool TargetsWindows(ProjectInfo project) =>
         project.TargetFrameworks.Any(framework => framework.Contains("-windows", StringComparison.OrdinalIgnoreCase));
 
@@ -100,7 +127,8 @@ public static class ReferenceRules
             ModuleLayerKind module => ModuleLayerMayReference(module, to),
             SharedKind => to.Kind is SharedKind,
             WindowsLayerKind windows => WindowsLayerMayReference(windows.Layer, to),
-            WebKind or UnknownKind => true,
+            WebKind web => WebMayReference(web.Name, to),
+            UnknownKind => true,
         };
 
     private static bool BuildingBlockMayReference(string layer, ProjectInfo to) =>
@@ -145,6 +173,14 @@ public static class ReferenceRules
             "Infrastructure" => to.Kind is WindowsLayerKind { Layer: "Application" or "Domain" },
             "Service" => to.Kind is WindowsLayerKind { Layer: "Application" or "Infrastructure" },
             "Agent" => to.Kind is WindowsLayerKind { Layer: "Contracts" } or SharedKind { Name: "Theming" },
+            _ => false,
+        };
+
+    private static bool WebMayReference(string name, ProjectInfo to) =>
+        name switch
+        {
+            "Panel" => to.Kind is SharedKind { Name: "Contracts" or "Theming" },
+            "Host" => to.Kind is WebKind { Name: "Panel" } or SharedKind { Name: "Contracts" },
             _ => false,
         };
 
