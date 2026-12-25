@@ -132,14 +132,14 @@ Acceptance criteria:
 Notes: idle detection is M2. The counting rules, the limits for a stale or unknown state, and the rejected approaches are in [ADR-0005](../../architecture/decisions/0005-windows-client-service-agent.md); failures of the local database are in [ADR-0030](../../architecture/decisions/0030-windows-client-local-storage.md). Manual cases 21 to 26 are in the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md).
 
 ### E06-F03-S02 Day boundary from server time
-Milestone: M1 | Status: Todo | Depends on: E06-F03-S01, E05-F01-S01
+Milestone: M1 | Status: Done | Depends on: E06-F03-S01, E05-F01-S01
 
 Acceptance criteria:
 - The service keeps an offset between server time (from the last sync) and the monotonic clock, and computes "now" and the local date from it and the family time zone.
 - Before the first successful sync the device clock is used and the state is flagged as unverified.
 - Usage is attributed to the correct local date across midnight (test).
 
-Notes: until this story the start of a usage interval is the UTC clock of the device minus the first counted gap, so a clock change can make intervals overlap or shift; durations are not affected.
+Notes: the time source, the unverified state, the moved records, and the accepted limits are in [ADR-0010](../../architecture/decisions/0010-offline-first-sync.md). Manual cases 27 to 29 are in the [Windows sessions checklist](../../operations/test-scenarios/windows-sessions.md).
 
 ### E06-F06-S01 Sync endpoint (server)
 Milestone: M1 | Status: Todo | Depends on: E04-F02-S01, E05-F02-S01, E01-F01-S09
@@ -150,7 +150,7 @@ Acceptance criteria:
 - The Usage module stores intervals and maintains daily totals per device account.
 - On `ChildProfileRemoved`, delete the usage intervals and daily totals of the child's accounts without deleting other children's usage (test). The event is delivered through the transactional outbox (E01-F01-S09).
 
-Notes: usage must store the child it belongs to, because an account can be remapped, unmapped, or deleted before its usage expires.
+Notes: usage must store the child it belongs to, because an account can be remapped, unmapped, or deleted before its usage expires. Daily totals divide intervals by day with `FamilyDay.Overlap` of the policy library, as the PC does.
 
 ### E06-F06-S02 Sync client and offline queue
 Milestone: M1 | Status: Todo | Depends on: E06-F06-S01, E04-F01-S03, E06-F03-S01
@@ -160,7 +160,7 @@ Acceptance criteria:
 - Unsent intervals stay in the local database and are retried with exponential backoff; nothing is lost during a 24-hour offline period (test with a fake server).
 - The last successful sync payload is stored and used for enforcement while offline.
 
-Notes: choose the retry policy in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)). Design retries inside the HTTP client together with the backoff of the offline queue, so they do not multiply. Sync fills the local table `controlled_accounts` with the SIDs mapped to children (time accounting counts only these) and adjusts it when needed. It uploads closed usage intervals only and deletes them after the server has accepted them; nothing deletes them before this story.
+Notes: choose the retry policy in this story; `Microsoft.Extensions.Http.Resilience` is allowed since E01-F01-S08 ([ADR-0029](../../architecture/decisions/0029-windows-client-server-connection.md)). Design retries inside the HTTP client together with the backoff of the offline queue, so they do not multiply. Sync fills the local table `controlled_accounts` with the SIDs mapped to children (time accounting counts only these) and adjusts it when needed. It hands server time and the family time zone of each sync to `ITimeKeeping.Synchronize` and saves. It uploads closed usage intervals only, and none whose `ProvisionalRun` is the current run: the server recognizes intervals by ID and would treat the moved version as a duplicate. It deletes an uploaded interval only after its family day has ended, because today's usage is summed from the local intervals; nothing deletes them before this story.
 
 ### E06-F04-S01 Basic enforcement
 Milestone: M1 | Status: Todo | Depends on: E06-F03-S02, E06-F06-S02, E06-F08-S01, E07-F04-S01
@@ -170,5 +170,7 @@ Acceptance criteria:
 - When time is up the service tells the agent to show the overlay; when the agent does not confirm the overlay within 30 seconds, the session is logged off (`WTSLogoffSession`).
 - A child who signs in without time left gets the overlay immediately, then the same backstop.
 - Unmapped accounts are never affected (test).
+- A block is never sudden: when time runs out unexpectedly during use (moved records, a sync, a limit changed by a parent), the child is warned first and gets time to leave the game. The design of this story sets the length.
+- Nothing is blocked while the family's day is unknown (test).
 
-Notes: warnings, allowed windows, and grants on the PC are M2.
+Notes: the warnings at 15, 5, and 1 minutes, allowed windows, and grants on the PC are M2.

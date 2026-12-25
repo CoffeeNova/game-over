@@ -7,7 +7,7 @@ Manual checks of the installed Windows service on the [Windows test VM](../local
 - The test VM restored to its `clean` checkpoint, enhanced session mode off (basic session) unless a case says otherwise.
 - The service installed in `%ProgramFiles%\GameOver\service\` as the LocalSystem service `GameOver` with automatic start. An unreachable server only logs a warning.
 - Client Windows allows one active session. For case 8 without a second PC: in the guest, run `tsdiscon` and then connect from the disconnected session with `mstsc /v:127.0.0.2` as the other child.
-- Cases 21 to 26: only accounts in the local table `controlled_accounts` are counted. As administrator, insert the SID of `child-a` (`(Get-LocalUser child-a).SID.Value`) with the SQLite command line tool into `%ProgramFiles%\GameOver\data\gameover.db`. The ID is any new GUID in uppercase: `INSERT INTO controlled_accounts (id, sid) VALUES ('<GUID>', '<SID>');`. Read the result with `SELECT started_at, duration, is_closed FROM usage_intervals ORDER BY started_at;`.
+- Cases 21 to 29: only accounts in the local table `controlled_accounts` are counted. As administrator, insert the SID of `child-a` (`(Get-LocalUser child-a).SID.Value`) with the SQLite command line tool into `%ProgramFiles%\GameOver\data\gameover.db`. The ID is any new GUID in uppercase: `INSERT INTO controlled_accounts (id, sid) VALUES ('<GUID>', '<SID>');`. Read the result with `SELECT started_at, duration, is_closed FROM usage_intervals ORDER BY started_at;`.
 - Case 8 only: enable remote desktop in the guest (`Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0`, `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`) and add the connecting child to `Remote Desktop Users`.
 - Cases 12 to 20 only: the agent installed in `%ProgramFiles%\GameOver\agent\`. List the agents as the administrator with `Get-Process GameOver.Windows.Agent -IncludeUserName | Format-Table Id, SessionId, UserName, StartTime`; the `Elevated` column of Task Manager (Details) shows whether one is elevated.
 - Read the log as the administrator. The file holds one JSON object per line, so render the session lines:
@@ -48,6 +48,9 @@ A session line, with its values filled in, says `Session <number> started|change
 | 24 | Stop the service for 40 seconds, then start it | The interval is closed at the stop. The new one starts after the service does, so the pause is not counted |
 | 25 | End the service process with `Stop-Process -Force` | The recovery action restarts the service. The interval left open is closed with its saved duration, and a new one starts |
 | 26 | Fill the system disk for a minute, then free the space | The service keeps running with the same process ID. If saves fail, a warning with the SQLite error code is logged and counting continues after the space is freed |
+| 27 | As the controlled `child-a`, stay signed in for 2 minutes. As administrator, stop the service, turn the clock back a day, and start it | New intervals start after the earlier ones, not a day before them; the log says that the PC clock is behind the last known time |
+| 28 | While `child-a` is counted, as administrator turn the clock back a day | The open interval keeps growing; the next interval starts after it, not a day before |
+| 29 | While `child-a` is counted, put the PC to sleep for over 30 seconds without a lock, then wake it | The interval ends at the sleep and a new one starts after it |
 
 Run case 11 last, so that it covers the logs of all other cases.
 

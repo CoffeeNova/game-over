@@ -72,7 +72,7 @@ Owner decisions. Principle: the child must not lose time because of a fault of G
 
 - Only accounts mapped to a child are counted. Their SIDs are in the local table `controlled_accounts`, which sync fills. Other accounts, adults included, are neither counted nor stored, and time before the mapping is never counted.
 - One accounting step runs every 5 seconds and after every session change; steps never overlap. An account counts when its session is the active console session and not locked. The time since the previous step is added only when the same account counted at both steps and at most 30 seconds passed. Otherwise it is dropped, so a switch, lock, or unlock loses at most one step, in the child's favour.
-- Time is measured only with `QueryUnbiasedInterruptTime`. The start of an interval is the UTC clock of the device minus the first gap, so a clock change can make intervals overlap or shift, but never changes a duration.
+- Time is measured only with `QueryUnbiasedInterruptTime`. The start of an interval is the UTC clock of the device minus the first gap, so a clock change can make intervals overlap or shift, but never changes a duration (the start is replaced on 2026-12-25, see below).
 - One open interval per account is extended in place and saved at every step. It is closed when the account stops counting, when time is dropped, after 5 minutes, and when the service stops. An interval left open by a crash is closed at the next start with the saved duration. Sync uploads closed intervals only, so the parent sees time at most 5 minutes late.
 - Stale state: while the sessions cannot be read, the last known state counts for 2 minutes, then counting stops with the status "sessions unknown" and one warning. A state that was never read has the same status, not "nobody is signed in". `Sessions:RefreshInterval` is at most 1 minute, so a healthy service is never stale.
 - Unknown lock state (replaces the rule of 2026-12-22): the session keeps its last known lock state for 2 minutes. After that, or when it was never known for this sign-in, it counts as locked. The change takes effect at a read, so up to one refresh interval later. When whole reads start to fail while the lock state is already unknown, both limits add up: the last known state can count for about 4 minutes.
@@ -85,3 +85,8 @@ Alternatives:
 | Timer step, woken early by session changes, one open interval closed after 5 minutes | Repairs a missed notification, one mechanism for counting and staleness, about 12 rows per hour | Chosen |
 | The same step, a new closed row every 30 seconds | Rows never change, but about 120 rows per hour on the PC and the server | Rejected |
 | Events only, a timer only for saving | Less idle work, but `Watch` may skip states and staleness needs its own timer anyway | Rejected |
+
+## Update 2026-12-25: interval start and sleep
+
+- The start of a new interval is the service's current time ([ADR-0010](0010-offline-first-sync.md)) minus the first counted gap, not the clock of the device. An interval recorded while the time is unverified carries the ID of the run and is moved once, in the save of an accounting step, when server time has arrived.
+- A step is also dropped when more than 30 seconds of uptime passed, which includes sleep, even when the unbiased gap is small. The open interval is then closed, so its start plus its duration stays its real end. The cost is at most one uncounted step, in the child's favour.

@@ -163,6 +163,8 @@ Session tracking ([ADR-0005](decisions/0005-windows-client-service-agent.md)): t
 
 Time accounting ([ADR-0005](decisions/0005-windows-client-service-agent.md)): every 5 seconds and on every session change the service adds the time since the previous step to the open usage interval of the counting account and saves it in the local database. Counted accounts are the ones in the local table `controlled_accounts`, filled by sync. A failure of the local database does not end the service; the time of that step is lost.
 
+Time and day ([ADR-0010](decisions/0010-offline-first-sync.md)): the service computes the current time from a UTC anchor plus the uptime of Windows, which counts through sleep, and the family's date from the family time zone. After a start the anchor is the later of the PC's clock and the last known moment in the local database, and the time is unverified until server time arrives; usage recorded until then in this run is moved to the real time.
+
 Agent launch ([ADR-0005](decisions/0005-windows-client-service-agent.md)): the service starts one agent in every session with a signed-in user, as that user, from the `agent\` folder. An agent that exits is started again after 1, 2, 5, and then every 10 seconds; after a run of 60 seconds the delays start from 1 second again. The agent ends with its session and with the service, and agents left by a crashed service are ended before the first start. With `--console` the service starts no agents.
 
 IPC: named pipe with an ACL. The service verifies the connecting process (executable path and Authenticode signature, see open question on code signing in [cost-model.md](cost-model.md)).
@@ -233,7 +235,7 @@ Allowed time windows apply on every PC of the child; extra time grants apply as 
 - The service counts time only for the active console session of a mapped account that is unlocked and not idle (idle reported by the agent, default threshold 5 minutes, configurable per family later).
 - Time is stored as intervals of at most about 5 minutes per account. A crash loses at most one 5 second step. When the Windows sessions cannot be read for over 2 minutes, counting stops and a warning is logged ([ADR-0005](decisions/0005-windows-client-service-agent.md)).
 - A remote desktop session is never the active console session, so its time is not counted. This is an accepted limitation: a parent must have allowed remote sign-in, and the device the child connects from is the one to control.
-- Time is measured with a monotonic clock that is not affected by wall clock changes or sleep (`QueryUnbiasedInterruptTime`). The day boundary uses the family time zone from the server and server time from the last sync, not the device clock or the device time zone.
+- Time is measured with a monotonic clock that is not affected by wall clock changes or sleep (`QueryUnbiasedInterruptTime`). The day boundary uses the family time zone and server time from the server, never the device time zone. After a start and until server time arrives, the PC's clock is used. Usage is divided by day when it is summed ([ADR-0010](decisions/0010-offline-first-sync.md)).
 - Warnings at 15, 5, and 1 minutes remaining.
 - At zero, or outside allowed hours: the agent shows a full-screen overlay with "request more time" and "parent PIN" options. If the agent is not responding while use is not allowed, the service logs the session off after a short grace period (`WTSLogoffSession`).
 - A child logging on without time left gets the overlay immediately, then logoff after the grace period.
