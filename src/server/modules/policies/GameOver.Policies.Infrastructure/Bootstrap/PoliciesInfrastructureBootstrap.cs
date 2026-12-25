@@ -1,6 +1,4 @@
-using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Policies.Application;
 using GameOver.Policies.Domain.Limits;
 using GameOver.Policies.Infrastructure.Data;
@@ -18,9 +16,8 @@ public static class PoliciesInfrastructureBootstrap
         public IServiceCollection AddPoliciesInfrastructure()
         {
             services.AddModuleDbContext<PoliciesDbContext>(PoliciesDbContext.Schema, PoliciesModule.Key);
-            services.AddScoped<IRepository<ChildPolicy>, EfRepository<ChildPolicy, PoliciesDbContext>>();
-            services.AddScoped<IReadRepository<ChildPolicy>, EfReadRepository<ChildPolicy, PoliciesDbContext>>();
-            services.AddScoped<IRepository<ChildPolicyVersion>, EfRepository<ChildPolicyVersion, PoliciesDbContext>>();
+            services.AddRepositories<ChildPolicy, PoliciesDbContext>();
+            services.AddRepositories<ChildPolicyVersion, PoliciesDbContext>();
             return services.AddModuleCommits<PoliciesDbContext>(PoliciesModule.Key, PolicyIndex, VersionIndex);
         }
     }

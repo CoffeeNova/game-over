@@ -209,6 +209,7 @@ public sealed class ChildEndpointsTests
     {
         // Arrange
         var (owner, familyId) = await CreateFamily();
+        await CreateChild(owner, familyId);
 
         // Act
         using var response = await _host.Send(ChildRequest(method, familyId, Guid.NewGuid()), owner.Token);

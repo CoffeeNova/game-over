@@ -1,6 +1,4 @@
-using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Identity.Application;
 using GameOver.Identity.Application.Devices;
 using GameOver.Identity.Application.IdentityProvider;
@@ -25,11 +23,9 @@ public static class IdentityInfrastructureBootstrap
         public IServiceCollection AddIdentityInfrastructure()
         {
             services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema, IdentityModule.Key);
-            services.AddScoped<IRepository<Parent>, EfRepository<Parent, IdentityDbContext>>();
-            services.AddScoped<IReadRepository<Parent>, EfReadRepository<Parent, IdentityDbContext>>();
+            services.AddRepositories<Parent, IdentityDbContext>();
             services.AddScoped<IParentLock, AdvisoryParentLock>();
-            services.AddScoped<IRepository<DeviceIdentity>, EfRepository<DeviceIdentity, IdentityDbContext>>();
-            services.AddScoped<IReadRepository<DeviceIdentity>, EfReadRepository<DeviceIdentity, IdentityDbContext>>();
+            services.AddRepositories<DeviceIdentity, IdentityDbContext>();
             services.AddScoped<IDeviceIdentityLock, AdvisoryDeviceIdentityLock>();
             services.AddTransient<BackchannelHandler>();
             services

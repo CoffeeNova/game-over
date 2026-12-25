@@ -10,7 +10,7 @@ globs:
 
 Prefer unit tests. Integration tests start the host, need Docker, and point less precisely at the cause of a failure. Decide each test on its merits; the lists below are a floor and a default, not a quota.
 
-Before writing an integration test, ask whether a unit test can observe the same behavior: domain invariants and normalization, handler branches, every variant of a validation, mapping, logic that can be called directly with substitutes. If it can, write the unit test. Do not repeat at the integration level a variant that a unit test already covers, unless the wiring differs for it.
+Before writing an integration test, ask whether a unit test can observe the same behavior: domain invariants and normalization, handler branches, every variant of a validation, mapping, the conditions of a specification (`IsSatisfiedBy`), logic that can be called directly with substitutes. If it can, write the unit test. Do not repeat at the integration level a variant that a unit test already covers, unless the wiring differs for it.
 
 A check with its own unit tests (CSRF, options validation, return addresses) gets one refused case per endpoint at the integration level, which proves the wiring. All other refused values stay in the unit test.
 
@@ -19,7 +19,7 @@ Never skip the integration minimum. Every endpoint or feature has integration te
 - at least one success scenario through HTTP and the real database;
 - each error type it returns, mapped to its status code once (not every cause of that error);
 - the security checks `backend.md` requires: authorization policy, `CrossFamily` for family-scoped endpoints, rate limits, no personal data in logs;
-- behavior that exists only with real PostgreSQL or the running host: specifications and queries, constraints and unique violations, concurrency tokens, query filters, transactions and advisory locks, migrations, service registration and startup options validation.
+- behavior that exists only with real PostgreSQL or the running host: database queries (not EF Core's translation of a specification, and not a repeat of its unit-tested conditions), constraints and unique violations, concurrency tokens, query filters, transactions and advisory locks, migrations, service registration and startup options validation.
 
 Every endpoint that receives or returns personal data (names, emails, SIDs), `GET` included, has a test that the data does not reach the logs.
 

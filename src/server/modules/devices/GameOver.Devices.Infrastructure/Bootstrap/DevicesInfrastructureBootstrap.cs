@@ -1,6 +1,4 @@
-using GameOver.BuildingBlocks.Application.Data;
 using GameOver.BuildingBlocks.Infrastructure.Bootstrap;
-using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.BuildingBlocks.Infrastructure.Jobs;
 using GameOver.Devices.Application;
 using GameOver.Devices.Application.Accounts;
@@ -24,18 +22,16 @@ public static class DevicesInfrastructureBootstrap
         public IServiceCollection AddDevicesInfrastructure()
         {
             services.AddModuleDbContext<DevicesDbContext>(DevicesDbContext.Schema, DevicesModule.Key);
-            services.AddScoped<IRepository<Device>, EfRepository<Device, DevicesDbContext>>();
+            services.AddRepositories<Device, DevicesDbContext>();
             services.AddScoped<IClientVersionWrites, ClientVersionWrites>();
-            services.AddScoped<IRepository<DeviceAccount>, EfRepository<DeviceAccount, DevicesDbContext>>();
-            services.AddScoped<IReadRepository<DeviceAccount>, EfReadRepository<DeviceAccount, DevicesDbContext>>();
+            services.AddRepositories<DeviceAccount, DevicesDbContext>();
             services.AddScoped<IDeviceAccountsLock, AdvisoryDeviceAccountsLock>();
-            services.AddScoped<IRepository<PairingRequest>, EfRepository<PairingRequest, DevicesDbContext>>();
-            services.AddScoped<IReadRepository<PairingRequest>, EfReadRepository<PairingRequest, DevicesDbContext>>();
+            services.AddRepositories<PairingRequest, DevicesDbContext>();
             services.AddSingleton<IUserCodeGenerator, RandomUserCodeGenerator>();
             services.AddModuleCommits<DevicesDbContext>(DevicesModule.Key);
             services.AddScoped<ICleanupJob, ExpiredPairingsCleanupJob>();
             services.AddScoped<ICleanupJob, RemovedAccountsCleanupJob>();
-            return services.AddScoped<IReadRepository<Device>, EfReadRepository<Device, DevicesDbContext>>();
+            return services;
         }
     }
 }

@@ -90,7 +90,7 @@ public sealed class ChildHandlerTests
     {
         // Arrange
         var child = CreateChild();
-        _readChildren.GetById(child.Id, Cancellation).Returns(child);
+        _readChildren.FirstOrDefault(Matching(child), Cancellation).Returns(child);
 
         // Act
         var result = await new GetChildHandler(_readChildren).Handle(
@@ -103,11 +103,46 @@ public sealed class ChildHandlerTests
     }
 
     [Test]
+    public async Task Handle_ReturnsChild_WhenGetChildFamilyMatchesRoute()
+    {
+        // Arrange
+        var child = CreateChild();
+        _readChildren.FirstOrDefault(Matching(child), Cancellation).Returns(child);
+
+        // Act
+        var result = await new GetChildHandler(_readChildren).Handle(
+            new GetChildQuery(child.FamilyId, child.Id),
+            Cancellation
+        );
+
+        // Assert
+        result.Value.ShouldBe(new ChildProfileModel(child.Id, "Anna", "fox"));
+    }
+
+    [Test]
+    public async Task Handle_UpdatesChild_WhenUpdateChildFamilyMatchesRoute()
+    {
+        // Arrange
+        var child = CreateChild();
+        _children.FirstOrDefault(Matching(child), Cancellation).Returns(child);
+        var handler = new UpdateChildHandler(_children, new FakeLogger<UpdateChildHandler>());
+
+        // Act
+        var result = await handler.Handle(
+            new UpdateChildCommand(child.FamilyId, child.Id, "Annie", null),
+            Cancellation
+        );
+
+        // Assert
+        result.Value.ShouldBe(new ChildProfileModel(child.Id, "Annie", null));
+    }
+
+    [Test]
     public async Task Handle_ReturnsNotFound_WhenUpdateChildFamilyDiffersFromRoute()
     {
         // Arrange
         var child = CreateChild();
-        _children.GetById(child.Id, Cancellation).Returns(child);
+        _children.FirstOrDefault(Matching(child), Cancellation).Returns(child);
         var handler = new UpdateChildHandler(_children, new FakeLogger<UpdateChildHandler>());
 
         // Act
@@ -127,7 +162,7 @@ public sealed class ChildHandlerTests
     {
         // Arrange
         var child = CreateChild();
-        _children.GetById(child.Id, Cancellation).Returns(child);
+        _children.FirstOrDefault(Matching(child), Cancellation).Returns(child);
 
         // Act
         var result = await RemoveHandler().Handle(new RemoveChildCommand(child.FamilyId, child.Id), Cancellation);
@@ -145,7 +180,6 @@ public sealed class ChildHandlerTests
     {
         // Arrange
         var childId = Guid.NewGuid();
-        _children.GetById(childId, Cancellation).Returns((ChildProfile?)null);
 
         // Act
         var result = await RemoveHandler().Handle(new RemoveChildCommand(Guid.NewGuid(), childId), Cancellation);
@@ -160,7 +194,7 @@ public sealed class ChildHandlerTests
     {
         // Arrange
         var child = CreateChild();
-        _children.GetById(child.Id, Cancellation).Returns(child);
+        _children.FirstOrDefault(Matching(child), Cancellation).Returns(child);
 
         // Act
         var result = await RemoveHandler().Handle(new RemoveChildCommand(Guid.NewGuid(), child.Id), Cancellation);
@@ -197,6 +231,9 @@ public sealed class ChildHandlerTests
         _families.Any(Arg.Any<ISpecification<Family>>(), Cancellation).Returns(true);
         return family;
     }
+
+    private static ISpecification<ChildProfile> Matching(ChildProfile child) =>
+        Arg.Is<ISpecification<ChildProfile>>(specification => specification.IsSatisfiedBy(child));
 
     private static ChildProfile CreateChild() =>
         ChildProfile.Create(Guid.NewGuid(), "Anna", "fox").Value.ShouldBeOfType<ChildProfile>();

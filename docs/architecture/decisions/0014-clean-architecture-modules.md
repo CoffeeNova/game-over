@@ -58,7 +58,7 @@ Not every module needs all five projects. A module creates only the layers it ha
 
 - Types used by another layer of the same module (domain entities used by `Infrastructure`, commands used by `Api`) are `public`. Other modules cannot reach them because they may reference only `Contracts`; architecture tests confirm this.
 - Mediator handlers are `public sealed`: the generated mediator lives in the host assembly and cannot reach `internal` handlers (resolved in E01-F01-S02, see below). An architecture test forbids referencing handlers outside their module.
-- Everything else stays `internal`: module repository registrations, `DbContext`s, entity configurations, endpoint helpers. Building-block implementations (`EfRepository`, `UnitOfWork`, interceptors) are `public` because module assemblies derive from or register them.
+- Everything else stays `internal`: module repository registrations, `DbContext`s, entity configurations, endpoint helpers. Building-block implementations are `internal` when modules reach them only through a registration helper (`AddRepositories` for the repositories, `AddModuleDbContext` for `UnitOfWork`); they are `public` when module assemblies derive from or name them (`ModuleDbContext`).
 - This refines the "internals are `internal`" rule in [backend.md](../../../.agents/rules/backend.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md) for a multi-project module.
 
 ### Layout and solution
@@ -285,7 +285,7 @@ How the tests work:
 
 - About 40 server projects plus 5 building blocks, a host, about 17 test projects. Solution folders and filters keep them navigable.
 - Each new use case touches up to three projects of one module (Domain, Application, Api), plus Infrastructure when the data model changes.
-- Unit tests cover domain logic and handler branching. Specifications and handlers that query data are verified by integration tests against PostgreSQL, never by mocks backed by lists.
+- Unit tests cover domain logic, handler branching, and the conditions of specifications (`IsSatisfiedBy`). Tests do not verify EF Core's query translation. Handlers that query data are verified by integration tests against PostgreSQL, never by mocks backed by lists.
 - Changes to existing documents:
   - [ADR-0001](0001-modular-monolith.md) and [overview.md](../overview.md) section 6.1: modules communicate through `Contracts` interfaces and integration events (not domain events, which stay inside a module); link here.
   - [ADR-0013](0013-expected-errors-as-unions.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md): shared errors move to `BuildingBlocks.Domain` and implement `IError`; visibility rule refined.

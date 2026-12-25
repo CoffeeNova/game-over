@@ -26,21 +26,18 @@ internal static class FamilyEndpoints
             group
                 .MapPost(FamilyRoutes.Families, Create)
                 .RequireAuthorization(FamilyPolicies.VerifiedParent)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
+                .ProducesAuthErrors()
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .WithTags(Tag);
             group
                 .MapGet(FamilyRoutes.Families, List)
                 .RequireAuthorization(FamilyPolicies.ParentAccount)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
+                .ProducesAuthErrors()
                 .WithTags(Tag);
             group
                 .MapGet(FamilyRoutes.Family, Get)
                 .RequireAuthorization(FamilyPolicies.ParentAccount)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
+                .ProducesAuthErrors()
                 .WithTags(Tag);
             return group;
         }
@@ -59,7 +56,7 @@ internal static class FamilyEndpoints
                 $"{ApiRoutes.V1}{FamilyRoutes.Families}/{family.Id}",
                 FamilyResponseMapper.ToResponse(family)
             ),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             ConflictError => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict),
             null => throw new UnreachableException(),
         };

@@ -95,7 +95,7 @@ internal static class AccountEndpoints
         return result switch
         {
             AccountsReported => TypedResults.NoContent(),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };
@@ -104,6 +104,5 @@ internal static class AccountEndpoints
     private static AccountReport ToReport(ReportedAccount account) =>
         new(account.Sid, account.DisplayName, account.IsAdmin);
 
-    private static ValidationProblem NullAccount() =>
-        TypedResults.ValidationProblem(ValidationProblems.Of("accounts", "An account must not be null."));
+    private static ValidationProblem NullAccount() => ValidationProblems.Of("accounts", "An account must not be null.");
 }

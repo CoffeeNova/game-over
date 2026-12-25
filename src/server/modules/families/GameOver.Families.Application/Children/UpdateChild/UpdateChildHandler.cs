@@ -22,8 +22,11 @@ public sealed class UpdateChildHandler : ICommandHandler<UpdateChildCommand, Upd
     public async ValueTask<UpdateChildResult> Handle(UpdateChildCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var child = await _children.GetById(command.ChildId, cancellationToken);
-        if (child is null || !child.BelongsTo(command.FamilyId))
+        var child = await _children.FirstOrDefault(
+            new ChildOfFamily(command.FamilyId, command.ChildId),
+            cancellationToken
+        );
+        if (child is null)
             return new NotFoundError();
 
         return child.Update(command.DisplayName, command.Avatar) switch

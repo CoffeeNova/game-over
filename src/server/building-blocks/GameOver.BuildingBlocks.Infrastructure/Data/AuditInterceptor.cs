@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-public sealed class AuditInterceptor : SaveChangesInterceptor
+internal sealed class AuditInterceptor : SaveChangesInterceptor
 {
     private readonly TimeProvider _timeProvider;
 

@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Devices.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,10 +9,7 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<Device>
 {
     public void Configure(EntityTypeBuilder<Device> builder)
     {
-        builder.ToTable("devices");
-        builder.HasKey(device => device.Id);
-        builder.Property(device => device.Id).ValueGeneratedNever();
-        builder.Ignore(device => device.DomainEvents);
+        builder.MapAggregate("devices");
         builder.Property(device => device.Name).HasMaxLength(Device.NameMaxLength);
         builder.Property(device => device.Platform).HasConversion<string>();
         builder.Property(device => device.OsVersion).HasMaxLength(ClientVersions.OsVersionMaxLength);

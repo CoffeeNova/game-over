@@ -81,7 +81,7 @@ internal static class DeviceEndpoints
         return result switch
         {
             DeviceModel => TypedResults.NoContent(),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

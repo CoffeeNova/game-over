@@ -37,8 +37,7 @@ internal static class PolicyEndpoints
         route
             .RequireAuthorization(PolicyAccessPolicies.ParentAccount)
             .WithTags("Policies")
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesAuthErrors()
             .Produces(StatusCodes.Status404NotFound);
 
     private static async Task<Results<Ok<ChildPolicyResponse>, NotFound>> Get(
@@ -85,14 +84,17 @@ internal static class PolicyEndpoints
     {
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract : a JSON array can hold null, and built-in validation skips it
         if (request.Devices.Any(device => device is null))
-            return Invalid("devices", "A device must not be null.");
+            return ValidationProblems.Of("devices", "A device must not be null.");
 
         var header = IfMatchHeader.Parse(ifMatch);
         return header switch
         {
             ExpectedTags expected => expected,
             MissingIfMatchError => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired),
-            InvalidIfMatchError => Invalid(IfMatchHeader.Name, $"{IfMatchHeader.Name} must be a list of entity tags."),
+            InvalidIfMatchError => ValidationProblems.Of(
+                IfMatchHeader.Name,
+                $"{IfMatchHeader.Name} must be a list of entity tags."
+            ),
             null => throw new UnreachableException(),
         };
     }
@@ -108,7 +110,7 @@ internal static class PolicyEndpoints
         return result switch
         {
             ChildPolicyModel model => Ok(response, model),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             NotFoundError => TypedResults.NotFound(),
             PolicyChangedError => TypedResults.Problem(statusCode: StatusCodes.Status412PreconditionFailed),
             null => throw new UnreachableException(),
@@ -122,9 +124,6 @@ internal static class PolicyEndpoints
             PolicyRequestMapper.ToLimits(request.Shared),
             [.. request.Devices.Select(PolicyRequestMapper.ToDeviceLimits)]
         );
-
-    private static ValidationProblem Invalid(string field, string message) =>
-        TypedResults.ValidationProblem(ValidationProblems.Of(field, message));
 
     private static Ok<ChildPolicyResponse> Ok(HttpResponse response, ChildPolicyModel model)
     {

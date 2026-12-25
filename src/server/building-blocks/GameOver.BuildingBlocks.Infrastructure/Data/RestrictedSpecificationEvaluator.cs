@@ -2,11 +2,8 @@ using Ardalis.Specification.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-/// <summary>
-/// Ardalis evaluator without <see cref="IgnoreQueryFiltersEvaluator"/>, so specifications cannot bypass the family
-/// query filter (ADR-0014).
-/// </summary>
-public sealed class RestrictedSpecificationEvaluator : SpecificationEvaluator
+// Without IgnoreQueryFiltersEvaluator, specifications cannot bypass the family query filter (ADR-0014).
+internal sealed class RestrictedSpecificationEvaluator : SpecificationEvaluator
 {
     private RestrictedSpecificationEvaluator()
     {

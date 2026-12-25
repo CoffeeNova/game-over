@@ -23,15 +23,11 @@ public sealed class TestDbContext : ModuleDbContext
         modelBuilder.AddOutbox();
         modelBuilder.Entity<TestGroup>(group =>
         {
-            group.ToTable("groups");
-            group.HasKey(e => e.Id);
-            group.Property(e => e.Id).ValueGeneratedNever();
+            group.MapAggregate("groups");
         });
         modelBuilder.Entity<TestItem>(item =>
         {
-            item.ToTable("items");
-            item.HasKey(e => e.Id);
-            item.Property(e => e.Id).ValueGeneratedNever();
+            item.MapAggregate("items");
             item.Property(e => e.Name).HasMaxLength(100);
             item.HasQueryFilter(NotArchivedFilter, e => !e.IsArchived);
         });

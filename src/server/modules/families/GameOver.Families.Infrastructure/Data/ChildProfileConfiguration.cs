@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Infrastructure.Data;
 using GameOver.Families.Domain.Children;
 using GameOver.Families.Domain.Families;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +10,7 @@ internal sealed class ChildProfileConfiguration : IEntityTypeConfiguration<Child
 {
     public void Configure(EntityTypeBuilder<ChildProfile> builder)
     {
-        builder.ToTable("child_profiles");
-        builder.HasKey(child => child.Id);
-        builder.Property(child => child.Id).ValueGeneratedNever();
-        builder.Ignore(child => child.DomainEvents);
+        builder.MapAggregate("child_profiles");
         builder.Property(child => child.DisplayName).HasMaxLength(ChildProfile.DisplayNameMaxLength);
         builder.Property(child => child.Avatar).HasMaxLength(ChildProfile.AvatarMaxLength);
         builder.HasOne<Family>().WithMany().HasForeignKey(child => child.FamilyId).OnDelete(DeleteBehavior.Cascade);
