@@ -120,7 +120,7 @@ public class UsageTodayTests
         return interval;
     }
 
-    private Task Store(params UsageInterval[] intervals) => _database.Store(intervals, Token);
+    private Task Store(params UsageInterval[] intervals) => _database.Store([.. intervals], Token);
 
     private async Task<UsageTodayResult> Get(string sid)
     {

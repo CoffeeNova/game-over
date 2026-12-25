@@ -322,7 +322,7 @@ public class UsageRecorderTests
         await Record(new NotCounting());
 
         // Assert
-        var state = await ClockState();
+        var state = await StoredClockState();
         state.LastKnownAt.ShouldBe(_now.AddMinutes(1));
     }
 
@@ -394,11 +394,11 @@ public class UsageRecorderTests
     // The time zone does not matter for recording.
     private void Synchronize(DateTimeOffset serverTime) => _clock.Synchronize(serverTime, "Europe/Berlin");
 
-    private async Task<ClockState> ClockState()
+    private async Task<ClockState> StoredClockState()
     {
         await using var scope = _database.CreateScope();
         var states = scope.ServiceProvider.GetRequiredService<IRepository<ClockState>>();
-        var state = await states.GetById(GameOver.Windows.Domain.Time.ClockState.SingleId, Token);
+        var state = await states.GetById(ClockState.SingleId, Token);
         return state.ShouldNotBeNull();
     }
 
