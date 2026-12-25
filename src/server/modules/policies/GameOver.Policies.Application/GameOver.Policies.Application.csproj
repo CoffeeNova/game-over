@@ -5,4 +5,8 @@
     <ProjectReference Include="..\..\..\building-blocks\GameOver.BuildingBlocks.Application\GameOver.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameOver.Policies.UnitTests" />
+    <InternalsVisibleTo Include="GameOver.Host.IntegrationTests" />
+  </ItemGroup>
 </Project>
