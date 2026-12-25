@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using GameOver.Devices.Domain.Accounts;
 using GameOver.Host.IntegrationTests.Identity;
 
 namespace GameOver.Host.IntegrationTests.Devices;
@@ -21,6 +22,12 @@ internal static class AccountApi
 
     public static Task<HttpResponseMessage> Report(TokenTestHost host, string token, params JsonNode?[] accounts) =>
         host.Send(ReportRequest(accounts), token);
+
+    public static HttpRequestMessage MapRequest(DeviceAccount account, Guid? childId) =>
+        new(HttpMethod.Put, $"{AccountsPath(account.DeviceId)}/{account.Id}")
+        {
+            Content = JsonContent.Create(new { childId }),
+        };
 
     public static HttpRequestMessage ReportRequest(params JsonNode?[] accounts) =>
         new(HttpMethod.Put, ReportPath)

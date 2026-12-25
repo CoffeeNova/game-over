@@ -146,7 +146,7 @@ public sealed class MapAccountTests
         var account = await SaveAccount(Guid.NewGuid());
 
         // Act
-        var map = () => _host.AssertNotFoundForOtherFamilyParent(() => Request(account, childId: null));
+        var map = () => _host.AssertNotFoundForOtherFamilyParent(() => AccountApi.MapRequest(account, childId: null));
 
         // Assert
         await map();
@@ -160,7 +160,7 @@ public sealed class MapAccountTests
         var account = await SaveAccount(device.FamilyId);
 
         // Act
-        using var response = await _host.Send(Request(account, childId: null), device.Token);
+        using var response = await _host.Send(AccountApi.MapRequest(account, childId: null), device.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -171,7 +171,7 @@ public sealed class MapAccountTests
     {
         // Arrange
         var account = await SaveAccount(Guid.NewGuid());
-        using var request = Request(account, childId: null);
+        using var request = AccountApi.MapRequest(account, childId: null);
 
         // Act
         using var response = await _host.Client.SendAsync(request, Cancellation);
@@ -188,7 +188,7 @@ public sealed class MapAccountTests
         var token = _host.Issuer.Issue(Guid.NewGuid().ToString());
 
         // Act
-        using var response = await _host.Send(Request(account, childId: null), token);
+        using var response = await _host.Send(AccountApi.MapRequest(account, childId: null), token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -216,11 +216,8 @@ public sealed class MapAccountTests
 
     private static string Path(DeviceAccount account) => $"{AccountApi.AccountsPath(account.DeviceId)}/{account.Id}";
 
-    private static HttpRequestMessage Request(DeviceAccount account, Guid? childId) =>
-        new(HttpMethod.Put, Path(account)) { Content = JsonContent.Create(new { childId }) };
-
     private Task<HttpResponseMessage> Map(DeviceAccount account, Guid? childId, string token) =>
-        _host.Send(Request(account, childId), token);
+        _host.Send(AccountApi.MapRequest(account, childId), token);
 
     private async Task<string> NotFoundBody(DeviceAccount account, Guid? childId, string token)
     {

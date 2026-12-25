@@ -14,6 +14,8 @@ internal union IfMatchResult(ExpectedTags, MissingIfMatchError, InvalidIfMatchEr
 
 internal static class IfMatchHeader
 {
+    public const string Name = "If-Match";
+
     public static IfMatchResult Parse(string? value)
     {
         if (value is null)

@@ -50,13 +50,13 @@ internal static class LimitsJson
 
     private static DailyLimits Restore(StoredLimits stored) =>
         DailyLimits.Create(
-            stored.Monday,
-            stored.Tuesday,
-            stored.Wednesday,
-            stored.Thursday,
-            stored.Friday,
-            stored.Saturday,
-            stored.Sunday
+            monday: stored.Monday,
+            tuesday: stored.Tuesday,
+            wednesday: stored.Wednesday,
+            thursday: stored.Thursday,
+            friday: stored.Friday,
+            saturday: stored.Saturday,
+            sunday: stored.Sunday
         );
 
     private sealed record StoredLimits(

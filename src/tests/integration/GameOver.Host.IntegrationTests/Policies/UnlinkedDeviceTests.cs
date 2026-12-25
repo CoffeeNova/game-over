@@ -11,8 +11,8 @@ namespace GameOver.Host.IntegrationTests.Policies;
 
 public sealed class UnlinkedDeviceTests
 {
-    private const string Sid = "S-1-5-21-1-2-3-1001";
     private DeviceTokenTestHost _host = null!;
+    private const string Sid = "S-1-5-21-1-2-3-1001";
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -65,12 +65,7 @@ public sealed class UnlinkedDeviceTests
         JsonNode.DeepEquals(policy, expected).ShouldBeTrue(policy.ToJsonString());
     }
 
-    private async Task<(TestParent Owner, Guid FamilyId, Guid ChildId)> CreateChild()
-    {
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        return (owner, familyId, child.Id);
-    }
+    private Task<PolicyChild> CreateChild() => PolicyApi.CreateChild(_host);
 
     private async Task<DeviceAccount> ReportAndMap(
         TestParent owner,
@@ -90,16 +85,13 @@ public sealed class UnlinkedDeviceTests
 
     private async Task Map(TestParent owner, DeviceAccount account, Guid? childId)
     {
-        var path = $"{AccountApi.AccountsPath(account.DeviceId)}/{account.Id}";
-        var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(new { childId }) };
-        using var response = await _host.Send(request, owner.Token);
+        using var response = await _host.Send(AccountApi.MapRequest(account, childId), owner.Token);
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     private async Task SaveLimits(TestParent owner, Guid childId, Guid deviceId)
     {
-        using var read = await _host.Send(PolicyApi.Get(childId), owner.Token);
-        var tag = read.Headers.ETag.ShouldNotBeNull().Tag;
+        var tag = await PolicyApi.ReadTag(_host, owner, childId);
         var request = PolicyApi.Put(childId, tag, PolicyApi.Body(120, (deviceId, 60)));
         using var saved = await _host.Send(request, owner.Token);
         saved.StatusCode.ShouldBe(HttpStatusCode.OK);

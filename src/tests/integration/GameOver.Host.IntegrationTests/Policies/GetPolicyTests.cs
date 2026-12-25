@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Families;
-using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
 
 namespace GameOver.Host.IntegrationTests.Policies;
@@ -26,10 +25,7 @@ public sealed class GetPolicyTests
     {
         // Arrange
         var (owner, familyId, childId) = await CreateChild();
-        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
-        var account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
-        account.MapTo(childId);
-        await StoredAccounts.Save(_host.Factory.Services, account);
+        var deviceId = await LinkDevice(familyId, childId);
 
         // Act
         using var response = await _host.Send(PolicyApi.Get(childId), owner.Token);
@@ -38,7 +34,7 @@ public sealed class GetPolicyTests
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.ETag.ShouldNotBeNull().IsWeak.ShouldBeFalse();
         var body = await FamilyApi.Read<JsonObject>(response);
-        var expected = PolicyApi.Body(shared: null, (device.Id, null));
+        var expected = PolicyApi.Body(shared: null, (deviceId, null));
         JsonNode.DeepEquals(body, expected).ShouldBeTrue(body.ToJsonString());
         var stored = await StoredPolicies.Find(_host.Factory.Services, familyId, childId);
         stored.ShouldBeNull();
@@ -121,10 +117,14 @@ public sealed class GetPolicyTests
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private async Task<(TestParent Owner, Guid FamilyId, Guid ChildId)> CreateChild()
+    private Task<PolicyChild> CreateChild() => PolicyApi.CreateChild(_host);
+
+    private async Task<Guid> LinkDevice(Guid familyId, Guid childId)
     {
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        return (owner, familyId, child.Id);
+        var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, familyId);
+        var account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
+        account.MapTo(childId);
+        await StoredAccounts.Save(_host.Factory.Services, account);
+        return device.Id;
     }
 }

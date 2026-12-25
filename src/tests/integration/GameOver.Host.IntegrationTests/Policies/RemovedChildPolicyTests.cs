@@ -2,6 +2,7 @@ using System.Net;
 using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Parents;
+using GameOver.Policies.Domain.Limits;
 
 namespace GameOver.Host.IntegrationTests.Policies;
 
@@ -26,32 +27,35 @@ public sealed class RemovedChildPolicyTests
         var (owner, familyId) = await FamilyApi.CreateFamily(_host);
         var childId = await CreateChildWithPolicy(owner, familyId);
         var siblingId = await CreateChildWithPolicy(owner, familyId);
-        var request = new HttpRequestMessage(
-            HttpMethod.Delete,
-            $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}"
-        );
+        var path = $"{FamilyApi.FamiliesPath}/{familyId}/children/{childId}";
 
         // Act
-        using var response = await _host.Send(request, owner.Token);
+        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), owner.Token);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        var services = _host.Factory.Services;
-        var removed = await StoredPolicies.Find(services, familyId, childId);
-        var removedVersions = await StoredPolicies.Versions(services, familyId, childId);
-        var sibling = await StoredPolicies.Find(services, familyId, siblingId);
-        var siblingVersions = await StoredPolicies.Versions(services, familyId, siblingId);
-        removed.ShouldBeNull();
-        removedVersions.ShouldBeEmpty();
-        sibling.ShouldNotBeNull();
-        siblingVersions.ShouldHaveSingleItem();
+        var removed = await Stored(familyId, childId);
+        var sibling = await Stored(familyId, siblingId);
+        removed.Policy.ShouldBeNull();
+        removed.Versions.ShouldBeEmpty();
+        sibling.Policy.ShouldNotBeNull();
+        sibling.Versions.ShouldHaveSingleItem();
+    }
+
+    private async Task<(ChildPolicy? Policy, IReadOnlyList<ChildPolicyVersion> Versions)> Stored(
+        Guid familyId,
+        Guid childId
+    )
+    {
+        var policy = await StoredPolicies.Find(_host.Factory.Services, familyId, childId);
+        var versions = await StoredPolicies.Versions(_host.Factory.Services, familyId, childId);
+        return (policy, versions);
     }
 
     private async Task<Guid> CreateChildWithPolicy(TestParent owner, Guid familyId)
     {
         var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        using var read = await _host.Send(PolicyApi.Get(child.Id), owner.Token);
-        var tag = read.Headers.ETag.ShouldNotBeNull().Tag;
+        var tag = await PolicyApi.ReadTag(_host, owner, child.Id);
         using var saved = await _host.Send(PolicyApi.Put(child.Id, tag, PolicyApi.Body(60)), owner.Token);
         saved.StatusCode.ShouldBe(HttpStatusCode.OK);
         return child.Id;

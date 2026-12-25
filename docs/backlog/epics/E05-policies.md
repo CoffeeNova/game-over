@@ -45,7 +45,7 @@ Notes:
 - A save needs the `ETag` of the read in `If-Match`, so two parents cannot silently overwrite each other. The tag covers the version and the linked PCs, and `PUT` names exactly those PCs.
 - A linked PC has an account mapped to the child, also one currently removed from the PC. A device limit ends only when a parent unlinks the PC ([ADR-0027](../../architecture/decisions/0027-device-and-shared-daily-limits.md)).
 - A save without a difference creates no version. Every version is kept with its time, reason, and parent ID.
-- Known limits, all on the strict side: an account that stays removed from a PC and is deleted ends the link without an event, so its hidden limit applies again if the PC is linked before the next save; an unlink that runs during a save can leave a limit for an unlinked PC; a save that runs during the removal of the child can leave a policy row without a child.
+- Known limits, all on the strict side: an account that stays removed from a PC and is deleted ends the link without an event, so its hidden limit applies again if the PC is linked before the next save; a save checks after its commit that the child and its PCs are still there, so only a process that stops between the two can leave a limit for an unlinked PC, or the policy of a child removed during that save.
 
 ### E05-F02-S02 Child status for the panel
 Milestone: M1 | Status: Todo | Depends on: E05-F02-S01, E06-F06-S01

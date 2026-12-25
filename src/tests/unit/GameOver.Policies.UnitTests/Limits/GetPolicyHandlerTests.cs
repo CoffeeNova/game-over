@@ -81,20 +81,6 @@ public sealed class GetPolicyHandlerTests
         model.Tag.ShouldBe(PolicyTag.For(1, [_deviceId]));
     }
 
-    [Test]
-    public async Task Handle_ReadsPolicyBeforeDevices_WhenCalled()
-    {
-        // Act
-        await Get();
-
-        // Assert
-        Received.InOrder(() =>
-        {
-            _policies.FirstOrDefault(Arg.Any<ISpecification<ChildPolicy>>(), Cancellation);
-            _devices.List(_familyId, _childId, Cancellation);
-        });
-    }
-
     private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private ValueTask<GetPolicyResult> Get() => _handler.Handle(new GetPolicyQuery(_childId), Cancellation);

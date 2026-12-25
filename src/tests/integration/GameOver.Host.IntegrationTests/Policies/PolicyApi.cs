@@ -1,4 +1,7 @@
+using System.Net;
 using System.Text.Json.Nodes;
+using GameOver.Host.IntegrationTests.Families;
+using GameOver.Host.IntegrationTests.Identity;
 
 namespace GameOver.Host.IntegrationTests.Policies;
 
@@ -25,6 +28,20 @@ internal static class PolicyApi
         if (ifMatch is not null)
             request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         return request;
+    }
+
+    public static async Task<PolicyChild> CreateChild(TokenTestHost host)
+    {
+        var (owner, familyId) = await FamilyApi.CreateFamily(host);
+        var child = await FamilyApi.CreateChild(host, owner, familyId);
+        return new PolicyChild(owner, familyId, child.Id);
+    }
+
+    public static async Task<string> ReadTag(TokenTestHost host, TestParent owner, Guid childId)
+    {
+        using var response = await host.Send(Get(childId), owner.Token);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return response.Headers.ETag.ShouldNotBeNull().Tag;
     }
 
     public static JsonObject Weekdays(int? everyDay) =>

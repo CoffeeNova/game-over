@@ -8,13 +8,13 @@ internal static class PolicyRequestMapper
 {
     public static DailyLimits ToLimits(WeekdayLimits limits) =>
         DailyLimits.Create(
-            limits.Monday,
-            limits.Tuesday,
-            limits.Wednesday,
-            limits.Thursday,
-            limits.Friday,
-            limits.Saturday,
-            limits.Sunday
+            monday: limits.Monday,
+            tuesday: limits.Tuesday,
+            wednesday: limits.Wednesday,
+            thursday: limits.Thursday,
+            friday: limits.Friday,
+            saturday: limits.Saturday,
+            sunday: limits.Sunday
         );
 
     public static DeviceLimits ToDeviceLimits(DeviceLimitsRequest device) =>

@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 using GameOver.Devices.Domain.Accounts;
 using GameOver.Host.IntegrationTests.Devices;
 using GameOver.Host.IntegrationTests.Families;
-using GameOver.Host.IntegrationTests.Identity;
 using GameOver.Host.IntegrationTests.Identity.Devices;
 using GameOver.Policies.Domain.Limits;
 
@@ -38,13 +37,9 @@ public sealed class PutPolicyTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var saved = await FamilyApi.Read<JsonObject>(response);
-        JsonNode.DeepEquals(saved, body).ShouldBeTrue(saved.ToJsonString());
-        using var read = await _host.Send(PolicyApi.Get(child.ChildId), child.Owner.Token);
-        var stored = await FamilyApi.Read<JsonObject>(read);
-        JsonNode.DeepEquals(stored, body).ShouldBeTrue(stored.ToJsonString());
+        AssertSameJson(await FamilyApi.Read<JsonObject>(response), body);
         var tag = response.Headers.ETag.ShouldNotBeNull().Tag;
-        tag.ShouldBe(read.Headers.ETag.ShouldNotBeNull().Tag);
+        await AssertReadsBack(child, body, tag);
         tag.ShouldNotBe(before);
     }
 
@@ -65,21 +60,6 @@ public sealed class PutPolicyTests
         versions.Select(version => version.Shared.For(DayOfWeek.Monday)).ShouldBe([120, 90]);
         versions.ShouldAllBe(version => version.ChangedBy == child.Owner.ParentId);
         versions.ShouldAllBe(version => version.Reason == PolicyChangeReason.ParentEdit);
-    }
-
-    [Test]
-    public async Task PutPolicy_StoresSharedLimit_WhenChildHasNoDevice()
-    {
-        // Arrange
-        var child = await CreateChild();
-
-        // Act
-        using var response = await Put(child, await ReadTag(child), PolicyApi.Body(45));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var versions = await Versions(child);
-        versions.ShouldHaveSingleItem().Shared.For(DayOfWeek.Sunday).ShouldBe(45);
     }
 
     [Test]
@@ -291,34 +271,29 @@ public sealed class PutPolicyTests
         return body;
     }
 
-    private async Task<PolicyChild> CreateChild()
-    {
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        return new PolicyChild(owner, familyId, child.Id);
-    }
+    private static void AssertSameJson(JsonObject actual, JsonObject expected) =>
+        JsonNode.DeepEquals(actual, expected).ShouldBeTrue(actual.ToJsonString());
 
-    // Links a new PC to the child through the Devices API.
+    private Task<PolicyChild> CreateChild() => PolicyApi.CreateChild(_host);
+
     private async Task<Guid> LinkDevice(PolicyChild child)
     {
         var device = await RegisteredDevices.CreateAndSave(_host.Factory.Services, child.FamilyId);
         DeviceAccount account = StoredAccounts.Create(device, "S-1-5-21-1-2-3-1001");
         await StoredAccounts.Save(_host.Factory.Services, account);
-        var path = $"{AccountApi.AccountsPath(device.Id)}/{account.Id}";
-        var request = new HttpRequestMessage(HttpMethod.Put, path)
-        {
-            Content = JsonContent.Create(new { childId = child.ChildId }),
-        };
+        var request = AccountApi.MapRequest(account, child.ChildId);
         using var response = await _host.Send(request, child.Owner.Token);
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         return device.Id;
     }
 
-    private async Task<string> ReadTag(PolicyChild child)
+    private Task<string> ReadTag(PolicyChild child) => PolicyApi.ReadTag(_host, child.Owner, child.ChildId);
+
+    private async Task AssertReadsBack(PolicyChild child, JsonObject body, string tag)
     {
-        using var response = await _host.Send(PolicyApi.Get(child.ChildId), child.Owner.Token);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        return response.Headers.ETag.ShouldNotBeNull().Tag;
+        using var read = await _host.Send(PolicyApi.Get(child.ChildId), child.Owner.Token);
+        AssertSameJson(await FamilyApi.Read<JsonObject>(read), body);
+        read.Headers.ETag.ShouldNotBeNull().Tag.ShouldBe(tag);
     }
 
     private Task<HttpResponseMessage> Put(PolicyChild child, string? ifMatch, JsonObject body) =>
@@ -342,6 +317,4 @@ public sealed class PutPolicyTests
         MissingWeekday,
         NullDevice,
     }
-
-    private sealed record PolicyChild(TestParent Owner, Guid FamilyId, Guid ChildId);
 }

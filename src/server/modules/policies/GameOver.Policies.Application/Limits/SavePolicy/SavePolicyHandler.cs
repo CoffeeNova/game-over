@@ -17,6 +17,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
     private readonly IRepository<ChildPolicy> _policies;
     private readonly IRepository<ChildPolicyVersion> _versions;
     private readonly IPolicyCommits _commits;
+    private readonly ISavedPolicyCheck _savedCheck;
     private readonly ICallerContext _caller;
     private readonly TimeProvider _time;
     private readonly ILogger<SavePolicyHandler> _logger;
@@ -27,6 +28,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
         IRepository<ChildPolicy> policies,
         IRepository<ChildPolicyVersion> versions,
         IPolicyCommits commits,
+        ISavedPolicyCheck savedCheck,
         ICallerContext caller,
         TimeProvider time,
         ILogger<SavePolicyHandler> logger
@@ -37,6 +39,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
         _policies = policies;
         _versions = versions;
         _commits = commits;
+        _savedCheck = savedCheck;
         _caller = caller;
         _time = time;
         _logger = logger;
@@ -57,13 +60,7 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
         if (!AreSameDevices(command.Devices, deviceIds))
             return OtherDevices();
 
-        var change = policy.Replace(command.Shared, command.Devices, _caller.RequiredParentId, _time.GetUtcNow());
-        if (change.Value is not ChildPolicyVersion version)
-            return ChildPolicyModel.Of(policy, deviceIds);
-
-        if (stored is null)
-            _policies.Add(policy);
-        return await Commit(policy, version, deviceIds, cancellationToken);
+        return await Change(command, policy, deviceIds, cancellationToken);
     }
 
     private static bool AreSameDevices(IReadOnlyList<DeviceLimits> devices, IReadOnlyList<Guid> linked) =>
@@ -71,6 +68,23 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
 
     private static ValidationError OtherDevices() =>
         new(["The devices must be exactly the PCs of the child, each once."]);
+
+    private async Task<SavePolicyResult> Change(
+        SavePolicyCommand command,
+        ChildPolicy policy,
+        IReadOnlyList<Guid> deviceIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var change = policy.Replace(command.Shared, command.Devices, _caller.RequiredParentId, _time.GetUtcNow());
+        if (change.Value is not ChildPolicyVersion version)
+            return ChildPolicyModel.Of(policy, deviceIds);
+
+        // The first version is the one of a policy that is not stored yet.
+        if (version.Version == 1)
+            _policies.Add(policy);
+        return await Commit(policy, version, deviceIds, cancellationToken);
+    }
 
     private async Task<SavePolicyResult> Commit(
         ChildPolicy policy,
@@ -84,12 +98,18 @@ public sealed class SavePolicyHandler : ICommandHandler<SavePolicyCommand, SaveP
         if (committed.Value is PolicyChangedError changed)
             return changed;
 
+        LogSaved(policy, version);
+        var saved = ChildPolicyModel.Of(policy, deviceIds);
+        // The change is committed: an aborted request must not skip the check.
+        var check = await _savedCheck.Run(policy, CancellationToken.None);
+        return check.Value is NotFoundError removed ? removed : saved;
+    }
+
+    private void LogSaved(ChildPolicy policy, ChildPolicyVersion version) =>
         _logger.LogInformation(
             "Saved policy version {Version} of child {ChildId} in family {FamilyId}.",
             version.Version,
             policy.ChildId,
             policy.FamilyId
         );
-        return ChildPolicyModel.Of(policy, deviceIds);
-    }
 }

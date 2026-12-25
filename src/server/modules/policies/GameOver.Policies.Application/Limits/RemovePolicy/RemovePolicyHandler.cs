@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Policies.Application.Limits.RemovePolicy;
 
-internal sealed class RemovePolicyHandler : IIntegrationEventHandler<ChildProfileRemoved>
+internal sealed class RemovePolicyHandler : IIntegrationEventHandler<ChildProfileRemoved>, IPolicyRemoval
 {
     private readonly IRepository<ChildPolicy> _policies;
     private readonly IRepository<ChildPolicyVersion> _versions;
@@ -29,23 +29,23 @@ internal sealed class RemovePolicyHandler : IIntegrationEventHandler<ChildProfil
     public Task Handle(ChildProfileRemoved integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
-        return CommitAttempts.Run(token => Remove(integrationEvent, token), cancellationToken);
+        return Remove(integrationEvent.FamilyId, integrationEvent.ChildId, cancellationToken);
     }
 
-    private async Task<PolicyCommitResult> Remove(ChildProfileRemoved removed, CancellationToken cancellationToken)
+    public Task Remove(Guid familyId, Guid childId, CancellationToken cancellationToken) =>
+        CommitAttempts.Run(token => TryRemove(familyId, childId, token), cancellationToken);
+
+    private async Task<PolicyCommitResult> TryRemove(Guid familyId, Guid childId, CancellationToken cancellationToken)
     {
-        var policy = await _policies.FirstOrDefault(
-            new PolicyOfChild(removed.FamilyId, removed.ChildId),
-            cancellationToken
-        );
-        var versions = await _versions.List(new VersionsOfChild(removed.FamilyId, removed.ChildId), cancellationToken);
+        var policy = await _policies.FirstOrDefault(new PolicyOfChild(familyId, childId), cancellationToken);
+        var versions = await _versions.List(new VersionsOfChild(familyId, childId), cancellationToken);
         if (policy is null && versions.Count == 0)
             return new PolicyCommitted();
 
         Delete(policy, versions);
         var result = await _commits.Commit(cancellationToken);
         if (result.Value is PolicyCommitted)
-            _logger.LogInformation("Removed the policy of removed child {ChildId}.", removed.ChildId);
+            _logger.LogInformation("Removed the policy of removed child {ChildId}.", childId);
         return result;
     }
 

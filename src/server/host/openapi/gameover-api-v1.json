@@ -877,6 +877,14 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The strong entity tag to send in If-Match with the next save.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -913,6 +921,8 @@
           {
             "name": "If-Match",
             "in": "header",
+            "description": "The ETag of the last read.",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -931,6 +941,14 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The strong entity tag to send in If-Match with the next save.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

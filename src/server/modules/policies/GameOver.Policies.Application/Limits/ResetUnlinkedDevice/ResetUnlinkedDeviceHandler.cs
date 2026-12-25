@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GameOver.Policies.Application.Limits.ResetUnlinkedDevice;
 
-internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<ChildAccountUnmapped>
+internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<ChildAccountUnmapped>, IUnlinkedDeviceReset
 {
     private readonly IRepository<ChildPolicy> _policies;
     private readonly IRepository<ChildPolicyVersion> _versions;
@@ -35,25 +35,31 @@ internal sealed class ResetUnlinkedDeviceHandler : IIntegrationEventHandler<Chil
     public Task Handle(ChildAccountUnmapped integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
-        return CommitAttempts.Run(token => Reset(integrationEvent, token), cancellationToken);
+        var (familyId, deviceId, childId) = integrationEvent;
+        return Reset(familyId, childId, deviceId, cancellationToken);
     }
 
+    public Task Reset(Guid familyId, Guid childId, Guid deviceId, CancellationToken cancellationToken) =>
+        CommitAttempts.Run(token => TryReset(familyId, childId, deviceId, token), cancellationToken);
+
     // The policy first, then the PCs: a parent who links the PC again and saves in between fails this save.
-    private async Task<PolicyCommitResult> Reset(ChildAccountUnmapped unmapped, CancellationToken cancellationToken)
+    private async Task<PolicyCommitResult> TryReset(
+        Guid familyId,
+        Guid childId,
+        Guid deviceId,
+        CancellationToken cancellationToken
+    )
     {
-        var policy = await _policies.FirstOrDefault(
-            new PolicyOfChild(unmapped.FamilyId, unmapped.ChildId),
-            cancellationToken
-        );
-        if (policy is null || policy.Devices.All(device => device.DeviceId != unmapped.DeviceId))
+        var policy = await _policies.FirstOrDefault(new PolicyOfChild(familyId, childId), cancellationToken);
+        if (policy is null || policy.Devices.All(device => device.DeviceId != deviceId))
             return new PolicyCommitted();
 
         // Another account of the child, or a new mapping, keeps the PC linked.
-        var linked = await _devices.List(unmapped.FamilyId, unmapped.ChildId, cancellationToken);
-        if (linked.Contains(unmapped.DeviceId))
+        var linked = await _devices.List(familyId, childId, cancellationToken);
+        if (linked.Contains(deviceId))
             return new PolicyCommitted();
 
-        return await Save(policy, unmapped.DeviceId, cancellationToken);
+        return await Save(policy, deviceId, cancellationToken);
     }
 
     private async Task<PolicyCommitResult> Save(ChildPolicy policy, Guid deviceId, CancellationToken cancellationToken)

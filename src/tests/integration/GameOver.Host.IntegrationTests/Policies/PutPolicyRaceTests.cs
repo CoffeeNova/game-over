@@ -29,9 +29,9 @@ public sealed class PutPolicyRaceTests
     public async Task PutPolicy_ReturnsPreconditionFailed_WhenSavesRace()
     {
         // Arrange
-        var (owner, familyId, childId) = await CreateChild();
-        using var first = await Put(owner, childId, await ReadTag(owner, childId), 10);
-        var tag = await ReadTag(owner, childId);
+        var (owner, familyId, childId) = await PolicyApi.CreateChild(_host);
+        using var first = await Put(owner, childId, await PolicyApi.ReadTag(_host, owner, childId), 10);
+        var tag = await PolicyApi.ReadTag(_host, owner, childId);
         _devices.HoldUntilTwoArrive();
 
         // Act
@@ -47,8 +47,8 @@ public sealed class PutPolicyRaceTests
     public async Task PutPolicy_ReturnsPreconditionFailed_WhenFirstSavesRace()
     {
         // Arrange
-        var (owner, familyId, childId) = await CreateChild();
-        var tag = await ReadTag(owner, childId);
+        var (owner, familyId, childId) = await PolicyApi.CreateChild(_host);
+        var tag = await PolicyApi.ReadTag(_host, owner, childId);
         _devices.HoldUntilTwoArrive();
 
         // Act
@@ -60,6 +60,25 @@ public sealed class PutPolicyRaceTests
         versions.Count.ShouldBe(1);
     }
 
+    [Test]
+    public async Task PutPolicy_ReturnsNotFound_WhenChildIsRemovedDuringSave()
+    {
+        // Arrange
+        var child = await PolicyApi.CreateChild(_host);
+        var tag = await PolicyApi.ReadTag(_host, child.Owner, child.ChildId);
+        _devices.RunBeforeNextList(() => RemoveChild(child));
+
+        // Act
+        using var response = await Put(child.Owner, child.ChildId, tag, 20);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var policy = await StoredPolicies.Find(_host.Factory.Services, child.FamilyId, child.ChildId);
+        policy.ShouldBeNull();
+        var versions = await StoredPolicies.Versions(_host.Factory.Services, child.FamilyId, child.ChildId);
+        versions.ShouldBeEmpty();
+    }
+
     private static HttpStatusCode[] Statuses(HttpResponseMessage[] responses)
     {
         var statuses = responses.Select(response => response.StatusCode).Order().ToArray();
@@ -68,17 +87,11 @@ public sealed class PutPolicyRaceTests
         return statuses;
     }
 
-    private async Task<(TestParent Owner, Guid FamilyId, Guid ChildId)> CreateChild()
+    private async Task RemoveChild(PolicyChild child)
     {
-        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
-        var child = await FamilyApi.CreateChild(_host, owner, familyId);
-        return (owner, familyId, child.Id);
-    }
-
-    private async Task<string> ReadTag(TestParent owner, Guid childId)
-    {
-        using var response = await _host.Send(PolicyApi.Get(childId), owner.Token);
-        return response.Headers.ETag.ShouldNotBeNull().Tag;
+        var path = $"{FamilyApi.FamiliesPath}/{child.FamilyId}/children/{child.ChildId}";
+        using var response = await _host.Send(new HttpRequestMessage(HttpMethod.Delete, path), child.Owner.Token);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     private Task<HttpResponseMessage> Put(TestParent owner, Guid childId, string tag, int minutes) =>
@@ -88,6 +101,7 @@ public sealed class PutPolicyRaceTests
     private sealed class GatedChildDevices : IChildDevices
     {
         private TaskCompletionSource? _bothArrived;
+        private Func<Task>? _beforeNextList;
         private int _arrived;
 
         public void HoldUntilTwoArrive()
@@ -96,8 +110,12 @@ public sealed class PutPolicyRaceTests
             _bothArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
+        public void RunBeforeNextList(Func<Task> action) => _beforeNextList = action;
+
         public async Task<IReadOnlyList<Guid>> List(Guid familyId, Guid childId, CancellationToken cancellationToken)
         {
+            if (Interlocked.Exchange(ref _beforeNextList, null) is { } action)
+                await action();
             if (_bothArrived is { } gate)
             {
                 if (Interlocked.Increment(ref _arrived) == 2)

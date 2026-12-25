@@ -27,6 +27,7 @@ public sealed class SavePolicyHandlerTests
     private IRepository<ChildPolicy> _policies = null!;
     private IRepository<ChildPolicyVersion> _versions = null!;
     private IPolicyCommits _commits = null!;
+    private ISavedPolicyCheck _savedCheck = null!;
     private SavePolicyHandler _handler = null!;
 
     [SetUp]
@@ -40,6 +41,8 @@ public sealed class SavePolicyHandlerTests
         _children.FindFamily(_childId, Cancellation).Returns(_familyId);
         _devices.List(_familyId, _childId, Cancellation).Returns([_deviceId]);
         _commits.Commit(Cancellation).Returns(new PolicyCommitted());
+        _savedCheck = Substitute.For<ISavedPolicyCheck>();
+        _savedCheck.Run(Arg.Any<ChildPolicy>(), CancellationToken.None).Returns(new SavedPolicyKept());
         var caller = Substitute.For<ICallerContext>();
         caller.Caller.Returns(new ParentCaller(_parentId));
         _handler = new SavePolicyHandler(
@@ -48,6 +51,7 @@ public sealed class SavePolicyHandlerTests
             _policies,
             _versions,
             _commits,
+            _savedCheck,
             caller,
             new FakeTimeProvider(_now),
             new FakeLogger<SavePolicyHandler>()
@@ -102,6 +106,35 @@ public sealed class SavePolicyHandlerTests
         model.Tag.ShouldBe(PolicyTag.For(1, [_deviceId]));
         _policies.Received(1).Add(Arg.Is<ChildPolicy>(policy => policy.ChildId == _childId));
         await _commits.Received(1).Commit(Cancellation);
+    }
+
+    [Test]
+    public async Task Handle_SavesSharedLimit_WhenChildHasNoDevice()
+    {
+        // Arrange
+        _devices.List(_familyId, _childId, Cancellation).Returns([]);
+
+        // Act
+        var result = await Save([PolicyTag.For(0, [])], []);
+
+        // Assert
+        var model = result.Value.ShouldBeOfType<ChildPolicyModel>();
+        model.Shared.ShouldBe(_hour);
+        model.Devices.ShouldBeEmpty();
+        await _commits.Received(1).Commit(Cancellation);
+    }
+
+    [Test]
+    public async Task Handle_ReturnsNotFound_WhenChildIsRemovedDuringSave()
+    {
+        // Arrange
+        _savedCheck.Run(Arg.Any<ChildPolicy>(), CancellationToken.None).Returns(new NotFoundError());
+
+        // Act
+        var result = await Save([CurrentTag()], [_deviceId]);
+
+        // Assert
+        result.Value.ShouldBeOfType<NotFoundError>();
     }
 
     [TestCase(DeviceSet.Missing)]

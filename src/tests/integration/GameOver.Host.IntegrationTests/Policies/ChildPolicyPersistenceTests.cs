@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using GameOver.BuildingBlocks.Application.Data;
+using GameOver.Host.IntegrationTests.Families;
 using GameOver.Host.IntegrationTests.Migrations;
 using GameOver.Policies.Application.Limits;
 using GameOver.Policies.Domain.Limits;
@@ -51,7 +52,8 @@ public sealed class ChildPolicyPersistenceTests
         await Store(_mixed, [new(deviceId, _mixed)], parentId);
 
         // Assert
-        var policy = (await StoredPolicies.Find(Services, _familyId, _childId)).ShouldNotBeNull();
+        var stored = await StoredPolicies.Find(Services, _familyId, _childId);
+        var policy = stored.ShouldNotBeNull();
         policy.Version.ShouldBe(1);
         policy.Shared.ShouldBe(_mixed);
         policy.Devices.ShouldBe([new(deviceId, _mixed)]);
@@ -69,8 +71,8 @@ public sealed class ChildPolicyPersistenceTests
     {
         // Arrange
         await Store(_mixed, []);
-        await using var first = StoredPolicies.CreateScope(Services, _familyId);
-        await using var second = StoredPolicies.CreateScope(Services, _familyId);
+        await using var first = FamilyScopes.CreateForParent(Services, _familyId);
+        await using var second = FamilyScopes.CreateForParent(Services, _familyId);
         var firstPolicy = await Load(first);
         var secondPolicy = await Load(second);
         await Change(first, firstPolicy, 10);
@@ -89,8 +91,8 @@ public sealed class ChildPolicyPersistenceTests
     public async Task Commit_ReturnsPolicyChanged_WhenChildAlreadyHasPolicy()
     {
         // Arrange
-        await using var first = StoredPolicies.CreateScope(Services, _familyId);
-        await using var second = StoredPolicies.CreateScope(Services, _familyId);
+        await using var first = FamilyScopes.CreateForParent(Services, _familyId);
+        await using var second = FamilyScopes.CreateForParent(Services, _familyId);
         var firstPolicy = await Load(first);
         var secondPolicy = await Load(second);
         await Change(first, firstPolicy, 10);
@@ -109,8 +111,8 @@ public sealed class ChildPolicyPersistenceTests
     {
         // Arrange
         await Store(_mixed, []);
-        await using var first = StoredPolicies.CreateScope(Services, _familyId);
-        await using var second = StoredPolicies.CreateScope(Services, _familyId);
+        await using var first = FamilyScopes.CreateForParent(Services, _familyId);
+        await using var second = FamilyScopes.CreateForParent(Services, _familyId);
         var firstPolicy = await Load(first);
         var secondPolicy = await Load(second);
         await Change(first, firstPolicy, 10);
@@ -154,7 +156,7 @@ public sealed class ChildPolicyPersistenceTests
 
     private async Task Store(DailyLimits shared, IReadOnlyList<DeviceLimits> devices, Guid? parentId = null)
     {
-        await using var scope = StoredPolicies.CreateScope(Services, _familyId);
+        await using var scope = FamilyScopes.CreateForParent(Services, _familyId);
         var policy = await Load(scope);
         await Commit(scope, policy, policy.Replace(shared, devices, parentId ?? Guid.NewGuid(), _now));
     }
@@ -192,7 +194,7 @@ public sealed class ChildPolicyPersistenceTests
             connection
         );
         command.Parameters.AddWithValue("child", _childId);
-        var text = (await command.ExecuteScalarAsync(Cancellation)).ShouldBeOfType<string>();
-        return JsonNode.Parse(text);
+        var value = await command.ExecuteScalarAsync(Cancellation);
+        return JsonNode.Parse(value.ShouldBeOfType<string>());
     }
 }

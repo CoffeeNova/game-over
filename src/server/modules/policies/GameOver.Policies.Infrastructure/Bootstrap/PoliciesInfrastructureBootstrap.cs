@@ -20,10 +20,6 @@ public static class PoliciesInfrastructureBootstrap
             services.AddScoped<IRepository<ChildPolicy>, EfRepository<ChildPolicy, PoliciesDbContext>>();
             services.AddScoped<IReadRepository<ChildPolicy>, EfReadRepository<ChildPolicy, PoliciesDbContext>>();
             services.AddScoped<IRepository<ChildPolicyVersion>, EfRepository<ChildPolicyVersion, PoliciesDbContext>>();
-            services.AddScoped<
-                IReadRepository<ChildPolicyVersion>,
-                EfReadRepository<ChildPolicyVersion, PoliciesDbContext>
-            >();
             return services.AddScoped<IPolicyCommits, PolicyCommits>();
         }
     }

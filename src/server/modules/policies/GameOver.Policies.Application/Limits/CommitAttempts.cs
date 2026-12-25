@@ -3,7 +3,7 @@ namespace GameOver.Policies.Application.Limits;
 // For changes made by an event: the attempt reads again each time. After the last conflict the event is delivered later.
 internal static class CommitAttempts
 {
-    public const int Max = 3;
+    private const int Max = 3;
 
     public static async Task Run(
         Func<CancellationToken, Task<PolicyCommitResult>> attempt,

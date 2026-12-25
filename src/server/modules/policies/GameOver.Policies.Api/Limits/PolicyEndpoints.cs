@@ -19,14 +19,14 @@ namespace GameOver.Policies.Api.Limits;
 internal static class PolicyEndpoints
 {
     private const string PolicyRoute = "/children/{childId:guid}/policy";
-    private const string IfMatch = "If-Match";
 
     extension(RouteGroupBuilder group)
     {
         public RouteGroupBuilder MapPolicyEndpoints()
         {
-            AddMetadata(group.MapGet(PolicyRoute, Get));
+            AddMetadata(group.MapGet(PolicyRoute, Get)).DescribeETag();
             AddMetadata(group.MapPut(PolicyRoute, Save))
+                .DescribeIfMatch()
                 .ProducesProblem(StatusCodes.Status412PreconditionFailed)
                 .ProducesProblem(StatusCodes.Status428PreconditionRequired);
             return group;
@@ -59,25 +59,52 @@ internal static class PolicyEndpoints
 
     private static async Task<Results<Ok<ChildPolicyResponse>, ValidationProblem, NotFound, ProblemHttpResult>> Save(
         Guid childId,
-        [FromHeader(Name = IfMatch)] string? ifMatch,
+        [FromHeader(Name = IfMatchHeader.Name)] string? ifMatch,
         ChildPolicyRequest request,
         HttpResponse response,
         IMediator mediator,
         CancellationToken cancellationToken
     )
     {
-        // The JSON reader accepts a null item, and built-in validation skips it.
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract : a JSON array can hold null
+        var check = Check(ifMatch, request);
+        return check switch
+        {
+            ExpectedTags expected => await Send(
+                Command(childId, expected, request),
+                response,
+                mediator,
+                cancellationToken
+            ),
+            ValidationProblem invalid => invalid,
+            ProblemHttpResult refused => refused,
+            null => throw new UnreachableException(),
+        };
+    }
+
+    private static RequestCheck Check(string? ifMatch, ChildPolicyRequest request)
+    {
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract : a JSON array can hold null, and built-in validation skips it
         if (request.Devices.Any(device => device is null))
             return Invalid("devices", "A device must not be null.");
 
         var header = IfMatchHeader.Parse(ifMatch);
-        if (header.Value is MissingIfMatchError)
-            return TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired);
-        if (header.Value is not ExpectedTags expected)
-            return Invalid(IfMatch, "If-Match must be a list of entity tags.");
+        return header switch
+        {
+            ExpectedTags expected => expected,
+            MissingIfMatchError => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired),
+            InvalidIfMatchError => Invalid(IfMatchHeader.Name, $"{IfMatchHeader.Name} must be a list of entity tags."),
+            null => throw new UnreachableException(),
+        };
+    }
 
-        var result = await mediator.Send(Command(childId, expected, request), cancellationToken);
+    private static async Task<Results<Ok<ChildPolicyResponse>, ValidationProblem, NotFound, ProblemHttpResult>> Send(
+        SavePolicyCommand command,
+        HttpResponse response,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(command, cancellationToken);
         return result switch
         {
             ChildPolicyModel model => Ok(response, model),
@@ -97,11 +124,13 @@ internal static class PolicyEndpoints
         );
 
     private static ValidationProblem Invalid(string field, string message) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+        TypedResults.ValidationProblem(ValidationProblems.Of(field, message));
 
     private static Ok<ChildPolicyResponse> Ok(HttpResponse response, ChildPolicyModel model)
     {
         response.Headers.ETag = $"\"{model.Tag}\"";
         return TypedResults.Ok(PolicyResponseMapper.ToResponse(model));
     }
+
+    private union RequestCheck(ExpectedTags, ValidationProblem, ProblemHttpResult);
 }
