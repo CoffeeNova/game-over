@@ -59,6 +59,23 @@ public sealed class MapAccountTests
     }
 
     [Test]
+    public async Task PutAccountMapping_LeavesNoOutboxRow_WhenAccountIsUnmapped()
+    {
+        // Arrange
+        var (owner, familyId) = await FamilyApi.CreateFamily(_host);
+        var childId = await CreateChild(owner, familyId);
+        var account = await SaveAccount(familyId, childId);
+
+        // Act
+        using var response = await Map(account, childId: null, owner.Token);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var undelivered = await StoredOutbox.Count(_host.Database.ConnectionString, "devices", familyId);
+        undelivered.ShouldBe(0);
+    }
+
+    [Test]
     public async Task PutAccountMapping_ReturnsNotFound_WhenChildIsOfOtherFamily()
     {
         // Arrange

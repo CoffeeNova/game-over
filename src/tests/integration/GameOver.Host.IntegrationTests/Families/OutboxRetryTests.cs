@@ -144,7 +144,7 @@ public sealed class OutboxRetryTests
 
     private async Task AssertDelivered(Guid familyId)
     {
-        var undelivered = await StoredOutbox.Count(ConnectionString, familyId);
+        var undelivered = await StoredOutbox.Count(ConnectionString, "families", familyId);
         undelivered.ShouldBe(0);
     }
 

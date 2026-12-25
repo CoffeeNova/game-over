@@ -49,7 +49,7 @@ public sealed class ChildRemovalTests
         onLaptop.ShouldHaveSingleItem().ChildId.ShouldBeNull();
         onDesktop.Single(account => account.Id == removed.Id).ChildId.ShouldBeNull();
         onDesktop.Single(account => account.Id == sibling.Id).ChildId.ShouldBe(siblingId);
-        var undelivered = await StoredOutbox.Count(_host.Database.ConnectionString, familyId);
+        var undelivered = await StoredOutbox.Count(_host.Database.ConnectionString, "families", familyId);
         undelivered.ShouldBe(0);
         _host.ShouldNotLogAny(["S-1-5-21-", Name]);
     }
