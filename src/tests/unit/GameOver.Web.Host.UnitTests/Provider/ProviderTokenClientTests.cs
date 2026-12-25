@@ -8,6 +8,9 @@ public sealed class ProviderTokenClientTests
 {
     private ScriptedProvider _provider;
 
+    // Real time: a request that never comes must fail the test instead of blocking the run.
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
+
     [SetUp]
     public void CreateProvider() => _provider = new ScriptedProvider();
 
@@ -164,11 +167,11 @@ public sealed class ProviderTokenClientTests
         var arrived = _provider.DocumentNeverArrives("/keys");
         _provider.AnswersAfter(TimeSpan.FromSeconds(6), Answer(_provider.IdTokenSignedWithNextKey()));
         var renewal = _provider.Renew();
-        await arrived;
+        await arrived.WaitAsync(_patience);
 
         // Act
         _provider.Clock.Advance(TimeSpan.FromSeconds(4));
-        var result = await renewal.WaitAsync(TimeSpan.FromSeconds(30));
+        var result = await renewal.WaitAsync(_patience);
 
         // Assert
         result.Value.ShouldBeOfType<SessionRefusedError>();
@@ -224,11 +227,11 @@ public sealed class ProviderTokenClientTests
         // Arrange
         var arrived = _provider.NeverAnswers();
         var renewal = _provider.Renew();
-        await arrived;
+        await arrived.WaitAsync(_patience);
 
         // Act
         _provider.Clock.Advance(TimeSpan.FromSeconds(10));
-        var result = await renewal;
+        var result = await renewal.WaitAsync(_patience);
 
         // Assert
         result.Value.ShouldBeOfType<ProviderUnavailableError>();
@@ -242,11 +245,11 @@ public sealed class ProviderTokenClientTests
         using var provider = new ScriptedProvider(rotatesKeys: true);
         var arrived = provider.FirstLoadNeverArrives("/.well-known/openid-configuration");
         var renewal = provider.Renew();
-        await arrived;
+        await arrived.WaitAsync(_patience);
 
         // Act
         provider.Clock.Advance(TimeSpan.FromSeconds(10));
-        var result = await renewal.WaitAsync(TimeSpan.FromSeconds(30));
+        var result = await renewal.WaitAsync(_patience);
 
         // Assert
         result.Value.ShouldBeOfType<ProviderUnavailableError>();
@@ -363,11 +366,11 @@ public sealed class ProviderTokenClientTests
         // Arrange
         var arrived = _provider.NeverAnswers();
         var revocation = _provider.Tokens.Revoke("old-refresh-token");
-        await arrived;
+        await arrived.WaitAsync(_patience);
 
         // Act
         _provider.Clock.Advance(TimeSpan.FromSeconds(5));
-        var result = await revocation;
+        var result = await revocation.WaitAsync(_patience);
 
         // Assert
         result.Value.ShouldBeOfType<ProviderUnavailableError>();

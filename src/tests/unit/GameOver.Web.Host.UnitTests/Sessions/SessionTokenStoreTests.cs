@@ -12,6 +12,8 @@ public sealed class SessionTokenStoreTests
     private static readonly TimeSpan _expiring = TimeSpan.FromMinutes(4);
     private static readonly TimeSpan _moment = TimeSpan.FromSeconds(1);
 
+    private const int ParallelRequests = 20;
+
     [SetUp]
     public void CreateStore() => _fixture = new TokenStoreFixture();
 
@@ -67,7 +69,7 @@ public sealed class SessionTokenStoreTests
         var session = _fixture.Session("A", _expiring);
         var renewed = _fixture.Tokens("B", _fresh);
         var renewal = _fixture.HoldsRenewal("A");
-        var requests = StartMany(session);
+        var requests = await StartTogether(session);
 
         // Act
         renewal.SetResult(renewed);
@@ -101,7 +103,7 @@ public sealed class SessionTokenStoreTests
         var session = _fixture.Session("A", _expiring);
         var renewed = _fixture.Tokens("B", TimeSpan.FromMinutes(5));
         var renewal = _fixture.HoldsRenewal("A");
-        var requests = StartMany(session);
+        var requests = await StartTogether(session);
 
         // Act
         renewal.SetResult(renewed);
@@ -305,8 +307,26 @@ public sealed class SessionTokenStoreTests
     private static IEnumerable<RenewalFailure> Errors() =>
         [new(new SessionRefusedError()), new(new ProviderUnavailableError())];
 
-    private List<Task<CurrentTokensResult>> StartMany(PanelSession session) =>
-        [.. Enumerable.Range(0, 20).Select(_ => _fixture.GetCurrent(session))];
+    // Every request has a thread of its own, and the barrier lets all of them into the store at the same moment.
+    private async Task<Task<CurrentTokensResult>[]> StartTogether(PanelSession session)
+    {
+        using var start = new Barrier(ParallelRequests);
+        List<Task<Task<CurrentTokensResult>>> threads = [];
+        for (var i = 0; i < ParallelRequests; i++)
+            threads.Add(StartOnThread(session, start));
+
+        return await Task.WhenAll(threads);
+    }
+
+    private Task<Task<CurrentTokensResult>> StartOnThread(PanelSession session, Barrier start) =>
+        Task.Factory.StartNew(
+            () =>
+            {
+                start.SignalAndWait();
+                return _fixture.GetCurrent(session);
+            },
+            TaskCreationOptions.LongRunning
+        );
 
     // A renewed to B, then B to C.
     private async Task RenewTwice(PanelSession session)
