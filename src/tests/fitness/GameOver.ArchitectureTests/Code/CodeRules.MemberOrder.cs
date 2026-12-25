@@ -52,8 +52,8 @@ public static partial class CodeRules
             .Where(entry => entry.Group < entry.Above)
             .Select(entry => new Violation(
                 Position(path, entry.Member.GetLocation()),
-                $"{NameOf(type)}.{NameOf(entry.Member)}: {MemberGroups.One(entry.Group)} "
-                    + $"must stand before {MemberGroups.Many(entry.Above)}"
+                $"{NameOf(type)}.{NameOf(entry.Member)}: {MemberGroups.DescribeOne(entry.Group)} "
+                    + $"must stand before {MemberGroups.DescribeMany(entry.Above)}"
             ));
 
     private static Violation DoesNotParse(string path, Diagnostic error) =>

@@ -27,7 +27,7 @@ internal static class MemberGroups
             _ => IsPrivate(member) ? MemberGroup.Private : MemberGroup.NonPrivate,
         };
 
-    public static string One(MemberGroup group) =>
+    public static string DescribeOne(MemberGroup group) =>
         group switch
         {
             MemberGroup.Field => "a field",
@@ -40,7 +40,7 @@ internal static class MemberGroups
             _ => throw new ArgumentOutOfRangeException(nameof(group), group, null),
         };
 
-    public static string Many(MemberGroup group) =>
+    public static string DescribeMany(MemberGroup group) =>
         group switch
         {
             MemberGroup.Field => "fields",
