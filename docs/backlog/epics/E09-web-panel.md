@@ -2,7 +2,7 @@
 
 Goal: everything a parent does, from any device, phone first.
 
-Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) (sign-in through an external OIDC provider).
+Architecture: [ADR-0007](../../architecture/decisions/0007-blazor-wasm-web-panel.md), [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), [ADR-0024](../../architecture/decisions/0024-external-identity-provider.md) (sign-in through an external OIDC provider), [ADR-0032](../../architecture/decisions/0032-web-panel-structure.md) (folders and dependency rules of the panel).
 
 | ID | Feature | Description | Release | Priority | Depends on |
 |---|---|---|---|---|---|
@@ -61,6 +61,10 @@ Acceptance criteria:
 - CSP without `unsafe-inline` for scripts.
 - Footer shows a "Source code" link to the repository at the deployed commit SHA (AGPL section 13); the API exposes the commit SHA at `/api/v1/version`.
 - `.razor` coverage of the inspection gate is checked (a planted violation in a component is reported) and the result is recorded in [ADR-0015](../../architecture/decisions/0015-code-inspection.md) (moved from E01-F04-S06).
+- The panel has the folders of [ADR-0032](../../architecture/decisions/0032-web-panel-structure.md); `Pages/` and `Layout/` are gone.
+- `401` and `503` are handled as in ADR-0032: only `Session` starts a sign-in, and a test shows that `503` starts none.
+- Component tests with bUnit cover the shell and the messages for a failed sign-in and an incomplete sign-out.
+- Architecture tests check the folder dependencies of the panel (ADR-0032) and of the host ([ADR-0016](../../architecture/decisions/0016-web-panel-bff.md), Host structure). A planted violation is reported for each, including a component used in the markup of another feature. ADR-0014 (Enforcement) and ADR-0016 are updated.
 
 Notes (from E09-F11-S01, contract in [ADR-0016](../../architecture/decisions/0016-web-panel-bff.md)):
 - Show a message for `/?signIn=failed` and for `/?signOut=incomplete` (the parent may still be signed in at the provider). On `503` show an error and do not start a sign-in.
