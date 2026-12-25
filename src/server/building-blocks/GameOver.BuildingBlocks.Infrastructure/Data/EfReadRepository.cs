@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-public class EfReadRepository<T, TContext> : EfRepositoryBase<T>, IReadRepository<T>
+internal sealed class EfReadRepository<T, TContext> : EfRepositoryBase<T>, IReadRepository<T>
     where T : AggregateRoot
     where TContext : DbContext
 {

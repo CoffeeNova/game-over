@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameOver.BuildingBlocks.Infrastructure.Data;
 
-public abstract class EfRepositoryBase<T>
+internal abstract class EfRepositoryBase<T>
     where T : AggregateRoot
 {
     protected abstract IQueryable<T> Aggregates { get; }

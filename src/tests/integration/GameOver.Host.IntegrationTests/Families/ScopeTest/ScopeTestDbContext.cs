@@ -18,9 +18,7 @@ internal sealed class ScopeTestDbContext : ModuleDbContext
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.Entity<ScopedItem>(item =>
         {
-            item.ToTable("items");
-            item.HasKey(e => e.Id);
-            item.Property(e => e.Id).ValueGeneratedNever();
+            item.MapAggregate("items");
         });
     }
 }

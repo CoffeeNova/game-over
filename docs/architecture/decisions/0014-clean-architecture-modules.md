@@ -58,7 +58,7 @@ Not every module needs all five projects. A module creates only the layers it ha
 
 - Types used by another layer of the same module (domain entities used by `Infrastructure`, commands used by `Api`) are `public`. Other modules cannot reach them because they may reference only `Contracts`; architecture tests confirm this.
 - Mediator handlers are `public sealed`: the generated mediator lives in the host assembly and cannot reach `internal` handlers (resolved in E01-F01-S02, see below). An architecture test forbids referencing handlers outside their module.
-- Everything else stays `internal`: module repository registrations, `DbContext`s, entity configurations, endpoint helpers. Building-block implementations (`EfRepository`, `UnitOfWork`, interceptors) are `public` because module assemblies derive from or register them.
+- Everything else stays `internal`: module repository registrations, `DbContext`s, entity configurations, endpoint helpers. Building-block implementations are `internal` when modules reach them only through a registration helper (`AddRepositories` for the repositories, `AddModuleDbContext` for `UnitOfWork`); they are `public` when module assemblies derive from or name them (`ModuleDbContext`).
 - This refines the "internals are `internal`" rule in [backend.md](../../../.agents/rules/backend.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md) for a multi-project module.
 
 ### Layout and solution
