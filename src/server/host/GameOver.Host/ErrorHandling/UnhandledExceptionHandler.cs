@@ -8,10 +8,10 @@ namespace GameOver.Host.ErrorHandling;
 // IExceptionHandler returns true (default of ExceptionHandlerOptions.SuppressDiagnosticsCallback).
 internal sealed class UnhandledExceptionHandler : IExceptionHandler
 {
-    private const string TraceIdExtension = "traceId";
-
     private readonly ILogger<UnhandledExceptionHandler> _logger;
     private readonly IProblemDetailsService _problemDetails;
+
+    private const string TraceIdExtension = "traceId";
 
     public UnhandledExceptionHandler(ILogger<UnhandledExceptionHandler> logger, IProblemDetailsService problemDetails)
     {

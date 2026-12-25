@@ -11,10 +11,10 @@ namespace GameOver.Identity.Api.Parents;
 // it while it is the only module with such a policy; a second module needs it moved to GameOver.BuildingBlocks.Api.
 internal sealed class ParentAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
+    private readonly AuthorizationMiddlewareResultHandler _defaultHandler = new();
+
     private const string ParentAccountRequired = "parent-account-required";
     private const string EmailVerificationRequired = "email-verification-required";
-
-    private readonly AuthorizationMiddlewareResultHandler _defaultHandler = new();
 
     public async Task HandleAsync(
         RequestDelegate next,

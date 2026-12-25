@@ -10,6 +10,8 @@ internal sealed class ServiceConnection : ServiceBase, IServiceConnection
     private readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _dispatcherEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    public event EventHandler? SessionChanged;
+
     public ServiceConnection(string serviceName, TimeSpan stopTimeout)
     {
         ServiceName = serviceName;
@@ -18,8 +20,6 @@ internal sealed class ServiceConnection : ServiceBase, IServiceConnection
         _stopTimeout = stopTimeout;
         StopRequested = _stopRequested.Token;
     }
-
-    public event EventHandler? SessionChanged;
 
     public CancellationToken StopRequested { get; }
 

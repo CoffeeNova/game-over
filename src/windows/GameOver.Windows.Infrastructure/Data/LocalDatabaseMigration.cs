@@ -8,11 +8,11 @@ internal sealed class LocalDatabaseMigration : IHostedService
 {
     private readonly IServiceScopeFactory _scopes;
 
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
+
     private const string LockTable = "__EFMigrationsLock";
     private const string CountRows = $"SELECT COUNT(*) AS Value FROM \"{LockTable}\"";
     private const string DeleteRows = $"DELETE FROM \"{LockTable}\"";
-
-    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
 
     public LocalDatabaseMigration(IServiceScopeFactory scopes) => _scopes = scopes;
 

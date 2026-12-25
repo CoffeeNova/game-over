@@ -17,6 +17,7 @@ internal sealed class PairingCompensation : IPairingCompensation
     private readonly IReadRepository<PairingRequest> _reader;
     private readonly TimeProvider _clock;
     private readonly ILogger<PairingCompensation> _logger;
+
     private const int BatchSize = 200;
 
     public PairingCompensation(
@@ -31,8 +32,6 @@ internal sealed class PairingCompensation : IPairingCompensation
         _clock = clock;
         _logger = logger;
     }
-
-    private DateTimeOffset Now => _clock.GetUtcNow();
 
     public async Task<PairingCompensationResult> Run(CancellationToken cancellationToken)
     {
@@ -50,6 +49,8 @@ internal sealed class PairingCompensation : IPairingCompensation
 
         return new PairingsCompensated();
     }
+
+    private DateTimeOffset Now => _clock.GetUtcNow();
 
     private async Task<int> HandleQueues(DateTimeOffset startedAt, CancellationToken cancellationToken)
     {

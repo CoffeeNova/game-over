@@ -8,9 +8,9 @@ namespace GameOver.BuildingBlocks.Infrastructure.Http;
 // retrieval) the path is logged, which is a fixed well-known path there.
 internal sealed class ApiHttpLogger : IHttpClientLogger
 {
-    private const int FirstErrorStatus = 400;
-
     private readonly ILogger<ApiHttpLogger> _logger;
+
+    private const int FirstErrorStatus = 400;
 
     public ApiHttpLogger(ILogger<ApiHttpLogger> logger)
     {

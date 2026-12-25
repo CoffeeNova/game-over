@@ -10,12 +10,12 @@ namespace GameOver.Identity.Infrastructure.IdentityProvider.Zitadel;
 // Endpoints of Zitadel v4.22: user service v2, session service v2, and management v1 for the caller's organization.
 internal sealed class ZitadelClient : IZitadelClient
 {
-    private const string NoId = "response has no id";
-
     private readonly IApiClient _api;
     private readonly IOptions<IdentityProviderOptions> _options;
     private readonly IZitadelManagementTokens _tokens;
     private string? _organizationId;
+
+    private const string NoId = "response has no id";
 
     public ZitadelClient(
         [FromKeyedServices(IdentityProviderHttpClient.Management)] IApiClient api,

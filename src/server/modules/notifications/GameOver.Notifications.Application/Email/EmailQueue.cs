@@ -6,10 +6,10 @@ namespace GameOver.Notifications.Application.Email;
 
 internal sealed class EmailQueue : IEmailNotifications
 {
-    private const int Capacity = 1000;
-
     private readonly Channel<QueuedEmail> _channel;
     private readonly ILogger<EmailQueue> _logger;
+
+    private const int Capacity = 1000;
 
     public EmailQueue(ILogger<EmailQueue> logger)
     {

@@ -13,12 +13,12 @@ namespace GameOver.Identity.Api.Devices;
 
 internal sealed class DeviceTokenEvents : ProviderTokenEvents
 {
-    // One message for every refusal, so a caller cannot tell the reasons apart.
-    private const string InvalidToken = "Invalid device token.";
-
     private readonly IMediator _mediator;
     private readonly IDeviceTokens _tokens;
     private readonly ILogger<DeviceTokenEvents> _logger;
+
+    // One message for every refusal, so a caller cannot tell the reasons apart.
+    private const string InvalidToken = "Invalid device token.";
 
     public DeviceTokenEvents(
         IMediator mediator,

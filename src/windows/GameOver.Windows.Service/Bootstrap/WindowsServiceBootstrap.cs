@@ -78,14 +78,6 @@ internal static class WindowsServiceBootstrap
             return builder;
         }
 
-        // Kept for the Event Log provider it adds under the service control manager. UseServiceConnection replaces its
-        // lifetime.
-        private void AddServiceLifetime() =>
-            builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
-
-        private void AddConsoleRefreshInterval() =>
-            builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
-
         // ClearProviders is never called: the Event Log provider that AddWindowsService adds must stay.
         // The Warning filter is what the default builder sets and DisableDefaults skips.
         public HostApplicationBuilder AddServiceLogging(ServiceHostPaths paths, ServiceRunMode runMode)
@@ -102,6 +94,14 @@ internal static class WindowsServiceBootstrap
 
             return builder;
         }
+
+        // Kept for the Event Log provider it adds under the service control manager. UseServiceConnection replaces its
+        // lifetime.
+        private void AddServiceLifetime() =>
+            builder.Services.AddWindowsService(options => options.ServiceName = ServiceName);
+
+        private void AddConsoleRefreshInterval() =>
+            builder.Services.Configure<SessionOptions>(options => options.RefreshInterval = TimeSpan.FromSeconds(5));
     }
 
     // For failures before the host and its logging exist. The hosting package names its source after the assembly too.

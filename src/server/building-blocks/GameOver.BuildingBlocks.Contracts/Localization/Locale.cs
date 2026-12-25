@@ -4,12 +4,7 @@ namespace GameOver.BuildingBlocks.Contracts.Localization;
 
 public sealed record Locale
 {
-    public const int MaxAcceptLanguageLength = 256;
-
-    private const int MaxTagLength = 35;
-    private const int MaxSubtagLength = 8;
-    private const string QualityPrefix = "q=";
-
+    private static readonly Locale _english = new("en-US");
     private static readonly Locale _russian = new("ru-RU");
     private static readonly Locale _spanish = new("es-ES");
     private static readonly Locale _portuguese = new("pt-BR");
@@ -17,23 +12,18 @@ public sealed record Locale
     private static readonly Locale _italian = new("it-IT");
     private static readonly Locale _french = new("fr-FR");
 
-    public static Locale Default { get; } = new("en-US");
-
-    public static IReadOnlyList<Locale> All { get; } =
-    [Default, _russian, _spanish, _portuguese, _simplifiedChinese, _italian, _french];
-
     // Fixed table: tags are never parsed with CultureInfo, and Traditional Chinese (zh-TW, zh-HK, zh-Hant) is
     // deliberately absent so it falls back to the default.
     private static readonly Dictionary<string, Locale> _lookup = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["en-US"] = Default,
+        ["en-US"] = _english,
         ["ru-RU"] = _russian,
         ["es-ES"] = _spanish,
         ["pt-BR"] = _portuguese,
         ["zh-Hans"] = _simplifiedChinese,
         ["it-IT"] = _italian,
         ["fr-FR"] = _french,
-        ["en"] = Default,
+        ["en"] = _english,
         ["ru"] = _russian,
         ["es"] = _spanish,
         ["pt"] = _portuguese,
@@ -43,7 +33,7 @@ public sealed record Locale
         ["zh-CN"] = _simplifiedChinese,
         ["zh-SG"] = _simplifiedChinese,
         ["pt-PT"] = _portuguese,
-        ["en-GB"] = Default,
+        ["en-GB"] = _english,
         ["es-MX"] = _spanish,
     };
 
@@ -60,10 +50,21 @@ public sealed record Locale
         "fr",
     ];
 
+    public const int MaxAcceptLanguageLength = 256;
+
+    private const int MaxTagLength = 35;
+    private const int MaxSubtagLength = 8;
+    private const string QualityPrefix = "q=";
+
     private Locale(string tag)
     {
         Tag = tag;
     }
+
+    public static Locale Default { get; } = _english;
+
+    public static IReadOnlyList<Locale> All { get; } =
+    [Default, _russian, _spanish, _portuguese, _simplifiedChinese, _italian, _french];
 
     public string Tag { get; }
 

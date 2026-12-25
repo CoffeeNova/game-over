@@ -14,10 +14,10 @@ namespace GameOver.Identity.Api.Parents;
 
 internal sealed class ParentTokenEvents : ProviderTokenEvents
 {
-    private const string InvalidToken = "Invalid parent token.";
-
     private readonly IMediator _mediator;
     private readonly IOptions<IdentityProviderOptions> _options;
+
+    private const string InvalidToken = "Invalid parent token.";
 
     public ParentTokenEvents(
         IMediator mediator,

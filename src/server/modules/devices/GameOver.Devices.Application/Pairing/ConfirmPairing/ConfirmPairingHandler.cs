@@ -48,8 +48,6 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
         _logger = logger;
     }
 
-    private DateTimeOffset Now => _clock.GetUtcNow();
-
     public async ValueTask<ConfirmPairingResult> Handle(
         ConfirmPairingCommand command,
         CancellationToken cancellationToken
@@ -68,6 +66,8 @@ public sealed class ConfirmPairingHandler : ICommandHandler<ConfirmPairingComman
         var pairing = await _pairings.FirstOrDefault(new PairingsWithUserCode(code), cancellationToken);
         return pairing is null ? new PairingCodeError() : await Decide(pairing, command, cancellationToken);
     }
+
+    private DateTimeOffset Now => _clock.GetUtcNow();
 
     private async Task<ConfirmPairingResult> Decide(
         PairingRequest pairing,

@@ -47,6 +47,10 @@ internal static partial class EmailRenderer
         );
     }
 
+    // One pass over the layout: substituted values are never scanned again, so a value that contains {name} stays literal.
+    internal static string Fill(string layout, Dictionary<string, string> slots) =>
+        Slot().Replace(layout, match => slots[match.Groups["name"].Value]);
+
     private static Parts VerificationParts(CultureInfo culture, Uri link)
     {
         var url = link.AbsoluteUri;
@@ -137,10 +141,6 @@ internal static partial class EmailRenderer
             ["ignore"] = _html.Encode(parts.Ignore),
             ["signoff"] = _html.Encode(parts.SignOff),
         };
-
-    // One pass over the layout: substituted values are never scanned again, so a value that contains {name} stays literal.
-    internal static string Fill(string layout, Dictionary<string, string> slots) =>
-        Slot().Replace(layout, match => slots[match.Groups["name"].Value]);
 
     private static string Text(CultureInfo culture, string key) =>
         _texts.GetString(key, culture) ?? throw new InvalidOperationException($"Email text '{key}' is missing.");

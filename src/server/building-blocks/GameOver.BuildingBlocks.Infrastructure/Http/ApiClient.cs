@@ -11,12 +11,12 @@ namespace GameOver.BuildingBlocks.Infrastructure.Http;
 
 internal sealed class ApiClient : IApiClient
 {
+    private readonly IHttpClientFactory _clients;
+    private readonly string _name;
+
     private const string AcceptedStatusesWithBody = "Accepted statuses are not supported when a body is read.";
     private const string UnexpectedStatus = "unexpected status code";
     private const string TimedOut = "request timed out";
-
-    private readonly IHttpClientFactory _clients;
-    private readonly string _name;
 
     internal ApiClient(IHttpClientFactory clients, string name)
     {
@@ -45,6 +45,9 @@ internal sealed class ApiClient : IApiClient
             throw Failure(request, response.StatusCode, UnexpectedStatus);
         return await ReadBody(request, response, responseType, cancellationToken);
     }
+
+    public ExternalApiException InvalidResponse(ApiRequest request, string reason) =>
+        Failure(request, HttpStatusCode.OK, reason);
 
     private async Task<HttpResponseMessage> Execute(ApiRequest request, CancellationToken cancellationToken)
     {
@@ -121,9 +124,6 @@ internal sealed class ApiClient : IApiClient
             EmptyJsonObjectApiContent => new StringContent("{}", Encoding.UTF8, "application/json"),
             null => throw new UnreachableException(),
         };
-
-    public ExternalApiException InvalidResponse(ApiRequest request, string reason) =>
-        Failure(request, HttpStatusCode.OK, reason);
 
     private ExternalApiException Failure(
         ApiRequest request,
