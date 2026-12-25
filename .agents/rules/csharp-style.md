@@ -92,6 +92,7 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Before keeping a comment, delete it and reread the code: if the member name, the signature, or a linked ADR already tell the reader the same, leave it deleted.
 - Before finishing, list every comment line the change adds (`git diff origin/main` filtered for added `//`, `#`, and `<!--`, plus new untracked files). Delete each one that restates a name, a signature, or an ADR.
 - When a change adds or updates an ADR, compare every comment the change adds with that ADR and delete what the ADR already says. An interface added by the change has no comment unless it states something every implementation must do.
+- A comment that moves with its code counts as added: compare it with the ADRs of that area and delete it when an ADR already says the same.
 - A comment never names a backlog story or a planned change (`E03-F01-S01 may move it`). Put it in the story's notes in `docs/backlog/`.
 - `// Arrange`, `// Act`, `// Assert` in tests stay (see Tests).
 - The same applies to comments in MSBuild, YAML, and other configuration files.
