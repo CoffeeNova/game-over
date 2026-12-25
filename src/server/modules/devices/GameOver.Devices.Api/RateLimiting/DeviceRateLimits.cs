@@ -49,18 +49,18 @@ internal static class DeviceRateLimits
     private static RateLimitPartition<Guid> DeviceReportPartition(HttpContext context) =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.RequestServices.GetRequiredService<ICallerContext>().RequiredDeviceId,
-            _ => Window(6, TimeSpan.FromMinutes(1))
+            _ => FixedWindow.Of(6, TimeSpan.FromMinutes(1))
         );
 
     private static RateLimitPartition<string> NetworkPartition(HttpContext context, int permitLimit, TimeSpan window) =>
         RateLimitPartition.GetFixedWindowLimiter(ClientNetwork.Of(context.Connection.RemoteIpAddress), _ =>
-            Window(permitLimit, window)
+            FixedWindow.Of(permitLimit, window)
         );
 
     private static PartitionedRateLimiter<Guid> CreatePairingPollIdLimiter() =>
         PartitionedRateLimiter.Create<Guid, Guid>(pairingId =>
             RateLimitPartition.GetFixedWindowLimiter(pairingId, _ =>
-                Window(PairingPollIdPermitLimit, TimeSpan.FromMinutes(1))
+                FixedWindow.Of(PairingPollIdPermitLimit, TimeSpan.FromMinutes(1))
             )
         );
 
@@ -80,12 +80,4 @@ internal static class DeviceRateLimits
         RateLimitRejection.SetRetryAfter(context.HttpContext.Response, lease);
         return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
     }
-
-    private static FixedWindowRateLimiterOptions Window(int permitLimit, TimeSpan window) =>
-        new()
-        {
-            PermitLimit = permitLimit,
-            Window = window,
-            QueueLimit = 0,
-        };
 }

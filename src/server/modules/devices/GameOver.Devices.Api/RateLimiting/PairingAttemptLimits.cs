@@ -32,9 +32,9 @@ internal sealed class PairingAttemptLimits : IPairingAttemptLimits, IDisposable
             })
         );
         _parentFailures = PartitionedRateLimiter.Create<Guid, Guid>(parentId =>
-            RateLimitPartition.GetFixedWindowLimiter(parentId, _ => Window(parentFailureLimit))
+            RateLimitPartition.GetFixedWindowLimiter(parentId, _ => FixedWindow.Of(parentFailureLimit, FailureWindow))
         );
-        _globalFailures = new FixedWindowRateLimiter(Window(globalFailureLimit));
+        _globalFailures = new FixedWindowRateLimiter(FixedWindow.Of(globalFailureLimit, FailureWindow));
     }
 
     public RateLimitLease Enter(Guid parentId) => _inFlight.AttemptAcquire(parentId);
@@ -64,12 +64,4 @@ internal sealed class PairingAttemptLimits : IPairingAttemptLimits, IDisposable
         _parentFailures.Dispose();
         _globalFailures.Dispose();
     }
-
-    private static FixedWindowRateLimiterOptions Window(int permitLimit) =>
-        new()
-        {
-            PermitLimit = permitLimit,
-            Window = FailureWindow,
-            QueueLimit = 0,
-        };
 }

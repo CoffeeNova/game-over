@@ -38,10 +38,7 @@ internal static class ChildEndpoints
     }
 
     private static void AddResponseMetadata(RouteHandlerBuilder route) =>
-        route
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden)
-            .Produces(StatusCodes.Status404NotFound);
+        route.ProducesAuthErrors().Produces(StatusCodes.Status404NotFound);
 
     private static async Task<Results<Created<ChildProfileResponse>, ValidationProblem, NotFound>> Create(
         Guid familyId,
@@ -60,7 +57,7 @@ internal static class ChildEndpoints
                 $"{ApiRoutes.V1}{FamilyRoutes.Families}/{familyId}{ChildrenSegment}/{child.Id}",
                 ChildResponseMapper.ToResponse(child)
             ),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };
@@ -95,7 +92,7 @@ internal static class ChildEndpoints
         return result switch
         {
             ChildProfileModel child => TypedResults.Ok(ChildResponseMapper.ToResponse(child)),
-            ValidationError error => TypedResults.ValidationProblem(ValidationProblems.From(error)),
+            ValidationError error => ValidationProblems.From(error),
             NotFoundError => TypedResults.NotFound(),
             null => throw new UnreachableException(),
         };

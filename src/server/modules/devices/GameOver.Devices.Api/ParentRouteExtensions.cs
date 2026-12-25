@@ -1,3 +1,4 @@
+using GameOver.BuildingBlocks.Api;
 using GameOver.Devices.Application;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -12,8 +13,7 @@ internal static class ParentRouteExtensions
             route
                 .RequireAuthorization(DeviceAccessPolicies.ParentAccount)
                 .WithTags(DevicesApiTags.Devices)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .Produces(StatusCodes.Status403Forbidden)
+                .ProducesAuthErrors()
                 .Produces(StatusCodes.Status404NotFound);
     }
 }

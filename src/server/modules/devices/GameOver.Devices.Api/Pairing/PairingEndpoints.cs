@@ -64,8 +64,7 @@ internal static class PairingEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(ParentPairingBodyLimit))
             .RequirePairingAttemptLimits()
             .Produces(StatusCodes.Status413PayloadTooLarge)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesAuthErrors()
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status429TooManyRequests);
 
@@ -84,7 +83,7 @@ internal static class PairingEndpoints
                 $"{ApiRoutes.V1}{Requests}/{started.PairingId}",
                 PairingResponseMapper.ToResponse(started)
             ),
-            ValidationError invalid => TypedResults.ValidationProblem(ValidationProblems.From(invalid)),
+            ValidationError invalid => ValidationProblems.From(invalid),
             PairingCapacityError => CapacityReached(response),
             null => throw new UnreachableException(),
         };
@@ -151,11 +150,10 @@ internal static class PairingEndpoints
     private static ValidationProblem CodeInvalid(IPairingAttemptLimits limits, ICallerContext caller)
     {
         limits.RecordFailure(caller.RequiredParentId);
-        return TypedResults.ValidationProblem(ValidationProblems.Of("userCode", CodeErrorText));
+        return ValidationProblems.Of("userCode", CodeErrorText);
     }
 
-    private static ValidationProblem NameInvalid(ValidationError error) =>
-        TypedResults.ValidationProblem(ValidationProblems.Of("name", error.Errors));
+    private static ValidationProblem NameInvalid(ValidationError error) => ValidationProblems.Of("name", error.Errors);
 
     private static ProblemHttpResult CompletionFailed(PairingCompletionFailedError failed) =>
         TypedResults.Problem(
