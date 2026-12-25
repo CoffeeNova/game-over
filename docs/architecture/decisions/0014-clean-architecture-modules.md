@@ -285,7 +285,7 @@ How the tests work:
 
 - About 40 server projects plus 5 building blocks, a host, about 17 test projects. Solution folders and filters keep them navigable.
 - Each new use case touches up to three projects of one module (Domain, Application, Api), plus Infrastructure when the data model changes.
-- Unit tests cover domain logic and handler branching. Specifications and handlers that query data are verified by integration tests against PostgreSQL, never by mocks backed by lists.
+- Unit tests cover domain logic, handler branching, and the conditions of specifications (`IsSatisfiedBy`). Tests do not verify EF Core's query translation. Handlers that query data are verified by integration tests against PostgreSQL, never by mocks backed by lists.
 - Changes to existing documents:
   - [ADR-0001](0001-modular-monolith.md) and [overview.md](../overview.md) section 6.1: modules communicate through `Contracts` interfaces and integration events (not domain events, which stay inside a module); link here.
   - [ADR-0013](0013-expected-errors-as-unions.md) and [csharp-style.md](../../../.agents/rules/csharp-style.md): shared errors move to `BuildingBlocks.Domain` and implement `IError`; visibility rule refined.
