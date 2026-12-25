@@ -76,7 +76,7 @@
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/e2e/">
-    <Project Path="tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj" />
+    <Project Path="tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj" />
   </Folder>
   <Folder Name="/tests/fitness/">
     <Project Path="tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj" />

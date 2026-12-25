@@ -77,7 +77,7 @@ dotnet test --solution server.slnf
 dotnet test --solution web.slnf
 dotnet test --solution linux.slnf
 dotnet test --solution windows.slnf    # Windows only
-dotnet test --project tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj    # needs the dev compose with Zitadel, see local development
+dotnet test --project tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj -e E2E_RUN=true    # needs the dev stack for itself, see local development
 dotnet test --project tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj
 dotnet test --project tests/fitness/GameOver.QualityTests/GameOver.QualityTests.csproj    # inspection gate, one to two minutes
 ```
@@ -92,3 +92,5 @@ dotnet csharpier check .     # verify, as CI does
 Dev environment, running the API locally, and running the Windows service: read [docs/operations/local-development.md](docs/operations/local-development.md) when the task needs them.
 
 Calling the API (Bruno collection and CLI): read [docs/operations/api-requests.md](docs/operations/api-requests.md).
+
+Testing a server feature by hand: use the skill [manual-test](.agents/skills/manual-test/SKILL.md).

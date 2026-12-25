@@ -12,7 +12,7 @@ Architecture: [overview](../../architecture/overview.md) section 8.1, [ADR-0024]
 | E04-F04 | Unpair device | From the panel: deactivate the device's machine identity at the identity provider and mark the device unpaired; device stops enforcing and shows "unpaired" | MVP | Must | E04-F01 |
 | E04-F05 | Admin account warning | Persistent warning when a mapped child account has Windows admin rights, with a guide to fix it | MVP | Must | E04-F02 |
 
-Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder. The "not unpaired" check of the confirmation repeat (E04-F01-S02) becomes the device status. Device authentication must also require the `Devices` row, together with the unpaired status, with one ADR update: the API refuses tokens already issued, which needs a Devices-side check on every request. Unpairing must also remove or expire the device's accounts (E04-F02-S01), because their 90 days start only with a new report.
+Notes on E04-F04: unpairing must cover a device whose PC never read its pairing result, leaving an active identity without a key holder. The "not unpaired" check of the confirmation repeat (E04-F01-S02) becomes the device status. Device authentication must also require the `Devices` row, together with the unpaired status, with one ADR update: the API refuses tokens already issued, which needs a Devices-side check on every request. Unpairing must also remove or expire the device's accounts (E04-F02-S01), because their 90 days start only with a new report. The feature automates the waiting scenarios `SRV-DID-03` and `SRV-DID-04` ([catalog](../../operations/test-scenarios/e2e/server/device-identities.md)).
 
 ## Stories
 

@@ -48,7 +48,7 @@
       "shared/contracts/GameOver.Shared.Contracts/GameOver.Shared.Contracts.csproj",
       "shared/policy/GameOver.Shared.Policy/GameOver.Shared.Policy.csproj",
       "shared/theming/GameOver.Shared.Theming/GameOver.Shared.Theming.csproj",
-      "tests/e2e/GameOver.IdentityProvider.E2ETests/GameOver.IdentityProvider.E2ETests.csproj",
+      "tests/e2e/GameOver.Server.E2ETests/GameOver.Server.E2ETests.csproj",
       "tests/fitness/GameOver.ArchitectureTests/GameOver.ArchitectureTests.csproj",
       "tests/integration/GameOver.BuildingBlocks.IntegrationTests/GameOver.BuildingBlocks.IntegrationTests.csproj",
       "tests/integration/GameOver.Devices.IntegrationTests/GameOver.Devices.IntegrationTests.csproj",

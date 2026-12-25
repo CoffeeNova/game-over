@@ -47,3 +47,21 @@ Measured under LocalSystem on Windows 11 Enterprise 26300.9457:
 | Listener, or not existing | error 2 | not read |
 
 The flag does not lag, so one read per notification is enough.
+
+## Update 2026-12-23: agent launch
+
+- The service starts one agent for every sign-in it tracks: child or parent, mapped or not, remote desktop, locked, and disconnected after a user switch. A sign-in is a session number plus a SID, because Windows reuses session numbers. The sign-in screen has no agent.
+- The agent runs as the session user (`WTSQueryUserToken`, `CreateProcessAsUser`) on `winsta0\default`, with the user's own environment, no inherited handles, and the full path of the executable as the application name, so no command line is parsed. The path is built from `%ProgramFiles%` and is not configurable.
+- After any exit, whatever the exit code, the agent is started again after 1, 2, 5, 10, and then always 10 seconds. A run of 60 seconds or longer starts the delays from 1 second again. A failed start uses the same delays and logs one warning per series of equal errors. Errors 1008, 2, and 7022 (the session has no user any more, or is gone) are not logged.
+- When the sign-in ends, its agent is ended and a pending restart is cancelled. When the service stops, it ends all agents by force and waits up to 5 seconds for them, so that an installer can replace the files.
+- Before the first start, the service ends every process that runs exactly the installed agent executable, in all sessions. This covers a service that crashed. A leftover that cannot be ended gives a warning and does not stop the service.
+- With `--console` no agent is started or ended.
+- An unexpected exception in the supervision of any session ends the host.
+- Accepted gap: an agent that hangs without exiting counts as running until the agent sends a heartbeat (E07-F01-S01).
+- Accepted: the user's environment is passed unfiltered, so a child can influence their own agent, for example with `DOTNET_` variables. The agent has no authority, and a valid path and signature do not prove that it behaves as built (E08-F01).
+
+| Approach | Reason | Outcome |
+|---|---|---|
+| End agents when the service stops, end leftovers when it starts, start new ones | The service follows only processes it started. The agent disappears for some seconds when the service restarts | Chosen |
+| Adopt an agent that still runs | No gap, but the service must tell its own agent from one the child started, and installers must end agents themselves | Rejected |
+| Job object that ends agents with the service | [All processes in a job must run in the session of the job](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject), and the service runs in session 0. Not tried | Rejected |
