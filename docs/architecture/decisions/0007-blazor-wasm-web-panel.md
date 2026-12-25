@@ -1,6 +1,6 @@
 # ADR-0007: Blazor WebAssembly for the parent web panel
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
@@ -8,7 +8,7 @@ Parents need a panel reachable from any device, including phones, without a mobi
 
 ## Decision
 
-Blazor WebAssembly SPA, responsive layout, served by its own panel host ([ADR-0016](0016-web-panel-bff.md)). Uses the API's wire DTOs from `GameOver.Shared.Contracts` but no domain logic: values such as time left come from the API ([ADR-0017](0017-independent-web-panel.md)). Live updates through SignalR.
+Blazor WebAssembly SPA, responsive layout, served by its own panel host ([ADR-0016](0016-web-panel-bff.md)). Uses the API's wire DTOs from `GameOver.Shared.Contracts` but no domain logic: values such as time left come from the API ([ADR-0017](0017-independent-web-panel.md)). Live updates through SignalR. Folders and dependency rules: [ADR-0032](0032-web-panel-structure.md).
 
 ## Alternatives
 

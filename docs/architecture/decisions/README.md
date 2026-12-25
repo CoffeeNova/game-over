@@ -10,7 +10,7 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0004](0004-self-hosted-signalr.md) | SignalR hosted inside the API process | Accepted |
 | [0005](0005-windows-client-service-agent.md) | Windows client as service plus per-session agent | Proposed |
 | [0006](0006-avalonia-agent-ui.md) | Avalonia for the Windows agent UI | Proposed |
-| [0007](0007-blazor-wasm-web-panel.md) | Blazor WebAssembly for the parent web panel | Proposed |
+| [0007](0007-blazor-wasm-web-panel.md) | Blazor WebAssembly for the parent web panel | Accepted |
 | [0008](0008-identity-openiddict.md) | ASP.NET Core Identity and OpenIddict | Accepted, partly superseded by 0024 |
 | [0009](0009-design-tokens-theming.md) | Design tokens as the single theme source | Accepted |
 | [0010](0010-offline-first-sync.md) | Offline-first client with push-as-nudge sync | Proposed |
@@ -35,5 +35,6 @@ Format: Status, Context, Decision, Alternatives, Consequences. File name: `NNNN-
 | [0029](0029-windows-client-server-connection.md) | Windows client connection to the server | Accepted |
 | [0030](0030-windows-client-local-storage.md) | Windows client local storage | Proposed |
 | [0031](0031-transactional-outbox.md) | Transactional outbox for integration events | Accepted |
+| [0032](0032-web-panel-structure.md) | Structure of the web panel | Accepted |
 
 Accepted: confirmed by the owner. Proposed: architect's call, pending owner review.
