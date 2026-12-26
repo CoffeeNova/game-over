@@ -7,10 +7,9 @@ public sealed class VerifiedParentPolicyTests
 {
     private const string VerifiedParentOnly = "/test/verified-parent-only";
     private const string Parents = "/api/v1/parents";
+
     private readonly string _subject = Guid.NewGuid().ToString();
     private ParentTokenTestHost _host = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [SetUp]
     public async Task SetUp() => _host = await ParentTokenTestHost.Create();
@@ -92,6 +91,8 @@ public sealed class VerifiedParentPolicyTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private async Task CreateAccount()
     {

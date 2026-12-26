@@ -19,6 +19,13 @@ namespace GameOver.Web.Host.UnitTests.Provider;
 
 internal sealed class ScriptedProvider : IDisposable
 {
+    public const string Issuer = "https://issuer.test";
+    private const string MetadataAddress = $"{Issuer}/.well-known/openid-configuration";
+    public const string ClientId = "web-panel-test";
+    public const string ClientSecret = "client-secret-55d0";
+    public const string Subject = "subject-1c7e";
+    public const string ErrorDescription = "private-description-91c4";
+
     private readonly RSA _key = RSA.Create(2048);
     private readonly RSA _otherKey = RSA.Create(2048);
     private readonly ScriptedHandler _handler = new();
@@ -30,13 +37,6 @@ internal sealed class ScriptedProvider : IDisposable
         string,
         Func<CancellationToken, Task<HttpResponseMessage>>
     > _documentAnswers = [];
-
-    public const string Issuer = "https://issuer.test";
-    private const string MetadataAddress = $"{Issuer}/.well-known/openid-configuration";
-    public const string ClientId = "web-panel-test";
-    public const string ClientSecret = "client-secret-55d0";
-    public const string Subject = "subject-1c7e";
-    public const string ErrorDescription = "private-description-91c4";
 
     public ScriptedProvider(bool rotatesKeys = false)
     {
@@ -117,6 +117,14 @@ internal sealed class ScriptedProvider : IDisposable
     public string IdTokenSignedWithNextKey() =>
         CreateIdToken(IdTokenDefect.None, new RsaSecurityKey(_otherKey) { KeyId = "key-2" });
 
+    public void Dispose()
+    {
+        _client.Dispose();
+        _handler.Dispose();
+        _key.Dispose();
+        _otherKey.Dispose();
+    }
+
     private static string CreateIdToken(IdTokenDefect defect, SecurityKey key)
     {
         var expires = DateTime.UtcNow.AddHours(defect == IdTokenDefect.Expired ? -1 : 1);
@@ -135,14 +143,6 @@ internal sealed class ScriptedProvider : IDisposable
                     defect == IdTokenDefect.NoSignature ? null : new(key, SecurityAlgorithms.RsaSha256),
             }
         );
-    }
-
-    public void Dispose()
-    {
-        _client.Dispose();
-        _handler.Dispose();
-        _key.Dispose();
-        _otherKey.Dispose();
     }
 
     private OpenIdConnectOptions Options(bool rotatesKeys)

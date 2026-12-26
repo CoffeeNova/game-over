@@ -5,11 +5,12 @@ namespace GameOver.Server.E2ETests.Login;
 
 internal sealed class LoginV2
 {
+    internal const string DefaultFirstName = "E2E";
+
     private readonly IPage _page;
     private readonly PasswordPacer _pacer;
     private readonly ClientPageWatch _clientPage;
     private readonly TimeSpan _secondPostTimeout;
-    internal const string DefaultFirstName = "E2E";
 
     public LoginV2(IPage page, PasswordPacer pacer, TimeSpan? secondPostTimeout = null)
     {

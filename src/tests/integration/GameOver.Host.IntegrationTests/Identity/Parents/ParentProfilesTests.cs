@@ -8,8 +8,6 @@ public sealed class ParentProfilesTests
 {
     private ParentTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await ParentTokenTestHost.Create();
 
@@ -69,6 +67,8 @@ public sealed class ParentProfilesTests
         // Assert
         profiles.ShouldHaveSingleItem().ParentId.ShouldBe(pat);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     // The issuer's userinfo answer is shared, so parents are created one after another with fresh tokens.
     private async Task<Guid> CreateParent(string givenName, string email)

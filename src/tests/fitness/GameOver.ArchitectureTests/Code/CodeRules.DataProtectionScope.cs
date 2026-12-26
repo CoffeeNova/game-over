@@ -10,18 +10,6 @@ public static partial class CodeRules
     private const string WindowsFolder = "windows";
     private const string DataProtectionScopeType = @"System\.Security\.Cryptography\.DataProtectionScope";
 
-    [GeneratedRegex(
-        @"DataProtectionScope\s*\.\s*LocalMachine"
-            + @"|\(\s*DataProtectionScope\s*\)"
-            + @"|using\s+static\s+"
-            + DataProtectionScopeType
-            + @"\s*;"
-            + @"|using\s+\w+\s*=\s*"
-            + DataProtectionScopeType
-            + @"\s*;"
-    )]
-    private static partial Regex MachineScope();
-
     public static async Task<IReadOnlyList<Violation>> LocalMachineScopeViolations(
         string sourceRoot,
         CancellationToken cancellationToken
@@ -42,6 +30,18 @@ public static partial class CodeRules
                         + "or imports it with using static or an alias"
                 )),
         ];
+
+    [GeneratedRegex(
+        @"DataProtectionScope\s*\.\s*LocalMachine"
+            + @"|\(\s*DataProtectionScope\s*\)"
+            + @"|using\s+static\s+"
+            + DataProtectionScopeType
+            + @"\s*;"
+            + @"|using\s+\w+\s*=\s*"
+            + DataProtectionScopeType
+            + @"\s*;"
+    )]
+    private static partial Regex MachineScope();
 
     private static bool UsesMachineScope(string text) => CodeLines(text).Any(line => MachineScope().IsMatch(line));
 

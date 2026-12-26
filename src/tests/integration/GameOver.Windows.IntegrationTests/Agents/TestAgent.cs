@@ -5,9 +5,9 @@ namespace GameOver.Windows.IntegrationTests.Agents;
 // A copy of cmd.exe that waits for input, so it runs until it is ended.
 internal sealed class TestAgent : IDisposable
 {
-    private static readonly TimeSpan _unlockLimit = TimeSpan.FromSeconds(5);
-
     public const string FileName = "GameOver.TestAgent.exe";
+
+    private static readonly TimeSpan _unlockLimit = TimeSpan.FromSeconds(5);
 
     private TestAgent(string path, Process process)
     {

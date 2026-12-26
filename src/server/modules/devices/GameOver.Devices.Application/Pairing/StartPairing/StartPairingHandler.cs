@@ -12,14 +12,14 @@ namespace GameOver.Devices.Application.Pairing.StartPairing;
 
 public sealed class StartPairingHandler : ICommandHandler<StartPairingCommand, StartPairingResult>
 {
+    private const int MaxCodeAttempts = 4;
+
     private readonly IRepository<PairingRequest> _pairings;
     private readonly IDevicePublicKeys _keys;
     private readonly IUserCodeGenerator _codes;
     private readonly TimeProvider _clock;
     private readonly IOptions<PairingOptions> _options;
     private readonly ILogger<StartPairingHandler> _logger;
-
-    private const int MaxCodeAttempts = 4;
 
     public StartPairingHandler(
         IRepository<PairingRequest> pairings,

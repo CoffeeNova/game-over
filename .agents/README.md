@@ -15,7 +15,7 @@ AI agent documentation. Start at `/AGENTS.md`.
 | `skills/pr-review/SKILL.md` | Manual PR review (`@pr-review [PR number]`): architecture, rules, naming, performance; posts a COMMENT review after owner approval |
 | `skills/pr-feedback/SKILL.md` | Address PR review comments (`@pr-feedback [PR number]`): fix or argue each comment, commit the fixes, reply, and resolve the threads that are dealt with |
 | `skills/next-story/SKILL.md` | Which story to take next (`@next-story`, or `next-story.sh` in its folder to ask a cheap model): ready stories, what they unblock, stale statuses |
-| `skills/start-story/SKILL.md` | Design a story (`@start-story <story ID>`): branch, brainstorming, spec, checked plan, commit, push; then listens on the channel branch and answers the developer. No implementation |
+| `skills/start-story/SKILL.md` | Design a story (`@start-story <story ID>`): branch, brainstorming, spec, checked plan, commit, push; then listens on the channel branch and answers the developer. No implementation, unless the owner asks for the whole story in one session: then it also implements, pushes, and opens the PR |
 | `skills/implement-story/SKILL.md` | Implement a designed story (`@implement-story <story ID>`) on any model or tool: questions in batches through the channel branch, waits for answers itself, definition of done, commits |
 | `scripts/story-comm.sh` | Channel between the design and developer sessions of a story: branch `comm/<story ID>`, `init`, `send`, `wait` |
 | `skills/review-loop/SKILL.md` | Review and fix rounds on a PR (`@review-loop [PR number]`): up to three rounds plus a final check, fresh Opus reviewer and Sonnet fixer subagents that argue disputed findings; runs without the owner until the final report |

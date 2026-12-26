@@ -57,7 +57,10 @@ The owner's house style. Applies together with `csharp.md` (language features); 
 - Data (DTOs, models, errors, events): `record`, positional when short.
 - A property that must be set on creation, with a `set` or `init` as visible as its type, is `required`. Never give it a placeholder default (`= string.Empty`, `= null!`, `= default!`): the compiler then cannot report a missing value. A meaningful default (`Port = 1025`) stays a default. The rule does not apply when the setter is less visible than the type: `required` does not compile there (CS9032). Configuration binding and reflection ignore `required`, so options still validate the value at startup.
 - Services: explicit `private readonly` fields assigned in a constructor. Do not use primary constructors for services or other classes with dependencies.
-- Member order: every field (`static readonly` included), then constants, constructor, public members, private members (private properties included), nested types. This also applies to test classes.
+- Member order: constants, then every field (`static readonly` included), constructors, public members, private members (private properties included), nested types. This also applies to test classes.
+- In this order, "public" means every member that is not `private`: `internal`, `protected`, explicit interface implementations, finalizers, and `extension` blocks too, in any order among themselves. Events without accessors (`public event EventHandler? Changed;`) are fields. The members inside an `extension` block follow the same order.
+- The architecture test `MemberOrderViolations` checks the order in `.cs` files (ADR-0014, Enforcement); check `@code` blocks in `.razor` files yourself. Never mark the groups with comments or `#region` (owner decision).
+- Before moving a field with an initializer above a property, check that the initializer does not read that property: initializers run in source order, so it would read `null`.
 - P/Invoke declarations are private members: place them after the other private methods and before nested types, native structs included.
 
 ## Methods

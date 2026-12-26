@@ -12,10 +12,6 @@ public sealed class DeviceTokenSeparationTests
     private string _parentSubject = null!;
     private DeviceTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string DeviceSubject => FakeMachineIdentityProvider.Subject(_deviceId);
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();
 
@@ -105,6 +101,10 @@ public sealed class DeviceTokenSeparationTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string DeviceSubject => FakeMachineIdentityProvider.Subject(_deviceId);
 
     private async Task CreateParentAccount()
     {

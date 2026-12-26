@@ -1,12 +1,12 @@
 ---
 name: start-story
-description: Use when the owner starts a backlog story of this repository by its ID (for example E06-F01-S01) and wants to design it. After the design it publishes the branch and stays in the session to answer the developer's questions through the story channel branch.
+description: Use when the owner starts a backlog story of this repository by its ID (for example E06-F01-S01) and wants to design it. After the design it publishes the branch and stays in the session to answer the developer's questions through the story channel branch. Also when the owner asks to do the whole story in this session: design, implement, push, and open the PR.
 disable-model-invocation: true
 ---
 
 # Start story
 
-You design a story with the owner and hand it over to a developer agent in another session, often on another model or PC. You produce a branch, a spec, a checked plan, and a commit, publish them, and then stay and answer the developer's questions through a channel branch. You never implement the story: no production code, no tests, no project files.
+You design a story with the owner and hand it over to a developer agent in another session, often on another model or PC. You produce a branch, a spec, a checked plan, and a commit, publish them, and then stay and answer the developer's questions through a channel branch. You never implement the story: no production code, no tests, no project files. The one exception is [section 8](#8-one-session-mode): the owner asks you to do the whole story in this session.
 
 Input: a story ID. Extra text from the owner is a focus or constraint to honor. Talk to the owner in the language they write in; write all files in English.
 
@@ -25,7 +25,7 @@ git fetch origin
 git switch -c <type>/<story-id>-<short-kebab-title> --no-track origin/main
 ```
 
-The whole name is lowercase (`feat/e03-f01-s02-pairing-code`). Use the branch for the rest of the session. Never touch PRs or tags. Push only what step 6 and the listening loop name: the story branch and the channel branch.
+The whole name is lowercase (`feat/e03-f01-s02-pairing-code`). Use the branch for the rest of the session. Never touch tags or the PRs of other stories. Push only what step 6, the listening loop, and section 8 name: the story branch and the channel branch. Open a PR only in one-session mode (section 8).
 
 ## 3. Brainstorm and spec
 
@@ -57,7 +57,7 @@ If the owner asked for a security audit of the design, follow `.agents/skills/se
 
 ## 6. Commit, publish, open the channel
 
-Invoking this skill is the owner's request to do all of this, with no further confirmation. Both pushes below are the only pushes this skill makes.
+Invoking this skill is the owner's request to do all of this, with no further confirmation. Until the listening loop starts, the pushes below are the only ones.
 
 ```
 git add <spec> <plan>
@@ -96,3 +96,20 @@ Answering one message:
 - When an answer changes a decision, update the spec or plan on the story branch, commit it, and push (`docs: Update <story-id> spec and plan`), and tell the developer in the answer to pull.
 - Send with `bash .agents/scripts/story-comm.sh send <story-id> designer answers`, the body on stdin. Message text never starts a line with `## M`.
 - Tell the owner which answers belong in an ADR, a rules file, or the story notes later, in the final line when the developer is done.
+
+## 8. One-session mode
+
+Only when the owner asks to implement the story in this session, without a developer. Sections 1 to 5 apply, with these changes: the `Communication:` lines of the spec and plan say `none`, there is no channel branch, the ban on execution skills in section 4 does not apply, and sections 6 and 7 are skipped, as is the listening command that section 5 of `security-design-audit` asks for.
+
+1. After the owner approves the spec, and the plan check is done, commit the spec, the plan, and any backlog file the security design audit changed, and implement the plan with the superpowers executing-plans skill. Commit per logical change.
+2. Run the definition of done from `.agents/workflow.md` yourself and read the output. If a check fails, fix the cause. If you cannot, stop and tell the owner; do not push.
+3. Push and open the PR. Invoking this skill in one-session mode is the owner's request to do both, with no further confirmation:
+
+```
+git push -u origin <story branch>
+gh pr create --base main --head <story branch> --title "<story-id>: <headline>" --body-file <file>
+```
+
+The title follows the PR title rule of `.agents/skills/implement-story/SKILL.md` (uppercase story ID). The body says what changed and why in past-tense bullets, and names what the reviewer should look at. It does not mention the spec or plan. Never merge the PR.
+
+Tell the owner the PR link, what differs from the spec, and the next command: `review-loop <PR>` in a new session.

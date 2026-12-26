@@ -19,8 +19,6 @@ public sealed class ChildEndpointsTests
     private readonly ConcurrentQueue<ChildProfileRemoved> _removed = new();
     private ParentTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
@@ -470,6 +468,8 @@ public sealed class ChildEndpointsTests
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         AssertLogsDoNotContainChildData();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private Task<(TestParent Owner, Guid FamilyId)> CreateFamily() => FamilyApi.CreateFamily(_host);
 

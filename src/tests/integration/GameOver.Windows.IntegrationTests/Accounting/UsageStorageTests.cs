@@ -15,10 +15,10 @@ namespace GameOver.Windows.IntegrationTests.Accounting;
 
 public class UsageStorageTests
 {
+    private const int UniqueViolation = 2067;
+
     private TempFolder _folder = null!;
     private LocalDatabase _database = null!;
-
-    private const int UniqueViolation = 2067;
 
     [SetUp]
     public async Task SetUp()

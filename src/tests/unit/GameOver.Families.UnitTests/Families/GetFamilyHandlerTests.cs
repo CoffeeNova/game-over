@@ -13,8 +13,6 @@ namespace GameOver.Families.UnitTests.Families;
 [TestFixture]
 public sealed class GetFamilyHandlerTests
 {
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     private readonly Guid _ownerId = Guid.NewGuid();
     private IReadRepository<Family> _families = null!;
     private IReadRepository<ChildProfile> _children = null!;
@@ -115,4 +113,6 @@ public sealed class GetFamilyHandlerTests
             .Received(1)
             .List(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _ownerId })), CancellationToken);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 }

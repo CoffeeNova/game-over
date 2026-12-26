@@ -6,10 +6,11 @@ namespace GameOver.Devices.UnitTests.Pairing;
 [TestFixture]
 public sealed class PairingRequestTests
 {
-    private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private const string NormalizedPublicKey = "normalized public key from Identity";
     private const string OsVersion = "Windows 11 (24H2)";
     private const string ClientVersion = "1.2.3-beta_1+build";
+
+    private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private readonly Guid _deviceId = Guid.CreateVersion7();
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _parentId = Guid.NewGuid();

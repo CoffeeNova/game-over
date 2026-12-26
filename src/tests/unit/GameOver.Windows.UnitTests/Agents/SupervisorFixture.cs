@@ -6,11 +6,11 @@ namespace GameOver.Windows.UnitTests.Agents;
 
 internal sealed class SupervisorFixture : IAsyncDisposable
 {
+    public const string Executable = @"C:\Test\agent\GameOver.Windows.Agent.exe";
+
     private static readonly TimeSpan _waitLimit = TimeSpan.FromSeconds(5);
     private readonly CancellationTokenSource _cancellation = new();
     private readonly AgentSupervisor _supervisor;
-
-    public const string Executable = @"C:\Test\agent\GameOver.Windows.Agent.exe";
 
     public SupervisorFixture()
     {

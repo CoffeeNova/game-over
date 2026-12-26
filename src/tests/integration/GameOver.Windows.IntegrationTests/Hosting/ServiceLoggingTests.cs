@@ -12,9 +12,9 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServiceLoggingTests
 {
-    private ServiceHostFolders _folders = null!;
-
     private const string StartedTemplate = "GameOver service started in {RunMode} mode.";
+
+    private ServiceHostFolders _folders = null!;
 
     [SetUp]
     public void SetUp() => _folders = new ServiceHostFolders();

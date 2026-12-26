@@ -2,11 +2,11 @@ namespace GameOver.Windows.Infrastructure.Http;
 
 internal sealed class ApiClient : IApiClient
 {
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly string _name;
-
     private const string RelativePathRequired = "A client with a base address takes only a relative path.";
     private const string AbsoluteUriRequired = "A client without a base address takes only an absolute URI.";
+
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _name;
 
     public ApiClient(IHttpClientFactory httpClientFactory, string name)
     {

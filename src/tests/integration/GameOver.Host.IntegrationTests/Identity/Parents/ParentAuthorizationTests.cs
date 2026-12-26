@@ -7,10 +7,9 @@ public sealed class ParentAuthorizationTests
 {
     private const string ParentOnly = "/test/parent-only";
     private const string Parents = "/api/v1/parents";
+
     private readonly string _subject = Guid.NewGuid().ToString();
     private ParentTokenTestHost _host = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [SetUp]
     public async Task SetUp() => _host = await ParentTokenTestHost.Create();
@@ -96,4 +95,6 @@ public sealed class ParentAuthorizationTests
         result.ShouldNotBeNull().ParentId.ShouldBe(actual.ShouldNotBeNull().ParentId);
         result.EmailVerified.ShouldBeFalse();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 }

@@ -20,8 +20,6 @@ public sealed class DeviceIdentityByProviderAccountTests
     private MigratedDatabase _database = null!;
     private GameOverFactory _factory = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public async Task SetUp()
     {
@@ -62,6 +60,8 @@ public sealed class DeviceIdentityByProviderAccountTests
         // Assert
         found.ShouldBeNull();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private async Task<RegisteredDevice?> Find(ProviderAccount account)
     {

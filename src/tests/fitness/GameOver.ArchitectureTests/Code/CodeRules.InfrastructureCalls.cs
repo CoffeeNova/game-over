@@ -12,6 +12,21 @@ public static partial class CodeRules
     // The theme generator has no Infrastructure project, so its one adapter is named here.
     private const string ThemeFilesAdapter = "shared/theming/GameOver.Shared.Theming/Cli/ThemeFiles.cs";
 
+    public static async Task<IReadOnlyList<Violation>> DirectInfrastructureCallViolations(
+        string sourceRoot,
+        CancellationToken cancellationToken
+    ) => DirectInfrastructureCallViolations(await ReadSources(sourceRoot, sourceRoot, cancellationToken));
+
+    public static IReadOnlyList<Violation> DirectInfrastructureCallViolations(
+        IEnumerable<(string Path, string Text)> files
+    ) =>
+        [
+            .. files
+                .Where(file => !MayCallInfrastructure(file.Path))
+                .Where(file => InfrastructureCall().IsMatch(CodeText(file.Text)))
+                .Select(file => new Violation(file.Path, "calls infrastructure directly instead of through a port")),
+        ];
+
     [GeneratedRegex(
         """
         (?<![\w.])(System\.IO\.)?(File|Directory)\s*\.\s*[A-Z]
@@ -31,21 +46,6 @@ public static partial class CodeRules
         RegexOptions.IgnorePatternWhitespace
     )]
     private static partial Regex InfrastructureCall();
-
-    public static async Task<IReadOnlyList<Violation>> DirectInfrastructureCallViolations(
-        string sourceRoot,
-        CancellationToken cancellationToken
-    ) => DirectInfrastructureCallViolations(await ReadSources(sourceRoot, sourceRoot, cancellationToken));
-
-    public static IReadOnlyList<Violation> DirectInfrastructureCallViolations(
-        IEnumerable<(string Path, string Text)> files
-    ) =>
-        [
-            .. files
-                .Where(file => !MayCallInfrastructure(file.Path))
-                .Where(file => InfrastructureCall().IsMatch(CodeText(file.Text)))
-                .Select(file => new Violation(file.Path, "calls infrastructure directly instead of through a port")),
-        ];
 
     // One text, not single lines: the formatter may wrap a call after the type name.
     private static string CodeText(string text) => string.Join('\n', CodeLines(text));

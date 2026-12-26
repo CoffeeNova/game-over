@@ -17,8 +17,6 @@ public sealed class CreateFamilyHandlerTests
     private const string ValidName = "Smith";
     private const string ValidTimeZone = "Europe/Berlin";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     private readonly Guid _parentId = Guid.NewGuid();
     private IFamilyCreationLock _lock = null!;
     private IFamilyMemberships _memberships = null!;
@@ -134,4 +132,6 @@ public sealed class CreateFamilyHandlerTests
         await act.ShouldThrowAsync<InvalidOperationException>();
         await _lock.DidNotReceiveWithAnyArgs().Acquire(default, default);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 }

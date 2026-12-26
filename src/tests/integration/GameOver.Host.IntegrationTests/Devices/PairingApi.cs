@@ -19,8 +19,6 @@ internal static class PairingApi
     public const string UnknownCode = "BBBBBBBB";
     public const string DeviceName = "Misha's PC";
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     // Creating a family needs a parent with a verified email.
     public static PairingTestHost UseVerifiedParents(PairingTestHost host)
     {
@@ -147,6 +145,8 @@ internal static class PairingApi
         var count = await command.ExecuteScalarAsync(Cancellation);
         return count.ShouldBeOfType<long>();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 }
 
 internal sealed record StartedPairing(Guid Id, string Code);

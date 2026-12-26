@@ -13,8 +13,6 @@ public sealed class PairingBacklogTests
     private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
     private GameOverFactory? _factory;
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp()
     {
@@ -67,6 +65,8 @@ public sealed class PairingBacklogTests
         count.ShouldBe(2);
         oldest.ShouldBe(_now.AddHours(-3));
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private Task Save(params PairingRequest[] pairings) =>
         StoredPairings.Save(_factory.ShouldNotBeNull().Services, pairings);

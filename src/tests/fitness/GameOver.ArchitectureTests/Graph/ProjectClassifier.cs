@@ -4,6 +4,8 @@ namespace GameOver.ArchitectureTests.Graph;
 
 public static class ProjectClassifier
 {
+    private const string Prefix = "GameOver.";
+
     public static readonly IReadOnlyList<string> ServerLayers =
     [
         "Domain",
@@ -22,8 +24,6 @@ public static class ProjectClassifier
         "Service",
         "Agent",
     ];
-
-    private const string Prefix = "GameOver.";
 
     // relativeDirectory: project directory relative to the source root (the folder with GameOver.slnx), with '/'
     // separators. Folders above a project are kebab-case of the name part they stand for (ADR-0021).

@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\..\shared\contracts\GameOver.Shared.Contracts\GameOver.Shared.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="TngTech.ArchUnitNET" />
   </ItemGroup>
 </Project>

@@ -17,6 +17,7 @@ public sealed class ConfirmPairingHandlerTests
 {
     private const string Code = "BCDFGHJK";
     private const string Name = "Misha's PC";
+
     private static readonly DateTimeOffset _now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
     private readonly Guid _familyId = Guid.NewGuid();
     private readonly Guid _parentId = Guid.NewGuid();
@@ -29,12 +30,6 @@ public sealed class ConfirmPairingHandlerTests
     private IDeviceIdentities _identities = null!;
     private ConfirmPairingHandler _handler = null!;
     private PairingRequest _pairing = null!;
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private static Task<CommitResult> Committed => Task.FromResult<CommitResult>(new ChangesCommitted());
-
-    private static Task<CommitResult> Conflict => Task.FromResult<CommitResult>(new ConflictError());
 
     [SetUp]
     public void SetUp()
@@ -443,6 +438,12 @@ public sealed class ConfirmPairingHandlerTests
         result.Value.ShouldBeOfType<PairingCodeError>();
         await _identities.DidNotReceiveWithAnyArgs().Create(default!, default);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private static Task<CommitResult> Committed => Task.FromResult<CommitResult>(new ChangesCommitted());
+
+    private static Task<CommitResult> Conflict => Task.FromResult<CommitResult>(new ConflictError());
 
     private async Task<ConfirmPairingResult> Handle(Guid? familyId = null, string? code = null, string name = Name) =>
         await _handler.Handle(new ConfirmPairingCommand(familyId ?? _familyId, code ?? Code, name), Cancellation);

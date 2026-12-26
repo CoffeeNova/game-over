@@ -932,13 +932,6 @@ public sealed class StoredFamilyVerificationTests
         await drop.ExecuteNonQueryAsync();
     }
 
-    private sealed record LockWaitOutcome(
-        Exception? SaveFailure,
-        Exception? FollowUpFailure,
-        Exception? CommitFailure,
-        long EarlierRootCount
-    );
-
     private async Task<long> StoredAltLineCount(Guid rootId)
     {
         await using var command = _dataSource!.CreateCommand(
@@ -1004,4 +997,11 @@ public sealed class StoredFamilyVerificationTests
             .Initialize(new ParentCaller(Guid.NewGuid()), familyIds);
         return scope;
     }
+
+    private sealed record LockWaitOutcome(
+        Exception? SaveFailure,
+        Exception? FollowUpFailure,
+        Exception? CommitFailure,
+        long EarlierRootCount
+    );
 }

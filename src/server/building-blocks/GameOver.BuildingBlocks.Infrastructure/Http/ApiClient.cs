@@ -46,6 +46,9 @@ internal sealed class ApiClient : IApiClient
         return await ReadBody(request, response, responseType, cancellationToken);
     }
 
+    public ExternalApiException InvalidResponse(ApiRequest request, string reason) =>
+        Failure(request, HttpStatusCode.OK, reason);
+
     private async Task<HttpResponseMessage> Execute(ApiRequest request, CancellationToken cancellationToken)
     {
         if (!request.Uri.IsAbsoluteUri)
@@ -121,9 +124,6 @@ internal sealed class ApiClient : IApiClient
             EmptyJsonObjectApiContent => new StringContent("{}", Encoding.UTF8, "application/json"),
             null => throw new UnreachableException(),
         };
-
-    public ExternalApiException InvalidResponse(ApiRequest request, string reason) =>
-        Failure(request, HttpStatusCode.OK, reason);
 
     private ExternalApiException Failure(
         ApiRequest request,

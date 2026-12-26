@@ -9,11 +9,11 @@ namespace GameOver.Web.Host.IntegrationTests.Forwarding;
 
 public sealed class ApiForwardingTests
 {
-    private PanelTestHost _host;
-    private FakeTimeProvider _clock;
-
     private const string ApiPath = "/api/v1/families";
     private const string ProblemJson = "application/problem+json";
+
+    private PanelTestHost _host;
+    private FakeTimeProvider _clock;
 
     [SetUp]
     public async Task StartHost()

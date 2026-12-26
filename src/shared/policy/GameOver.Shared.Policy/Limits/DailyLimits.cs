@@ -3,6 +3,8 @@ namespace GameOver.Shared.Policy.Limits;
 // Seven fields instead of a collection, so record equality compares the values.
 public sealed record DailyLimits
 {
+    public const int MaxMinutes = (int)TimeSpan.MinutesPerDay;
+
     private readonly int? _monday;
     private readonly int? _tuesday;
     private readonly int? _wednesday;
@@ -10,8 +12,6 @@ public sealed record DailyLimits
     private readonly int? _friday;
     private readonly int? _saturday;
     private readonly int? _sunday;
-
-    public const int MaxMinutes = (int)TimeSpan.MinutesPerDay;
 
     private DailyLimits(
         int? monday,

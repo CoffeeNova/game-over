@@ -15,8 +15,6 @@ public sealed class GetPairingStatusHandlerTests
     private FakeTimeProvider _clock = null!;
     private IDeviceIdentities _identities = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public void SetUp()
     {
@@ -108,6 +106,8 @@ public sealed class GetPairingStatusHandlerTests
         // Assert
         await _identities.DidNotReceiveWithAnyArgs().Find(default, default);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private async Task<GetPairingStatusResult> Handle(PairingRequest pairing)
     {

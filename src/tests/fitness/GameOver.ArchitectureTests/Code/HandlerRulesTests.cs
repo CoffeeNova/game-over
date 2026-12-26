@@ -26,12 +26,6 @@ public sealed class HandlerRulesTests
         $"{Root}.Host.GeneratedWithNested+Inner",
     ];
 
-    private static IReadOnlyList<Violation> FixtureViolations(string hostAssemblyName) =>
-        CodeRules.HandlerReferenceViolations(FixtureArchitecture.Instance, Root, hostAssemblyName);
-
-    private static string RealHostAssembly =>
-        RealGraph.Value.Projects.Values.Single(project => project.Kind is HostKind).Name;
-
     [Test]
     public void HandlerReferenceViolations_ReturnsNone_WhenRealCodeIsScanned()
     {
@@ -142,4 +136,10 @@ public sealed class HandlerRulesTests
             .Select(reference => reference.Handler)
             .ShouldNotContain($"{Root}.BuildingBlocks.Application.SharedCommandHandler");
     }
+
+    private static IReadOnlyList<Violation> FixtureViolations(string hostAssemblyName) =>
+        CodeRules.HandlerReferenceViolations(FixtureArchitecture.Instance, Root, hostAssemblyName);
+
+    private static string RealHostAssembly =>
+        RealGraph.Value.Projects.Values.Single(project => project.Kind is HostKind).Name;
 }

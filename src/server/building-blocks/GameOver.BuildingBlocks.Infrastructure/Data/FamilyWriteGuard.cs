@@ -28,15 +28,6 @@ internal sealed class FamilyWriteGuard : SaveChangesInterceptor
         return ValueTask.FromResult(result);
     }
 
-    private static void Guard(DbContext? context)
-    {
-        if (context is not ModuleDbContext moduleContext)
-            throw NotModuleContext(context);
-
-        var roots = Validate(moduleContext);
-        StoredFamilyVerification.EnsureVerified(moduleContext, roots, moduleContext.VerifiedStoredFamilies);
-    }
-
     // Returns the tracked roots whose stored family the save must still verify in the database.
     internal static IReadOnlyList<KeyFamilyRoot> Validate(ModuleDbContext context)
     {
@@ -53,6 +44,15 @@ internal sealed class FamilyWriteGuard : SaveChangesInterceptor
             throw ForeignFamilyWrite(foreign.ClrType);
 
         return [.. keyRoots.Where(root => root.NeedsStoredCheck)];
+    }
+
+    private static void Guard(DbContext? context)
+    {
+        if (context is not ModuleDbContext moduleContext)
+            throw NotModuleContext(context);
+
+        var roots = Validate(moduleContext);
+        StoredFamilyVerification.EnsureVerified(moduleContext, roots, moduleContext.VerifiedStoredFamilies);
     }
 
     // Every added root must name its own family. Only a parent may create a family: for any other caller an added root

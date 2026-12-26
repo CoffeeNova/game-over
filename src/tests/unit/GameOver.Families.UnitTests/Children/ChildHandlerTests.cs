@@ -23,8 +23,6 @@ public sealed class ChildHandlerTests
     private IRepository<ChildProfile> _children = null!;
     private IReadRepository<ChildProfile> _readChildren = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public void SetUp()
     {
@@ -220,6 +218,8 @@ public sealed class ChildHandlerTests
         declaration.DomainEventType.ShouldBe(typeof(ChildProfileRemovedDomainEvent));
         declaration.Map(removed).ShouldBe(new ChildProfileRemoved(removed.FamilyId, removed.ChildId));
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private AddChildHandler AddHandler() => new(_families, _children, new FakeLogger<AddChildHandler>());
 

@@ -12,11 +12,11 @@ namespace GameOver.Web.Host.IntegrationTests.SignIn;
 
 public sealed class SignOutTests
 {
+    private const string UserPath = "/auth/user";
+
     private static readonly TimeSpan _expiring = TimeSpan.FromMinutes(4);
 
     private PanelTestHost _host;
-
-    private const string UserPath = "/auth/user";
 
     [SetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();

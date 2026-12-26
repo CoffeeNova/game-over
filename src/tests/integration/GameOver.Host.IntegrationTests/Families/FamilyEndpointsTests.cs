@@ -16,8 +16,6 @@ public sealed class FamilyEndpointsTests
 
     private ParentTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
@@ -375,6 +373,8 @@ public sealed class FamilyEndpointsTests
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static void UseVerifiedProfile(TokenTestHost host)
     {

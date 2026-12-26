@@ -11,26 +11,6 @@ public sealed class ParentTokenRejectionTests
     private readonly string _subject = Guid.NewGuid().ToString();
     private ParentTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private static IEnumerable<TestCaseData> InvalidRequests()
-    {
-        foreach (var route in Routes())
-        {
-            foreach (var problem in Enum.GetValues<TokenProblem>())
-                yield return new TestCaseData(route.Method, route.Path, problem);
-        }
-    }
-
-    private static IEnumerable<TestCaseData> ValidRequests()
-    {
-        foreach (var route in Routes())
-            yield return new TestCaseData(route.Method, route.Path, route.ValidStatus);
-    }
-
-    private static (string Method, string Path, HttpStatusCode ValidStatus)[] Routes() =>
-        [("GET", "/api/v1/parents/me", HttpStatusCode.NotFound), ("POST", "/api/v1/parents", HttpStatusCode.Created)];
-
     [SetUp]
     public async Task SetUp() => _host = await ParentTokenTestHost.Create();
 
@@ -91,6 +71,26 @@ public sealed class ParentTokenRejectionTests
             ignoreOrder: true
         );
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private static IEnumerable<TestCaseData> InvalidRequests()
+    {
+        foreach (var route in Routes())
+        {
+            foreach (var problem in Enum.GetValues<TokenProblem>())
+                yield return new TestCaseData(route.Method, route.Path, problem);
+        }
+    }
+
+    private static IEnumerable<TestCaseData> ValidRequests()
+    {
+        foreach (var route in Routes())
+            yield return new TestCaseData(route.Method, route.Path, route.ValidStatus);
+    }
+
+    private static (string Method, string Path, HttpStatusCode ValidStatus)[] Routes() =>
+        [("GET", "/api/v1/parents/me", HttpStatusCode.NotFound), ("POST", "/api/v1/parents", HttpStatusCode.Created)];
 
     private void Apply(TokenShape shape, TokenProblem problem)
     {

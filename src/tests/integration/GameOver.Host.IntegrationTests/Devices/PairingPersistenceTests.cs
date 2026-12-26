@@ -16,12 +16,6 @@ public sealed class PairingPersistenceTests
     private static readonly DateTimeOffset _startedAt = new(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset _confirmedAt = _startedAt.AddMinutes(1);
 
-    private GameOverFactory? Factory { get; set; }
-
-    private string ConnectionString { get; set; } = string.Empty;
-
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [OneTimeSetUp]
     public async Task SetUp()
     {
@@ -183,6 +177,12 @@ public sealed class PairingPersistenceTests
         stored.AbandonedAt.ShouldNotBeNull();
         stored.DeviceRows.ShouldBe(0);
     }
+
+    private GameOverFactory? Factory { get; set; }
+
+    private string ConnectionString { get; set; } = string.Empty;
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private async Task<(
         Guid? FamilyId,

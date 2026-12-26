@@ -13,13 +13,6 @@ public sealed class AssemblyNamespaceRulesTests
         "Microsoft.Extensions.Logging.AutoLoggerMessage.HandWrittenInGeneratedNamespace",
     ];
 
-    // The test assembly also holds generated types in other namespaces, so the tests check single fixtures, not the
-    // whole violation list.
-    private static IReadOnlyList<Violation> FixtureViolations() =>
-        CodeRules.AssemblyNamespaceViolations(FixtureArchitecture.Instance, name =>
-            name == FixtureArchitecture.AssemblyName
-        );
-
     [TestCaseSource(nameof(_outsideFixtures))]
     public void AssemblyNamespaceViolations_ReportsType_WhenFixtureIsOutsideAssemblyNamespace(string fixtureType)
     {
@@ -105,4 +98,11 @@ public sealed class AssemblyNamespaceRulesTests
         // Assert
         inside.ShouldBe(expected);
     }
+
+    // The test assembly also holds generated types in other namespaces, so the tests check single fixtures, not the
+    // whole violation list.
+    private static IReadOnlyList<Violation> FixtureViolations() =>
+        CodeRules.AssemblyNamespaceViolations(FixtureArchitecture.Instance, name =>
+            name == FixtureArchitecture.AssemblyName
+        );
 }

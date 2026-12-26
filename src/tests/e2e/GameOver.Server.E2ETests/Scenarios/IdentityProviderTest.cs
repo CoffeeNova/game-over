@@ -25,8 +25,6 @@ public abstract class IdentityProviderTest
 
     private protected RedirectCapture Redirects => Session.Redirects;
     private protected LoginV2 Login => Session.Login;
-    private BrowserSession Session =>
-        _session ?? throw new InvalidOperationException("Browser session is unavailable.");
 
     private protected async Task<BrowserSession> NewSession(CancellationToken cancellationToken)
     {
@@ -36,4 +34,7 @@ public abstract class IdentityProviderTest
     }
 
     private protected static string NewEmail() => Accounts.NewEmail();
+
+    private BrowserSession Session =>
+        _session ?? throw new InvalidOperationException("Browser session is unavailable.");
 }

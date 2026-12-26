@@ -166,14 +166,6 @@ internal sealed partial class WindowsSessions : IWindowsSessions
         };
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct SessionInfo
-    {
-        public readonly int SessionId;
-        public readonly nint WinStationName;
-        public readonly int State;
-    }
-
     [LibraryImport("wtsapi32.dll", EntryPoint = "WTSEnumerateSessionsW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool WtsEnumerateSessions(
@@ -203,4 +195,12 @@ internal sealed partial class WindowsSessions : IWindowsSessions
 
     [LibraryImport("kernel32.dll", EntryPoint = "WTSGetActiveConsoleSessionId")]
     private static partial int WtsGetActiveConsoleSessionId();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct SessionInfo
+    {
+        public readonly int SessionId;
+        public readonly nint WinStationName;
+        public readonly int State;
+    }
 }

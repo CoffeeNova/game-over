@@ -46,6 +46,22 @@ internal static class StoredFamilyVerification
         return KeysOf(checks);
     }
 
+    // The save interceptor runs after the verification and after any SavingChanges handler. A root that needs a check
+    // and was not verified (added by a handler) fails the save before the write.
+    public static void EnsureVerified(
+        ModuleDbContext context,
+        IReadOnlyList<KeyFamilyRoot> roots,
+        IReadOnlySet<string> verified
+    )
+    {
+        var helper = context.GetService<ISqlGenerationHelper>();
+        var unverified = roots
+            .Select(root => Check(root, helper))
+            .FirstOrDefault(check => !verified.Contains(check.Key));
+        if (unverified is not null)
+            throw StoredFamilyDiffers(unverified.Root);
+    }
+
     private static void RunWithSavepoint(ModuleDbContext context, List<StoredFamilyCheck> checks)
     {
         var transaction = context.Database.CurrentTransaction!;
@@ -108,22 +124,6 @@ internal static class StoredFamilyVerification
             if (stored.Count == 0)
                 throw StoredFamilyDiffers(check.Root);
         }
-    }
-
-    // The save interceptor runs after the verification and after any SavingChanges handler. A root that needs a check
-    // and was not verified (added by a handler) fails the save before the write.
-    public static void EnsureVerified(
-        ModuleDbContext context,
-        IReadOnlyList<KeyFamilyRoot> roots,
-        IReadOnlySet<string> verified
-    )
-    {
-        var helper = context.GetService<ISqlGenerationHelper>();
-        var unverified = roots
-            .Select(root => Check(root, helper))
-            .FirstOrDefault(check => !verified.Contains(check.Key));
-        if (unverified is not null)
-            throw StoredFamilyDiffers(unverified.Root);
     }
 
     // Roots are locked in a fixed order, so two saves that lock the same roots cannot wait for each other.

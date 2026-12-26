@@ -8,12 +8,12 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class UsageMonitorTests
 {
+    private const string Zone = "Europe/Berlin";
+
     private static readonly TimeSpan _step = TimeSpan.FromSeconds(5);
 
     // Ahead of the fake device clock, which starts in 2000.
     private static readonly DateTimeOffset _serverTime = new(2027, 1, 3, 10, 0, 0, TimeSpan.Zero);
-
-    private const string Zone = "Europe/Berlin";
 
     private UsageTestHost _host = null!;
 

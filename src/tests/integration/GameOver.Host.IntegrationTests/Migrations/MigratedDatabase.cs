@@ -13,8 +13,6 @@ internal sealed class MigratedDatabase
 
     public string ConnectionString { get; }
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     public static async Task<MigratedDatabase> Create()
     {
         var connectionString = await DatabaseInspector.CreateDatabase(CancellationToken);
@@ -29,4 +27,6 @@ internal sealed class MigratedDatabase
         foreach (var migrator in scope.ServiceProvider.GetServices<IModuleMigrator>())
             await migrator.Migrate(CancellationToken);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 }

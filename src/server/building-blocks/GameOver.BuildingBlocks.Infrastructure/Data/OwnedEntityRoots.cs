@@ -15,12 +15,6 @@ namespace GameOver.BuildingBlocks.Infrastructure.Data;
 // cannot be marked; it is returned instead, so the save can verify its stored family (StoredFamilyVerification).
 internal static class OwnedEntityRoots
 {
-    private enum Version
-    {
-        Current,
-        Original,
-    }
-
     public static IReadOnlyList<KeyFamilyRoot> MarkOwnershipChainsModified(ChangeTracker changeTracker)
     {
         var tracked = changeTracker.Entries().ToList();
@@ -121,4 +115,10 @@ internal static class OwnedEntityRoots
 
     private static InvalidOperationException RootNotTracked(Type clrType) =>
         new($"A write of {clrType.Name} must be saved together with its family-owned root.");
+
+    private enum Version
+    {
+        Current,
+        Original,
+    }
 }

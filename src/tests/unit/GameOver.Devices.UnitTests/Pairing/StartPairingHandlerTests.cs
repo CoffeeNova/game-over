@@ -19,7 +19,6 @@ public sealed class StartPairingHandlerTests
     private readonly IUserCodeGenerator _codes = Substitute.For<IUserCodeGenerator>();
     private readonly ILogger<StartPairingHandler> _logger = Substitute.For<ILogger<StartPairingHandler>>();
     private static readonly StartPairingCommand _command = new("input", "Windows 11", "1.2.3");
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     [Test]
     public async Task Handle_StoresNormalizedPem_WhenKeyIsValid()
@@ -106,6 +105,8 @@ public sealed class StartPairingHandlerTests
         _codes.Received(4).Generate();
         _pairings.DidNotReceive().Add(Arg.Any<PairingRequest>());
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private StartPairingHandler Handler() =>
         new(

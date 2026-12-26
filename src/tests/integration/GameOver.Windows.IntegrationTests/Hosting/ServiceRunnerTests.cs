@@ -14,14 +14,14 @@ namespace GameOver.Windows.IntegrationTests.Hosting;
 [NonParallelizable]
 public class ServiceRunnerTests
 {
+    private const string Dispose = "Dispose";
+    private const string CreateHostCall = "CreateHost";
+    private const string FailureMessage = "boom";
+
     private ServiceHostFolders _folders = null!;
     private StartupFiles _startup = null!;
     private FakeServiceConnection _connection = null!;
     private FakeLogger _logger = null!;
-
-    private const string Dispose = "Dispose";
-    private const string CreateHostCall = "CreateHost";
-    private const string FailureMessage = "boom";
 
     [SetUp]
     public void SetUp()

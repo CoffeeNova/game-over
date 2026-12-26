@@ -12,8 +12,6 @@ public sealed class UnverifiedParentFamilyEndpointsTests
     private const string FamiliesPath = "/api/v1/families";
     private const string ValidTimeZone = "Europe/Berlin";
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     private ParentTokenTestHost _host = null!;
 
     [OneTimeSetUp]
@@ -42,6 +40,8 @@ public sealed class UnverifiedParentFamilyEndpointsTests
         var families = await ListFamilies(_host, parent);
         families.ShouldBeEmpty();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private static HttpRequestMessage CreateRequest(string name, string timeZone) =>
         new(HttpMethod.Post, FamiliesPath) { Content = JsonContent.Create(new CreateFamilyRequest(name, timeZone)) };

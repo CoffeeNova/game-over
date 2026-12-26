@@ -11,10 +11,6 @@ public sealed class DeviceTokenTests
     private Guid _familyId;
     private DeviceTokenTestHost _host = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
-    private string Subject => FakeMachineIdentityProvider.Subject(_deviceId);
-
     [OneTimeSetUp]
     public async Task OneTimeSetUp() => _host = await DeviceTokenTestHost.Create();
 
@@ -222,6 +218,10 @@ public sealed class DeviceTokenTests
         SingleLog(LogLevel.Warning, "family claim");
         _host.ShouldNotLogAny([.. TokenValues(token, Subject), _deviceId.ToString("D"), _familyId.ToString("D")]);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private string Subject => FakeMachineIdentityProvider.Subject(_deviceId);
 
     private static IEnumerable<TestCaseData> Problems() =>
         Enum.GetValues<DeviceTokenProblem>()

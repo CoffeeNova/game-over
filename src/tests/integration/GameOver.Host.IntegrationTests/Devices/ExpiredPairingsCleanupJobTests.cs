@@ -16,12 +16,6 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class ExpiredPairingsCleanupJobTests
 {
-    private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
-    private readonly FakeMachineIdentityProvider _provider = new();
-    private GameOverFactory? _factory;
-    private string _connectionString = string.Empty;
-    private int _nextCode;
-
     // One more than the job's batch size of 1000, so the delete loop must repeat.
     private const int BacklogSize = 1001;
 
@@ -33,7 +27,11 @@ public sealed class ExpiredPairingsCleanupJobTests
     private const string MarkerClientVersion = "7319.4826.9157";
     private const string MarkerDeviceName = "Marker laptop";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
+    private static readonly DateTimeOffset _now = new(2026, 12, 17, 10, 0, 0, TimeSpan.Zero);
+    private readonly FakeMachineIdentityProvider _provider = new();
+    private GameOverFactory? _factory;
+    private string _connectionString = string.Empty;
+    private int _nextCode;
 
     [OneTimeSetUp]
     public async Task SetUp()
@@ -335,6 +333,8 @@ public sealed class ExpiredPairingsCleanupJobTests
         string[] personal = ["ZXWVTSR", MarkerOsVersion, MarkerClientVersion, MarkerDeviceName, keyLine];
         texts.ShouldNotContain(text => personal.Any(value => text.Contains(value, StringComparison.Ordinal)));
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     private static PairingRequest[] Many(Func<PairingRequest> create) =>
         [.. Enumerable.Range(0, CompensationBacklogSize).Select(_ => create())];

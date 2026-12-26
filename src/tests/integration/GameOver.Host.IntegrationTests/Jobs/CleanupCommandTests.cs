@@ -11,8 +11,6 @@ public sealed class CleanupCommandTests
 {
     private const string Cleanup = "cleanup";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     [Test]
     public async Task Program_RunsDevicesCleanupAndExitsZero_WhenDatabaseIsMigrated()
     {
@@ -97,6 +95,8 @@ public sealed class CleanupCommandTests
         result.Output.ShouldContain("migrate");
         result.Output.ShouldContain("cleanup");
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     // The host process cannot reach an identity provider, so the release of this pairing fails.
     private static async Task SaveAbandonedPairing(string connectionString)

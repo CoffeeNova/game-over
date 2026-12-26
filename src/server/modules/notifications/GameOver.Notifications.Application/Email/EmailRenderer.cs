@@ -9,17 +9,6 @@ namespace GameOver.Notifications.Application.Email;
 
 internal static partial class EmailRenderer
 {
-    private static readonly ResourceManager _texts = new(
-        $"{TemplateNamespace}.EmailText",
-        typeof(EmailRenderer).Assembly
-    );
-
-    // Unicode ranges are widened so translated text is not turned into numeric entities; markup characters are still encoded.
-    private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
-
-    private static readonly string _textLayout = LoadTemplate("layout.txt");
-    private static readonly string _htmlLayout = LoadTemplate("layout.html");
-
     private const string TemplateNamespace = "GameOver.Notifications.Application.Email.Templates";
     private const string AccentColor = "#2563eb";
     private const string LayoutTableAttributes =
@@ -30,6 +19,17 @@ internal static partial class EmailRenderer
         "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#18181b;";
 
     private const int UrlPieceLength = 10;
+
+    private static readonly ResourceManager _texts = new(
+        $"{TemplateNamespace}.EmailText",
+        typeof(EmailRenderer).Assembly
+    );
+
+    // Unicode ranges are widened so translated text is not turned into numeric entities; markup characters are still encoded.
+    private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
+
+    private static readonly string _textLayout = LoadTemplate("layout.txt");
+    private static readonly string _htmlLayout = LoadTemplate("layout.html");
 
     public static RenderedEmail Render(EmailKind kind, Locale locale, Uri? link)
     {
@@ -46,6 +46,10 @@ internal static partial class EmailRenderer
             Fill(_htmlLayout, HtmlSlots(parts, locale))
         );
     }
+
+    // One pass over the layout: substituted values are never scanned again, so a value that contains {name} stays literal.
+    internal static string Fill(string layout, Dictionary<string, string> slots) =>
+        Slot().Replace(layout, match => slots[match.Groups["name"].Value]);
 
     private static Parts VerificationParts(CultureInfo culture, Uri link)
     {
@@ -137,10 +141,6 @@ internal static partial class EmailRenderer
             ["ignore"] = _html.Encode(parts.Ignore),
             ["signoff"] = _html.Encode(parts.SignOff),
         };
-
-    // One pass over the layout: substituted values are never scanned again, so a value that contains {name} stays literal.
-    internal static string Fill(string layout, Dictionary<string, string> slots) =>
-        Slot().Replace(layout, match => slots[match.Groups["name"].Value]);
 
     private static string Text(CultureInfo culture, string key) =>
         _texts.GetString(key, culture) ?? throw new InvalidOperationException($"Email text '{key}' is missing.");

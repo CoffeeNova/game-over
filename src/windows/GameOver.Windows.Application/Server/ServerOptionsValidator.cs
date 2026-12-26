@@ -5,9 +5,9 @@ namespace GameOver.Windows.Application.Server;
 // Rules: ADR-0029, decision 3.
 internal sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 {
-    private readonly ServerAddressPolicy _policy;
-
     private const string Key = $"{ServerOptions.SectionName}:{nameof(ServerOptions.BaseUrl)}";
+
+    private readonly ServerAddressPolicy _policy;
 
     public ServerOptionsValidator(ServerAddressPolicy policy)
     {

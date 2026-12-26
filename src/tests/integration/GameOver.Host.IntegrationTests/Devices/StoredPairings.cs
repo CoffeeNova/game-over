@@ -9,15 +9,14 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 internal static class StoredPairings
 {
+    private const string OsVersion = "Windows 11";
+    private const string ClientVersion = "1.2.3";
+
     private static readonly Lazy<string> _publicKey = new(() =>
     {
         using var rsa = RSA.Create(2048);
         return rsa.ExportSubjectPublicKeyInfoPem();
     });
-    private const string OsVersion = "Windows 11";
-    private const string ClientVersion = "1.2.3";
-
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     public static string PublicKey => _publicKey.Value;
 
@@ -70,4 +69,6 @@ internal static class StoredPairings
 
     public static async Task Commit(AsyncServiceScope scope) =>
         await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(DevicesModule.Key).SaveChanges(Cancellation);
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 }

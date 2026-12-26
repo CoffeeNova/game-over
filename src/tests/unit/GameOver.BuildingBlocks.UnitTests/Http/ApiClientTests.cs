@@ -10,6 +10,7 @@ namespace GameOver.BuildingBlocks.UnitTests.Http;
 public sealed class ApiClientTests
 {
     private const string BearerToken = "secret-token";
+
     private static readonly Uri _endpoint = new("https://p.test/v2/users/subject-123?q=secret-query");
 
     [Test]
@@ -269,6 +270,27 @@ public sealed class ApiClientTests
         await Should.ThrowAsync<ArgumentException>(action);
     }
 
+    private static ApiRequest Request(HttpMethod method) =>
+        new()
+        {
+            Method = method,
+            Uri = _endpoint,
+            Operation = "test.op",
+        };
+
+    private static IApiClient CreateClient(StubHandler stub, Action<HttpStandardResilienceOptions>? configure = null)
+    {
+        var services = new ServiceCollection();
+        services
+            .AddApiClient("test", options =>
+            {
+                options.Retry.Delay = TimeSpan.Zero;
+                configure?.Invoke(options);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => stub);
+        return services.BuildServiceProvider().GetRequiredKeyedService<IApiClient>("test");
+    }
+
     private sealed class StalledStream : Stream
     {
         public override bool CanRead => true;
@@ -303,26 +325,5 @@ public sealed class ApiClientTests
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
-
-    private static ApiRequest Request(HttpMethod method) =>
-        new()
-        {
-            Method = method,
-            Uri = _endpoint,
-            Operation = "test.op",
-        };
-
-    private static IApiClient CreateClient(StubHandler stub, Action<HttpStandardResilienceOptions>? configure = null)
-    {
-        var services = new ServiceCollection();
-        services
-            .AddApiClient("test", options =>
-            {
-                options.Retry.Delay = TimeSpan.Zero;
-                configure?.Invoke(options);
-            })
-            .ConfigurePrimaryHttpMessageHandler(() => stub);
-        return services.BuildServiceProvider().GetRequiredKeyedService<IApiClient>("test");
     }
 }

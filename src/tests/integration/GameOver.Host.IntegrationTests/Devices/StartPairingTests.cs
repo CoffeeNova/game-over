@@ -8,8 +8,9 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class StartPairingTests
 {
-    private PairingTestHost _host = null!;
     private const string DefaultNetwork = "192.0.2.10";
+
+    private PairingTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp() => _host = await PairingTestHost.Create();

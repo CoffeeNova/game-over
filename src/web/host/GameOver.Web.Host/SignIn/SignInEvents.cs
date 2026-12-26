@@ -10,10 +10,10 @@ namespace GameOver.Web.Host.SignIn;
 
 internal sealed class SignInEvents : OpenIdConnectEvents
 {
-    private readonly ILogger<SignInEvents> _logger;
-
     public const string IdTokenHintParameter = OpenIdConnectParameterNames.IdTokenHint;
     private const string ErrorCodeKey = "error";
+
+    private readonly ILogger<SignInEvents> _logger;
 
     public SignInEvents(ILogger<SignInEvents> logger)
     {

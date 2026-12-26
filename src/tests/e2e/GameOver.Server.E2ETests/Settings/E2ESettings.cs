@@ -11,11 +11,11 @@ internal sealed record E2ESettings(
     string ProjectId
 )
 {
-    private static readonly string[] _requiredKeys = ["Oidc:ClientId", "Oidc:ClientSecret", "Oidc:Audience"];
-
     public const string ClientOrigin = "http://localhost:5090";
     public const string RedirectUri = $"{ClientOrigin}/signin-oidc";
     public const string PostLogoutRedirectUri = $"{ClientOrigin}/signout-callback-oidc";
+
+    private static readonly string[] _requiredKeys = ["Oidc:ClientId", "Oidc:ClientSecret", "Oidc:Audience"];
 
     public static bool IsClientUrl(string url) => url.StartsWith($"{ClientOrigin}/", StringComparison.Ordinal);
 

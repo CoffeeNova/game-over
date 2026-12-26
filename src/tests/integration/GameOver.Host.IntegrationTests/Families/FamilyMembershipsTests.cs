@@ -11,8 +11,6 @@ public sealed class FamilyMembershipsTests
 {
     private const string UniqueViolation = "23505";
 
-    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
-
     private GameOverFactory _factory = null!;
     private string _connectionString = null!;
 
@@ -72,6 +70,8 @@ public sealed class FamilyMembershipsTests
         // Assert
         exception.SqlState.ShouldBe(UniqueViolation);
     }
+
+    private static CancellationToken CancellationToken => TestContext.CurrentContext.CancellationToken;
 
     // A new scope is anonymous, so a result here proves the memberships query opts out of the family scope.
     private async Task<IReadOnlyList<Guid>> List(Guid parentId)

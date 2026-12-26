@@ -7,16 +7,6 @@ namespace GameOver.ArchitectureTests.Code;
 // keeps them inside Infrastructure projects; this rule keeps them behind a port there.
 public static partial class CodeRules
 {
-    // From the attribute to the end of the method declaration.
-    [GeneratedRegex(@"\[\s*([\w.]+\.)?(LibraryImport|DllImport)\b[^;]*;")]
-    private static partial Regex NativeImport();
-
-    [GeneratedRegex(@"\bprivate\b")]
-    private static partial Regex PrivateModifier();
-
-    [GeneratedRegex(@"\bclass\s+\w+[^{;:]*:[^{;]*\bI[A-Z]\w*")]
-    private static partial Regex ClassWithInterface();
-
     public static async Task<IReadOnlyList<Violation>> NativeCallViolations(
         string sourceRoot,
         CancellationToken cancellationToken
@@ -32,6 +22,16 @@ public static partial class CodeRules
                     "declares a native function that is not a private member of an adapter behind a port"
                 )),
         ];
+
+    // From the attribute to the end of the method declaration.
+    [GeneratedRegex(@"\[\s*([\w.]+\.)?(LibraryImport|DllImport)\b[^;]*;")]
+    private static partial Regex NativeImport();
+
+    [GeneratedRegex(@"\bprivate\b")]
+    private static partial Regex PrivateModifier();
+
+    [GeneratedRegex(@"\bclass\s+\w+[^{;:]*:[^{;]*\bI[A-Z]\w*")]
+    private static partial Regex ClassWithInterface();
 
     private static bool ExposesNativeCall(string code)
     {

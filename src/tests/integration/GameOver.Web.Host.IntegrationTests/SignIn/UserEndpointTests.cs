@@ -4,9 +4,9 @@ namespace GameOver.Web.Host.IntegrationTests.SignIn;
 
 public sealed class UserEndpointTests
 {
-    private PanelTestHost _host;
-
     private const string UserPath = "/auth/user";
+
+    private PanelTestHost _host;
 
     [OneTimeSetUp]
     public async Task StartHost() => _host = await PanelTestHost.Start();

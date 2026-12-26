@@ -7,9 +7,9 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class PairingStatusTests
 {
-    private PairingTestHost _host = null!;
     private const string DefaultNetwork = "192.0.2.40";
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
+
+    private PairingTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp() => _host = await PairingTestHost.Create();
@@ -158,6 +158,8 @@ public sealed class PairingStatusTests
             await AssertPoll(unusedId, FreshNetwork, HttpStatusCode.NotFound);
         await AssertPollRejected(unusedId, FreshNetwork);
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private async Task<Guid> Start(string network = DefaultNetwork)
     {

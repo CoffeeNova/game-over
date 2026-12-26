@@ -7,10 +7,10 @@ namespace GameOver.Web.Host.IntegrationTests.Sessions;
 
 public sealed class RenewalTests
 {
+    private const string UserPath = "/auth/user";
+
     private PanelTestHost _host;
     private FakeTimeProvider _clock;
-
-    private const string UserPath = "/auth/user";
 
     [SetUp]
     public async Task StartHost()

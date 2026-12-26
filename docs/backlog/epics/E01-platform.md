@@ -201,7 +201,7 @@ Notes:
 - Do this before the `cleanup` job runs in production (E01-F05).
 
 ### E01-F01-S11 Architecture test for the member order
-Milestone: M1 | Status: Todo | Depends on: E09-F11-S01
+Milestone: M1 | Status: Done | Depends on: E09-F11-S01
 
 The member order in [csharp-style.md](../../../.agents/rules/csharp-style.md) (Types and members) is clear, but nothing checks it, so reviews keep finding the same violations.
 
@@ -214,6 +214,9 @@ Acceptance criteria:
 Notes:
 - Proposed in the review of pull request #67 and approved by the owner on 2026-12-25.
 - Moving members touches many files, so do it when few other branches are open.
+- Owner decisions of 2026-12-25: all members that are not `private` form one group without an order inside it; the groups are never marked with comments or `#region`; Roslyn is added to the architecture test project.
+- Owner decision of 2026-12-26: constants stand before fields, as is usual in C#. The rule had it the other way round until this story.
+- `Locale` needed more than a move: its lookup table read the property `Default`, which would still be `null` with the fields first. The default locale now has its own field, as the other locales do.
 
 ### E01-F01-S12 Remove duplicated server code
 Milestone: M1 | Status: Done | Depends on: E05-F02-S01

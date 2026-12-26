@@ -30,8 +30,6 @@ public sealed class DeviceIdentitiesTests
     private FakeMachineIdentityProvider _provider = null!;
     private GameOverFactory _factory = null!;
 
-    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
-
     [SetUp]
     public async Task SetUp()
     {
@@ -169,6 +167,8 @@ public sealed class DeviceIdentitiesTests
         // Assert
         result.Value.ShouldBeOfType<NotFoundError>();
     }
+
+    private static CancellationToken Cancellation => TestContext.CurrentContext.CancellationToken;
 
     private Task<CreateDeviceIdentityResult> Create() =>
         Call(identities =>

@@ -6,9 +6,6 @@ namespace GameOver.Windows.IntegrationTests.Support;
 // Locally they are Inconclusive without it; on CI they fail, so a runner that lost elevation cannot skip them silently.
 internal static class Elevation
 {
-    private static bool IsElevated =>
-        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
-
     public static void Require()
     {
         if (IsElevated)
@@ -19,4 +16,7 @@ internal static class Elevation
 
         Assume.That(IsElevated, "The test needs an elevated process.");
     }
+
+    private static bool IsElevated =>
+        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
 }

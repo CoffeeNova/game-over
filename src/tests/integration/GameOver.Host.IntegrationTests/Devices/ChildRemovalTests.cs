@@ -10,8 +10,9 @@ namespace GameOver.Host.IntegrationTests.Devices;
 
 public sealed class ChildRemovalTests
 {
-    private DeviceTokenTestHost _host = null!;
     private const string Name = "PrivateName 815";
+
+    private DeviceTokenTestHost _host = null!;
 
     [OneTimeSetUp]
     public async Task SetUp()

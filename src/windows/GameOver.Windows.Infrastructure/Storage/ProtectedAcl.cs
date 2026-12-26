@@ -5,10 +5,10 @@ namespace GameOver.Windows.Infrastructure.Storage;
 
 internal static class ProtectedAcl
 {
+    private const InheritanceFlags Inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+
     private static readonly SecurityIdentifier _system = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier _administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
-
-    private const InheritanceFlags Inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
 
     public static DirectorySecurity CreateRootSecurity()
     {
