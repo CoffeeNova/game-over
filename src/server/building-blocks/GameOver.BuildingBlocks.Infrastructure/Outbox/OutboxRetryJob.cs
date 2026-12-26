@@ -7,7 +7,7 @@ namespace GameOver.BuildingBlocks.Infrastructure.Outbox;
 internal sealed class OutboxRetryJob<TContext> : ICleanupJob
     where TContext : DbContext
 {
-    // Keeps the job away from an event that a request is still delivering.
+    // ADR-0031.
     private const int MinimumAgeMinutes = 5;
 
     private readonly TContext _context;
