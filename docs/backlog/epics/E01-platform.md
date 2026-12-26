@@ -235,6 +235,45 @@ Notes:
 - The seven-day limit mappings of the API and of the stored JSON stay separate on purpose: the API contract and the stored format change independently.
 - `Devices/Diagnostics/Ping` stays, although E01-F01-S02 planned to remove it by now: architecture tests name its handler, so removing it needs an ADR update.
 
+### E01-F01-S13 Rename the product to Brushka
+Milestone: M1 | Status: Todo | Depends on: E01-F01-S11, E01-F01-S12
+
+The product is called Brushka, with the domain `brushka.com`. The old name Game Over disappears from the repository, the code, and everything a user, developer, or operator sees. The behavior does not change.
+
+| Old | New | Used for |
+|---|---|---|
+| `Game Over` | `Brushka` | Product name in texts, emails, page titles, the Windows service display name |
+| `GameOver` | `Brushka` | Namespaces, projects, solution, folders, MSBuild names, Windows service name, Zitadel project and organization |
+| `gameover` | `brushka` | Databases, images, compose project, claims, cookie, User Secrets IDs, files, Azure resource groups in the docs |
+| `GAMEOVER` | `BRUSHKA` | Upper-case variants in tests |
+| `game-over` | `brushka` | GitHub repository and its links |
+
+Acceptance criteria:
+- A case-insensitive search for `game[-_ .]?over` in tracked file contents and paths finds nothing except the places listed in the new ADR: the ADR itself, this story, and `docs/superpowers/`.
+- A new ADR records the product name, the code name `Brushka`, and the table above. ADR-0014, the overview, and `AGENTS.md` use the new name.
+- Projects and folders are moved with `git mv`, so file history stays traceable. The architecture tests change only in names: no rule, exemption, or fixture is added, removed, or weakened.
+- Existing EF Core migrations keep their IDs and their `Up` and `Down` code. Only namespaces and entity type names in the migrations, designer files, and snapshots change. No model has pending changes, and no migration is added.
+- The API contract is `brushka-api-v1.json`. A comparison with the last `gameover-api-v1.json` shows only the new title.
+- Parent, device, and claim forgery tests pass with the claims `brushka_*` and the identity types `Brushka.Parent` and `Brushka.Device`.
+- Emails in all seven languages and the panel show Brushka (tests of the subjects and the sender name).
+- The Windows service installs, starts, and uninstalls under the name `Brushka`, with the folder `%ProgramFiles%\Brushka`, the database `brushka.db`, and the Event Log source `Brushka.Windows.Service` (checked on the test VM).
+- On a machine without earlier state, the documented setup of the dev stack works, and a parent can sign in to the panel. The server e2e tests pass.
+- Build, tests, formatting, the inspection gate, and all CI workflows pass. The image is published as `brushka-api`.
+- The GitHub repository is `brushka`, and links in the docs point to it.
+
+Notes:
+- Owner decision of 2026-12-26: rename everything, the code included. No trademark is registered. A search in TMview, USPTO, and the WIPO Global Brand Database on that day found no mark with this name in classes 9 and 42; repeat it before the public launch.
+- No compatibility code: there is no production, no Azure environment, and no installed client outside development. Do this before E01-F05 creates resources and before the first MSI (E12), because afterwards the names of databases, resource groups, and the Windows service need a migration.
+- Development state is created again, not migrated. Before switching to the new code, uninstall the Windows service with the old `dev-install.cs`, because the new one does not know the old name. The new compose project does not see the old volumes, so the development database and the Zitadel users start empty. The owner confirms before old volumes are deleted. User Secrets need a new run of the Zitadel bootstrap.
+- The new session cookie name signs everyone out once.
+- `build/check-openapi-breaking.sh` finds no document under the new name on `main` and passes with "nothing to compare" in this pull request. Compare the two files by hand; the check works again after the merge.
+- `Brushka` sorts before `Microsoft` and `System` and is one letter shorter than `GameOver`, so CSharpier and the `using` order change many lines. Keep hand edits apart from the mechanical rename to make the review possible.
+- The integration event names (`families.child-profile-removed`, `devices.child-account-unmapped`) do not contain the product name and stay ([ADR-0031](../../architecture/decisions/0031-transactional-outbox.md)).
+- `docs/superpowers/` keeps the old name: these are temporary documents that will be removed.
+- About 1,400 tracked paths change, so do this while no other story branch is open, and start no other story until it is merged.
+- Owner steps, right after the merge: rename the repository on GitHub, run `git remote set-url origin https://github.com/CoffeeNova/brushka.git`, and delete the old image package `gameover-api`. GitHub redirects the old address as long as no new repository takes the name `game-over` ([renaming a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)). Renaming the local folder is optional; run `git worktree repair` in it afterwards. Rename the test VM to match the docs: `Rename-VM gameover-win11 brushka-win11`.
+- Out of scope: DNS records, custom domains, a logo, and a visual identity.
+
 ### E01-F02-S01 Hosting cost and sizing spike
 Milestone: M3 | Status: Todo | Depends on: E01-F05 (dev environment), E01-F06 (deploy to dev), E11-F01, E06-F06-S01, E09-F11-S02
 

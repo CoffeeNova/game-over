@@ -70,7 +70,9 @@ Statuses: `Todo`, `In progress`, `Blocked`, `Done`, `Superseded by <ID>` (closed
 
 E01-F02-S01 (hosting cost and sizing spike) moved to M3: it needs the SignalR hub and the sync endpoint and must finish before prod is created ([ADR-0018](../architecture/decisions/0018-azure-container-apps-shared-vm-postgresql.md)).
 
-### M1 story order (57 stories, walking skeleton)
+### M1 story order (58 stories, walking skeleton)
+
+Next, before any other story: E01-F01-S13 (rename to Brushka). It touches almost every file, so no other story runs in parallel.
 
 Three tracks; within a track follow the order, across tracks follow the `Depends on` fields.
 
